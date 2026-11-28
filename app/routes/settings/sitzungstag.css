@@ -3,11 +3,7 @@
   padding-block-end: var(--kern-metric-space-x-large);
 }
 
-/* The inputs are 48px tall. The colon sits at their vertical center, "bis" near their bottom. */
-.sitzungstag__colon {
-  height: 3rem;
-}
-
+/* The inputs are 48px tall. "bis" sits near their bottom. */
 .sitzungstag__word {
   padding-bottom: var(--kern-metric-space-small);
 }

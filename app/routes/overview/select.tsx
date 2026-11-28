@@ -2,17 +2,16 @@ import { data, redirect, useActionData, useLoaderData, useNavigation } from "rea
 
 import { readAvailability } from "~/adapters/appointments/availability.server";
 import { AppShell } from "~/components/shared/AppShell";
+import { TimeField } from "~/components/shared/DateTimeField";
 import { FlowPage } from "~/components/shared/FlowPage";
 import { FormActions, FormStack } from "~/components/shared/FormLayout";
 import { KernButton } from "~/components/shared/kern/KernButton";
-import { KernCluster } from "~/components/shared/kern/KernCluster";
 import {
   KernDescriptionList,
   KernDescriptionListItem,
 } from "~/components/shared/kern/KernDescriptionList";
 import { KernFieldset } from "~/components/shared/kern/KernFieldset";
 import { KernFormCheck } from "~/components/shared/kern/KernFormCheck";
-import { KernFormInput } from "~/components/shared/kern/KernFormInput";
 import { KernGrid, KernGridCol } from "~/components/shared/kern/KernGrid";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
@@ -25,7 +24,7 @@ import { getDb } from "~/database/database";
 import { requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import { appointmentPath, confirmSelectionPath, OVERVIEW_PATH } from "~/lib/web/paths";
 
-import { readValues, selectBreadcrumbs, selectionSearch } from "./select.schema";
+import { readValues, selectBreadcrumbs, selectionSearch, startTimeNames } from "./select.schema";
 import { validateSelection } from "./select.validate.server";
 
 import "./select.css";
@@ -125,35 +124,14 @@ export default function OverviewSelect() {
                 className={classNames("overview-select__fieldset", resetClassName)}
                 error={errors.start}
               >
-                <KernCluster wrap={false} gap="sm" align="end">
-                  <KernFormInput
-                    id="stunde"
-                    label="Stunde"
-                    compactLabel
-                    width={2}
-                    invalid={Boolean(errors.start)}
-                    name="stunde"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    maxLength={2}
-                    defaultValue={values.hour}
-                  />
-                  <span className="overview-select__colon" aria-hidden="true">
-                    :
-                  </span>
-                  <KernFormInput
-                    id="minute"
-                    label="Minute"
-                    compactLabel
-                    width={2}
-                    invalid={Boolean(errors.start)}
-                    name="minute"
-                    inputMode="numeric"
-                    autoComplete="off"
-                    maxLength={2}
-                    defaultValue={values.minute}
-                  />
-                </KernCluster>
+                {/* The fieldset carries the legend and the message. */}
+                <TimeField
+                  label="Uhrzeit"
+                  names={startTimeNames}
+                  value={values}
+                  invalid={Boolean(errors.start)}
+                  grouped={false}
+                />
               </KernFieldset>
 
               <FormActions>

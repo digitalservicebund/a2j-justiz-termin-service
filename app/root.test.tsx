@@ -2,12 +2,16 @@ import { render, screen } from "@testing-library/react";
 import { createRoutesStub, data, useRouteError } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
+import { getSessionUser } from "~/adapters/session/session";
+import { listPilotFeatures } from "~/adapters/users/pilot-features.server";
 import { NOT_FOUND_TITLE } from "~/components/shared/NotFoundPage";
 import { PAGE_TITLE } from "~/lib/web/page-meta";
 
-import { ErrorBoundary, Layout } from "./root";
+import { ErrorBoundary, Layout, loader } from "./root";
 
 vi.mock("~/adapters/session/session", () => ({ getSessionUser: vi.fn() }));
+vi.mock("~/adapters/users/pilot-features.server", () => ({ listPilotFeatures: vi.fn() }));
+vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 vi.mock("~/lib/infra/env", () => ({ requireEnv: () => "http://localhost:3000" }));
 
 // The router hands the thrown value to the boundary; the stub does the same through the hook.
@@ -88,5 +92,34 @@ describe("root layout title", () => {
     renderLayout();
     await screen.findByText("content");
     expect(document.title).toBe(PAGE_TITLE);
+  });
+});
+
+describe("root loader", () => {
+  const args = {
+    request: new Request("http://localhost:3000/"),
+    params: {},
+    context: {},
+  } as Parameters<typeof loader>[0];
+
+  it("loads the pilot features of the signed-in user", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue({
+      id: "j1",
+      name: "Judge A",
+      email: "judge.a@example.com",
+      roles: ["richter"],
+    });
+    vi.mocked(listPilotFeatures).mockResolvedValue(["native-date-time"]);
+
+    expect(await loader(args)).toMatchObject({ pilotFeatures: ["native-date-time"] });
+    expect(listPilotFeatures).toHaveBeenCalledWith({ db: true }, "j1");
+  });
+
+  it("has none for a guest, without asking the database", async () => {
+    vi.mocked(getSessionUser).mockResolvedValue(null);
+    vi.mocked(listPilotFeatures).mockClear();
+
+    expect(await loader(args)).toMatchObject({ user: null, pilotFeatures: [] });
+    expect(listPilotFeatures).not.toHaveBeenCalled();
   });
 });

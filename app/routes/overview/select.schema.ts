@@ -1,4 +1,5 @@
 import type { BreadcrumbItem } from "~/components/shared/Breadcrumb";
+import { readTimeField, type TimeFieldNames } from "~/components/shared/date-time-field";
 import { OVERVIEW_PATH } from "~/lib/web/paths";
 
 export const selectBreadcrumbs = [
@@ -24,12 +25,20 @@ export type SelectErrors = { slot?: string; start?: string };
 
 export const emptyValues: SelectValues = { slot: "", hour: "", minute: "" };
 
+// The start time, as separate parts or a native input. The search of the review page always
+// carries the parts.
+export const startTimeNames = {
+  name: "start",
+  hour: "stunde",
+  minute: "minute",
+} as const satisfies TimeFieldNames;
+
 export function readValues(source: URLSearchParams | FormData): SelectValues {
-  const read = (key: string) => {
-    const value = source.get(key);
-    return typeof value === "string" ? value : "";
+  const slot = source.get("fenster");
+  return {
+    slot: typeof slot === "string" ? slot : "",
+    ...readTimeField(source, startTimeNames),
   };
-  return { slot: read("fenster"), hour: read("stunde"), minute: read("minute") };
 }
 
 export function selectionSearch({ slot, hour, minute }: SelectValues): string {

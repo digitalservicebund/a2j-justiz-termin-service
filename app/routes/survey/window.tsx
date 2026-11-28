@@ -1,7 +1,8 @@
-import { Fragment } from "react";
 import { data, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 
 import { AppShell } from "~/components/shared/AppShell";
+import { readTimeField, type TimeFieldNames } from "~/components/shared/date-time-field";
+import { TimeField } from "~/components/shared/DateTimeField";
 import { ErrorMessage } from "~/components/shared/ErrorMessage";
 import { FlowPage } from "~/components/shared/FlowPage";
 import { FormActions, FormStack } from "~/components/shared/FormLayout";
@@ -12,13 +13,11 @@ import {
   KernDescriptionList,
   KernDescriptionListItem,
 } from "~/components/shared/kern/KernDescriptionList";
-import { KernFormInput } from "~/components/shared/kern/KernFormInput";
 import { KernGrid, KernGridCol } from "~/components/shared/kern/KernGrid";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { KernStack } from "~/components/shared/kern/KernStack";
-import { classNames, clusterClassName } from "~/components/shared/kern/layout";
 import { contains, parseWindowKey, type SlotWindow } from "~/core/domain/availability";
 import { courtName } from "~/core/domain/court/court";
 import { formatRangeLong, formatTime } from "~/core/domain/time/format";
@@ -61,16 +60,19 @@ const toFields = ({ start, end }: TimeRange): WindowValues => {
   return { startHour, startMinute, endHour, endMinute };
 };
 
+const timeNames = {
+  start: { name: "start", hour: "startHour", minute: "startMinute" },
+  end: { name: "end", hour: "endHour", minute: "endMinute" },
+} as const satisfies Record<"start" | "end", TimeFieldNames>;
+
 function readFields(form: FormData): WindowValues {
-  const read = (key: keyof WindowValues) => {
-    const value = form.get(key);
-    return typeof value === "string" ? value : "";
-  };
+  const start = readTimeField(form, timeNames.start);
+  const end = readTimeField(form, timeNames.end);
   return {
-    startHour: read("startHour"),
-    startMinute: read("startMinute"),
-    endHour: read("endHour"),
-    endMinute: read("endMinute"),
+    startHour: start.hour,
+    startMinute: start.minute,
+    endHour: end.hour,
+    endMinute: end.minute,
   };
 }
 
@@ -105,20 +107,8 @@ export async function action({ request, params }: { request: Request } & Params)
   return redirect(draftPath(token, { ...values, available }, offer.id));
 }
 
-type FieldConfig = { field: keyof WindowValues; label: string };
-
-const startFields: FieldConfig[] = [
-  { field: "startHour", label: "Stunde" },
-  { field: "startMinute", label: "Minute" },
-];
-const endFields: FieldConfig[] = [
-  { field: "endHour", label: "Stunde" },
-  { field: "endMinute", label: "Minute" },
-];
-
 const errorGroups = ["start", "end", "range"] as const;
 const errorId = (group: keyof WindowErrors) => `zeitfenster-${group}-error`;
-const colonLayout = clusterClassName({ wrap: false, align: "center" });
 
 export default function SurveyWindow() {
   const {
@@ -136,54 +126,22 @@ export default function SurveyWindow() {
   const errors: WindowErrors = result?.errors ?? {};
   const groups = errorGroups.filter((group) => errors[group]);
 
-  const time = (legend: string, group: "start" | "end", configs: FieldConfig[]) => {
-    const flagged = Boolean(errors[group] || errors.range);
-    const described = [group, "range" as const]
-      .filter((name) => errors[name])
-      .map(errorId)
-      .join(" ");
-    return (
-      <KernCluster
-        as="fieldset"
-        wrap={false}
-        gap="sm"
-        align="end"
-        aria-describedby={described || undefined}
-      >
-        <legend className="kern-sr-only">{legend}</legend>
-        {configs.map(({ field, label }, position) => (
-          <Fragment key={field}>
-            {position > 0 && (
-              <span
-                className={classNames(
-                  "create-termin-slot__separator",
-                  "create-termin-slot__separator--colon",
-                  colonLayout,
-                )}
-                aria-hidden="true"
-              >
-                :
-              </span>
-            )}
-            <KernFormInput
-              id={field}
-              name={field}
-              label={label}
-              compactLabel
-              width={2}
-              invalid={flagged}
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={2}
-              defaultValue={fields[field]}
-              // Remounts when a rejected submit brings back what was typed.
-              key={fields[field]}
-            />
-          </Fragment>
-        ))}
-      </KernCluster>
-    );
-  };
+  // Guests have no settings, so they always get the separate hour and minute.
+  const time = (label: string, group: "start" | "end") => (
+    <TimeField
+      split
+      label={label}
+      names={timeNames[group]}
+      value={{ hour: fields[`${group}Hour`], minute: fields[`${group}Minute`] }}
+      invalid={Boolean(errors[group] || errors.range)}
+      describedBy={
+        [group, "range" as const]
+          .filter((name) => errors[name])
+          .map(errorId)
+          .join(" ") || undefined
+      }
+    />
+  );
 
   return (
     <AppShell breadcrumbs={surveyBreadcrumbs}>
@@ -214,9 +172,9 @@ export default function SurveyWindow() {
                 <KernStack as="fieldset" gap="sm">
                   <legend className="kern-label">Kleineres Zeitfenster</legend>
                   <KernCluster gap="sm" align="end" className="create-termin-slot__fields">
-                    {time("Beginn", "start", startFields)}
+                    {time("Beginn", "start")}
                     <span className="kern-body create-termin-slot__word">bis</span>
-                    {time("Ende", "end", endFields)}
+                    {time("Ende", "end")}
                   </KernCluster>
                 </KernStack>
 

@@ -1,16 +1,4 @@
-/* Date, start and end sit in one row and wrap on narrow screens. */
-.create-termin-slot__fields {
-  --create-termin-slot-input-height: 3rem;
-}
-
-/* The inputs are 48px tall; the colon and the dot line up with their bottoms. */
-.create-termin-slot__separator,
+/* The inputs are 48px tall; the words line up with their bottoms. */
 .create-termin-slot__word {
   padding-bottom: var(--kern-metric-space-x-small);
-}
-
-/* The colon sits at the vertical center of the input; the dot stays at its bottom. */
-.create-termin-slot__separator--colon {
-  height: var(--create-termin-slot-input-height);
-  padding-bottom: var(--kern-metric-space-none);
 }

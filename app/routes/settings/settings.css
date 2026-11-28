@@ -46,3 +46,10 @@
   width: 100%;
   max-width: 36rem;
 }
+
+/* The explanation of a pilot feature lines up with its label, right of the checkbox. */
+.settings__pilot .kern-hint {
+  margin-block: var(--kern-metric-space-x-small) 0;
+  padding-inline: calc(var(--kern-metric-dimension-large) + var(--kern-metric-space-default))
+    var(--kern-metric-space-default);
+}

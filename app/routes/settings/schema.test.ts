@@ -31,6 +31,33 @@ describe("parseSitzungstagForm", () => {
   });
 });
 
+describe("parseSitzungstagForm with native time inputs", () => {
+  it("reads the times from the native inputs when their markers say so", () => {
+    const form = new FormData();
+    form.set("weekday", "2");
+    form.set("start.format", "native");
+    form.set("start", "09:00");
+    form.set("end.format", "native");
+    form.set("end", " 12:30 ");
+    expect(parseSitzungstagForm(form)).toEqual(input());
+  });
+
+  it("leaves an empty native time empty, so validation asks for it", () => {
+    const form = new FormData();
+    form.set("weekday", "2");
+    form.set("start.format", "native");
+    form.set("start", "");
+    form.set("end.format", "native");
+    form.set("end", "12:30");
+    const values = parseSitzungstagForm(form);
+    expect(values).toEqual(input({ startHour: "", startMinute: "" }));
+    expect(validateSitzungstag(values, [])).toEqual({
+      success: false,
+      errors: { start: "Geben Sie eine gültige Startzeit an." },
+    });
+  });
+});
+
 describe("toSitzungstagInput", () => {
   it("shows a saved Sitzungstag with two-digit times", () => {
     expect(toSitzungstagInput({ weekday: 4, start: 9 * 60, end: 16 * 60 + 5 })).toEqual({

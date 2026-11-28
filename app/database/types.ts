@@ -114,6 +114,13 @@ type RichterTable = {
   updated_at: Generated<Date>;
 };
 
+// A pilot feature the user switched on. Without a row the feature is off.
+type PilotFeatureTable = {
+  user_id: string;
+  feature: string;
+  created_at: Generated<Date>;
+};
+
 type Timestamps = {
   createdAt: Generated<Date>;
   updatedAt: Date;
@@ -176,4 +183,5 @@ export type Database = {
   participant_invitation: ParticipantInvitationsTable;
   sitzungstag: SitzungstagTable;
   richter: RichterTable;
+  pilot_feature: PilotFeatureTable;
 };
