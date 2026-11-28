@@ -59,6 +59,7 @@ function NativeInput({
         compactLabel
         invalid={invalid}
         aria-describedby={describedBy}
+        className="date-time-field__native"
         autoComplete="off"
         defaultValue={value}
         // Remounts when a rejected submit brings back what was entered.
