@@ -114,6 +114,15 @@ type RichterTable = {
   updated_at: Generated<Date>;
 };
 
+// The time of a slot the judge deleted from a draft. Suggestions never overlap it.
+type DraftRejectedSlotTable = {
+  id: Generated<string>;
+  appointment_id: string;
+  start_time: Date | string;
+  end_time: Date | string;
+  created_at: Generated<Date>;
+};
+
 // The user's choice for a pilot feature. Without a row the feature's default applies.
 type PilotFeatureTable = {
   user_id: string;
@@ -185,4 +194,5 @@ export type Database = {
   sitzungstag: SitzungstagTable;
   richter: RichterTable;
   pilot_feature: PilotFeatureTable;
+  draft_rejected_slot: DraftRejectedSlotTable;
 };

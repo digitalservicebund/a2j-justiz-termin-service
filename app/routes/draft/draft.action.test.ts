@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { callAction } from "~tests/route";
+import { callAction, callLoader } from "~tests/route";
 
 import {
   createDraftAppointment,
@@ -14,10 +14,12 @@ import {
   listParticipants,
 } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
+import { hasPilotFeature } from "~/adapters/users/pilot-features.server";
 import { getDefaultCourt, setDefaultCourt } from "~/adapters/users/richter.server";
 import type { AuthUser } from "~/core/domain/user";
 
 import { action, loader } from "./draft";
+import { addFirstSuggestions } from "./suggest.server";
 
 vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
 vi.mock("~/adapters/appointments/appointments.server", () => ({
@@ -36,6 +38,10 @@ vi.mock("~/adapters/users/richter.server", () => ({
   setDefaultCourt: vi.fn(),
 }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
+vi.mock("./suggest.server", () => ({ addFirstSuggestions: vi.fn(async () => []) }));
+vi.mock("~/adapters/users/pilot-features.server", () => ({
+  hasPilotFeature: vi.fn(async () => false),
+}));
 
 const judge: AuthUser = {
   id: "1",
@@ -51,6 +57,13 @@ const stored = (day: string) => ({
   start: new Date(`2099-01-${day.padStart(2, "0")}T08:00:00Z`),
   end: new Date(`2099-01-${day.padStart(2, "0")}T09:00:00Z`),
 });
+
+// Suggested slots on the first days of January 2099.
+const suggested = (count: number) =>
+  Array.from({ length: count }, (_, index) => ({
+    start: new Date(Date.UTC(2099, 0, index + 1, 8)),
+    end: new Date(Date.UTC(2099, 0, index + 1, 9)),
+  }));
 
 function post(fields: Record<string, string>) {
   return new Request("http://localhost/overview/new", {
@@ -79,6 +92,7 @@ describe("create-termin route", () => {
       slots: [stored("5"), stored("6")],
     });
     vi.mocked(getDefaultCourt).mockResolvedValue(null);
+    vi.mocked(hasPilotFeature).mockResolvedValue(false);
   });
 
   describe("access control", () => {
@@ -784,5 +798,146 @@ describe("create-termin route", () => {
       expect(createDraftAppointment).toHaveBeenCalled();
       expect(outcome).toMatchObject({ status: 302, location: "/overview/new-id/gericht" });
     });
+  });
+
+  describe("with the wizard", () => {
+    beforeEach(() => {
+      vi.mocked(hasPilotFeature).mockResolvedValue(true);
+      vi.mocked(getDefaultCourt).mockResolvedValue("B2402");
+      vi.mocked(addFirstSuggestions).mockResolvedValue([]);
+    });
+
+    it("tells the page to show the first step", async () => {
+      const outcome = await callLoader(loader, {
+        request: new Request("http://localhost/overview/new"),
+      });
+
+      expect(outcome.data).toMatchObject({ wizard: true });
+      expect(hasPilotFeature).toHaveBeenCalledWith({ db: true }, "1", "terminumfrage-wizard");
+    });
+
+    it("creates the draft and goes on to the time slots with the first suggestions", async () => {
+      vi.mocked(addFirstSuggestions).mockResolvedValue(suggested(4));
+
+      const outcome = await callAction(action, {
+        request: post({ intent: "next", aktenzeichen: "A 1", minDuration: "30" }),
+      });
+
+      expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
+        aktenzeichen: "A 1",
+        minDurationMinutes: 30,
+        courtCode: "B2402",
+      });
+      expect(addFirstSuggestions).toHaveBeenCalledWith(
+        { db: true },
+        "1",
+        expect.objectContaining({ id: "d1" }),
+      );
+      expect(outcome).toMatchObject({
+        status: 302,
+        location: "/overview/new-id/zeitfenster?vorgeschlagen=4",
+      });
+    });
+
+    it("goes on without a notice when nothing was suggested", async () => {
+      const outcome = await callAction(action, {
+        request: post({
+          intent: "next",
+          appointmentId: "d1",
+          aktenzeichen: "A 1",
+          minDuration: "30",
+        }),
+      });
+
+      expect(createDraftAppointment).not.toHaveBeenCalled();
+      expect(outcome).toMatchObject({ status: 302, location: "/overview/d1/zeitfenster" });
+    });
+
+    it("does not need any time slot to go on", async () => {
+      vi.mocked(getAppointment).mockResolvedValue({
+        id: "d1",
+        status: "draft",
+        aktenzeichen: "A 1",
+        courtCode: "B2402",
+        slots: [],
+      });
+
+      const outcome = await callAction(action, {
+        request: post({
+          intent: "next",
+          appointmentId: "d1",
+          aktenzeichen: "A 1",
+          minDuration: "30",
+        }),
+      });
+
+      expect(outcome).toMatchObject({ status: 302, location: "/overview/d1/zeitfenster" });
+    });
+
+    it("needs the Aktenzeichen and the minimum duration, and creates nothing without them", async () => {
+      const outcome = await callAction(action, {
+        request: post({ intent: "next", aktenzeichen: "", minDuration: "" }),
+      });
+
+      expect(outcome).toMatchObject({
+        status: 400,
+        data: {
+          errors: {
+            aktenzeichen: "Geben Sie ein Aktenzeichen an.",
+            minDuration: "Geben Sie eine Mindestdauer an.",
+          },
+        },
+      });
+      expect(createDraftAppointment).not.toHaveBeenCalled();
+      expect(addFirstSuggestions).not.toHaveBeenCalled();
+    });
+
+    it("needs a court", async () => {
+      vi.mocked(getDefaultCourt).mockResolvedValue(null);
+
+      const outcome = await callAction(action, {
+        request: post({ intent: "next", aktenzeichen: "A 1", minDuration: "30", courtCode: "" }),
+      });
+
+      expect(outcome).toMatchObject({
+        status: 400,
+        data: { errors: { court: "Wählen Sie ein Gericht aus." } },
+      });
+      expect(addFirstSuggestions).not.toHaveBeenCalled();
+    });
+
+    it("shows the dropdown again for a draft that lost its court", async () => {
+      vi.mocked(getAppointment).mockResolvedValue({
+        id: "d1",
+        status: "draft",
+        aktenzeichen: "A 1",
+        courtCode: null,
+        slots: [],
+      });
+
+      const outcome = await callAction(action, {
+        request: post({
+          intent: "next",
+          appointmentId: "d1",
+          aktenzeichen: "A 1",
+          minDuration: "30",
+        }),
+      });
+
+      expect(outcome).toMatchObject({ status: 302, location: "/overview/new?entwurf=d1" });
+      expect(addFirstSuggestions).not.toHaveBeenCalled();
+    });
+
+    it.each(["suggest-slot", "back"])(
+      "rejects %s, which only the time slots offer",
+      async (intent) => {
+        const outcome = await callAction(action, {
+          request: post({ intent, appointmentId: "d1", aktenzeichen: "A 1" }),
+        });
+
+        expect(outcome).toMatchObject({ thrown: true, status: 400 });
+        expect(updateDraftDetails).not.toHaveBeenCalled();
+      },
+    );
   });
 });

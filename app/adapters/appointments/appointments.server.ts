@@ -136,7 +136,8 @@ export async function updateDraftSlot(
   });
 }
 
-// Returns false when the user has no such draft or the draft has no such slot.
+// Remembers the time of the deleted slot, so no suggestion overlaps it again. Returns false when
+// the user has no such draft or the draft has no such slot.
 export async function deleteDraftSlot(
   db: Kysely<Database>,
   userId: string,
@@ -149,9 +150,16 @@ export async function deleteDraftSlot(
       .deleteFrom("time_slot")
       .where("id", "=", slotId)
       .where("appointment_id", "=", id)
-      .returning("id")
+      .returning(["start_time", "end_time"])
       .executeTakeFirst();
     if (!deleted) return false;
+    const { start, end } = rowToRange(deleted);
+    if (end > start) {
+      await trx
+        .insertInto("draft_rejected_slot")
+        .values({ appointment_id: id, start_time: start, end_time: end })
+        .execute();
+    }
     await touch(trx, id);
     return true;
   });

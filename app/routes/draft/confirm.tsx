@@ -18,7 +18,7 @@ import {
   requireOwnAppointment,
 } from "~/lib/auth/appointment-guard.server";
 import { sendTerminCreatedEmail } from "~/lib/email/send-termin-created-email";
-import { createdPath, draftPath, OVERVIEW_PATH } from "~/lib/web/paths";
+import { createdPath, OVERVIEW_PATH } from "~/lib/web/paths";
 import { badRequest, notFound } from "~/lib/web/responses";
 
 import { createTerminBreadcrumbs } from "./breadcrumbs";
@@ -26,6 +26,7 @@ import { CreateTerminReview } from "./review";
 import { validateCreateTermin, type CreateTerminValues } from "./schema";
 import { groupSlotsByDay } from "./slot-days";
 import { rangeToSlot } from "./slots";
+import { slotsHomePath } from "./wizard.server";
 
 type Params = { params: { appointmentId?: string } };
 
@@ -45,7 +46,9 @@ export async function loader({ request, params }: { request: Request } & Params)
 
   // A draft can be saved half-finished, so it is only reviewed once it is complete.
   const values = draftValues(appointment);
-  if (!validateCreateTermin(values).success) throw redirect(draftPath(appointment.id));
+  if (!validateCreateTermin(values).success) {
+    throw redirect(await slotsHomePath(user.id, appointment.id));
+  }
   return {
     user,
     values,
@@ -86,14 +89,14 @@ export async function action({ request, params }: { request: Request } & Params)
   const intent = (await request.formData()).get("intent");
 
   if (intent === "back") {
-    return redirect(draftPath(id));
+    return redirect(await slotsHomePath(user.id, id));
   }
   if (intent === "create") {
     // The draft may have changed since it was reviewed, so it is checked again before publishing.
     const appointment = await getOwnAppointment(user.id, id);
     const values = draftValues(appointment);
     if (appointment.status === "draft" && !validateCreateTermin(values).success) {
-      return redirect(draftPath(id));
+      return redirect(await slotsHomePath(user.id, id));
     }
     if (!(await publishAppointment(getDb(), user.id, id))) throw notFound();
     await notifyJudge(user.id, user.email, id);

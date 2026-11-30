@@ -15,7 +15,6 @@ import { requireRole } from "~/adapters/session/session";
 import { getDefaultCourt, setDefaultCourt } from "~/adapters/users/richter.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { CourtSelect } from "~/components/shared/CourtSelect";
-import { ErrorMessage } from "~/components/shared/ErrorMessage";
 import { FlowPage } from "~/components/shared/FlowPage";
 import { FieldColumn, FormActions, FormStack } from "~/components/shared/FormLayout";
 import { KernBody } from "~/components/shared/kern/KernBody";
@@ -46,22 +45,25 @@ import {
   OVERVIEW_PATH,
   participantPath,
   slotPath,
+  slotsStepPath,
 } from "~/lib/web/paths";
 import { badRequest, notFound } from "~/lib/web/responses";
 
 import { createTerminBreadcrumbs } from "./breadcrumbs";
 import { DraftTable } from "./draft-table";
-import { HolidayAlert, HolidayNote } from "./holiday-note";
+import { HolidayAlert } from "./holiday-note";
 import { INTENT, intent, parseIntent } from "./intent";
 import { MAX_PARTICIPANTS } from "./participant.schema";
 import {
   aktenzeichenProblem,
-  MAX_SLOTS,
   parseMinDuration,
   validateCreateTermin,
   type CreateTerminErrors,
 } from "./schema";
+import { SlotTable } from "./slot-table";
 import { describeSlot, rangeToSlot } from "./slots";
+import { addFirstSuggestions } from "./suggest.server";
+import { usesWizard } from "./wizard.server";
 
 import "./draft.css";
 
@@ -82,8 +84,9 @@ function courtOfPage(draftCourt: string | null | undefined, defaultCourt: string
 export async function loader({ request }: { request: Request }) {
   const user = await requireRole(request, "richter");
   const defaultCourt = await getDefaultCourt(getDb(), user.id);
+  const wizard = await usesWizard(user.id);
   const draftId = new URL(request.url).searchParams.get("entwurf");
-  if (!draftId) return { user, draft: null, ...courtOfPage(undefined, defaultCourt) };
+  if (!draftId) return { user, wizard, draft: null, ...courtOfPage(undefined, defaultCourt) };
 
   // The draft is the only place the entered data lives, so every visit reads it from there.
   const appointment = await getOwnAppointment(user.id, draftId, {
@@ -93,6 +96,7 @@ export async function loader({ request }: { request: Request }) {
   const page = courtOfPage(appointment.courtCode ?? null, defaultCourt);
   return {
     user,
+    wizard,
     ...page,
     draft: {
       id: appointment.id,
@@ -134,7 +138,10 @@ export async function action({ request }: { request: Request }) {
   const formData = await request.formData();
   // Checked before anything is saved, so a request no button can send changes nothing.
   const submitted = parseIntent(formData.get(INTENT));
-  if (!submitted) throw badRequest();
+  // Only the time slots of the wizard ask for suggestions or go back.
+  if (!submitted || submitted.command === "suggest-slot" || submitted.command === "back") {
+    throw badRequest();
+  }
   const aktenzeichen = String(formData.get("aktenzeichen") ?? "");
   const minDuration = String(formData.get("minDuration") ?? "");
   const draftIdValue = formData.get("appointmentId");
@@ -146,6 +153,8 @@ export async function action({ request }: { request: Request }) {
   }
 
   const final = submitted.command === "next";
+  // In the wizard, "Weiter" leads to the time slots, so only the details have to be complete.
+  const wizard = final && (await usesWizard(user.id));
   const problem = aktenzeichenProblem(aktenzeichen, { required: final });
   const duration = parseMinDuration(minDuration, { required: final });
   // The dropdown is only part of the form while the draft has no court.
@@ -184,7 +193,7 @@ export async function action({ request }: { request: Request }) {
   let id = draftId;
   if (id) {
     if (!(await updateDraftDetails(db, user.id, id, details))) throw notFound();
-  } else if (final) {
+  } else if (final && !wizard) {
     // Nothing was entered, so there is no draft; the checks below report what is missing.
   } else {
     // A new draft starts with the default court, unless the judge picked one.
@@ -214,6 +223,7 @@ export async function action({ request }: { request: Request }) {
       if (!(await deleteDraftParticipant(db, user.id, id, submitted.id))) throw notFound();
       return redirect(draftPath(id));
     case "next": {
+      if (wizard) return toSlotsStep(user.id, id);
       const appointment = id ? await getAppointment(db, user.id, id) : undefined;
       const result = validateCreateTermin({
         aktenzeichen,
@@ -234,8 +244,23 @@ export async function action({ request }: { request: Request }) {
   }
 }
 
+// The details are complete, so the draft goes on to its time slots. A fresh draft gets its first
+// suggestions on the way.
+async function toSlotsStep(userId: string, id: string) {
+  const db = getDb();
+  const appointment = await getAppointment(db, userId, id);
+  if (!appointment) throw notFound();
+  // The page always offers a court, so this only happens when the page was out of date. It then
+  // shows the dropdown.
+  if (!appointment.courtCode) return redirect(draftPath(id));
+  const added = await addFirstSuggestions(db, userId, appointment);
+  return redirect(
+    slotsStepPath(id, added.length > 0 ? `vorgeschlagen=${added.length}` : undefined),
+  );
+}
+
 export default function CreateTermin() {
-  const { user, draft, court, groups, defaultCourt } = useLoaderData<typeof loader>();
+  const { user, wizard, draft, court, groups, defaultCourt } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const pending = useNavigation().state !== "idle";
 
@@ -262,9 +287,16 @@ export default function CreateTermin() {
           />
           {draft && <input type="hidden" name="appointmentId" value={draft.id} />}
           <KernStack as="section" gap="md" aria-labelledby="verhandlungsdaten">
-            <KernHeading size="large" level={1} id="verhandlungsdaten">
-              Geben Sie die Verhandlungsdaten an
-            </KernHeading>
+            <KernStack gap="sm">
+              {wizard && (
+                <KernBody size="small" bold className="kern-m-none">
+                  Schritt 1 von 2
+                </KernBody>
+              )}
+              <KernHeading className="kern-m-none" size="large" level={1} id="verhandlungsdaten">
+                Geben Sie die Verhandlungsdaten an
+              </KernHeading>
+            </KernStack>
             <FieldColumn size="small">
               <KernFormInput
                 id="aktenzeichen"
@@ -386,64 +418,17 @@ export default function CreateTermin() {
             />
           </KernStack>
 
-          <KernStack as="section" gap="md" aria-labelledby="zeitfenster">
-            <KernHeading size="medium" level={2} id="zeitfenster">
-              Zeitfenster
-            </KernHeading>
+          {!wizard && (
+            <KernStack as="section" gap="md" aria-labelledby="zeitfenster">
+              <KernHeading size="medium" level={2} id="zeitfenster">
+                Zeitfenster
+              </KernHeading>
 
-            <HolidayAlert holidays={slots.map(({ holiday }) => holiday)} />
+              <HolidayAlert holidays={slots.map(({ holiday }) => holiday)} />
 
-            <DraftTable
-              caption="Zeitfenster"
-              columns={["Datum", "Uhrzeit"]}
-              rows={slots}
-              empty="Sie haben keine Zeitfenster angegeben."
-              renderCells={({ id, date, time, holiday }, index) => (
-                <>
-                  <KernCell>
-                    {date}
-                    {holiday && <HolidayNote holiday={holiday} />}
-                  </KernCell>
-                  <KernCell>
-                    {time}
-                    {rowErrors(index).map((message, position) => (
-                      <ErrorMessage id={`slot-${id}-error-${position}`} key={message}>
-                        {message}
-                      </ErrorMessage>
-                    ))}
-                  </KernCell>
-                </>
-              )}
-              actions={({ id, date, time }) => {
-                const label = `Zeitfenster ${date}, ${time}`;
-                return [
-                  {
-                    intent: { command: "edit-slot", id },
-                    icon: "edit",
-                    label: `${label} bearbeiten`,
-                  },
-                  {
-                    intent: { command: "copy-slot", id },
-                    icon: "content-copy",
-                    label: `${label} kopieren`,
-                  },
-                  {
-                    intent: { command: "delete-slot", id },
-                    icon: "delete",
-                    label: `${label} löschen`,
-                  },
-                ];
-              }}
-              add={{
-                intent: { command: "add-slot" },
-                label: "Zeitfenster hinzufügen",
-                limit: slots.length >= MAX_SLOTS,
-                hint: `Sie können höchstens ${MAX_SLOTS} Zeitfenster angeben.`,
-                hintId: "add-hint",
-              }}
-              error={errors?.slots ? { id: "slots-error", message: errors.slots } : undefined}
-            />
-          </KernStack>
+              <SlotTable slots={slots} rowErrors={rowErrors} error={errors?.slots} />
+            </KernStack>
+          )}
 
           <FormActions>
             <KernButton

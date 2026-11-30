@@ -15,7 +15,7 @@ import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { getDb } from "~/database/database";
 import { requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
-import { draftPath, NEW_ITEM, OVERVIEW_PATH } from "~/lib/web/paths";
+import { NEW_ITEM, OVERVIEW_PATH } from "~/lib/web/paths";
 import { notFound } from "~/lib/web/responses";
 
 import { createTerminBreadcrumbs } from "./breadcrumbs";
@@ -32,6 +32,7 @@ import {
   type SlotInput,
 } from "./schema";
 import { rangeToSlot, slotToRange } from "./slots";
+import { slotsHomePath } from "./wizard.server";
 
 import "./draft.css";
 import "./slot.css";
@@ -53,7 +54,7 @@ export async function loader({ request, params }: { request: Request } & Params)
   return {
     user,
     isNew,
-    cancelHref: draftPath(appointment.id),
+    cancelHref: await slotsHomePath(user.id, appointment.id),
     minDurationMinutes: appointment.minDurationMinutes ?? null,
     values: source ? rangeToSlot(source) : emptySlot,
   };
@@ -83,7 +84,7 @@ export async function action({ request, params }: { request: Request } & Params)
     ? await addDraftSlot(db, user.id, appointment.id, range)
     : await updateDraftSlot(db, user.id, appointment.id, params.slotId ?? "", range);
   if (!saved) throw notFound();
-  return redirect(draftPath(appointment.id));
+  return redirect(await slotsHomePath(user.id, appointment.id));
 }
 
 const errorId = (group: SlotErrorGroup) => `slot-${group}-error`;
