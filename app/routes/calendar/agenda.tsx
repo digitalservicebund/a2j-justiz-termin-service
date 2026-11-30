@@ -49,9 +49,7 @@ function Entry({ entry }: Readonly<{ entry: AgendaEntry }>) {
         entry.status === "cancelled" && "agenda__entry--cancelled",
       )}
     >
-      <KernBody bold className="agenda__time kern-m-none">
-        {entry.time}
-      </KernBody>
+      <KernBody className="agenda__time kern-m-none">{entry.time}</KernBody>
       <div className="agenda__headline">
         <KernLink as={Link} to={appointmentPath(entry.appointmentId)}>
           Verhandlung {entry.aktenzeichen}
@@ -72,7 +70,7 @@ export default function Agenda() {
   return (
     <AppShell user={user} breadcrumbs={[{ label: "Kalender" }]}>
       <SidebarPage current="agenda" user={user} spacing="roomy">
-        <KernStack gap="lg" className="agenda">
+        <KernStack gap="xl" className="agenda">
           <KernStack gap="sm" align="start">
             <KernHeading size="x-large" level={1} className="kern-m-none">
               Kalender
@@ -92,11 +90,13 @@ export default function Agenda() {
             <KernBody>Ab heute stehen keine Termine und keine vorläufigen Zeitfenster an.</KernBody>
           ) : (
             days.map(({ key, label, entries }) => (
-              <section key={key} aria-labelledby={`tag-${key}`}>
-                <KernHeading size="small" level={2} id={`tag-${key}`} className="kern-mb-xs">
+              // A plain section, not a landmark: the headings are how screen readers move between
+              // days, and a landmark per day would only clutter the list of landmarks.
+              <section key={key}>
+                <KernHeading size="medium" level={2} id={`tag-${key}`} className="kern-mb-sm">
                   {label}
                 </KernHeading>
-                <ul className="agenda__entries" aria-label={label}>
+                <ul className="agenda__entries" aria-labelledby={`tag-${key}`}>
                   {entries.map((entry) => (
                     <Entry key={entry.id} entry={entry} />
                   ))}

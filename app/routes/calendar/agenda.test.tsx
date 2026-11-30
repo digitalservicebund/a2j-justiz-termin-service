@@ -99,9 +99,9 @@ describe("Agenda", () => {
       within(screen.getByRole("main"))
         .getAllByRole("heading", { level: 2 })
         .map((heading) => heading.textContent),
-    ).toEqual(["5. Januar 2099", "7. Januar 2099"]);
+    ).toEqual(["Montag, 5. Januar 2099", "Mittwoch, 7. Januar 2099"]);
 
-    const monday = within(screen.getByRole("list", { name: "5. Januar 2099" }));
+    const monday = within(screen.getByRole("list", { name: "Montag, 5. Januar 2099" }));
     const [tentative, confirmed] = monday.getAllByRole("listitem");
     expect(tentative).toHaveTextContent("09:00 bis 12:00");
     expect(within(tentative!).getByText("Vorläufig")).toBeVisible();
@@ -123,14 +123,28 @@ describe("Agenda", () => {
     vi.mocked(readFeedAppointments).mockResolvedValue([{ ...openAppointment, slots: [ruledOut] }]);
     renderPage();
 
-    const entry = within(await screen.findByRole("list", { name: "8. Januar 2099" })).getByRole(
-      "listitem",
-    );
+    const entry = within(
+      await screen.findByRole("list", { name: "Donnerstag, 8. Januar 2099" }),
+    ).getByRole("listitem");
     expect(entry).toHaveTextContent("09:00 bis 11:00");
     expect(within(entry).getByText("Abgesagt")).toBeVisible();
     expect(entry).toHaveTextContent("Nicht alle Verfahrensbeteiligten sind verfügbar.");
     expect(entry).toHaveClass("agenda__entry--cancelled");
     expect(within(entry).getByRole("link", { name: "Verhandlung 574 C 1/99" })).toBeVisible();
+  });
+
+  it("names each day's list by its heading, without a landmark per day", async () => {
+    renderPage();
+
+    const heading = await screen.findByRole("heading", {
+      level: 2,
+      name: "Montag, 5. Januar 2099",
+    });
+    expect(screen.getByRole("list", { name: "Montag, 5. Januar 2099" })).toHaveAttribute(
+      "aria-labelledby",
+      heading.id,
+    );
+    expect(screen.queryByRole("region")).not.toBeInTheDocument();
   });
 
   it("marks the calendar as the current page of the navigation", async () => {

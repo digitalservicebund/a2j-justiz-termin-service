@@ -169,6 +169,17 @@ for (const colorScheme of ["light", "dark"] as const) {
       const draft = await seed(db, judge.id, "draft");
       const open = await seed(db, judge.id, "open");
       const confirmed = await seed(db, judge.id, "confirmed");
+      // A slot the guest cannot attend, so the calendar also shows a cancelled entry with its
+      // greyed, struck-through time.
+      const ruledOut = await seed(db, judge.id, "open");
+      await db
+        .insertInto("participant_response")
+        .values({
+          participant_id: ruledOut.participantId,
+          slot_id: ruledOut.slotIds[1]!,
+          status: "no",
+        })
+        .execute();
       const sitzungstag = await db
         .insertInto("sitzungstag")
         .values({ user_id: judge.id, weekday: 2, start_time: "10:00", end_time: "17:00" })
@@ -178,6 +189,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 
       const pages = [
         ["/overview", "the overview"],
+        ["/kalender", "the calendar"],
         ["/kalender-abonnieren", "the calendar subscription"],
         ["/einstellungen", "the settings"],
         ["/einstellungen/sitzungstage/neu", "a new Sitzungstag"],

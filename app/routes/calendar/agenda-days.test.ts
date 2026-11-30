@@ -44,7 +44,7 @@ describe("buildAgenda", () => {
     expect(days).toEqual([
       {
         key: "2026-12-15",
-        label: "15. Dezember 2026",
+        label: "Dienstag, 15. Dezember 2026",
         entries: [
           {
             id: "s1",
@@ -59,7 +59,7 @@ describe("buildAgenda", () => {
       },
       {
         key: "2026-12-16",
-        label: "16. Dezember 2026",
+        label: "Mittwoch, 16. Dezember 2026",
         entries: [expect.objectContaining({ id: "s2", time: "13:00 bis 15:00" })],
       },
     ]);

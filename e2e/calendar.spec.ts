@@ -95,10 +95,10 @@ test("the calendar lists the judge's events from today on, by day, with cancelle
   await expect(page.getByRole("heading", { level: 1, name: "Kalender" })).toBeVisible();
   const main = page.getByRole("main");
   await expect(main.getByRole("heading", { level: 2 })).toHaveText([
-    "5. Januar 2099",
-    "6. Januar 2099",
+    "Montag, 5. Januar 2099",
+    "Dienstag, 6. Januar 2099",
   ]);
-  const entries = main.getByRole("list", { name: "5. Januar 2099" }).getByRole("listitem");
+  const entries = main.getByRole("list", { name: "Montag, 5. Januar 2099" }).getByRole("listitem");
   await expect(entries).toHaveCount(2);
   await expect(entries.nth(0)).toContainText("09:00 bis 12:00");
   await expect(entries.nth(0)).toContainText("Vorläufig");
@@ -107,7 +107,9 @@ test("the calendar lists the judge's events from today on, by day, with cancelle
   await expect(entries.nth(1)).toContainText("Bestätigt");
 
   // The slot the guest cannot attend stays, marked as cancelled.
-  const cancelled = main.getByRole("list", { name: "6. Januar 2099" }).getByRole("listitem");
+  const cancelled = main
+    .getByRole("list", { name: "Dienstag, 6. Januar 2099" })
+    .getByRole("listitem");
   await expect(cancelled).toContainText("09:00 bis 12:00");
   await expect(cancelled).toContainText("Abgesagt");
 

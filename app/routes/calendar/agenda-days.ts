@@ -1,5 +1,5 @@
 import type { FeedAppointment } from "~/core/domain/availability";
-import { formatDay, formatTime } from "~/core/domain/time/format";
+import { formatDayWithWeekday, formatTime } from "~/core/domain/time/format";
 import type { TimeRange } from "~/core/domain/time/time-range";
 import { berlinDay } from "~/core/domain/time/time-zone";
 import { calendarSlotsOf } from "~/lib/calendar/calendar-feed";
@@ -62,7 +62,7 @@ export function buildAgenda(appointments: readonly FeedAppointment[], now: Date)
     };
     const last = days.at(-1);
     if (last?.key === key) last.entries.push(entry);
-    else days.push({ key, label: formatDay(slot.start), entries: [entry] });
+    else days.push({ key, label: formatDayWithWeekday(slot.start), entries: [entry] });
   }
   return days;
 }
