@@ -53,7 +53,6 @@ describe("buildAgenda", () => {
             time: "09:00 bis 12:00",
             status: "tentative",
             available: [],
-            windows: [],
           },
         ],
       },
@@ -76,22 +75,63 @@ describe("buildAgenda", () => {
     ]);
   });
 
-  it("shrinks a slot to what the answers left, and names who is available", () => {
-    const times = range("2026-12-15", "09:00", "13:00");
-    const answered = slot("s1", times, {
+  it("splits a slot into what the answers left and, cancelled, the gap between", () => {
+    const answered = slot("s1", range("2026-12-15", "10:00", "14:00"), {
       responses: [
         { participantId: "p1", name: "Person A", available: true, windows: [] },
         { participantId: "p2", name: "Person B", available: false, windows: [] },
       ],
-      remaining: [range("2026-12-15", "09:30", "10:30"), range("2026-12-15", "11:00", "12:00")],
+      remaining: [range("2026-12-15", "10:00", "11:00"), range("2026-12-15", "13:00", "14:00")],
     });
 
-    expect(buildAgenda([open("a1", "A 1/26", [answered])], now)[0]?.entries).toEqual([
-      expect.objectContaining({
-        time: "09:30 bis 12:00",
-        available: ["Person A"],
-        windows: ["09:30 bis 10:30", "11:00 bis 12:00"],
-      }),
+    const entries = buildAgenda([open("a1", "A 1/26", [answered])], now)[0]?.entries;
+
+    expect(
+      entries?.map(({ id, time, status, available }) => [id, time, status, available]),
+    ).toEqual([
+      ["s1-1", "10:00 bis 11:00", "tentative", ["Person A"]],
+      ["s1-2", "11:00 bis 13:00", "cancelled", []],
+      ["s1-3", "13:00 bis 14:00", "tentative", ["Person A"]],
+    ]);
+  });
+
+  it("marks the times before and after what the answers left as cancelled", () => {
+    const answered = slot("s1", range("2026-12-15", "09:00", "13:00"), {
+      remaining: [range("2026-12-15", "10:00", "12:00")],
+    });
+
+    const entries = buildAgenda([open("a1", "A 1/26", [answered])], now)[0]?.entries;
+
+    expect(entries?.map(({ time, status }) => [time, status])).toEqual([
+      ["09:00 bis 10:00", "cancelled"],
+      ["10:00 bis 12:00", "tentative"],
+      ["12:00 bis 13:00", "cancelled"],
+    ]);
+  });
+
+  it("keeps a slot the answers left whole as one entry with the id of the slot", () => {
+    const entries = buildAgenda(
+      [open("a1", "A 1/26", [slot("s1", range("2026-12-15", "09:00", "12:00"))])],
+      now,
+    )[0]?.entries;
+
+    expect(entries?.map(({ id }) => id)).toEqual(["s1"]);
+  });
+
+  it("leaves out a cancelled part that ended on an earlier day", () => {
+    // From 22:00 the day before until 09:00 today, with only 08:00 to 09:00 left.
+    const answered = slot(
+      "s1",
+      { start: at("2026-12-13", "22:00"), end: at("2026-12-14", "09:00") },
+      { remaining: [range("2026-12-14", "08:00", "09:00")] },
+    );
+
+    const entries = buildAgenda([open("a1", "A 1/26", [answered])], now).flatMap(
+      (day) => day.entries,
+    );
+
+    expect(entries.map(({ time, status }) => [time, status])).toEqual([
+      ["08:00 bis 09:00", "tentative"],
     ]);
   });
 
@@ -109,7 +149,6 @@ describe("buildAgenda", () => {
         time: "09:00 bis 12:00",
         status: "cancelled",
         available: [],
-        windows: [],
       },
     ]);
   });

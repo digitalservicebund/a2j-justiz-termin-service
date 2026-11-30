@@ -133,6 +133,28 @@ describe("Agenda", () => {
     expect(within(entry).getByRole("link", { name: "Verhandlung 574 C 1/99" })).toBeVisible();
   });
 
+  it("shows the gap the answers left in a slot as a cancelled entry of its own", async () => {
+    const split: AnsweredSlot = {
+      ...slot("s4", range("2099-01-08", "10:00", "14:00"), ["Person A"]),
+      remaining: [range("2099-01-08", "10:00", "11:00"), range("2099-01-08", "13:00", "14:00")],
+    };
+    vi.mocked(readFeedAppointments).mockResolvedValue([{ ...openAppointment, slots: [split] }]);
+    renderPage();
+
+    const [before, gap, after] = within(
+      await screen.findByRole("list", { name: "Donnerstag, 8. Januar 2099" }),
+    ).getAllByRole("listitem");
+    expect(before).toHaveTextContent("10:00 bis 11:00");
+    expect(within(before!).getByText("Vorläufig")).toBeVisible();
+    expect(before).toHaveTextContent("Verfügbar: Person A");
+    expect(gap).toHaveTextContent("11:00 bis 13:00");
+    expect(within(gap!).getByText("Abgesagt")).toBeVisible();
+    expect(gap).toHaveTextContent("Nicht alle Verfahrensbeteiligten sind verfügbar.");
+    expect(gap).not.toHaveTextContent("Person A");
+    expect(after).toHaveTextContent("13:00 bis 14:00");
+    expect(within(after!).getByText("Vorläufig")).toBeVisible();
+  });
+
   it("names each day's list by its heading, without a landmark per day", async () => {
     renderPage();
 

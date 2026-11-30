@@ -29,15 +29,11 @@ const statusBadge = {
   cancelled: { type: "custom-grey", text: "Abgesagt" },
 } as const;
 
-// "Mögliche Zeiträume: 09:30 bis 10:30, 11:00 bis 12:00 · Verfügbar: Person A"
-const detailsOf = ({ status, windows, available }: AgendaEntry) =>
-  [
-    status === "cancelled" ? "Nicht alle Verfahrensbeteiligten sind verfügbar." : null,
-    windows.length > 0 ? `Mögliche Zeiträume: ${windows.join(", ")}` : null,
-    available.length > 0 ? `Verfügbar: ${available.join(", ")}` : null,
-  ]
-    .filter(Boolean)
-    .join(" · ");
+// "Verfügbar: Person A, Person B"
+const detailsOf = ({ status, available }: AgendaEntry) => {
+  if (status === "cancelled") return "Nicht alle Verfahrensbeteiligten sind verfügbar.";
+  return available.length > 0 ? `Verfügbar: ${available.join(", ")}` : null;
+};
 
 function Entry({ entry }: Readonly<{ entry: AgendaEntry }>) {
   const badge = statusBadge[entry.status];
