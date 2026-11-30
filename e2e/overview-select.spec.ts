@@ -33,7 +33,7 @@ async function seedOpen(
   return id;
 }
 
-const FIRST = "9. November 2099 von 15:30 bis 18:00";
+const FIRST = "Montag, 9. November 2099 von 15:30 bis 18:00";
 
 test("a judge chooses a shorter window, reviews it and confirms the Termin", async ({
   page,
@@ -120,7 +120,7 @@ test("choosing a Termin needs a window and a valid start time", async ({ page, u
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page.getByText("Wählen Sie ein Zeitfenster aus.")).toBeVisible();
 
-  await page.getByRole("radio", { name: "13. November 2099 von 09:00 bis 13:00" }).check();
+  await page.getByRole("radio", { name: "Freitag, 13. November 2099 von 09:00 bis 13:00" }).check();
   await page.getByRole("textbox", { name: "Stunde" }).fill("ab");
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page.getByText("Geben Sie eine gültige Startzeit an.")).toBeVisible();
@@ -207,7 +207,9 @@ test("a judge can only confirm a time at which every guest who answered is avail
   await signIn(page, user);
   await page.goto(`${BASE_PATH}/overview/${id}/select`);
   await expect(page.getByRole("radio")).toHaveCount(1);
-  const remaining = page.getByRole("radio", { name: "9. November 2099 von 16:00 bis 17:30" });
+  const remaining = page.getByRole("radio", {
+    name: "Montag, 9. November 2099 von 16:00 bis 17:30",
+  });
   await remaining.check();
 
   // A start that leaves less than the minimum duration is rejected.

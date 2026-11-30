@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatCalendarDate,
-  formatDay,
+  formatDayWithoutWeekday,
   formatDayWithWeekday,
   formatInstant,
   formatIsoWeekday,
@@ -22,7 +22,7 @@ const range = {
 
 describe("formatters", () => {
   it("show instants in German and Berlin time", () => {
-    expect(formatDay(range.start)).toBe("17. September 2026");
+    expect(formatDayWithoutWeekday(range.start)).toBe("17. September 2026");
     expect(formatDayWithWeekday(range.start)).toBe("Donnerstag, 17. September 2026");
     expect(formatTime(range.start)).toBe("15:30");
     expect(formatWeekday(range.start)).toBe("Donnerstag");
@@ -48,7 +48,7 @@ describe("formatters", () => {
 
   it("move an instant just before midnight UTC to the next Berlin day", () => {
     const instant = new Date("2026-09-17T22:30:00Z");
-    expect(formatDay(instant)).toBe("18. September 2026");
+    expect(formatDayWithoutWeekday(instant)).toBe("18. September 2026");
     expect(formatDayWithWeekday(instant)).toBe("Freitag, 18. September 2026");
     expect(formatWeekday(instant)).toBe("Freitag");
     expect(formatTime(instant)).toBe("00:30");
@@ -66,14 +66,14 @@ describe("formatters", () => {
   });
 
   it("keep a calendar date on its day", () => {
-    expect(formatCalendarDate(2026, 9, 17)).toBe("17. September 2026");
-    expect(formatCalendarDate(2027, 1, 1)).toBe("1. Januar 2027");
+    expect(formatCalendarDate(2026, 9, 17)).toBe("Donnerstag, 17. September 2026");
+    expect(formatCalendarDate(2027, 1, 1)).toBe("Freitag, 1. Januar 2027");
   });
 });
 
 describe("formatRangeLong and formatRange", () => {
   it("name the day once for a range within a day", () => {
-    expect(formatRangeLong(range)).toBe("17. September 2026 von 15:30 bis 18:00");
+    expect(formatRangeLong(range)).toBe("Donnerstag, 17. September 2026 von 15:30 bis 18:00");
     expect(formatRange(range)).toBe("Donnerstag, 17.09.2026, 15:30 bis 18:00 Uhr");
   });
 
@@ -84,7 +84,7 @@ describe("formatRangeLong and formatRange", () => {
       end: new Date("2026-09-17T23:00:00Z"),
     };
     expect(formatRangeLong(overMidnight)).toBe(
-      "17. September 2026 von 23:00 bis 18. September 2026, 01:00",
+      "Donnerstag, 17. September 2026 von 23:00 bis Freitag, 18. September 2026, 01:00",
     );
     expect(formatRange(overMidnight)).toBe(
       "Donnerstag, 17.09.2026, 23:00 bis Freitag, 18.09.2026, 01:00 Uhr",
@@ -96,6 +96,6 @@ describe("formatRangeLong and formatRange", () => {
       start: new Date("2026-12-31T21:00:00Z"),
       end: new Date("2026-12-31T22:59:00Z"),
     };
-    expect(formatRangeLong(lateEvening)).toBe("31. Dezember 2026 von 22:00 bis 23:59");
+    expect(formatRangeLong(lateEvening)).toBe("Donnerstag, 31. Dezember 2026 von 22:00 bis 23:59");
   });
 });

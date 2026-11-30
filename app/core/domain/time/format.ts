@@ -37,6 +37,7 @@ const synchronizedAt = intl({
 // A calendar date has no time zone. It is formatted as UTC so that no offset can move it to
 // another day.
 const calendarDate = new Intl.DateTimeFormat("de-DE", {
+  weekday: "long",
   day: "numeric",
   month: "long",
   year: "numeric",
@@ -55,8 +56,8 @@ export const formatIsoWeekday = (isoWeekday: number) =>
 // "09:00" for a time without a date.
 export const formatTimeOfDay = (time: TimeOfDay) => toSqlTime(time);
 
-// "17. September 2026"
-export const formatDay = (instant: Date) => dayLong.format(instant);
+// "17. September 2026". Only where the weekday is shown separately, right next to the date.
+export const formatDayWithoutWeekday = (instant: Date) => dayLong.format(instant);
 
 // "Donnerstag, 17. September 2026"
 export const formatDayWithWeekday = (instant: Date) => dayWithWeekdayLong.format(instant);
@@ -71,7 +72,7 @@ export const formatTime = (instant: Date) => time.format(instant);
 export const formatInstant = (instant: Date) =>
   `${dayWithWeekdayLong.format(instant)} um ${time.format(instant)}`;
 
-// "17. September 2026" for a date that is not tied to an instant, such as one typed into a form.
+// "Donnerstag, 17. September 2026" for a date that is not tied to an instant, such as one typed into a form.
 export const formatCalendarDate = (year: number, month: number, day: number) =>
   calendarDate.format(new Date(Date.UTC(year, month - 1, day)));
 
@@ -80,12 +81,12 @@ export const formatSynchronizedAt = (instant: Date) => synchronizedAt.format(ins
 
 const endsOnAnotherDay = ({ start, end }: TimeRange) => berlinDay(start) !== berlinDay(end);
 
-// "17. September 2026 von 15:30 bis 18:00". The end gets its own day when it falls on a later one.
+// "Donnerstag, 17. September 2026 von 15:30 bis 18:00". The end gets its own day when it falls on a later one.
 export function formatRangeLong(range: TimeRange): string {
   const end = endsOnAnotherDay(range)
-    ? `${formatDay(range.end)}, ${formatTime(range.end)}`
+    ? `${formatDayWithWeekday(range.end)}, ${formatTime(range.end)}`
     : formatTime(range.end);
-  return `${formatDay(range.start)} von ${formatTime(range.start)} bis ${end}`;
+  return `${formatDayWithWeekday(range.start)} von ${formatTime(range.start)} bis ${end}`;
 }
 
 // "Donnerstag, 17.09.2026, 15:30 bis 18:00 Uhr"

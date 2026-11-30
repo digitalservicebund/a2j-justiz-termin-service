@@ -197,10 +197,10 @@ describe("overview detail route", () => {
 
     expect(result).toMatchObject({ state: "cancelled", aktenzeichen: "574 C 65412/26" });
     expect("days" in result && result.days).toEqual([
-      { key: "2026-09-17", label: "17. September 2026", times: ["10:00 bis 14:00"] },
+      { key: "2026-09-17", label: "Donnerstag, 17. September 2026", times: ["10:00 bis 14:00"] },
       {
         key: "2026-09-24",
-        label: "24. September 2026",
+        label: "Donnerstag, 24. September 2026",
         times: ["09:00 bis 11:00", "14:00 bis 17:00"],
       },
     ]);
