@@ -1,5 +1,11 @@
 import { z } from "zod";
 
+import {
+  readDateField,
+  readTimeField,
+  type DateFieldNames,
+  type TimeFieldNames,
+} from "~/components/shared/date-time-field";
 import { formatCalendarDate, formatTimeOfDay } from "~/core/domain/time/format";
 import { parseTimeOfDay } from "~/core/domain/time/time-of-day";
 import { berlinDay } from "~/core/domain/time/time-zone";
@@ -50,7 +56,7 @@ const slotFields = [
   "endMinute",
 ] as const;
 
-export type SlotField = (typeof slotFields)[number];
+type SlotField = (typeof slotFields)[number];
 export type SlotInput = Record<SlotField, string>;
 
 // Part of a row an error belongs to. "range" covers the start/end pair, including a slot that is
@@ -269,13 +275,27 @@ export type CreateTerminErrors = {
   rows: Record<number, Partial<Record<SlotErrorGroup, string>>>;
 };
 
+// The names of the date and time fields of a slot, as separate parts or native inputs.
+export const slotFieldNames = {
+  date: { name: "date", day: "day", month: "month", year: "year" },
+  start: { name: "start", hour: "startHour", minute: "startMinute" },
+  end: { name: "end", hour: "endHour", minute: "endMinute" },
+} as const satisfies {
+  date: DateFieldNames;
+  start: TimeFieldNames;
+  end: TimeFieldNames;
+};
+
 export function parseSlotForm(form: FormData): SlotInput {
-  const slot = { ...emptySlot };
-  for (const field of slotFields) {
-    const value = form.get(field);
-    if (typeof value === "string") slot[field] = value;
-  }
-  return slot;
+  const start = readTimeField(form, slotFieldNames.start);
+  const end = readTimeField(form, slotFieldNames.end);
+  return {
+    ...readDateField(form, slotFieldNames.date),
+    startHour: start.hour,
+    startMinute: start.minute,
+    endHour: end.hour,
+    endMinute: end.minute,
+  };
 }
 
 export function validateCreateTermin(

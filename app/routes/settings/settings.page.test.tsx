@@ -4,6 +4,7 @@ import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "~/adapters/session/session";
+import { listPilotFeatures, setPilotFeatures } from "~/adapters/users/pilot-features.server";
 import { getDefaultCourt, setDefaultCourt } from "~/adapters/users/richter.server";
 import { deleteSitzungstag, listSitzungstage } from "~/adapters/users/sitzungstage.server";
 
@@ -18,6 +19,11 @@ vi.mock("~/adapters/users/sitzungstage.server", () => ({
   listSitzungstage: vi.fn(),
   deleteSitzungstag: vi.fn(),
 }));
+vi.mock("~/adapters/users/pilot-features.server", () => ({
+  listPilotFeatures: vi.fn(),
+  setPilotFeatures: vi.fn(),
+}));
+vi.mock("~/lib/infra/logging", async () => (await import("~tests/logging")).loggingMock());
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
 const renderPage = () => {
@@ -27,6 +33,14 @@ const renderPage = () => {
   ]);
   render(<Stub initialEntries={["/einstellungen"]} />);
 };
+
+const formOf = (element: HTMLElement) => {
+  const form = element.closest("form");
+  if (!form) throw new Error("Not in a form");
+  return form;
+};
+
+const PILOT_LABEL = "Datum und Uhrzeit mit der Auswahl Ihres Browsers eingeben";
 
 describe("Settings", () => {
   beforeEach(() => {
@@ -43,6 +57,7 @@ describe("Settings", () => {
     ]);
     vi.mocked(deleteSitzungstag).mockResolvedValue(true);
     vi.mocked(getDefaultCourt).mockResolvedValue(null);
+    vi.mocked(listPilotFeatures).mockResolvedValue([]);
   });
 
   it("shows the Sitzungstage in a table with their times", async () => {
@@ -108,11 +123,11 @@ describe("Settings", () => {
   it("saves the picked court as the default and says so", async () => {
     renderPage();
 
-    await userEvent.selectOptions(
-      await screen.findByRole("combobox", { name: "Gericht, an dem Sie normalerweise arbeiten" }),
-      "B2402",
-    );
-    await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
+    const select = await screen.findByRole("combobox", {
+      name: "Gericht, an dem Sie normalerweise arbeiten",
+    });
+    await userEvent.selectOptions(select, "B2402");
+    await userEvent.click(within(formOf(select)).getByRole("button", { name: "Speichern" }));
 
     await vi.waitFor(() =>
       expect(setDefaultCourt).toHaveBeenCalledWith({ db: true }, "j1", "B2402"),
@@ -169,6 +184,39 @@ describe("Settings", () => {
     expect(within(nav).getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
       "aria-current",
       "page",
+    );
+  });
+
+  it("offers the pilot features, off by default, with what they do", async () => {
+    renderPage();
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Pilotfunktionen" })).toBeVisible();
+    const checkbox = screen.getByRole("checkbox", { name: PILOT_LABEL });
+    expect(checkbox).not.toBeChecked();
+    expect(checkbox).toHaveAccessibleDescription(
+      "Statt Tag, Monat, Jahr, Stunde und Minute einzeln einzutippen, nutzen Sie die Datums- und Uhrzeitauswahl Ihres Browsers.",
+    );
+  });
+
+  it("shows a switched-on pilot feature as checked", async () => {
+    vi.mocked(listPilotFeatures).mockResolvedValue(["native-date-time"]);
+    renderPage();
+
+    expect(await screen.findByRole("checkbox", { name: PILOT_LABEL })).toBeChecked();
+  });
+
+  it("saves the pilot features and says so", async () => {
+    renderPage();
+
+    const checkbox = await screen.findByRole("checkbox", { name: PILOT_LABEL });
+    await userEvent.click(checkbox);
+    await userEvent.click(within(formOf(checkbox)).getByRole("button", { name: "Speichern" }));
+
+    await vi.waitFor(() =>
+      expect(setPilotFeatures).toHaveBeenCalledWith({ db: true }, "j1", ["native-date-time"]),
+    );
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Ihre Pilotfunktionen wurden gespeichert.",
     );
   });
 });

@@ -1,10 +1,12 @@
 import { render, screen } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { withPilotFeatures } from "~tests/pilot-features";
 import { callAction, callLoader } from "~tests/route";
 
 import { findSurvey, type Survey } from "~/adapters/appointments/survey.server";
 import { windowKey } from "~/core/domain/availability";
+import type { PilotFeature } from "~/core/domain/pilot-feature";
 
 import SurveyWindow, { action, loader } from "./window";
 
@@ -239,10 +241,12 @@ describe("survey window route", () => {
   });
 });
 
-function renderPage(search: string) {
-  const Stub = createRoutesStub([
-    { path: "/umfrage/:token/zeitfenster", Component: SurveyWindow, loader, action },
-  ]);
+function renderPage(search: string, features: PilotFeature[] = []) {
+  const Stub = createRoutesStub(
+    withPilotFeatures(features, [
+      { path: "/umfrage/:token/zeitfenster", Component: SurveyWindow, loader, action },
+    ]),
+  );
   render(<Stub initialEntries={[`/umfrage/t1/zeitfenster?${search}`]} />);
 }
 
@@ -276,6 +280,13 @@ describe("survey window page", () => {
       "href",
       `/umfrage/t1#zeitfenster-${offerKey}`,
     );
+  });
+
+  it("keeps hour and minute for a judge who switched on native inputs, as guests have no settings", async () => {
+    renderPage(`angebot=${offerKey}`, ["native-date-time"]);
+
+    expect(await screen.findAllByRole("textbox", { name: "Stunde" })).toHaveLength(2);
+    expect(screen.getAllByRole("textbox", { name: "Minute" })).toHaveLength(2);
   });
 
   it("names the change in the heading", async () => {

@@ -1,0 +1,16 @@
+/* The inputs are 48px tall. The colon sits at their vertical centre, the dot at their bottom like a
+   full stop. */
+.date-time-field__colon {
+  height: 3rem;
+}
+
+.date-time-field__dot {
+  padding-bottom: var(--kern-metric-space-x-small);
+}
+
+/* A native input is as wide as the date or time it holds, also where it stands alone and KERN
+   would stretch it across the column. KERN's rule has the same weight and may come later. */
+.kern-form-input__input.date-time-field__native {
+  width: auto;
+  align-self: flex-start;
+}

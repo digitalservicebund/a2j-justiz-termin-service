@@ -161,6 +161,43 @@ describe("create-termin slot route", () => {
       expect(response.location).toBe("/overview/new?entwurf=d1");
     });
 
+    it("adds one entered with the native date and time inputs", async () => {
+      const response = await callAction(
+        action,
+        post("neu", {
+          "date.format": "native",
+          date: "2099-01-07",
+          "start.format": "native",
+          start: "11:00",
+          "end.format": "native",
+          end: "12:30",
+        }),
+      );
+
+      expect(addDraftSlot).toHaveBeenCalledWith({ db: true }, "1", "d1", {
+        start: new Date("2099-01-07T10:00:00Z"),
+        end: new Date("2099-01-07T11:30:00Z"),
+      });
+      expect(response.location).toBe("/overview/new?entwurf=d1");
+    });
+
+    it("answers 400 for a malformed native date, saving nothing", async () => {
+      const response = await callAction(
+        action,
+        post("neu", {
+          ...fields("7"),
+          "date.format": "native",
+          date: "7.1.2099",
+        }),
+      );
+
+      expect(response).toMatchObject({
+        status: 400,
+        data: { errors: { date: "Geben Sie ein gültiges Datum an." } },
+      });
+      expect(addDraftSlot).not.toHaveBeenCalled();
+    });
+
     it("answers 400 with the problems and the typed values, saving nothing", async () => {
       const typed = fields("40", { endHour: "9" });
       const response = await callAction(action, post("neu", typed));

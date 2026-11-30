@@ -106,7 +106,8 @@ export type AuditEvent =
   | "user.updated"
   | "user.deleted"
   | "allowed-domain.added"
-  | "allowed-domain.removed";
+  | "allowed-domain.removed"
+  | "pilot-feature.changed";
 
 // Who acted: a user id, a participant id, or one of these for actions without a person.
 export const SYSTEM_ACTOR = "system";

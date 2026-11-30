@@ -1,4 +1,3 @@
-import { Fragment } from "react";
 import { data, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 
 import { requireRole } from "~/adapters/session/session";
@@ -8,6 +7,7 @@ import {
   updateSitzungstag,
 } from "~/adapters/users/sitzungstage.server";
 import { AppShell } from "~/components/shared/AppShell";
+import { TimeField } from "~/components/shared/DateTimeField";
 import { ErrorMessage } from "~/components/shared/ErrorMessage";
 import { FormActions, FormStack } from "~/components/shared/FormLayout";
 import { KernBody } from "~/components/shared/kern/KernBody";
@@ -15,12 +15,11 @@ import { KernButton } from "~/components/shared/kern/KernButton";
 import { KernCluster } from "~/components/shared/kern/KernCluster";
 import { KernFieldset } from "~/components/shared/kern/KernFieldset";
 import { KernFormCheck } from "~/components/shared/kern/KernFormCheck";
-import { KernFormInput } from "~/components/shared/kern/KernFormInput";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { KernStack } from "~/components/shared/kern/KernStack";
-import { classNames, clusterClassName } from "~/components/shared/kern/layout";
+import { classNames } from "~/components/shared/kern/layout";
 import { SidebarPage } from "~/components/shared/SidebarPage";
 import { WEEKDAYS } from "~/core/domain/sitzungstag";
 import { formatIsoWeekday } from "~/core/domain/time/format";
@@ -32,11 +31,11 @@ import { settingsBreadcrumbs } from "./breadcrumbs";
 import {
   emptySitzungstag,
   parseSitzungstagForm,
+  sitzungstagTimeNames,
   toSitzungstagInput,
   validateSitzungstag,
   type SitzungstagErrorGroup,
   type SitzungstagErrors,
-  type SitzungstagField,
   type SitzungstagInput,
 } from "./schema";
 
@@ -79,22 +78,9 @@ export async function action({ request, params }: { request: Request } & Params)
   return redirect(SETTINGS_PATH);
 }
 
-type TimeField = { field: SitzungstagField; label: string };
-
-const startFields: TimeField[] = [
-  { field: "startHour", label: "Stunde" },
-  { field: "startMinute", label: "Minute" },
-];
-const endFields: TimeField[] = [
-  { field: "endHour", label: "Stunde" },
-  { field: "endMinute", label: "Minute" },
-];
-
 // The errors shown under the times, in this order.
 const timeGroups = ["start", "end", "range", "overlap"] as const;
 const errorId = (group: SitzungstagErrorGroup) => `sitzungstag-${group}-error`;
-
-const colonLayout = clusterClassName({ wrap: false, align: "center" });
 
 export default function SitzungstagPage() {
   const { user, values: saved } = useLoaderData<typeof loader>();
@@ -106,37 +92,15 @@ export default function SitzungstagPage() {
   const errors = result?.errors ?? {};
   const shownTimeErrors = timeGroups.filter((group) => errors[group]);
 
-  const timeInputs = (legend: string, group: "start" | "end", fields: TimeField[]) => {
-    const flagged = Boolean(errors[group] || errors.overlap || (group === "end" && errors.range));
-    return (
-      <KernCluster as="fieldset" wrap={false} gap="sm" align="end">
-        <legend className="kern-sr-only">{legend}</legend>
-        {fields.map(({ field, label }, position) => (
-          <Fragment key={field}>
-            {position > 0 && (
-              <span className={classNames("sitzungstag__colon", colonLayout)} aria-hidden="true">
-                :
-              </span>
-            )}
-            <KernFormInput
-              id={field}
-              name={field}
-              label={label}
-              compactLabel
-              width={2}
-              invalid={flagged}
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={2}
-              defaultValue={values[field]}
-              // Remounts when a rejected submit brings back what was typed.
-              key={values[field]}
-            />
-          </Fragment>
-        ))}
-      </KernCluster>
-    );
-  };
+  // The messages describe the outer fieldset, so the times are only marked invalid.
+  const timeInput = (label: string, group: "start" | "end") => (
+    <TimeField
+      label={label}
+      names={sitzungstagTimeNames[group]}
+      value={{ hour: values[`${group}Hour`], minute: values[`${group}Minute`] }}
+      invalid={Boolean(errors[group] || errors.overlap || (group === "end" && errors.range))}
+    />
+  );
 
   return (
     <AppShell user={user} breadcrumbs={settingsBreadcrumbs}>
@@ -180,9 +144,9 @@ export default function SitzungstagPage() {
             <legend className="kern-label">Reguläre Verhandlungszeiten</legend>
             <div className="kern-fieldset__body">
               <KernCluster gap="sm" align="end">
-                {timeInputs("Beginn", "start", startFields)}
+                {timeInput("Beginn", "start")}
                 <span className="kern-body sitzungstag__word">bis</span>
-                {timeInputs("Ende", "end", endFields)}
+                {timeInput("Ende", "end")}
               </KernCluster>
             </div>
             {shownTimeErrors.map((group) => (

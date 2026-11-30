@@ -51,7 +51,12 @@ test("a richter sets a default court, overrides it for one Terminumfrage and gue
   await page.goto(`${BASE_PATH}/einstellungen`);
   await expect(settingsSelect(page)).toHaveValue("");
   await settingsSelect(page).selectOption("B2402");
-  await page.getByRole("button", { name: "Speichern" }).click();
+  // The pilot features have a save button of their own.
+  await page
+    .locator("form")
+    .filter({ has: settingsSelect(page) })
+    .getByRole("button", { name: "Speichern" })
+    .click();
   await expect(page.getByText("Ihr Standardgericht wurde gespeichert.")).toBeVisible();
   await expect(settingsSelect(page)).toHaveValue("B2402");
 

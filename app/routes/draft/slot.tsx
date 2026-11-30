@@ -1,20 +1,18 @@
-import { Fragment } from "react";
 import { data, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 
 import { addDraftSlot, updateDraftSlot } from "~/adapters/appointments/appointments.server";
 import { AppShell } from "~/components/shared/AppShell";
+import { DateField, TimeField } from "~/components/shared/DateTimeField";
 import { ErrorMessage } from "~/components/shared/ErrorMessage";
 import { FlowPage } from "~/components/shared/FlowPage";
 import { FormActions, FormStack } from "~/components/shared/FormLayout";
 import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernButton } from "~/components/shared/kern/KernButton";
 import { KernCluster } from "~/components/shared/kern/KernCluster";
-import { KernFormInput } from "~/components/shared/kern/KernFormInput";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { KernStack } from "~/components/shared/kern/KernStack";
-import { classNames, clusterClassName } from "~/components/shared/kern/layout";
 import { getDb } from "~/database/database";
 import { requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import { draftPath, NEW_ITEM, OVERVIEW_PATH } from "~/lib/web/paths";
@@ -27,10 +25,10 @@ import {
   formatMinutes,
   messages,
   parseSlotForm,
+  slotFieldNames,
   validateSlot,
   type SlotErrorGroup,
   type SlotErrors,
-  type SlotField,
   type SlotInput,
 } from "./schema";
 import { rangeToSlot, slotToRange } from "./slots";
@@ -88,25 +86,6 @@ export async function action({ request, params }: { request: Request } & Params)
   return redirect(draftPath(appointment.id));
 }
 
-// KERN only offers input width modifiers for 2 and 4 characters, which is all we need.
-type FieldConfig = { field: SlotField; label: string; maxLength: 2 | 4; group: SlotErrorGroup };
-
-const dateFields: FieldConfig[] = [
-  { field: "day", label: "Tag", maxLength: 2, group: "date" },
-  { field: "month", label: "Monat", maxLength: 2, group: "date" },
-  { field: "year", label: "Jahr", maxLength: 4, group: "date" },
-];
-const startFields: FieldConfig[] = [
-  { field: "startHour", label: "Stunde", maxLength: 2, group: "start" },
-  { field: "startMinute", label: "Minute", maxLength: 2, group: "start" },
-];
-const endFields: FieldConfig[] = [
-  { field: "endHour", label: "Stunde", maxLength: 2, group: "end" },
-  { field: "endMinute", label: "Minute", maxLength: 2, group: "end" },
-];
-
-const colonLayout = clusterClassName({ wrap: false, align: "center" });
-
 const errorId = (group: SlotErrorGroup) => `slot-${group}-error`;
 
 export default function CreateTerminSlot() {
@@ -127,54 +106,15 @@ export default function CreateTerminSlot() {
     (group) => errors[group],
   );
 
-  const fieldset = (legend: string, group: SlotErrorGroup, fields: FieldConfig[], dots = false) => {
-    const flagged = Boolean(errors[group] || errors.overlap || (group === "end" && errors.range));
-    const described = [group, ...(group === "end" ? ["range" as const] : []), "overlap" as const]
-      .filter((name) => errors[name])
-      .map(errorId)
-      .join(" ");
-    return (
-      <KernCluster
-        as="fieldset"
-        wrap={false}
-        gap="sm"
-        align="end"
-        aria-describedby={described || undefined}
-      >
-        <legend className="kern-sr-only">{legend}</legend>
-        {fields.map(({ field, label, maxLength }, position) => (
-          <Fragment key={field}>
-            {position > 0 && (
-              <span
-                className={classNames(
-                  "create-termin-slot__separator",
-                  !dots && "create-termin-slot__separator--colon",
-                  !dots && colonLayout,
-                )}
-                aria-hidden="true"
-              >
-                {dots ? "." : ":"}
-              </span>
-            )}
-            <KernFormInput
-              id={field}
-              name={field}
-              label={label}
-              compactLabel
-              width={maxLength}
-              invalid={flagged}
-              inputMode="numeric"
-              autoComplete="off"
-              maxLength={maxLength}
-              defaultValue={values[field]}
-              // Remounts when a rejected submit brings back what was typed.
-              key={values[field]}
-            />
-          </Fragment>
-        ))}
-      </KernCluster>
-    );
-  };
+  // Whether a field is marked invalid, and which messages describe it.
+  const errorState = (group: "date" | "start" | "end") => ({
+    invalid: Boolean(errors[group] || errors.overlap || (group === "end" && errors.range)),
+    describedBy:
+      [group, ...(group === "end" ? ["range" as const] : []), "overlap" as const]
+        .filter((name) => errors[name])
+        .map(errorId)
+        .join(" ") || undefined,
+  });
 
   return (
     <AppShell user={user} breadcrumbs={createTerminBreadcrumbs}>
@@ -195,11 +135,26 @@ export default function CreateTerminSlot() {
           </KernStack>
 
           <KernCluster gap="md" align="end" className="create-termin-slot__fields">
-            {fieldset("Datum", "date", dateFields, true)}
+            <DateField
+              label="Datum"
+              names={slotFieldNames.date}
+              value={values}
+              {...errorState("date")}
+            />
             <span className="kern-body create-termin-slot__word">von</span>
-            {fieldset("Beginn", "start", startFields)}
+            <TimeField
+              label="Beginn"
+              names={slotFieldNames.start}
+              value={{ hour: values.startHour, minute: values.startMinute }}
+              {...errorState("start")}
+            />
             <span className="kern-body create-termin-slot__word">bis</span>
-            {fieldset("Ende", "end", endFields)}
+            <TimeField
+              label="Ende"
+              names={slotFieldNames.end}
+              value={{ hour: values.endHour, minute: values.endMinute }}
+              {...errorState("end")}
+            />
           </KernCluster>
 
           {groups.length > 0 && (

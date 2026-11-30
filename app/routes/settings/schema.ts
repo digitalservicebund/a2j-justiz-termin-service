@@ -1,3 +1,4 @@
+import { readTimeField, type TimeFieldNames } from "~/components/shared/date-time-field";
 import {
   findOverlap,
   isWeekday,
@@ -17,7 +18,7 @@ export const messages = {
 
 const fields = ["weekday", "startHour", "startMinute", "endHour", "endMinute"] as const;
 
-export type SitzungstagField = (typeof fields)[number];
+type SitzungstagField = (typeof fields)[number];
 // What the form holds, as typed.
 export type SitzungstagInput = Record<SitzungstagField, string>;
 
@@ -34,13 +35,23 @@ export const emptySitzungstag: SitzungstagInput = {
   endMinute: "",
 };
 
+// The names of the time fields, as separate parts or native inputs.
+export const sitzungstagTimeNames = {
+  start: { name: "start", hour: "startHour", minute: "startMinute" },
+  end: { name: "end", hour: "endHour", minute: "endMinute" },
+} as const satisfies Record<"start" | "end", TimeFieldNames>;
+
 export function parseSitzungstagForm(form: FormData): SitzungstagInput {
-  const input = { ...emptySitzungstag };
-  for (const field of fields) {
-    const value = form.get(field);
-    if (typeof value === "string") input[field] = value.trim();
-  }
-  return input;
+  const weekday = form.get("weekday");
+  const start = readTimeField(form, sitzungstagTimeNames.start);
+  const end = readTimeField(form, sitzungstagTimeNames.end);
+  return {
+    weekday: typeof weekday === "string" ? weekday.trim() : "",
+    startHour: start.hour.trim(),
+    startMinute: start.minute.trim(),
+    endHour: end.hour.trim(),
+    endMinute: end.minute.trim(),
+  };
 }
 
 const twoDigits = (value: number) => String(value).padStart(2, "0");

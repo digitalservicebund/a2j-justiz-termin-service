@@ -171,6 +171,17 @@ describe("readValues and selectionSearch", () => {
     expect(readValues(new URLSearchParams(selectionSearch(values)))).toEqual(values);
   });
 
+  it("reads the native start time when its marker says so", () => {
+    const form = new FormData();
+    form.set("fenster", "1");
+    form.set("start.format", "native");
+    form.set("start", "09:30");
+    const values = readValues(form);
+    expect(values).toEqual({ slot: "1", hour: "09", minute: "30" });
+    // The review page gets the parts, whichever input the judge used.
+    expect(selectionSearch(values)).toBe("fenster=1&stunde=09&minute=30");
+  });
+
   it("reads form data and falls back to empty values", () => {
     const form = new FormData();
     form.set("fenster", "0");

@@ -3,8 +3,3 @@
     var(--kern-color-feedback-danger-contextual);
   padding-left: var(--kern-metric-space-default);
 }
-
-/* The colon is centered on the 48px inputs, not on their captions. */
-.overview-select__colon {
-  padding-bottom: var(--kern-metric-space-x-small);
-}

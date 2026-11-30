@@ -406,6 +406,27 @@ describe("parseSlotForm", () => {
     expect(parseSlotForm(form)).toEqual({ ...emptySlot, day: "1", startHour: "8" });
   });
 
+  it("reads the native date and time inputs when their markers say so", () => {
+    const form = new FormData();
+    form.set("date.format", "native");
+    form.set("date", "2026-12-03");
+    form.set("start.format", "native");
+    form.set("start", "09:30");
+    form.set("end.format", "split");
+    form.set("endHour", "11");
+    form.set("endMinute", "00");
+
+    expect(parseSlotForm(form)).toEqual({
+      day: "03",
+      month: "12",
+      year: "2026",
+      startHour: "09",
+      startMinute: "30",
+      endHour: "11",
+      endMinute: "00",
+    });
+  });
+
   it("falls back to an empty slot, and ignores file uploads", () => {
     expect(parseSlotForm(new FormData())).toEqual(emptySlot);
     const form = new FormData();
