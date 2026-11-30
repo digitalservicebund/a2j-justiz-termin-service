@@ -61,6 +61,9 @@ export const surveySummaryPath = (token: string, search: string) =>
 export const surveyResultPath = (token: string, participantId: string) =>
   `${surveyPath(token)}/naechste-schritte?teilnehmer=${segment(participantId)}`;
 
+// The judge's calendar: the events of the feed from today on, by day.
+export const CALENDAR_PATH = "/kalender";
+
 // The page with the personal calendar link. A browser that opens the link itself is sent here.
 export const CALENDAR_SUBSCRIBE_PATH = "/kalender-abonnieren";
 export const OPENED_IN_BROWSER_PARAM = "browser";

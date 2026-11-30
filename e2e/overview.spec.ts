@@ -158,8 +158,9 @@ test("overview shows a party the sidebar with the overview and the calendar subs
     "aria-current",
     "page",
   );
+  await expect(nav.getByRole("link", { name: "Kalender", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Kalender abonnieren" })).toBeVisible();
-  await expect(nav.getByRole("link")).toHaveCount(2);
+  await expect(nav.getByRole("link")).toHaveCount(3);
   // The settings are for judges only.
   await expect(nav.getByText("Einstellungen")).toHaveCount(0);
 });

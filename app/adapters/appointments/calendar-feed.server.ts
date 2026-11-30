@@ -6,9 +6,8 @@ import { confirmedWindow } from "../../core/domain/time/time-range.ts";
 import type { Database } from "../../database/types.ts";
 import { readAvailabilities } from "./availability.server.ts";
 
-// The appointments that belong in the calendar feed of the user who owns the token: open ones with
-// all their slots and confirmed ones with the chosen window. Drafts and cancelled appointments
-// have nothing to show. Undefined for an unknown token.
+// The appointments that belong in the calendar feed of the user who owns the token. Undefined for
+// an unknown token.
 export async function readCalendarFeed(
   db: Kysely<Database>,
   token: string,
@@ -21,7 +20,16 @@ export async function readCalendarFeed(
     .where("calendar_token", "=", token)
     .executeTakeFirst();
   if (!user) return undefined;
+  return readFeedAppointments(db, user.id);
+}
 
+// The user's appointments for the calendar: open ones with all their slots and confirmed ones with
+// the chosen window. Drafts and cancelled appointments have nothing to show. The feed and the
+// calendar page both read them here, so they always agree.
+export async function readFeedAppointments(
+  db: Kysely<Database>,
+  userId: string,
+): Promise<FeedAppointment[]> {
   const appointments = await db
     .selectFrom("appointment")
     .select([
@@ -34,7 +42,7 @@ export async function readCalendarFeed(
       "confirmed_start_time",
       "confirmed_end_time",
     ])
-    .where("user_id", "=", user.id)
+    .where("user_id", "=", userId)
     .where("status", "in", ["open", "confirmed"])
     .orderBy("created_at")
     .orderBy("id")

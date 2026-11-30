@@ -58,6 +58,9 @@ export const formatTimeOfDay = (time: TimeOfDay) => toSqlTime(time);
 // "17. September 2026"
 export const formatDay = (instant: Date) => dayLong.format(instant);
 
+// "Donnerstag, 17. September 2026"
+export const formatDayWithWeekday = (instant: Date) => dayWithWeekdayLong.format(instant);
+
 // "Donnerstag"
 export const formatWeekday = (instant: Date) => weekday.format(instant);
 

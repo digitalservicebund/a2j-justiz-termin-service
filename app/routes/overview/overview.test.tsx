@@ -267,7 +267,7 @@ describe("Overview", () => {
     expect(screen.queryByRole("cell", { name: "574 C 1/26" })).not.toBeInTheDocument();
   });
 
-  it("offers the sidebar with the overview, the calendar subscription and the settings linked", async () => {
+  it("offers the sidebar with the overview, the calendar, the calendar subscription and the settings linked", async () => {
     vi.mocked(listAppointments).mockResolvedValue([]);
 
     renderPage();
@@ -281,8 +281,8 @@ describe("Overview", () => {
       within(nav)
         .getAllByRole("listitem")
         .map((item) => item.textContent),
-    ).toEqual(["Übersicht", "Kalender abonnieren", "Einstellungen"]);
-    expect(within(nav).getAllByRole("link")).toHaveLength(3);
+    ).toEqual(["Übersicht", "Kalender", "Kalender abonnieren", "Einstellungen"]);
+    expect(within(nav).getAllByRole("link")).toHaveLength(4);
   });
 
   it("shows the report-problem button once, at the width of the content column", async () => {
