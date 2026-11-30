@@ -3,6 +3,7 @@ import { type RouteConfig, index, route } from "@react-router/dev/routes";
 export default [
   index("routes/welcome/welcome.tsx"),
   route("overview", "routes/overview/overview.tsx"),
+  route("kalender", "routes/calendar/agenda.tsx"),
   route("kalender-abonnieren", "routes/calendar/subscribe.tsx"),
   route("overview/new", "routes/draft/draft.tsx"),
   route("overview/:appointmentId", "routes/overview/detail.tsx"),

@@ -1,0 +1,45 @@
+/* One line per event: the time in a column of its own, then the Terminumfrage and its status.
+   The details, if any, sit under the Terminumfrage. On narrow screens the line wraps. */
+.agenda__entries {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agenda__entry {
+  display: grid;
+  grid-template-columns: 8.5rem 1fr;
+  column-gap: var(--kern-metric-space-default);
+  padding-block: var(--kern-metric-space-x-small);
+  border-top: var(--kern-metric-border-width-light) solid var(--kern-color-layout-border-default);
+}
+
+.agenda__entry:last-child {
+  border-bottom: var(--kern-metric-border-width-light) solid var(--kern-color-layout-border-default);
+}
+
+.agenda__time {
+  font-variant-numeric: tabular-nums;
+}
+
+.agenda__headline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--kern-metric-space-x-small) var(--kern-metric-space-small);
+}
+
+.agenda__details {
+  grid-column: 2;
+  color: var(--kern-color-layout-text-muted);
+}
+
+@media (max-width: 30rem) {
+  .agenda__entry {
+    grid-template-columns: 1fr;
+  }
+
+  .agenda__details {
+    grid-column: 1;
+  }
+}
