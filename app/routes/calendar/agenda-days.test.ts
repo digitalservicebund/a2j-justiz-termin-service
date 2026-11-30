@@ -95,10 +95,23 @@ describe("buildAgenda", () => {
     ]);
   });
 
-  it("leaves out slots the answers ruled out", () => {
-    const ruledOut = slot("s1", range("2026-12-15", "09:00", "12:00"), { remaining: [] });
+  it("keeps a slot the answers ruled out, marked as cancelled, with its proposed times", () => {
+    const ruledOut = slot("s1", range("2026-12-15", "09:00", "12:00"), {
+      responses: [{ participantId: "p1", name: "Person A", available: false, windows: [] }],
+      remaining: [],
+    });
 
-    expect(buildAgenda([open("a1", "A 1/26", [ruledOut])], now)).toEqual([]);
+    expect(buildAgenda([open("a1", "A 1/26", [ruledOut])], now)[0]?.entries).toEqual([
+      {
+        id: "s1",
+        appointmentId: "a1",
+        aktenzeichen: "A 1/26",
+        time: "09:00 bis 12:00",
+        status: "cancelled",
+        available: [],
+        windows: [],
+      },
+    ]);
   });
 
   it("starts today, including what already happened today, and leaves out earlier days", () => {

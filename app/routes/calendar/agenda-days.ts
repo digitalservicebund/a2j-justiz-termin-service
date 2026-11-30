@@ -12,8 +12,9 @@ export type AgendaEntry = {
   aktenzeichen: string;
   // "09:00 bis 10:30"
   time: string;
-  // A confirmed hearing, or a slot of an open Terminumfrage that may still become one.
-  status: "confirmed" | "tentative";
+  // A confirmed hearing, a slot of an open Terminumfrage that may still become one, or one the
+  // answers ruled out.
+  status: "confirmed" | "tentative" | "cancelled";
   // Who said they are available, for a tentative entry.
   available: string[];
   // What the answers left of a tentative entry, when that is more than one window.
@@ -31,13 +32,12 @@ export type AgendaDay = {
 const times = ({ start, end }: TimeRange) => `${formatTime(start)} bis ${formatTime(end)}`;
 
 // The events of the calendar feed from today on, by Berlin day, earliest first. Slots the answers
-// ruled out are left out: they can no longer happen. An event that started on an earlier day and
+// ruled out stay in, marked as cancelled, like in the feed. An event that started on an earlier day and
 // has not ended yet is still shown, on the day it started.
 export function buildAgenda(appointments: readonly FeedAppointment[], now: Date): AgendaDay[] {
   const today = berlinDay(now);
   const events = appointments.flatMap((appointment) =>
     calendarSlotsOf(appointment)
-      .filter((slot) => !slot.cancelled)
       .filter((slot) => berlinDay(slot.start) >= today || slot.end > now)
       .map((slot) => ({ slot, appointment })),
   );
@@ -56,7 +56,7 @@ export function buildAgenda(appointments: readonly FeedAppointment[], now: Date)
       appointmentId: appointment.id,
       aktenzeichen: appointment.aktenzeichen,
       time: times(slot),
-      status: slot.confirmed ? "confirmed" : "tentative",
+      status: slot.cancelled ? "cancelled" : slot.confirmed ? "confirmed" : "tentative",
       available: slot.availableNames ?? [],
       windows: (slot.windows ?? []).map(times),
     };

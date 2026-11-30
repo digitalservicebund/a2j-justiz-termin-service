@@ -8,6 +8,7 @@ import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernLink } from "~/components/shared/kern/KernLink";
 import { KernStack } from "~/components/shared/kern/KernStack";
+import { classNames } from "~/components/shared/kern/layout";
 import { SidebarPage } from "~/components/shared/SidebarPage";
 import { getDb } from "~/database/database";
 import { appointmentPath, CALENDAR_SUBSCRIBE_PATH } from "~/lib/web/paths";
@@ -25,11 +26,13 @@ export async function loader({ request }: { request: Request }) {
 const statusBadge = {
   confirmed: { type: "success", text: "Bestätigt" },
   tentative: { type: "info", text: "Vorläufig" },
+  cancelled: { type: "custom-grey", text: "Abgesagt" },
 } as const;
 
 // "Mögliche Zeiträume: 09:30 bis 10:30, 11:00 bis 12:00 · Verfügbar: Person A"
-const detailsOf = ({ windows, available }: AgendaEntry) =>
+const detailsOf = ({ status, windows, available }: AgendaEntry) =>
   [
+    status === "cancelled" ? "Nicht alle Verfahrensbeteiligten sind verfügbar." : null,
     windows.length > 0 ? `Mögliche Zeiträume: ${windows.join(", ")}` : null,
     available.length > 0 ? `Verfügbar: ${available.join(", ")}` : null,
   ]
@@ -40,7 +43,12 @@ function Entry({ entry }: Readonly<{ entry: AgendaEntry }>) {
   const badge = statusBadge[entry.status];
   const details = detailsOf(entry);
   return (
-    <li className="agenda__entry">
+    <li
+      className={classNames(
+        "agenda__entry",
+        entry.status === "cancelled" && "agenda__entry--cancelled",
+      )}
+    >
       <KernBody bold className="agenda__time kern-m-none">
         {entry.time}
       </KernBody>
@@ -71,7 +79,8 @@ export default function Agenda() {
             </KernHeading>
             <KernBody className="kern-m-none">
               Ihre bestätigten Termine und die vorläufigen Zeitfenster offener Terminumfragen ab
-              heute. Sie stehen auch in Ihrem{" "}
+              heute. Zeitfenster, die nicht mehr in Frage kommen, sind als abgesagt markiert. Sie
+              stehen auch in Ihrem{" "}
               <KernLink as={Link} to={CALENDAR_SUBSCRIBE_PATH}>
                 abonnierten Kalender
               </KernLink>

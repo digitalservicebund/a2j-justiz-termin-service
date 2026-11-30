@@ -3,7 +3,11 @@ import { BASE_PATH, expect, signIn, test } from "./fixtures.ts";
 // Berlin is UTC+1 in January. Far in the future, so every event lies after today.
 const at = (date: string, time: string) => new Date(`${date}T${time}:00+01:00`);
 
-test("the calendar lists the judge's events from today on, by day", async ({ page, users, db }) => {
+test("the calendar lists the judge's events from today on, by day, with cancelled slots marked", async ({
+  page,
+  users,
+  db,
+}) => {
   const judge = await users.create({ roles: ["richter"] });
 
   // An open Terminumfrage with two slots. A guest cannot attend the second one.
@@ -90,7 +94,10 @@ test("the calendar lists the judge's events from today on, by day", async ({ pag
 
   await expect(page.getByRole("heading", { level: 1, name: "Kalender" })).toBeVisible();
   const main = page.getByRole("main");
-  await expect(main.getByRole("heading", { level: 2 })).toHaveText(["5. Januar 2099"]);
+  await expect(main.getByRole("heading", { level: 2 })).toHaveText([
+    "5. Januar 2099",
+    "6. Januar 2099",
+  ]);
   const entries = main.getByRole("list", { name: "5. Januar 2099" }).getByRole("listitem");
   await expect(entries).toHaveCount(2);
   await expect(entries.nth(0)).toContainText("09:00 bis 12:00");
@@ -98,6 +105,11 @@ test("the calendar lists the judge's events from today on, by day", async ({ pag
   await expect(entries.nth(0)).not.toContainText("Amtsgericht");
   await expect(entries.nth(1)).toContainText("14:00 bis 15:00");
   await expect(entries.nth(1)).toContainText("Bestätigt");
+
+  // The slot the guest cannot attend stays, marked as cancelled.
+  const cancelled = main.getByRole("list", { name: "6. Januar 2099" }).getByRole("listitem");
+  await expect(cancelled).toContainText("09:00 bis 12:00");
+  await expect(cancelled).toContainText("Abgesagt");
 
   await entries.nth(1).getByRole("link", { name: "Verhandlung 574 C 2/99" }).click();
   await expect(page).toHaveURL(new RegExp(`/overview/${confirmed.id}$`));

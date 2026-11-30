@@ -118,6 +118,21 @@ describe("Agenda", () => {
     ).toHaveAttribute("href", "/overview/a2");
   });
 
+  it("marks a slot the answers ruled out as cancelled", async () => {
+    const ruledOut = { ...slot("s4", range("2099-01-08", "09:00", "11:00")), remaining: [] };
+    vi.mocked(readFeedAppointments).mockResolvedValue([{ ...openAppointment, slots: [ruledOut] }]);
+    renderPage();
+
+    const entry = within(await screen.findByRole("list", { name: "8. Januar 2099" })).getByRole(
+      "listitem",
+    );
+    expect(entry).toHaveTextContent("09:00 bis 11:00");
+    expect(within(entry).getByText("Abgesagt")).toBeVisible();
+    expect(entry).toHaveTextContent("Nicht alle Verfahrensbeteiligten sind verfügbar.");
+    expect(entry).toHaveClass("agenda__entry--cancelled");
+    expect(within(entry).getByRole("link", { name: "Verhandlung 574 C 1/99" })).toBeVisible();
+  });
+
   it("marks the calendar as the current page of the navigation", async () => {
     renderPage();
 

@@ -43,3 +43,14 @@
     grid-column: 1;
   }
 }
+
+/* A slot the answers ruled out stays in the list, greyed and with its time struck through. The
+   badge says why in words, so the strike-through is not the only sign. */
+.agenda__entry--cancelled .agenda__time {
+  color: var(--kern-color-layout-text-muted);
+  text-decoration: line-through;
+}
+
+.agenda__entry--cancelled .agenda__headline .kern-link {
+  color: var(--kern-color-layout-text-muted);
+}
