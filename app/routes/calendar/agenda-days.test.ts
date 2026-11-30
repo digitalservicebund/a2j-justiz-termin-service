@@ -1,6 +1,10 @@
 import { describe, expect, it } from "vitest";
 
-import type { AnsweredSlot, FeedAppointment } from "~/core/domain/availability";
+import {
+  remainingWindows,
+  type AnsweredSlot,
+  type FeedAppointment,
+} from "~/core/domain/availability";
 
 import { buildAgenda } from "./agenda-days";
 
@@ -106,6 +110,34 @@ describe("buildAgenda", () => {
       ["09:00 bis 10:00", "cancelled"],
       ["10:00 bis 12:00", "tentative"],
       ["12:00 bis 13:00", "cancelled"],
+    ]);
+  });
+
+  it("keeps the middle as tentative when one person cannot come at the start and another not at the end", () => {
+    const times = range("2026-12-15", "10:00", "14:00");
+    // Person A is available from 11:00, Person B until 13:00.
+    const answers = [
+      { slotId: "s1", windows: [range("2026-12-15", "11:00", "14:00")] },
+      { slotId: "s1", windows: [range("2026-12-15", "10:00", "13:00")] },
+    ];
+    const remaining = remainingWindows([{ id: "s1", ...times }], answers).map(({ start, end }) => ({
+      start,
+      end,
+    }));
+    const answered = slot("s1", times, {
+      responses: [
+        { participantId: "p1", name: "Person A", available: true, windows: answers[0]!.windows },
+        { participantId: "p2", name: "Person B", available: true, windows: answers[1]!.windows },
+      ],
+      remaining,
+    });
+
+    const entries = buildAgenda([open("a1", "A 1/26", [answered])], now)[0]?.entries;
+
+    expect(entries?.map(({ time, status, available }) => [time, status, available])).toEqual([
+      ["10:00 bis 11:00", "cancelled", []],
+      ["11:00 bis 13:00", "tentative", ["Person A", "Person B"]],
+      ["13:00 bis 14:00", "cancelled", []],
     ]);
   });
 
