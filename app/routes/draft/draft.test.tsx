@@ -287,13 +287,15 @@ describe("CreateTermin form", () => {
     await screen.findByRole("table", { name: "Zeitfenster" });
     expect(screen.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("A 1");
     expect(rows().map((row) => row.textContent)).toEqual([
-      expect.stringContaining("5. Januar 209910:00 bis 14:00"),
-      expect.stringContaining("6. Januar 209909:00 bis 11:00"),
+      expect.stringContaining("Montag, 5. Januar 209910:00 bis 14:00"),
+      expect.stringContaining("Dienstag, 6. Januar 209909:00 bis 11:00"),
     ]);
     const first = within(rows()[0]!);
     for (const verb of ["bearbeiten", "kopieren", "löschen"]) {
       expect(
-        first.getByRole("button", { name: `Zeitfenster 5. Januar 2099, 10:00 bis 14:00 ${verb}` }),
+        first.getByRole("button", {
+          name: `Zeitfenster Montag, 5. Januar 2099, 10:00 bis 14:00 ${verb}`,
+        }),
       ).toBeInTheDocument();
     }
   });

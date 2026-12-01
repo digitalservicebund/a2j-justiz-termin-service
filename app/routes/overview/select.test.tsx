@@ -118,7 +118,9 @@ describe("overview select route", () => {
     const key = windowKey({ slotId: "s1", ...smaller });
 
     const result = await loader({ request: new Request(url), params });
-    expect(result.windows).toEqual([{ key, label: "17. September 2026 von 16:00 bis 17:30" }]);
+    expect(result.windows).toEqual([
+      { key, label: "Donnerstag, 17. September 2026 von 16:00 bis 17:30" },
+    ]);
 
     // The whole slot cannot be chosen any more, and the start has to leave the minimum duration.
     const whole = await action({
@@ -153,8 +155,8 @@ describe("overview select route", () => {
     expect(result).toMatchObject({
       aktenzeichen: "574 C 65412/26",
       windows: [
-        { key: K0, label: "17. September 2026 von 15:30 bis 18:00" },
-        { key: K1, label: "21. September 2026 von 09:00 bis 13:00" },
+        { key: K0, label: "Donnerstag, 17. September 2026 von 15:30 bis 18:00" },
+        { key: K1, label: "Montag, 21. September 2026 von 09:00 bis 13:00" },
       ],
       values: { slot: K1, hour: "10", minute: "15" },
     });
@@ -210,10 +212,10 @@ describe("OverviewSelect", () => {
     expect(screen.getByText("Amtsgericht Biberach an der Riß")).toBeVisible();
     expect(screen.getByRole("group", { name: "Zeitfenster" })).toBeVisible();
     expect(
-      screen.getByRole("radio", { name: "17. September 2026 von 15:30 bis 18:00" }),
+      screen.getByRole("radio", { name: "Donnerstag, 17. September 2026 von 15:30 bis 18:00" }),
     ).not.toBeChecked();
     expect(
-      screen.getByRole("radio", { name: "21. September 2026 von 09:00 bis 13:00" }),
+      screen.getByRole("radio", { name: "Montag, 21. September 2026 von 09:00 bis 13:00" }),
     ).toBeVisible();
     expect(screen.getByRole("group", { name: "Startzeit" })).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Stunde" })).toHaveValue("");
@@ -225,7 +227,7 @@ describe("OverviewSelect", () => {
     renderPage(`/overview/a1/select?fenster=${K1}&stunde=10&minute=15`);
 
     expect(
-      await screen.findByRole("radio", { name: "21. September 2026 von 09:00 bis 13:00" }),
+      await screen.findByRole("radio", { name: "Montag, 21. September 2026 von 09:00 bis 13:00" }),
     ).toBeChecked();
     expect(screen.getByRole("textbox", { name: "Stunde" })).toHaveValue("10");
     expect(screen.getByRole("textbox", { name: "Minute" })).toHaveValue("15");
@@ -246,7 +248,9 @@ describe("OverviewSelect", () => {
     renderPage();
 
     await user.click(
-      await screen.findByRole("radio", { name: "17. September 2026 von 15:30 bis 18:00" }),
+      await screen.findByRole("radio", {
+        name: "Donnerstag, 17. September 2026 von 15:30 bis 18:00",
+      }),
     );
     await user.type(screen.getByRole("textbox", { name: "Stunde" }), "19");
     await user.type(screen.getByRole("textbox", { name: "Minute" }), "00");
@@ -264,7 +268,9 @@ describe("OverviewSelect", () => {
     renderPage();
 
     await user.click(
-      await screen.findByRole("radio", { name: "17. September 2026 von 15:30 bis 18:00" }),
+      await screen.findByRole("radio", {
+        name: "Donnerstag, 17. September 2026 von 15:30 bis 18:00",
+      }),
     );
     await user.type(screen.getByRole("textbox", { name: "Stunde" }), "16");
     await user.type(screen.getByRole("textbox", { name: "Minute" }), "00");

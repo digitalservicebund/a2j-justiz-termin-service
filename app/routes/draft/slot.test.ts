@@ -240,7 +240,7 @@ describe("create-termin slot route", () => {
         data: {
           errors: {
             overlap:
-              "Dieses Zeitfenster überschneidet sich mit dem Zeitfenster am 5. Januar 2099, 09:00 bis 10:00.",
+              "Dieses Zeitfenster überschneidet sich mit dem Zeitfenster am Montag, 5. Januar 2099, 09:00 bis 10:00.",
           },
         },
       });
@@ -308,7 +308,7 @@ describe("create-termin slot route", () => {
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { overlap: expect.stringContaining("6. Januar 2099") } },
+        data: { errors: { overlap: expect.stringContaining("Dienstag, 6. Januar 2099") } },
       });
     });
 

@@ -7,7 +7,12 @@ import {
   windowKey,
   type SlotWindow,
 } from "~/core/domain/availability";
-import { formatDay, formatTime, formatWeekday } from "~/core/domain/time/format";
+import {
+  formatDayWithoutWeekday,
+  formatDayWithWeekday,
+  formatTime,
+  formatWeekday,
+} from "~/core/domain/time/format";
 import type { TimeRange } from "~/core/domain/time/time-range";
 import { berlinDay } from "~/core/domain/time/time-zone";
 
@@ -162,7 +167,8 @@ export function groupWindows(slots: Array<TimeRange & { id: string }>): SurveyDa
     else {
       days.push({
         key,
-        label: formatDay(slot.start),
+        // The weekday is shown on its own line under the date.
+        label: formatDayWithoutWeekday(slot.start),
         weekday: formatWeekday(slot.start),
         windows: [window],
       });
@@ -188,7 +194,7 @@ export function describeAnswers(offered: SlotWindow[], availability: SlotWindow[
         : [`${formatTimes(offer)} – ${state === "full" ? "verfügbar" : "nicht verfügbar"}`];
     const last = days.at(-1);
     if (last?.key === key) last.lines.push(...lines);
-    else days.push({ key, label: formatDay(offer.start), lines });
+    else days.push({ key, label: formatDayWithWeekday(offer.start), lines });
   }
   return days;
 }

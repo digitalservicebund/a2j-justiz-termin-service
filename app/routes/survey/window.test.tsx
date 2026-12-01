@@ -87,7 +87,7 @@ describe("survey window route", () => {
     expect(result).toEqual({
       aktenzeichen: "574 C 65412/26",
       court: "Amtsgericht Biberach an der Riß",
-      offer: "24. September 2026 von 14:00 bis 17:00",
+      offer: "Donnerstag, 24. September 2026 von 14:00 bis 17:00",
       fields: times("14:00", "17:00"),
       cancelHref: `/umfrage/t1?${draft}#zeitfenster-${offerKey}`,
       editing: false,
@@ -268,7 +268,10 @@ describe("survey window page", () => {
     expect(screen.getByText("Verfügbarkeit")).toBeVisible();
     expect(screen.getByText("574 C 65412/26")).toBeVisible();
     expect(
-      screen.getByRole("heading", { level: 2, name: "24. September 2026 von 14:00 bis 17:00" }),
+      screen.getByRole("heading", {
+        level: 2,
+        name: "Donnerstag, 24. September 2026 von 14:00 bis 17:00",
+      }),
     ).toBeVisible();
     expect(screen.getByRole("group", { name: "Kleineres Zeitfenster" })).toBeVisible();
     const [startHour, startMinute, endHour, endMinute] = screen.getAllByRole("textbox");

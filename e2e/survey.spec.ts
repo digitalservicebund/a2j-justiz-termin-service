@@ -725,7 +725,7 @@ test("a guest adds, changes and removes smaller windows and finishes with them",
     "Geben Sie ein kleineres Zeitfenster an",
   );
   await expect(
-    page.getByRole("heading", { level: 2, name: "9. November 2099 von 15:30 bis 18:00" }),
+    page.getByRole("heading", { level: 2, name: "Montag, 9. November 2099 von 15:30 bis 18:00" }),
   ).toBeVisible();
   await expect(page.getByRole("textbox").nth(0)).toHaveValue("15");
   await expect(page.getByRole("textbox").nth(3)).toHaveValue("00");

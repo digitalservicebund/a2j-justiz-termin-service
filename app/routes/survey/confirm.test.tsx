@@ -103,9 +103,9 @@ describe("survey confirm route", () => {
       none: false,
       values: { name: "Guest C", available: [k1, k3], none: false },
       answers: [
-        { label: "17. September 2026", lines: ["10:00 bis 14:00 – verfügbar"] },
+        { label: "Donnerstag, 17. September 2026", lines: ["10:00 bis 14:00 – verfügbar"] },
         {
-          label: "21. September 2026",
+          label: "Montag, 21. September 2026",
           lines: ["09:00 bis 11:00 – nicht verfügbar", "15:30 bis 17:00 – verfügbar"],
         },
       ],
@@ -305,7 +305,7 @@ describe("survey confirm page", () => {
     expect(screen.getByText("Guest C")).toBeVisible();
 
     const windows = screen.getByRole("heading", { name: "Zeitfenster" }).closest("details")!;
-    expect(within(windows).getByText("17. September 2026")).toBeVisible();
+    expect(within(windows).getByText("Donnerstag, 17. September 2026")).toBeVisible();
     expect(within(windows).getByText("10:00 bis 14:00 – verfügbar")).toBeVisible();
     expect(within(windows).getByText("09:00 bis 11:00 – nicht verfügbar")).toBeVisible();
     expect(within(windows).getByText("15:30 bis 17:00 – verfügbar")).toBeVisible();

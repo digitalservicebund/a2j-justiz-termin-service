@@ -129,8 +129,8 @@ describe("create-termin route", () => {
           { id: "p2", email: null, safeId: null, name: "Person B" },
         ],
         slots: [
-          { id: "s5", date: "5. Januar 2099", time: "09:00 bis 10:00" },
-          { id: "s6", date: "6. Januar 2099", time: "09:00 bis 10:00" },
+          { id: "s5", date: "Montag, 5. Januar 2099", time: "09:00 bis 10:00" },
+          { id: "s6", date: "Dienstag, 6. Januar 2099", time: "09:00 bis 10:00" },
         ],
       });
     });

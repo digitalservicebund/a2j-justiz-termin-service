@@ -550,7 +550,9 @@ describe("validateSlot", () => {
   it("flags an overlap and names the other slot by date and time", () => {
     const errors = slotErrors(check(slotOn({ startHour: "15", startMinute: "45" }), [slotOn()]));
 
-    expect(errors.overlap).toBe(messages.overlapWith("am 9. November 2026, 15:30 bis 16:00"));
+    expect(errors.overlap).toBe(
+      messages.overlapWith("am Montag, 9. November 2026, 15:30 bis 16:00"),
+    );
   });
 
   it("lets slots touch, and ignores other slots on other days or without a valid time", () => {
