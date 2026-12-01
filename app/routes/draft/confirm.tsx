@@ -10,6 +10,7 @@ import { listParticipants } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
 import { AppShell } from "~/components/shared/AppShell";
 import { courtName } from "~/core/domain/court/court";
+import { holidayAt } from "~/core/domain/court/holidays.server";
 import { getDb } from "~/database/database";
 import {
   appointmentIdOf,
@@ -23,6 +24,7 @@ import { badRequest, notFound } from "~/lib/web/responses";
 import { createTerminBreadcrumbs } from "./breadcrumbs";
 import { CreateTerminReview } from "./review";
 import { validateCreateTermin, type CreateTerminValues } from "./schema";
+import { groupSlotsByDay } from "./slot-days";
 import { rangeToSlot } from "./slots";
 
 type Params = { params: { appointmentId?: string } };
@@ -49,7 +51,18 @@ export async function loader({ request, params }: { request: Request } & Params)
     values,
     court: courtName(values.courtCode) ?? null,
     participants: await listParticipants(getDb(), user.id, appointment.id),
+    holidays: holidaysOf(values),
   };
+}
+
+// The public holidays at the court on the days of the slots, by day "YYYY-MM-DD".
+function holidaysOf({ courtCode, slots }: CreateTerminValues): Record<string, string> {
+  return Object.fromEntries(
+    groupSlotsByDay(slots).flatMap(({ key }) => {
+      const holiday = holidayAt(courtCode, key);
+      return holiday ? [[key, holiday]] : [];
+    }),
+  );
 }
 
 // Tells the judge that the Terminumfrage is open. The appointment is published either way.
@@ -90,10 +103,15 @@ export async function action({ request, params }: { request: Request } & Params)
 }
 
 export default function CreateTerminConfirm() {
-  const { user, values, court, participants } = useLoaderData<typeof loader>();
+  const { user, values, court, participants, holidays } = useLoaderData<typeof loader>();
   return (
     <AppShell user={user} breadcrumbs={createTerminBreadcrumbs}>
-      <CreateTerminReview values={values} court={court} participants={participants} />
+      <CreateTerminReview
+        values={values}
+        court={court}
+        participants={participants}
+        holidays={holidays}
+      />
     </AppShell>
   );
 }

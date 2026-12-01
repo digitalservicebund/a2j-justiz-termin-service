@@ -1,0 +1,23 @@
+diff --git a/types/Data.d.ts b/types/Data.d.ts
+index 1e03162f937583621231e1df39716f19e8715211..ac1e89258ce3c76fcd59c33583e104226c1c8467 100644
+--- a/types/Data.d.ts
++++ b/types/Data.d.ts
+@@ -6,7 +6,7 @@
+  * @param {String} [state]
+  * @param {String} [region]
+  */
+-export default class Data {
++declare class Data {
+     opts: any;
+     data: any;
+     constructor(data: any, country: any, state: any, region: any);
+@@ -92,7 +92,8 @@ export default class Data {
+  * @param {String} [state]
+  * @param {String} [region]
+  */
+-export default namespace Data {
++declare namespace Data {
+     var splitName: (country: string | any, state?: string, region?: string) => any;
+     var majorLang: (lang: any) => any;
+ }
++export default Data;

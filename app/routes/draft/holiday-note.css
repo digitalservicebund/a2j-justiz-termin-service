@@ -1,0 +1,21 @@
+/* The note sits on its own line under the date, with KERN's warning icon in front, coloured like
+   the icon of a warning alert. */
+.holiday-note {
+  display: flex;
+  align-items: center;
+  gap: var(--kern-metric-space-x-small);
+  margin-top: var(--kern-metric-space-x-small);
+  font-size: var(--kern-typography-font-size-small-static);
+  color: var(--kern-color-layout-text-default-contextual);
+}
+
+.holiday-note .kern-icon {
+  flex: none;
+  background-color: var(--kern-color-feedback-warning-contextual);
+}
+
+@media (forced-colors: active) {
+  .holiday-note .kern-icon {
+    background-color: CanvasText;
+  }
+}

@@ -3,6 +3,13 @@ allowBuilds:
 
 minimumReleaseAgeExclude:
   - body-parser@2.4.0
+  - date-holidays@4.0.0
+  - caldate@3.0.0
+  - date-chinese@2.2.2
+  - date-holidays-parser@4.0.0
 
 # Save exact versions on `pnpm add`. pnpm-lock.yaml pins the installed versions and Dependabot bumps them.
+patchedDependencies:
+  date-holidays-parser@4.0.0: patches/date-holidays-parser@4.0.0.patch
+
 savePrefix: ""
