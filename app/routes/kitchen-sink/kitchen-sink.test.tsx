@@ -1,10 +1,9 @@
 import { render, screen, within } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { callLoader } from "~tests/route";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { KitchenSinkEntry } from "./entry";
-import KitchenSink, { loader } from "./kitchen-sink";
+import KitchenSink from "./kitchen-sink";
 import type { NotBuiltScreen } from "./not-built";
 
 // The page is tested with entries of its own, so that it does not depend on the statuses of the real
@@ -55,7 +54,7 @@ vi.mock("./not-built", () => ({
 const figmaNode = (id: string) => `${mocks.node}${id}`;
 
 async function renderPage() {
-  const Stub = createRoutesStub([{ path: "/kitchen-sink", Component: KitchenSink, loader }]);
+  const Stub = createRoutesStub([{ path: "/kitchen-sink", Component: KitchenSink }]);
   render(<Stub initialEntries={["/kitchen-sink"]} />);
   await screen.findByRole("heading", { level: 1, name: "Kitchen Sink" });
 }
@@ -67,17 +66,7 @@ function stateRow(page: string, state: string) {
 
 describe("kitchen sink", () => {
   beforeEach(() => {
-    vi.stubEnv("KITCHEN_SINK_ENABLED", "true");
     mocks.notBuilt = [];
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it("answers 404 when the kitchen sink is off", async () => {
-    vi.stubEnv("KITCHEN_SINK_ENABLED", "false");
-    expect(await callLoader(loader, {})).toMatchObject({ thrown: true, status: 404 });
   });
 
   it("links each state to its page in the kitchen sink", async () => {

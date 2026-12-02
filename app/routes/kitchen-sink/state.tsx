@@ -2,14 +2,12 @@ import { redirect, useParams } from "react-router";
 
 import { kitchenSinkStatePath } from "~/lib/web/paths";
 
-import { requireKitchenSink } from "./enabled.server";
 import { findKitchenSinkState } from "./entries";
 import { FixtureData } from "./FixtureData";
 
 type Params = { params: { entryId?: string; stateId?: string } };
 
 export function loader({ params }: Params) {
-  requireKitchenSink();
   if (!findKitchenSinkState(params.entryId, params.stateId)) {
     throw new Response("Not Found", { status: 404 });
   }
@@ -20,7 +18,6 @@ export function loader({ params }: Params) {
 // nothing and shows the state again. Forms and links with a target of their own, such as the login
 // form, go to the real routes.
 export function action({ params }: Params) {
-  requireKitchenSink();
   const found = findKitchenSinkState(params.entryId, params.stateId);
   if (!found) throw new Response("Not Found", { status: 404 });
   return redirect(kitchenSinkStatePath(found.entry.id, params.stateId ?? ""));

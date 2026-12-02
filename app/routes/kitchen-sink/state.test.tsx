@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { callAction, callLoader } from "~tests/route";
 
 import KitchenSinkState, { action, loader } from "./state";
@@ -27,26 +27,6 @@ async function renderState(entryId: string, stateId: string) {
 }
 
 describe("kitchen-sink state", () => {
-  beforeEach(() => {
-    vi.stubEnv("KITCHEN_SINK_ENABLED", "true");
-  });
-
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it("answers 404 when the kitchen sink is off", async () => {
-    vi.stubEnv("KITCHEN_SINK_ENABLED", "");
-    expect(await callLoader(loader, args("startseite", "abgemeldet"))).toMatchObject({
-      thrown: true,
-      status: 404,
-    });
-    expect(await callAction(action, args("startseite", "abgemeldet"))).toMatchObject({
-      thrown: true,
-      status: 404,
-    });
-  });
-
   it("answers 404 for an unknown entry or state", async () => {
     expect(await callLoader(loader, args("unbekannt", "abgemeldet"))).toMatchObject({
       thrown: true,

@@ -1,7 +1,5 @@
 import { BASE_PATH, expect, test } from "./fixtures.ts";
 
-// .env.e2e switches the kitchen sink on, as staging does. Production answers 404 (unit tests).
-
 test("the kitchen sink lists the states of a page and opens one with its fixture data", async ({
   page,
 }) => {

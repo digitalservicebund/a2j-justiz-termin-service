@@ -69,7 +69,7 @@ export const CALENDAR_SUBSCRIBE_PATH = "/kalender-abonnieren";
 export const OPENED_IN_BROWSER_PARAM = "browser";
 export const calendarOpenedInBrowserPath = `${CALENDAR_SUBSCRIBE_PATH}?${OPENED_IN_BROWSER_PARAM}`;
 
-// Every page in each of its states with fixture data, to compare with Figma. Not in production.
+// Every page in each of its states with fixture data, to compare with Figma.
 const KITCHEN_SINK_PATH = "/kitchen-sink";
 export const kitchenSinkStatePath = (entryId: string, stateId: string) =>
   `${KITCHEN_SINK_PATH}/${segment(entryId)}/${segment(stateId)}`;
