@@ -705,13 +705,11 @@ test("a guest adds, changes and removes smaller windows and finishes with them",
   const { id, token } = await seedSurvey(db, judge.id, "open", 60);
   const add = (window: string) =>
     page.getByRole("button", { name: `Kleineres Zeitfenster hinzufügen am ${window}` });
+  const begin = page.getByLabel("Beginn", { exact: true });
+  const finish = page.getByLabel("Ende", { exact: true });
   const fill = async (start: string, end: string) => {
-    const [startHour, startMinute, endHour, endMinute] = [...start.split(":"), ...end.split(":")];
-    const fields = page.getByRole("textbox");
-    await fields.nth(0).fill(startHour!);
-    await fields.nth(1).fill(startMinute!);
-    await fields.nth(2).fill(endHour!);
-    await fields.nth(3).fill(endMinute!);
+    await begin.fill(start);
+    await finish.fill(end);
   };
 
   await page.goto(`${BASE_PATH}/umfrage/${token}`);
@@ -727,8 +725,8 @@ test("a guest adds, changes and removes smaller windows and finishes with them",
   await expect(
     page.getByRole("heading", { level: 2, name: "Montag, 9. November 2099 von 15:30 bis 18:00" }),
   ).toBeVisible();
-  await expect(page.getByRole("textbox").nth(0)).toHaveValue("15");
-  await expect(page.getByRole("textbox").nth(3)).toHaveValue("00");
+  await expect(begin).toHaveValue("15:30");
+  await expect(finish).toHaveValue("18:00");
 
   // A window shorter than the minimum duration is rejected.
   await fill("16:00", "16:30");
@@ -756,8 +754,8 @@ test("a guest adds, changes and removes smaller windows and finishes with them",
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Ändern Sie das kleinere Zeitfenster",
   );
-  await expect(page.getByRole("textbox").nth(0)).toHaveValue("16");
-  await expect(page.getByRole("textbox").nth(3)).toHaveValue("15");
+  await expect(begin).toHaveValue("16:00");
+  await expect(finish).toHaveValue("17:15");
   await fill("16:15", "17:15");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("16:15 bis 17:15 – verfügbar")).toBeVisible();

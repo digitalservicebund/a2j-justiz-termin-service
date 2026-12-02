@@ -115,11 +115,11 @@ describe("root loader", () => {
     expect(listPilotFeatures).toHaveBeenCalledWith({ db: true }, "j1");
   });
 
-  it("has none for a guest, without asking the database", async () => {
+  it("gives a guest the default features, without asking the database", async () => {
     vi.mocked(getSessionUser).mockResolvedValue(null);
     vi.mocked(listPilotFeatures).mockClear();
 
-    expect(await loader(args)).toMatchObject({ user: null, pilotFeatures: [] });
+    expect(await loader(args)).toMatchObject({ user: null, pilotFeatures: ["native-date-time"] });
     expect(listPilotFeatures).not.toHaveBeenCalled();
   });
 });

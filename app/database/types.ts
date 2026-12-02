@@ -114,10 +114,11 @@ type RichterTable = {
   updated_at: Generated<Date>;
 };
 
-// A pilot feature the user switched on. Without a row the feature is off.
+// The user's choice for a pilot feature. Without a row the feature's default applies.
 type PilotFeatureTable = {
   user_id: string;
   feature: string;
+  enabled: boolean;
   created_at: Generated<Date>;
 };
 

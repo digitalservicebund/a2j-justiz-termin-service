@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import type { Page } from "@playwright/test";
 import type { Kysely } from "kysely";
 
 import { windowKey } from "../app/core/domain/availability.ts";
@@ -35,6 +36,9 @@ async function seedOpen(
 
 const FIRST = "Montag, 9. November 2099 von 15:30 bis 18:00";
 
+// The native time input for the start of the Termin.
+const startTime = (page: Page) => page.getByLabel("Uhrzeit", { exact: true });
+
 test("a judge chooses a shorter window, reviews it and confirms the Termin", async ({
   page,
   users,
@@ -56,15 +60,13 @@ test("a judge chooses a shorter window, reviews it and confirms the Termin", asy
 
   // A start before the window is rejected and the entry stays in place.
   await page.getByRole("radio", { name: FIRST }).check();
-  await page.getByRole("textbox", { name: "Stunde" }).fill("15");
-  await page.getByRole("textbox", { name: "Minute" }).fill("0");
+  await startTime(page).fill("15:00");
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page.getByText("Die Startzeit muss zwischen 15:30 und 18:00 liegen.")).toBeVisible();
   await expect(page.getByRole("radio", { name: FIRST })).toBeChecked();
 
   // A shorter window within the chosen one is accepted.
-  await page.getByRole("textbox", { name: "Stunde" }).fill("16");
-  await page.getByRole("textbox", { name: "Minute" }).fill("45");
+  await startTime(page).fill("16:45");
   await page.getByRole("button", { name: "Weiter" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/overview/${id}/select/confirm`));
@@ -77,8 +79,7 @@ test("a judge chooses a shorter window, reviews it and confirms the Termin", asy
   await page.getByRole("button", { name: "Zurück" }).click();
   await expect(page).toHaveURL(new RegExp(`/overview/${id}/select\\?`));
   await expect(page.getByRole("radio", { name: FIRST })).toBeChecked();
-  await expect(page.getByRole("textbox", { name: "Stunde" })).toHaveValue("16");
-  await expect(page.getByRole("textbox", { name: "Minute" })).toHaveValue("45");
+  await expect(startTime(page)).toHaveValue("16:45");
 
   await page.getByRole("button", { name: "Weiter" }).click();
   await page.getByRole("button", { name: "Termin bestätigen" }).click();
@@ -121,13 +122,12 @@ test("choosing a Termin needs a window and a valid start time", async ({ page, u
   await expect(page.getByText("Wählen Sie ein Zeitfenster aus.")).toBeVisible();
 
   await page.getByRole("radio", { name: "Freitag, 13. November 2099 von 09:00 bis 13:00" }).check();
-  await page.getByRole("textbox", { name: "Stunde" }).fill("ab");
+  await startTime(page).fill("");
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page.getByText("Geben Sie eine gültige Startzeit an.")).toBeVisible();
 
   // The end of the window is not a valid start either.
-  await page.getByRole("textbox", { name: "Stunde" }).fill("13");
-  await page.getByRole("textbox", { name: "Minute" }).fill("0");
+  await startTime(page).fill("13:00");
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page.getByText("Die Startzeit muss zwischen 09:00 und 13:00 liegen.")).toBeVisible();
 
@@ -213,8 +213,7 @@ test("a judge can only confirm a time at which every guest who answered is avail
   await remaining.check();
 
   // A start that leaves less than the minimum duration is rejected.
-  await page.getByRole("textbox", { name: "Stunde" }).fill("16");
-  await page.getByRole("textbox", { name: "Minute" }).fill("45");
+  await startTime(page).fill("16:45");
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(
     page.getByText(
@@ -236,8 +235,7 @@ test("a judge can only confirm a time at which every guest who answered is avail
   }
 
   await remaining.check();
-  await page.getByRole("textbox", { name: "Stunde" }).fill("16");
-  await page.getByRole("textbox", { name: "Minute" }).fill("15");
+  await startTime(page).fill("16:15");
   await page.getByRole("button", { name: "Weiter" }).click();
   await page.getByRole("button", { name: "Termin bestätigen" }).click();
   await expect(page).toHaveURL(new RegExp(`/overview/${id}/selected$`));

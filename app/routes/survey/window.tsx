@@ -126,10 +126,8 @@ export default function SurveyWindow() {
   const errors: WindowErrors = result?.errors ?? {};
   const groups = errorGroups.filter((group) => errors[group]);
 
-  // Guests have no settings, so they always get the separate hour and minute.
   const time = (label: string, group: "start" | "end") => (
     <TimeField
-      split
       label={label}
       names={timeNames[group]}
       value={{ hour: fields[`${group}Hour`], minute: fields[`${group}Minute`] }}

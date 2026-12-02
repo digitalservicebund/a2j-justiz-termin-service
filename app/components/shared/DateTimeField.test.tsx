@@ -63,16 +63,6 @@ describe("DateField", () => {
     expect(input).toBeInvalid();
     expect(input).toHaveAccessibleDescription("Geben Sie ein gültiges Datum an.");
   });
-
-  it("keeps the separate fields when told to, whatever the pilot feature says", async () => {
-    const { marker } = renderWith(
-      ["native-date-time"],
-      <DateField split label="Datum" names={dateNames} value={value} />,
-    );
-
-    expect(await screen.findByRole("textbox", { name: "Tag" })).toBeInTheDocument();
-    expect(marker("date")).toHaveValue("split");
-  });
 });
 
 describe("TimeField", () => {

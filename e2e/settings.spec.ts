@@ -6,14 +6,8 @@ const SETTINGS = `${BASE_PATH}/einstellungen`;
 
 async function fillSitzungstag(page: Page, weekday: string, start: string, end: string) {
   await page.getByRole("radio", { name: weekday }).check();
-  const [startHour, startMinute] = start.split(":");
-  const [endHour, endMinute] = end.split(":");
-  const begin = page.getByRole("group", { name: "Beginn" });
-  const finish = page.getByRole("group", { name: "Ende" });
-  await begin.getByRole("textbox", { name: "Stunde" }).fill(startHour!);
-  await begin.getByRole("textbox", { name: "Minute" }).fill(startMinute!);
-  await finish.getByRole("textbox", { name: "Stunde" }).fill(endHour!);
-  await finish.getByRole("textbox", { name: "Minute" }).fill(endMinute!);
+  await page.getByLabel("Beginn", { exact: true }).fill(start);
+  await page.getByLabel("Ende", { exact: true }).fill(end);
   await page.getByRole("button", { name: "Speichern" }).click();
 }
 

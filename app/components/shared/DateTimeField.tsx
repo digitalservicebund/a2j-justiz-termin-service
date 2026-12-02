@@ -22,18 +22,14 @@ type FieldProps = {
   invalid?: boolean;
   // Ids of the error messages that belong to the field, shown elsewhere on the page.
   describedBy?: string;
-  // Keeps the separate parts whatever the pilot feature says, for pages of guests, who have no
-  // settings.
-  split?: boolean;
 };
 
 type Part = { name: string; label: string; value: string; width: 2 | 4 };
 
 const colonLayout = clusterClassName({ wrap: false, align: "center" });
 
-function useFormat(split: boolean): FieldFormat {
-  const native = usePilotFeature("native-date-time");
-  return native && !split ? "native" : "split";
+function useFormat(): FieldFormat {
+  return usePilotFeature("native-date-time") ? "native" : "split";
 }
 
 function FormatMarker({ name, format }: Readonly<{ name: string; format: FieldFormat }>) {
@@ -78,7 +74,7 @@ function SplitInputs({
   describedBy,
   grouped,
 }: Readonly<
-  Omit<FieldProps, "split"> & {
+  FieldProps & {
     name: string;
     parts: Part[];
     separator: "." | ":";
@@ -140,14 +136,8 @@ type TimeFieldProps = FieldProps & {
 };
 
 // A time of day: hour and minute, or a native time input with the pilot feature "native-date-time".
-export function TimeField({
-  names,
-  value,
-  split = false,
-  grouped = true,
-  ...field
-}: Readonly<TimeFieldProps>) {
-  if (useFormat(split) === "native") {
+export function TimeField({ names, value, grouped = true, ...field }: Readonly<TimeFieldProps>) {
+  if (useFormat() === "native") {
     return <NativeInput {...field} name={names.name} type="time" value={toNativeTime(value)} />;
   }
   return (
@@ -168,8 +158,8 @@ type DateFieldProps = FieldProps & { names: DateFieldNames; value: DateParts };
 
 // A calendar date: day, month and year, or a native date input with the pilot feature
 // "native-date-time".
-export function DateField({ names, value, split = false, ...field }: Readonly<DateFieldProps>) {
-  if (useFormat(split) === "native") {
+export function DateField({ names, value, ...field }: Readonly<DateFieldProps>) {
+  if (useFormat() === "native") {
     return <NativeInput {...field} name={names.name} type="date" value={toNativeDate(value)} />;
   }
   return (
