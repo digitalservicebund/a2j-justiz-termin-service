@@ -1,7 +1,10 @@
 # Hardened Alpine base image with security upgrades
 # See: https://stackoverflow.com/a/76440791/1239760
 FROM node:26.13.1-alpine3.23 AS alpine-upgraded
-RUN apk upgrade --no-cache && npm install -g corepack && corepack enable
+# CI passes the current date. Without it the build cache keeps the layer of an earlier upgrade, and
+# Alpine security fixes released since then never reach the image.
+ARG APK_UPGRADE_DATE=unknown
+RUN echo "apk upgrade on $APK_UPGRADE_DATE" && apk upgrade --no-cache && npm install -g corepack && corepack enable
 
 # Download and install dependencies required to build the app
 FROM alpine-upgraded AS build-dependencies
