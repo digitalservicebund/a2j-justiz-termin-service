@@ -2,6 +2,7 @@ import { Link, useLoaderData } from "react-router";
 
 import { readFeedAppointments } from "~/adapters/appointments/calendar-feed.server";
 import { requireUser } from "~/adapters/session/session";
+import { listPilotFeatures } from "~/adapters/users/pilot-features.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { KernBadge } from "~/components/shared/kern/KernBadge";
 import { KernBody } from "~/components/shared/kern/KernBody";
@@ -13,30 +14,37 @@ import { SidebarPage } from "~/components/shared/SidebarPage";
 import { getDb } from "~/database/database";
 import { appointmentPath, CALENDAR_SUBSCRIBE_PATH } from "~/lib/web/paths";
 
-import { buildAgenda, type AgendaEntry } from "./agenda-days";
+import { toCalendarEvents } from "./agenda-calendar-events";
+import { AgendaCalendarViews } from "./agenda-calendar-views";
+import { buildAgenda, detailsOf, statusText, type AgendaEntry } from "./agenda-days";
 
 import "./agenda.css";
 
 export async function loader({ request }: { request: Request }) {
   const user = await requireUser(request);
-  const appointments = await readFeedAppointments(getDb(), user.id);
-  return { user, days: buildAgenda(appointments, new Date()) };
+  const db = getDb();
+  const [appointments, pilotFeatures] = await Promise.all([
+    readFeedAppointments(db, user.id),
+    listPilotFeatures(db, user.id),
+  ]);
+  const now = new Date();
+  return {
+    user,
+    days: buildAgenda(appointments, now),
+    // The events of the list, week and month views, only for users with the pilot feature.
+    calendarEvents: pilotFeatures.includes("fullcalendar-views")
+      ? toCalendarEvents(appointments, now)
+      : null,
+  };
 }
 
-const statusBadge = {
-  confirmed: { type: "success", text: "Bestätigt" },
-  tentative: { type: "info", text: "Vorläufig" },
-  cancelled: { type: "custom-grey", text: "Abgesagt" },
+const badgeType = {
+  confirmed: "success",
+  tentative: "info",
+  cancelled: "custom-grey",
 } as const;
 
-// "Verfügbar: Person A, Person B"
-const detailsOf = ({ status, available }: AgendaEntry) => {
-  if (status === "cancelled") return "Nicht alle Verfahrensbeteiligten sind verfügbar.";
-  return available.length > 0 ? `Verfügbar: ${available.join(", ")}` : null;
-};
-
 function Entry({ entry }: Readonly<{ entry: AgendaEntry }>) {
-  const badge = statusBadge[entry.status];
   const details = detailsOf(entry);
   return (
     <li
@@ -50,7 +58,7 @@ function Entry({ entry }: Readonly<{ entry: AgendaEntry }>) {
         <KernLink as={Link} to={appointmentPath(entry.appointmentId)}>
           Verhandlung {entry.aktenzeichen}
         </KernLink>
-        <KernBadge type={badge.type}>{badge.text}</KernBadge>
+        <KernBadge type={badgeType[entry.status]}>{statusText[entry.status]}</KernBadge>
       </div>
       {details && (
         <KernBody size="small" className="agenda__details kern-m-none">
@@ -62,7 +70,26 @@ function Entry({ entry }: Readonly<{ entry: AgendaEntry }>) {
 }
 
 export default function Agenda() {
-  const { user, days } = useLoaderData<typeof loader>();
+  const { user, days, calendarEvents } = useLoaderData<typeof loader>();
+  const list =
+    days.length === 0 ? (
+      <KernBody>Ab heute stehen keine Termine und keine vorläufigen Zeitfenster an.</KernBody>
+    ) : (
+      days.map(({ key, label, entries }) => (
+        // A plain section, not a landmark: the headings are how screen readers move between
+        // days, and a landmark per day would only clutter the list of landmarks.
+        <section key={key}>
+          <KernHeading size="medium" level={2} id={`tag-${key}`} className="kern-mb-sm">
+            {label}
+          </KernHeading>
+          <ul className="agenda__entries" aria-labelledby={`tag-${key}`}>
+            {entries.map((entry) => (
+              <Entry key={entry.id} entry={entry} />
+            ))}
+          </ul>
+        </section>
+      ))
+    );
   return (
     <AppShell user={user} breadcrumbs={[{ label: "Kalender" }]}>
       <SidebarPage current="agenda" user={user} spacing="roomy">
@@ -82,23 +109,10 @@ export default function Agenda() {
             </KernBody>
           </KernStack>
 
-          {days.length === 0 ? (
-            <KernBody>Ab heute stehen keine Termine und keine vorläufigen Zeitfenster an.</KernBody>
+          {calendarEvents ? (
+            <AgendaCalendarViews events={calendarEvents}>{list}</AgendaCalendarViews>
           ) : (
-            days.map(({ key, label, entries }) => (
-              // A plain section, not a landmark: the headings are how screen readers move between
-              // days, and a landmark per day would only clutter the list of landmarks.
-              <section key={key}>
-                <KernHeading size="medium" level={2} id={`tag-${key}`} className="kern-mb-sm">
-                  {label}
-                </KernHeading>
-                <ul className="agenda__entries" aria-labelledby={`tag-${key}`}>
-                  {entries.map((entry) => (
-                    <Entry key={entry.id} entry={entry} />
-                  ))}
-                </ul>
-              </section>
-            ))
+            list
           )}
         </KernStack>
       </SidebarPage>

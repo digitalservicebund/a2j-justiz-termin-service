@@ -26,6 +26,11 @@
     "adr:toc": "adr generate toc > doc/adr/README.md && oxfmt doc/adr/README.md"
   },
   "dependencies": {
+    "@fullcalendar/core": "6.1.22",
+    "@fullcalendar/daygrid": "6.1.22",
+    "@fullcalendar/list": "6.1.22",
+    "@fullcalendar/react": "6.1.22",
+    "@fullcalendar/timegrid": "6.1.22",
     "@godaddy/terminus": "4.12.1",
     "@kern-ux/native": "2.9.0",
     "@react-router/express": "8.5.3",

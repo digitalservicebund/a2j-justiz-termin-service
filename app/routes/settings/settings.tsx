@@ -71,6 +71,10 @@ const SAVED = "gespeichert";
 const PILOT_SAVED = "pilotfunktionen-gespeichert";
 
 const pilotFeatureTexts: Record<PilotFeature, { label: string; hint: string }> = {
+  "fullcalendar-views": {
+    label: "Kalender als Liste, Woche oder Monat anzeigen",
+    hint: "Auf der Seite Kalender wechseln Sie zwischen einer Liste, einer Wochen- und einer Monatsansicht. Dafür braucht Ihr Browser JavaScript, sonst sehen Sie die Liste wie bisher.",
+  },
   "native-date-time": {
     label: "Datum und Uhrzeit mit der Auswahl Ihres Browsers eingeben",
     hint: "Statt Tag, Monat, Jahr, Stunde und Minute einzeln einzutippen, nutzen Sie die Datums- und Uhrzeitauswahl Ihres Browsers.",

@@ -18,10 +18,12 @@ async function savePilotFeatures(page: Page) {
   await expect(page.getByText("Ihre Pilotfunktionen wurden gespeichert.")).toBeVisible();
 }
 
+// Saving records a choice for every pilot feature. This test only looks at the native inputs.
 const choices = (db: Kysely<Database>, userId: string) =>
   db
     .selectFrom("pilot_feature")
     .select(["feature", "enabled"])
+    .where("feature", "=", "native-date-time")
     .where("user_id", "=", userId)
     .execute();
 

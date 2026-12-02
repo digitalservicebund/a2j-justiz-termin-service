@@ -1,0 +1,174 @@
+/* FullCalendar 6 brings its own stylesheet and adds it to the page itself. Its colours are custom
+   properties, set here to KERN's semantic tokens so that the calendar follows the light and the
+   dark scheme like the rest of the page. */
+.agenda-calendar {
+  --fc-small-font-size: var(--kern-typography-font-size-small-static);
+  --fc-page-bg-color: var(--kern-color-layout-background-default);
+  --fc-neutral-bg-color: var(--kern-color-layout-background-level-1);
+  --fc-neutral-text-color: var(--kern-color-layout-text-muted);
+  --fc-border-color: var(--kern-color-layout-border);
+  --fc-today-bg-color: var(--kern-color-feedback-info-background);
+  --fc-now-indicator-color: var(--kern-color-feedback-danger);
+  --fc-list-event-hover-bg-color: var(--kern-color-layout-background-level-1);
+  --fc-highlight-color: var(--kern-color-action-state-indicator-tint-hover-opacity);
+
+  --fc-button-text-color: var(--kern-color-action-default);
+  --fc-button-bg-color: transparent;
+  --fc-button-border-color: var(--kern-color-action-default);
+  --fc-button-hover-bg-color: var(--kern-color-action-state-indicator-tint-hover-opacity);
+  --fc-button-hover-border-color: var(--kern-color-action-default);
+  --fc-button-active-bg-color: var(--kern-color-action-default);
+  --fc-button-active-border-color: var(--kern-color-action-default);
+
+  --fc-event-bg-color: var(--kern-color-feedback-info-background);
+  --fc-event-border-color: var(--kern-color-feedback-info);
+  --fc-event-text-color: var(--kern-color-layout-text-default);
+
+  color: var(--kern-color-layout-text-default);
+  font-family: var(--kern-typography-font-family-default);
+}
+
+/* The toolbar wraps on narrow screens: navigation, title and views each on a line of their own. */
+.agenda-calendar .fc .fc-toolbar {
+  flex-wrap: wrap;
+  gap: var(--kern-metric-space-small);
+}
+
+.agenda-calendar .fc .fc-toolbar-title {
+  font-size: var(--kern-typography-font-size-large-static);
+  font-weight: var(--kern-typography-font-weight-semi-bold);
+}
+
+.agenda-calendar .fc .fc-button {
+  padding: var(--kern-metric-space-x-small) var(--kern-metric-space-small);
+  border-width: var(--kern-metric-border-width-light);
+  border-radius: var(--kern-metric-border-radius-default);
+  font-family: inherit;
+  font-weight: var(--kern-typography-font-weight-semi-bold);
+  text-transform: none;
+}
+
+/* The pressed view button, like a KERN primary button. */
+.agenda-calendar .fc .fc-button-primary:not(:disabled).fc-button-active,
+.agenda-calendar .fc .fc-button-primary:not(:disabled):active {
+  color: var(--kern-color-action-on-default);
+}
+
+/* KERN's focus ring for the keyboard instead of FullCalendar's faint shadow on every focus. */
+.agenda-calendar .fc .fc-button-primary:focus,
+.agenda-calendar .fc .fc-button-primary:not(:disabled).fc-button-active:focus {
+  box-shadow: none;
+}
+
+.agenda-calendar .fc .fc-button:focus-visible,
+.agenda-calendar .agenda-calendar__link:focus-visible {
+  outline: var(--kern-metric-border-width-bold) solid var(--kern-color-action-focus-default);
+  outline-offset: 2px;
+}
+
+/* FullCalendar fades the days of the months before and after to 30 %, too little contrast. */
+.agenda-calendar .fc .fc-daygrid-day.fc-day-other .fc-daygrid-day-top {
+  opacity: 1;
+}
+
+.agenda-calendar .fc .fc-day-other .fc-daygrid-day-number {
+  color: var(--kern-color-layout-text-muted);
+}
+
+.agenda-calendar .fc .fc-col-header-cell-cushion,
+.agenda-calendar .fc .fc-day:not(.fc-day-other) .fc-daygrid-day-number,
+.agenda-calendar .fc .fc-list-day-text {
+  color: var(--kern-color-layout-text-default);
+  text-decoration: none;
+}
+
+/* An event: the time, the Terminumfrage as a link and its status. The link covers the whole event,
+   so that it can be clicked anywhere, and is the one stop for the keyboard. */
+.agenda-calendar .fc-event {
+  position: relative;
+  border-left-width: var(--kern-metric-border-width-bold);
+}
+
+.agenda-calendar__content {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--kern-metric-space-x-small);
+  min-width: 0;
+  padding: 0.125rem 0.25rem;
+  overflow: hidden;
+  color: var(--kern-color-layout-text-default);
+  line-height: 1.3;
+  white-space: normal;
+}
+
+.fc-timegrid .agenda-calendar__content,
+.fc-daygrid .agenda-calendar__content {
+  flex-direction: column;
+}
+
+.agenda-calendar__time {
+  font-variant-numeric: tabular-nums;
+}
+
+.agenda-calendar__link {
+  color: var(--kern-color-action-default);
+  font-weight: var(--kern-typography-font-weight-semi-bold);
+  text-decoration: underline;
+  overflow-wrap: anywhere;
+}
+
+.fc-timegrid .agenda-calendar__link::after,
+.fc-daygrid .agenda-calendar__link::after {
+  position: absolute;
+  inset: 0;
+  content: "";
+}
+
+.agenda-calendar__status,
+.agenda-calendar__details {
+  font-size: var(--fc-small-font-size);
+}
+
+.agenda-calendar__details {
+  flex-basis: 100%;
+  color: var(--kern-color-layout-text-muted);
+}
+
+/* The status colours of the badges in the list of days. */
+.agenda-calendar .agenda-calendar__event--confirmed {
+  --fc-event-bg-color: var(--kern-color-feedback-success-background);
+  --fc-event-border-color: var(--kern-color-feedback-success);
+}
+
+.agenda-calendar .agenda-calendar__event--cancelled {
+  --fc-event-bg-color: var(--kern-color-layout-background-level-1);
+  --fc-event-border-color: var(--kern-color-layout-text-muted);
+}
+
+/* As in the list of days, a slot the answers ruled out has its time struck through. The status says
+   why in words, so the strike-through is not the only sign. */
+.agenda-calendar__event--cancelled .agenda-calendar__time,
+.agenda-calendar .fc-list-event.agenda-calendar__event--cancelled .fc-list-event-time {
+  color: var(--kern-color-layout-text-muted);
+  text-decoration: line-through;
+}
+
+.agenda-calendar__event--cancelled .agenda-calendar__link {
+  color: var(--kern-color-layout-text-muted);
+}
+
+/* The list has no coloured boxes: the dot in front of each event carries the status colour. */
+.agenda-calendar .fc-list-event .fc-list-event-dot {
+  border-color: var(--fc-event-border-color);
+}
+
+.agenda-calendar .fc-daygrid-dot-event,
+.agenda-calendar .fc-daygrid-block-event {
+  background: var(--fc-event-bg-color);
+  border: 0;
+  border-left: var(--kern-metric-border-width-bold) solid var(--fc-event-border-color);
+}
+
+.agenda-calendar .fc-daygrid-dot-event .fc-daygrid-event-dot {
+  display: none;
+}
