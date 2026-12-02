@@ -142,7 +142,7 @@ describe("holidaysOf", () => {
     expect(holidaysOf("BE", 2025).get("2025-05-08")).toBe("Tag der Befreiung (80. Jahrestag)");
     expect(holidaysOf("BE", 2026).get("2026-05-08")).toBeUndefined();
     expect(holidaysOf("BE", 2028).get("2028-06-17")).toBe(
-      "75-jähriges Jubiläum des Volksaufstands in der DDR",
+      "75. Jahrestag des Aufstandes vom 17. Juni 1953",
     );
     expect(holidaysOf("BE", 2029).get("2029-06-17")).toBeUndefined();
     expect(holidaysOf("BB", 2028).get("2028-06-17")).toBeUndefined();

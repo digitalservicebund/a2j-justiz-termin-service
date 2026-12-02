@@ -10,7 +10,8 @@ import localHolidays from "./local-holidays.json";
 // hold until 2031, see "Public holidays" in the README.
 //
 // The rules are those in force since 2017, with the days that came later from the year they first
-// held. Earlier years are not needed: a Terminumfrage asks for days in the future.
+// held. Earlier years are not needed: a Terminumfrage asks for days in the future. Where they come
+// from and how they were checked: "Public holidays" in the README.
 
 // The ISO 3166-2 code of a Bundesland, without the "DE-".
 export type State =
@@ -131,7 +132,7 @@ const BY_STATE: Record<State, Rule[]> = {
     { name: "Tag der Befreiung (75. Jahrestag)", dateOf: once("2020-05-08") },
     { name: "Tag der Befreiung (80. Jahrestag)", dateOf: once("2025-05-08") },
     // Sonn- und Feiertagsgesetz Berlin, as amended in GVBl. 2024, S. 460.
-    { name: "75-jähriges Jubiläum des Volksaufstands in der DDR", dateOf: once("2028-06-17") },
+    { name: "75. Jahrestag des Aufstandes vom 17. Juni 1953", dateOf: once("2028-06-17") },
   ],
   BW: [heiligeDreiKoenige, fronleichnam, allerheiligen],
   // Mariä Himmelfahrt and the Augsburger Friedensfest only hold in some places, see
