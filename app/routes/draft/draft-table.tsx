@@ -31,6 +31,8 @@ type DraftTableProps<Row extends { id: string }> = {
   renderCells: (row: Row, index: number) => ReactNode;
   actions: (row: Row) => readonly RowAction[];
   add: AddButtonProps;
+  // Another button next to the add button, such as one that suggests a row.
+  more?: AddButtonProps;
   // A problem with the table as a whole, shown under it.
   error?: { id: string; message: string };
 };
@@ -45,6 +47,7 @@ export function DraftTable<Row extends { id: string }>({
   renderCells,
   actions,
   add,
+  more,
   error,
 }: Readonly<DraftTableProps<Row>>) {
   return (
@@ -86,7 +89,19 @@ export function DraftTable<Row extends { id: string }>({
           )}
         </KernTableBody>
       </KernTable>
-      <AddButton {...add} />
+      <KernCluster gap="sm" className="kern-mt-md">
+        <AddButton {...add} />
+        {more && <AddButton {...more} />}
+      </KernCluster>
+      {/* Buttons that share a hint show it once. */}
+      {[add, more]
+        .filter((button): button is AddButtonProps => Boolean(button?.limit))
+        .filter((button, index, all) => all.findIndex((b) => b.hintId === button.hintId) === index)
+        .map((button) => (
+          <p className="kern-hint" id={button.hintId} key={button.hintId}>
+            {button.hint}
+          </p>
+        ))}
       {error && <ErrorMessage id={error.id}>{error.message}</ErrorMessage>}
     </KernStack>
   );
@@ -120,32 +135,32 @@ function RowButton({ intent: value, icon, label }: Readonly<RowAction>) {
 type AddButtonProps = {
   intent: DraftIntent;
   label: string;
+  icon?: KernIconName;
   // The table is full, so the button is disabled and the hint says why.
   limit: boolean;
   hint: string;
   hintId: string;
 };
 
-function AddButton({ intent: value, label, limit, hint, hintId }: Readonly<AddButtonProps>) {
+// A disabled button is described by its hint, which the table shows below the buttons.
+function AddButton({
+  intent: value,
+  label,
+  icon = "add",
+  limit,
+  hintId,
+}: Readonly<AddButtonProps>) {
   return (
-    <>
-      <KernButton
-        type="submit"
-        name={INTENT}
-        value={intent(value)}
-        style="secondary"
-        className="kern-mt-md"
-        disabled={limit}
-        aria-describedby={limit ? hintId : undefined}
-      >
-        <KernIcon name="add" />
-        <KernLabel>{label}</KernLabel>
-      </KernButton>
-      {limit && (
-        <p className="kern-hint" id={hintId}>
-          {hint}
-        </p>
-      )}
-    </>
+    <KernButton
+      type="submit"
+      name={INTENT}
+      value={intent(value)}
+      style="secondary"
+      disabled={limit}
+      aria-describedby={limit ? hintId : undefined}
+    >
+      <KernIcon name={icon} />
+      <KernLabel>{label}</KernLabel>
+    </KernButton>
   );
 }

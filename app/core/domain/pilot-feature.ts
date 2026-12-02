@@ -7,6 +7,8 @@
 const DEFAULTS = {
   // Native date and time inputs instead of separate fields for day, month, year, hour and minute.
   "native-date-time": true,
+  // Creating a Terminumfrage in two steps, with suggested Zeitfenster in the second.
+  "terminumfrage-wizard": false,
 } as const satisfies Record<string, boolean>;
 
 export type PilotFeature = keyof typeof DEFAULTS;

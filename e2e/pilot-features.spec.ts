@@ -23,7 +23,11 @@ const choices = (db: Kysely<Database>, userId: string) =>
     .selectFrom("pilot_feature")
     .select(["feature", "enabled"])
     .where("user_id", "=", userId)
+    .orderBy("feature")
     .execute();
+
+// Saving records a choice for every pilot feature. This test leaves the wizard off.
+const wizardOff = { feature: "terminumfrage-wizard", enabled: false };
 
 test("a judge has native date and time inputs by default and switches them off and on", async ({
   page,
@@ -81,7 +85,10 @@ test("a judge has native date and time inputs by default and switches them off a
   await pilotCheckbox(page).uncheck();
   await savePilotFeatures(page);
   await expect(pilotCheckbox(page)).not.toBeChecked();
-  expect(await choices(db, judge.id)).toEqual([{ feature: "native-date-time", enabled: false }]);
+  expect(await choices(db, judge.id)).toEqual([
+    { feature: "native-date-time", enabled: false },
+    wizardOff,
+  ]);
   await page.goto(newSlot);
   await expect(
     page.getByRole("group", { name: "Datum" }).getByRole("textbox", { name: "Tag" }),
@@ -91,7 +98,10 @@ test("a judge has native date and time inputs by default and switches them off a
   await page.goto(SETTINGS);
   await pilotCheckbox(page).check();
   await savePilotFeatures(page);
-  expect(await choices(db, judge.id)).toEqual([{ feature: "native-date-time", enabled: true }]);
+  expect(await choices(db, judge.id)).toEqual([
+    { feature: "native-date-time", enabled: true },
+    wizardOff,
+  ]);
   await page.goto(newSlot);
   await expect(page.getByLabel("Datum", { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Tag" })).toHaveCount(0);

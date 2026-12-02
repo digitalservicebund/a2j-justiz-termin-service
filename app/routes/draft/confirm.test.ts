@@ -9,6 +9,7 @@ import {
 } from "~/adapters/appointments/appointments.server";
 import { listParticipants } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
+import { hasPilotFeature } from "~/adapters/users/pilot-features.server";
 import type { AuthUser } from "~/core/domain/user";
 import { sendTerminCreatedEmail } from "~/lib/email/send-termin-created-email";
 
@@ -23,6 +24,9 @@ vi.mock("~/adapters/appointments/appointments.server", () => ({
 vi.mock("~/adapters/appointments/participants.server", () => ({ listParticipants: vi.fn() }));
 vi.mock("~/lib/email/send-termin-created-email", () => ({ sendTerminCreatedEmail: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
+vi.mock("~/adapters/users/pilot-features.server", () => ({
+  hasPilotFeature: vi.fn(async () => false),
+}));
 
 const judge: AuthUser = {
   id: "1",
@@ -157,6 +161,15 @@ describe("create-termin confirm route", () => {
       });
     });
 
+    it("sends an incomplete draft back to the time slots of the wizard", async () => {
+      vi.mocked(hasPilotFeature).mockResolvedValueOnce(true);
+      vi.mocked(getAppointment).mockResolvedValue({ ...completeDraft, slots: [] });
+
+      expect(await callLoader(loader, { request: new Request(url), params })).toMatchObject({
+        location: "/overview/d1/zeitfenster",
+      });
+    });
+
     it("answers 404 for an unknown appointment or one of another user", async () => {
       vi.mocked(getAppointment).mockResolvedValue(undefined);
 
@@ -185,6 +198,13 @@ describe("create-termin confirm route", () => {
 
       expect(response).toMatchObject({ status: 302, location: "/overview/new?entwurf=d1" });
       expect(publishAppointment).not.toHaveBeenCalled();
+    });
+
+    it("goes back to the time slots of the wizard", async () => {
+      vi.mocked(hasPilotFeature).mockResolvedValueOnce(true);
+      const response = await callAction(action, { request: postRequest("back"), params });
+
+      expect(response).toMatchObject({ status: 302, location: "/overview/d1/zeitfenster" });
     });
 
     it("publishes the draft and shows the next steps", async () => {

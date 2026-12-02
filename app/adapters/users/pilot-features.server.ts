@@ -20,6 +20,15 @@ export async function listPilotFeatures(
   return enabledPilotFeatures(rows);
 }
 
+// Whether the pilot feature is on for the user, by their choice or by default.
+export async function hasPilotFeature(
+  db: Kysely<Database>,
+  userId: string,
+  feature: PilotFeature,
+): Promise<boolean> {
+  return (await listPilotFeatures(db, userId)).includes(feature);
+}
+
 // Records the user's choice for every feature: the given ones on, all others off.
 export async function setPilotFeatures(
   db: Kysely<Database>,

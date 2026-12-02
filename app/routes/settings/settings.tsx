@@ -75,6 +75,10 @@ const pilotFeatureTexts: Record<PilotFeature, { label: string; hint: string }> =
     label: "Datum und Uhrzeit mit der Auswahl Ihres Browsers eingeben",
     hint: "Statt Tag, Monat, Jahr, Stunde und Minute einzeln einzutippen, nutzen Sie die Datums- und Uhrzeitauswahl Ihres Browsers.",
   },
+  "terminumfrage-wizard": {
+    label: "Terminumfrage in zwei Schritten mit vorgeschlagenen Zeitfenstern erstellen",
+    hint: "Sie geben zuerst die Verhandlungsdaten und die Verfahrensbeteiligten an. Im zweiten Schritt schlagen wir Ihnen passende Zeitfenster vor, die Sie ändern und ergänzen können.",
+  },
 };
 
 // Switches on exactly the checked features and records each one that changed.

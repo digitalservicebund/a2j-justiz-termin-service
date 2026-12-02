@@ -10,6 +10,7 @@ export default [
   route("overview/:appointmentId/select", "routes/overview/select.tsx"),
   route("overview/:appointmentId/select/confirm", "routes/overview/select.confirm.tsx"),
   route("overview/:appointmentId/selected", "routes/overview/selected.tsx"),
+  route("overview/:appointmentId/zeitfenster", "routes/draft/slots-step.tsx"),
   route("overview/:appointmentId/zeitfenster/:slotId", "routes/draft/slot.tsx"),
   route(
     "overview/:appointmentId/verfahrensbeteiligte/:participantId",

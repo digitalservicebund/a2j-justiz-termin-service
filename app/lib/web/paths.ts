@@ -23,6 +23,10 @@ export const appointmentPath = (id: string) => `${OVERVIEW_PATH}/${segment(id)}`
 // A draft continues in the form, which reads it by its id.
 export const draftPath = (id: string) => `${NEW_APPOINTMENT_PATH}?entwurf=${segment(id)}`;
 
+// The second step of a draft with the pilot feature "terminumfrage-wizard": its time slots.
+export const slotsStepPath = (id: string, search?: string) =>
+  withSearch(`${appointmentPath(id)}/zeitfenster`, search);
+
 // A new slot can start as a copy of an existing one.
 export const slotPath = (id: string, slotId: string, copyOf?: string) =>
   withSearch(

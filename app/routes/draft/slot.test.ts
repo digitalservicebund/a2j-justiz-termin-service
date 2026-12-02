@@ -8,6 +8,7 @@ import {
   updateDraftSlot,
 } from "~/adapters/appointments/appointments.server";
 import { requireRole } from "~/adapters/session/session";
+import { hasPilotFeature } from "~/adapters/users/pilot-features.server";
 import type { AuthUser } from "~/core/domain/user";
 
 import { MAX_SLOTS } from "./schema";
@@ -20,6 +21,9 @@ vi.mock("~/adapters/appointments/appointments.server", () => ({
   updateDraftSlot: vi.fn(),
 }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
+vi.mock("~/adapters/users/pilot-features.server", () => ({
+  hasPilotFeature: vi.fn(async () => false),
+}));
 
 const judge: AuthUser = {
   id: "1",
@@ -159,6 +163,15 @@ describe("create-termin slot route", () => {
         end: new Date("2099-01-07T11:30:00Z"),
       });
       expect(response.location).toBe("/overview/new?entwurf=d1");
+    });
+
+    it("returns to the time slots of the wizard, and links back to them", async () => {
+      vi.mocked(hasPilotFeature).mockResolvedValueOnce(true).mockResolvedValueOnce(true);
+
+      expect((await loader(get("neu"))).cancelHref).toBe("/overview/d1/zeitfenster");
+      const response = await callAction(action, post("neu", fields("7")));
+      expect(response.location).toBe("/overview/d1/zeitfenster");
+      expect(hasPilotFeature).toHaveBeenCalledWith({ db: true }, "1", "terminumfrage-wizard");
     });
 
     it("adds one entered with the native date and time inputs", async () => {

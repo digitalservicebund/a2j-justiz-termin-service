@@ -3,7 +3,15 @@
 // as "<command>:<id>". `intent()` writes that value and `parseIntent()` reads it back, so the
 // buttons and the action cannot drift apart.
 
-const FORM_COMMANDS = ["next", "cancel", "add-slot", "add-person", "edit-court"] as const;
+const FORM_COMMANDS = [
+  "next",
+  "back",
+  "cancel",
+  "add-slot",
+  "suggest-slot",
+  "add-person",
+  "edit-court",
+] as const;
 const ROW_COMMANDS = [
   "edit-slot",
   "copy-slot",

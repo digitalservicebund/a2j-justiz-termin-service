@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { hasPilotFeature } from "~/adapters/users/pilot-features.server";
 import { wallClockToInstant } from "~/core/domain/time/berlin.server";
 
 import CreateTerminConfirm, { action as confirmAction, loader as confirmLoader } from "./confirm";
@@ -134,6 +135,9 @@ vi.mock("~/adapters/users/richter.server", () => ({
 }));
 vi.mock("~/lib/email/send-termin-created-email", () => ({ sendTerminCreatedEmail: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({}) }));
+vi.mock("~/adapters/users/pilot-features.server", () => ({
+  hasPilotFeature: vi.fn(async () => false),
+}));
 vi.mock("~/adapters/session/session", () => ({
   requireRole: vi.fn().mockResolvedValue({
     id: "1",
@@ -181,6 +185,7 @@ beforeEach(() => {
   drafts.clear();
   richter.defaultCourt = null;
   vi.clearAllMocks();
+  vi.mocked(hasPilotFeature).mockResolvedValue(false);
 });
 
 function renderPage(entry = "/overview/new") {
@@ -242,6 +247,28 @@ const rows = () => tableRows("Zeitfenster");
 const personRows = () => tableRows("Verfahrensbeteiligte");
 
 describe("CreateTermin form", () => {
+  it("is the first step of the wizard, without the time slots", async () => {
+    vi.mocked(hasPilotFeature).mockResolvedValue(true);
+    renderPage();
+
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Geben Sie die Verhandlungsdaten an" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText("Schritt 1 von 2")).toBeInTheDocument();
+    expect(screen.getByRole("table", { name: "Verfahrensbeteiligte" })).toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Zeitfenster" })).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Zeitfenster hinzufügen" }),
+    ).not.toBeInTheDocument();
+  });
+
+  it("names no step without the wizard", async () => {
+    renderPage();
+
+    expect(await screen.findByRole("table", { name: "Zeitfenster" })).toBeInTheDocument();
+    expect(screen.queryByText(/Schritt/)).not.toBeInTheDocument();
+  });
+
   it("starts with the Aktenzeichen, empty tables and buttons to add a person and a slot", async () => {
     renderPage();
 
