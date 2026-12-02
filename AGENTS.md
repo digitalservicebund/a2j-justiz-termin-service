@@ -89,6 +89,16 @@ Log with `log` and `logAudit` from `app/lib/infra/logging.ts`, never with `conso
 
 `lefthook.yml` defines pre-commit and pre-push hooks, but they are not installed automatically. Run `lefthook install` once per clone. Running `lefthook run` also installs the git hooks into `.git/hooks` as a side effect.
 
+## Kitchen sink
+
+`/kitchen-sink` shows pages in each of their states with fixture data, so a designer can compare them with Figma. It runs in development and staging only (`KITCHEN_SINK_ENABLED=true`). See "Kitchen sink" in the README.
+
+- When you add a page or change what a page shows, add or update its entry: `<route>.kitchen-sink.ts` next to the route, listed in `app/routes/kitchen-sink/entries.ts`. Give every state that looks different its own entry state, including error and empty states.
+- Set each state's `status` truthfully: `designed` if it matches its Figma node, `differs` with the reason if it deviates on purpose, `needs-design` if there is no node for it. Built without a design means `needs-design`, so the designer finds it.
+- Link the Figma node of the state if it has one of its own, else the node of the page.
+- Screens that Figma designs but the app does not have yet are listed in `app/routes/kitchen-sink/not-built.ts`. Remove a screen there in the pull request that builds it.
+- Fixture data follows the rules under "Test and placeholder data".
+
 ## Implementing a Figma design
 
 Use the Figma MCP server when asked to build or change a page from a Figma link. Its output is a reference to adapt, not code to paste.
@@ -99,6 +109,7 @@ Use the Figma MCP server when asked to build or change a page from a Figma link.
 4. **Extend, don't duplicate.** If the design is another state of an existing page, extend that route and share the common parts.
 5. **Test it.** Add unit tests and an E2E test, including the failure cases.
 6. **Screenshot and compare.** Take a screenshot of the result at the design's width, using the design's sample values, and compare it with the Figma screenshot. Fix every deviation and repeat until they match. Do not commit the screenshots.
-7. **Run the checks** from "Before every commit and push".
-8. **Open a draft PR** from an up-to-date `main`. Put the Figma link of the implemented node in the description (`https://www.figma.com/design/<fileKey>/...?node-id=...`), also when you only changed a node. Mention anything that differs from the design on purpose or has no behaviour yet.
-9. **Attach the screenshots.** The `gh` CLI can attach images directly (`gh pr create --attach`, `gh pr comment --attach`). This is the preferred way to put screenshots in a PR. Attach the Figma reference and the implementation.
+7. **Update the kitchen sink.** Add the implemented states to the route's kitchen-sink entry with their Figma nodes and status.
+8. **Run the checks** from "Before every commit and push".
+9. **Open a draft PR** from an up-to-date `main`. Put the Figma link of the implemented node in the description (`https://www.figma.com/design/<fileKey>/...?node-id=...`), also when you only changed a node. Mention anything that differs from the design on purpose or has no behaviour yet.
+10. **Attach the screenshots.** The `gh` CLI can attach images directly (`gh pr create --attach`, `gh pr comment --attach`). This is the preferred way to put screenshots in a PR. Attach the Figma reference and the implementation.

@@ -1,0 +1,61 @@
+import { notFoundEntry } from "~/components/shared/NotFoundPage.kitchen-sink";
+import { adminDomainsEntry } from "~/routes/admin/domains.kitchen-sink";
+import { adminUsersEntry } from "~/routes/admin/users.kitchen-sink";
+import { agendaEntry } from "~/routes/calendar/agenda.kitchen-sink";
+import { calendarSubscribeEntry } from "~/routes/calendar/subscribe.kitchen-sink";
+import { confirmEntry } from "~/routes/draft/confirm.kitchen-sink";
+import { courtEntry } from "~/routes/draft/court.kitchen-sink";
+import { createdEntry } from "~/routes/draft/created.kitchen-sink";
+import { draftEntry } from "~/routes/draft/draft.kitchen-sink";
+import { participantEntry } from "~/routes/draft/participant.kitchen-sink";
+import { slotEntry } from "~/routes/draft/slot.kitchen-sink";
+import { overviewDetailEntry } from "~/routes/overview/detail.kitchen-sink";
+import { overviewEntry } from "~/routes/overview/overview.kitchen-sink";
+import { overviewSelectConfirmEntry } from "~/routes/overview/select.confirm.kitchen-sink";
+import { overviewSelectEntry } from "~/routes/overview/select.kitchen-sink";
+import { overviewSelectedEntry } from "~/routes/overview/selected.kitchen-sink";
+import { settingsEntry } from "~/routes/settings/settings.kitchen-sink";
+import { sitzungstagEntry } from "~/routes/settings/sitzungstag.kitchen-sink";
+import { surveyConfirmEntry } from "~/routes/survey/confirm.kitchen-sink";
+import { surveyResultEntry } from "~/routes/survey/result.kitchen-sink";
+import { surveyEntry } from "~/routes/survey/survey.kitchen-sink";
+import { surveyWindowEntry } from "~/routes/survey/window.kitchen-sink";
+import { welcomeEntry } from "~/routes/welcome/welcome.kitchen-sink";
+
+import type { KitchenSinkEntry } from "./entry";
+
+// Every entry of the kitchen sink, in the order the index lists them. Add a route's entry here.
+export const kitchenSinkEntries: readonly KitchenSinkEntry[] = [
+  welcomeEntry,
+  overviewEntry,
+  draftEntry,
+  slotEntry,
+  participantEntry,
+  courtEntry,
+  confirmEntry,
+  createdEntry,
+  overviewDetailEntry,
+  overviewSelectEntry,
+  overviewSelectConfirmEntry,
+  overviewSelectedEntry,
+  agendaEntry,
+  calendarSubscribeEntry,
+  surveyEntry,
+  surveyWindowEntry,
+  surveyConfirmEntry,
+  surveyResultEntry,
+  settingsEntry,
+  sitzungstagEntry,
+  adminUsersEntry,
+  adminDomainsEntry,
+  notFoundEntry,
+];
+
+export function findKitchenSinkState(
+  entryId: string | undefined,
+  stateId: string | undefined,
+): { entry: KitchenSinkEntry; state: KitchenSinkEntry["states"][string] } | undefined {
+  const entry = kitchenSinkEntries.find(({ id }) => id === entryId);
+  const state = entry && stateId !== undefined ? entry.states[stateId] : undefined;
+  return entry && state ? { entry, state } : undefined;
+}

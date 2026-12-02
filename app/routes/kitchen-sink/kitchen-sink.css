@@ -1,0 +1,4 @@
+/* On a narrow screen the tables scroll inside their own region instead of widening the page. */
+.kitchen-sink__table-scroll {
+  overflow-x: auto;
+}
