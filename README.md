@@ -556,9 +556,12 @@ To update the code list, run `pnpm courts:update --version <version>`, point the
 The draft of a Terminumfrage and its review warn about time slots on a public holiday at the court
 (`app/core/domain/court/holidays.server.ts`). It is a warning, not an error.
 
-- The library [date-holidays](https://www.npmjs.com/package/date-holidays) gives the dates and the
-  holidays of each Bundesland. The first letter of the court code names the Bundesland. Courts of
-  the Bund or the EU, and drafts without a court, only get the nationwide holidays.
+- `holidays.server.ts` holds the holidays of each Bundesland as rules: a fixed date, a number of
+  days after Easter (`app/core/domain/time/easter.server.ts`), Buß- und Bettag, and the days a law
+  added later or only for one year. The first letter of the court code names the Bundesland.
+  Courts of the Bund or the EU, and drafts without a court, only get the nationwide holidays.
+- When a Land changes its Feiertagsgesetz, add the day there with `since()` or `once()` and a test
+  in `holidays.server.test.ts`.
 - Some holidays only hold in some municipalities. `court-seats.json` names the municipality
   (Amtlicher Gemeindeschlüssel) every court in Bayern, Sachsen and Thüringen sits in, and
   `local-holidays.json` names where those holidays hold:

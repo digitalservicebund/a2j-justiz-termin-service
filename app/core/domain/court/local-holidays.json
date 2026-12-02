@@ -8,7 +8,6 @@
     {
       "name": "Mariä Himmelfahrt",
       "state": "BY",
-      "region": "KATH",
       "basis": "Art. 1 Abs. 1 Nr. 2 und Abs. 3 BayFTG: Gemeinden mit überwiegend katholischer Bevölkerung, festgestellt vom Landesamt für Statistik nach dem Zensus 2022",
       "source": "https://www.statistik.bayern.de/statistik/gebiet_bevoelkerung/zensus/himmelfahrt/index.php (Bayerisches Landesamt für Statistik, Zensus 2022). Amtliches Werk nach § 5 Abs. 2 UrhG, Quelle: Bayerisches Landesamt für Statistik",
       "municipalities": [
@@ -1727,7 +1726,6 @@
     {
       "name": "Augsburger Friedensfest",
       "state": "BY",
-      "region": "A",
       "basis": "Art. 1 Abs. 2 BayFTG: im Gebiet der Stadt Augsburg",
       "source": "https://www.gesetze-bayern.de/Content/Document/BayFTG-1",
       "municipalities": [
@@ -1739,7 +1737,6 @@
     {
       "name": "Fronleichnam",
       "state": "SN",
-      "region": "BZ",
       "basis": "§ 1 FronleichnamsVO vom 4. Mai 1993, geändert am 30. Mai 1995: in den Gemeinden der Anlage, nach einer Neugliederung nur im Gemeindeteil",
       "source": "https://www.revosax.sachsen.de/vorschrift/4142-FronleichnamsVO",
       "municipalities": [
@@ -1776,7 +1773,6 @@
     {
       "name": "Fronleichnam",
       "state": "TH",
-      "region": "EIC",
       "basis": "§ 10 Abs. 1 ThürFGtG: mangels einer Rechtsverordnung nach § 2 Abs. 2 in den Teilen Thüringens, in denen der Tag 1994 gesetzlicher Feiertag war: im Landkreis Eichsfeld und in den genannten Teilen des Unstrut-Hainich-Kreises und des Wartburgkreises",
       "source": "https://landesrecht.thueringen.de/perma?j=FeiertG_TH; Merkblatt des Thüringer Innenministeriums zum Fronleichnamstag, http://www.thueringen.de/imperia/md/content/tim/abteilung2/referat21/merkblatt.pdf, archiviert am 6. September 2014: https://web.archive.org/web/20140906085041/http://www.thueringen.de/imperia/md/content/tim/abteilung2/referat21/merkblatt.pdf; Landratsamt Eichsfeld: https://www.kreis-eic.de/buergerservice/gewerbe/feiertagsrecht",
       "municipalities": [],

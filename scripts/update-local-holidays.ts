@@ -355,7 +355,6 @@ try {
       {
         name: "Mariä Himmelfahrt",
         state: "BY",
-        region: "KATH",
         basis:
           "Art. 1 Abs. 1 Nr. 2 und Abs. 3 BayFTG: Gemeinden mit überwiegend katholischer Bevölkerung, festgestellt vom Landesamt für Statistik nach dem Zensus 2022",
         source: `${SOURCES.bayern}. Amtliches Werk nach § 5 Abs. 2 UrhG, Quelle: Bayerisches Landesamt für Statistik`,
@@ -366,7 +365,6 @@ try {
       {
         name: "Augsburger Friedensfest",
         state: "BY",
-        region: "A",
         basis: "Art. 1 Abs. 2 BayFTG: im Gebiet der Stadt Augsburg",
         source: "https://www.gesetze-bayern.de/Content/Document/BayFTG-1",
         municipalities: [AUGSBURG],
@@ -376,7 +374,6 @@ try {
       {
         name: "Fronleichnam",
         state: "SN",
-        region: "BZ",
         basis:
           "§ 1 FronleichnamsVO vom 4. Mai 1993, geändert am 30. Mai 1995: in den Gemeinden der Anlage, nach einer Neugliederung nur im Gemeindeteil",
         source: "https://www.revosax.sachsen.de/vorschrift/4142-FronleichnamsVO",
@@ -387,7 +384,6 @@ try {
       {
         name: "Fronleichnam",
         state: "TH",
-        region: "EIC",
         basis:
           "§ 10 Abs. 1 ThürFGtG: mangels einer Rechtsverordnung nach § 2 Abs. 2 in den Teilen Thüringens, in denen der Tag 1994 gesetzlicher Feiertag war: im Landkreis Eichsfeld und in den genannten Teilen des Unstrut-Hainich-Kreises und des Wartburgkreises",
         source:
