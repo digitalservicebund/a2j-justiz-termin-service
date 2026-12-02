@@ -18,17 +18,11 @@ import {
 } from "~/components/shared/kern/KernTable";
 import { kitchenSinkStatePath } from "~/lib/web/paths";
 
-import { requireKitchenSink } from "./enabled.server";
 import { kitchenSinkEntries } from "./entries";
 import { type DesignStatus, figmaNode } from "./entry";
 import { notBuiltScreens } from "./not-built";
 
 import "./kitchen-sink.css";
-
-export function loader() {
-  requireKitchenSink();
-  return null;
-}
 
 const statusBadges: Record<DesignStatus["kind"], { type: KernBadgeType; text: string }> = {
   designed: { type: "success", text: "Wie im Design" },
