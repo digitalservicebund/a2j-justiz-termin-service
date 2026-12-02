@@ -10,7 +10,8 @@
     "rootDirs": [".", "./.react-router/types"],
     "paths": {
       "~/*": ["./app/*"],
-      "~tests/*": ["./tests/*"]
+      "~tests/*": ["./tests/*"],
+      "date-holidays-parser": ["./types/date-holidays-parser.d.ts"]
     },
     "esModuleInterop": true,
     "allowImportingTsExtensions": true,

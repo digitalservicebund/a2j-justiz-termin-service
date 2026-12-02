@@ -181,9 +181,6 @@ settings:
   autoInstallPeers: true
   excludeLinksFromLockfile: false
 
-patchedDependencies:
-  date-holidays-parser@4.0.0: 7f68783cb7a820681e2f00482f54413083875004d781d1e8230407a52a1a69a6
-
 importers:
 
   .:
@@ -4204,7 +4201,7 @@ snapshots:
 
   date-easter@1.1.0: {}
 
-  date-holidays-parser@4.0.0(patch_hash=7f68783cb7a820681e2f00482f54413083875004d781d1e8230407a52a1a69a6):
+  date-holidays-parser@4.0.0:
     dependencies:
       '@hnw/date-tibetan': 1.0.2
       astronomia: 4.3.0
@@ -4219,7 +4216,7 @@ snapshots:
   date-holidays@4.0.0:
     dependencies:
       caldate: 3.0.0
-      date-holidays-parser: 4.0.0(patch_hash=7f68783cb7a820681e2f00482f54413083875004d781d1e8230407a52a1a69a6)
+      date-holidays-parser: 4.0.0
       js-yaml: 5.5.0
       lodash: 4.18.1
 

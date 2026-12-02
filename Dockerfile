@@ -11,7 +11,6 @@ FROM alpine-upgraded AS build-dependencies
 WORKDIR /build-deps
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY patches ./patches
 RUN pnpm install --frozen-lockfile
 
 COPY app ./app
@@ -23,7 +22,6 @@ RUN pnpm build
 FROM alpine-upgraded AS app-dependencies
 WORKDIR /app-deps
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
-COPY patches ./patches
 RUN pnpm install --prod --frozen-lockfile --ignore-scripts \
     # Optional peer dependencies (vitest of better-auth, typescript of
     # @react-router/* and valibot) are resolved against our devDependencies, so
