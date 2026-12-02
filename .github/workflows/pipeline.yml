@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch: # Allow running this workflow manually.
+  # Rebuild main every morning, so Alpine security fixes reach the image even on days without a
+  # merge. The run builds, scans and deploys to staging and production like a push to main.
+  # Cron runs in UTC: 05:45 UTC is 06:45 in Berlin in winter and 07:45 in summer. It is not on the
+  # full hour on purpose: scheduled jobs of many other GitHub users start then, so runs at 07:00 are
+  # more likely to be delayed or dropped.
+  schedule:
+    - cron: "45 5 * * *"
 
 permissions: {} # No permissions by default. Jobs that need any declare their own.
 
