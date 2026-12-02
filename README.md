@@ -551,6 +551,52 @@ alone, so a new version is a plain diff.
 To update the code list, run `pnpm courts:update --version <version>`, point the import in
 `court.ts` to the new file, delete the old one and review the diff.
 
+### Public holidays
+
+The draft of a Terminumfrage and its review warn about time slots on a public holiday at the court
+(`app/core/domain/court/holidays.server.ts`). It is a warning, not an error.
+
+- The library [date-holidays](https://www.npmjs.com/package/date-holidays) gives the dates and the
+  holidays of each Bundesland. The first letter of the court code names the Bundesland. Courts of
+  the Bund or the EU, and drafts without a court, only get the nationwide holidays.
+- Some holidays only hold in some municipalities. `court-seats.json` names the municipality
+  (Amtlicher Gemeindeschlüssel) every court in Bayern, Sachsen and Thüringen sits in, and
+  `local-holidays.json` names where those holidays hold:
+  - Mariä Himmelfahrt in the Bavarian municipalities with a Catholic majority, from the list of the
+    Bayerisches Landesamt für Statistik (Zensus 2022), Art. 1 Abs. 1 Nr. 2 and Abs. 3 BayFTG.
+  - The Augsburger Hohes Friedensfest in the city of Augsburg, Art. 1 Abs. 2 BayFTG.
+  - Fronleichnam in the Saxon places of the FronleichnamsVO. A place that joined another
+    municipality only counts for a court in that part.
+  - Fronleichnam in Thüringen, where it holds wherever it did in 1994 (§ 10 Abs. 1 ThürFGtG, no
+    regulation under § 2 Abs. 2 has been issued): in the whole Landkreis Eichsfeld and in the
+    places of the Unstrut-Hainich-Kreis and the Wartburgkreis that the Merkblatt of the Thüringer
+    Innenministerium names.
+- A court in those Länder that the data does not place gets a "Möglicherweise Feiertag" warning
+  on these days. A unit test fails when a court a judge can pick is missing.
+
+Run `pnpm holidays:update` after updating GDS.Gerichte, and when one of the sources changes (a
+new census, a new regulation). It downloads the sources one request at a time and rewrites both
+files; review the diff, and settle every court it cannot place in `SEAT_OVERRIDES` in
+`scripts/update-local-holidays.ts`.
+
+#### Datenquellen
+
+- Gemeindeverzeichnis: Statistisches Bundesamt (Destatis), Gemeindeverzeichnis-Informationssystem
+  GV-ISys, Gemeinden in Deutschland (Quartalsausgabe). Quelle: Statistisches Bundesamt (Destatis).
+- Gerichtsanschriften: Orts- und Gerichtsverzeichnis des Justizportals des Bundes und der Länder,
+  [justizadressen.nrw.de](https://www.justizadressen.nrw.de), Ministerium der Justiz
+  Nordrhein-Westfalen. Only the municipality and the town of each court are kept, no addresses.
+- Mariä Himmelfahrt in Bayern: Bayerisches Landesamt für Statistik,
+  [Gemeinden mit überwiegend katholischer Bevölkerung](https://www.statistik.bayern.de/statistik/gebiet_bevoelkerung/zensus/himmelfahrt/index.php),
+  an official work under § 5 Abs. 2 UrhG.
+- Fronleichnam in Thüringen: Merkblatt des Thüringer Innenministeriums zum Fronleichnamstag,
+  [archived copy of 6 September 2014](https://web.archive.org/web/20140906085041/http://www.thueringen.de/imperia/md/content/tim/abteilung2/referat21/merkblatt.pdf),
+  and the [Landratsamt Eichsfeld](https://www.kreis-eic.de/buergerservice/gewerbe/feiertagsrecht).
+- Laws and regulations: [BayFTG](https://www.gesetze-bayern.de/Content/Document/BayFTG-1),
+  [FronleichnamsVO Sachsen](https://www.revosax.sachsen.de/vorschrift/4142-FronleichnamsVO),
+  [ThürFGtG](https://landesrecht.thueringen.de/perma?j=FeiertG_TH), free to use under § 5 Abs. 1
+  UrhG.
+
 ## Logging
 
 The app writes one JSON object per line to stdout with [pino](https://getpino.io). In Kubernetes the platform's Loki collects it; the app does not ship logs itself. `pnpm dev` prints the same lines readably with `pino-pretty`.

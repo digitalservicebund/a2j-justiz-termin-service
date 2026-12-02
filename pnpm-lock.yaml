@@ -300,6 +300,9 @@ importers:
       '@vitest/coverage-istanbul':
         specifier: 5.1.2
         version: 5.1.2(vitest@5.1.2)
+      fflate:
+        specifier: 0.8.3
+        version: 0.8.3
       ical.js:
         specifier: 2.2.1
         version: 2.2.1

@@ -1,3 +1,4 @@
+import { DISSOLVED_PREFIX, isPickable } from "./court-code.ts";
 // The courts of the XJustiz code list GDS.Gerichte. The file is committed as published at
 // https://www.xrepository.de/details/urn:xoev-de:xjustiz:codeliste:gds.gerichte_3.7 and updated
 // with scripts/update-court-codelist.ts. The database stores the code; the name is looked up here.
@@ -7,14 +8,6 @@ type Court = { code: string; name: string };
 
 // The courts of one Bundesland, or of the Bund, as one group of the dropdown.
 export type CourtGroup = { label: string; courts: Court[] };
-
-// The list keeps a court that was closed, with this prefix, so a stored code always has a name.
-const DISSOLVED_PREFIX = "aufgelöst-";
-const TEST_PREFIX = "ZZ Test";
-
-// The last letter of a code says what kind of office it is. Judges do not hold hearings at a
-// Staatsanwaltschaft or a Grundbuchamt.
-const NOT_A_COURT = new Set(["S", "G"]);
 
 // The first letter of a code says which Bundesland the office belongs to.
 const REGIONS: Record<string, string> = {
@@ -45,11 +38,6 @@ const compareGerman = (a: string, b: string) => a.localeCompare(b, "de");
 const names = new Map<string, string>(
   codeList.daten.map(([code = "", name = ""]) => [code, name] as const),
 );
-
-const isPickable = (code: string, name: string) =>
-  !name.startsWith(DISSOLVED_PREFIX) &&
-  !name.startsWith(TEST_PREFIX) &&
-  !NOT_A_COURT.has(code.slice(-1));
 
 const pickable = new Map([...names].filter(([code, name]) => isPickable(code, name)));
 

@@ -10,7 +10,7 @@ import { listParticipants } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
 import { AppShell } from "~/components/shared/AppShell";
 import { courtName } from "~/core/domain/court/court";
-import { holidayAt } from "~/core/domain/court/holidays.server";
+import { holidayAt, type Holiday } from "~/core/domain/court/holidays.server";
 import { getDb } from "~/database/database";
 import {
   appointmentIdOf,
@@ -56,7 +56,7 @@ export async function loader({ request, params }: { request: Request } & Params)
 }
 
 // The public holidays at the court on the days of the slots, by day "YYYY-MM-DD".
-function holidaysOf({ courtCode, slots }: CreateTerminValues): Record<string, string> {
+function holidaysOf({ courtCode, slots }: CreateTerminValues): Record<string, Holiday> {
   return Object.fromEntries(
     groupSlotsByDay(slots).flatMap(({ key }) => {
       const holiday = holidayAt(courtCode, key);

@@ -1,0 +1,1467 @@
+{
+  "source": {
+    "description": "The municipality (Amtlicher Gemeindeschlüssel) each court in Bayern, Sachsen and Thüringen sits in, by its code in GDS.Gerichte, and the town of its delivery address.",
+    "courts": "https://www.justizadressen.nrw.de/de/nrw/behoerden (Orts- und Gerichtsverzeichnis, Ministerium der Justiz Nordrhein-Westfalen)",
+    "municipalities": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/Administrativ/Archiv/GVAuszugQ/AuszugGV3QAktuell.xlsx (Statistisches Bundesamt, Gemeindeverzeichnis-Informationssystem GV-ISys). Quelle: Statistisches Bundesamt (Destatis)",
+    "retrieved": "2026-12-01",
+    "script": "scripts/update-local-holidays.ts"
+  },
+  "seats": {
+    "D1000": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D2000": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D2100": {
+      "municipality": "09761000",
+      "town": "Augsburg"
+    },
+    "D2101": {
+      "municipality": "09771113",
+      "town": "Aichach"
+    },
+    "D2102": {
+      "municipality": "09761000",
+      "town": "Augsburg"
+    },
+    "D2102V": {
+      "municipality": "09761000",
+      "town": "Augsburg"
+    },
+    "D2103": {
+      "municipality": "09773125",
+      "town": "Dillingen an der Donau"
+    },
+    "D2106": {
+      "municipality": "09181130",
+      "town": "Landsberg am Lech"
+    },
+    "D2108": {
+      "municipality": "09779194",
+      "town": "Nördlingen"
+    },
+    "D2110": {
+      "municipality": "09772200",
+      "town": "Schwabmünchen"
+    },
+    "D2120": {
+      "municipality": "09771113",
+      "town": "Aichach"
+    },
+    "D2130": {
+      "municipality": "09779194",
+      "town": "Nördlingen"
+    },
+    "D2140": {
+      "municipality": "09181130",
+      "town": "Landsberg"
+    },
+    "D2200": {
+      "municipality": "09271119",
+      "town": "Deggendorf"
+    },
+    "D2201": {
+      "municipality": "09271119",
+      "town": "Deggendorf"
+    },
+    "D2201V": {
+      "municipality": "09271119",
+      "town": "Deggendorf"
+    },
+    "D2205": {
+      "municipality": "09276144",
+      "town": "Viechtach"
+    },
+    "D2300": {
+      "municipality": "09763000",
+      "town": "Kempten (Allgäu)"
+    },
+    "D2303": {
+      "municipality": "09762000",
+      "town": "Kaufbeuren"
+    },
+    "D2304": {
+      "municipality": "09763000",
+      "town": "Kempten (Allgäu)"
+    },
+    "D2304V": {
+      "municipality": "09763000",
+      "town": "Kempten (Allgäu)"
+    },
+    "D2305": {
+      "municipality": "09776116",
+      "town": "Lindau (Bodensee)"
+    },
+    "D2308": {
+      "municipality": "09780139",
+      "town": "Sonthofen"
+    },
+    "D2400": {
+      "municipality": "09261000",
+      "town": "Landshut"
+    },
+    "D2402": {
+      "municipality": "09277116",
+      "town": "Eggenfelden"
+    },
+    "D2403": {
+      "municipality": "09279122",
+      "town": "Landau a.d. Isar"
+    },
+    "D2404": {
+      "municipality": "09261000",
+      "town": "Landshut"
+    },
+    "D2404V": {
+      "municipality": "09261000",
+      "town": "Landshut"
+    },
+    "D2411": {
+      "municipality": "09177117",
+      "town": "Erding"
+    },
+    "D2412": {
+      "municipality": "09178124",
+      "town": "Freising"
+    },
+    "D2420": {
+      "municipality": "09177117",
+      "town": "Erding"
+    },
+    "D2500": {
+      "municipality": "09764000",
+      "town": "Memmingen"
+    },
+    "D2502": {
+      "municipality": "09774135",
+      "town": "Günzburg"
+    },
+    "D2505": {
+      "municipality": "09764000",
+      "town": "Memmingen"
+    },
+    "D2505V": {
+      "municipality": "09764000",
+      "town": "Memmingen"
+    },
+    "D2507": {
+      "municipality": "09775135",
+      "town": "Neu-Ulm"
+    },
+    "D2520": {
+      "municipality": "09775135",
+      "town": "Neu-Ulm"
+    },
+    "D2600": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D2601": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D2601V": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D2700": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D2702": {
+      "municipality": "09174115",
+      "town": "Dachau"
+    },
+    "D2703": {
+      "municipality": "09175115",
+      "town": "Ebersberg"
+    },
+    "D2706": {
+      "municipality": "09179121",
+      "town": "Fürstenfeldbruck"
+    },
+    "D2707": {
+      "municipality": "09180117",
+      "town": "Garmisch-Partenkirchen"
+    },
+    "D2710": {
+      "municipality": "09182125",
+      "town": "Miesbach"
+    },
+    "D2712": {
+      "municipality": "09188139",
+      "town": "Starnberg"
+    },
+    "D2713": {
+      "municipality": "09190157",
+      "town": "Weilheim i.OB"
+    },
+    "D2714": {
+      "municipality": "09173147",
+      "town": "Wolfratshausen"
+    },
+    "D2720": {
+      "municipality": "09180117",
+      "town": "Garmisch-Partenkirchen"
+    },
+    "D2800": {
+      "municipality": "09262000",
+      "town": "Passau"
+    },
+    "D2801": {
+      "municipality": "09272118",
+      "town": "Freyung"
+    },
+    "D2803": {
+      "municipality": "09262000",
+      "town": "Passau"
+    },
+    "D2803V": {
+      "municipality": "09262000",
+      "town": "Passau"
+    },
+    "D2900": {
+      "municipality": "09189155",
+      "town": "Traunstein"
+    },
+    "D2901": {
+      "municipality": "09171111",
+      "town": "Altötting"
+    },
+    "D2902": {
+      "municipality": "09187117",
+      "town": "Bad Aibling"
+    },
+    "D2907": {
+      "municipality": "09172122",
+      "town": "Laufen"
+    },
+    "D2908": {
+      "municipality": "09183128",
+      "town": "Mühldorf am Inn"
+    },
+    "D2909": {
+      "municipality": "09163000",
+      "town": "Rosenheim"
+    },
+    "D2910": {
+      "municipality": "09189155",
+      "town": "Traunstein"
+    },
+    "D2910V": {
+      "municipality": "09189155",
+      "town": "Traunstein"
+    },
+    "D2912": {
+      "municipality": "09187182",
+      "town": "Wasserburg a. Inn"
+    },
+    "D2920": {
+      "municipality": "09183128",
+      "town": "Mühldorf"
+    },
+    "D3000": {
+      "municipality": "09564000",
+      "town": "Nürnberg"
+    },
+    "D3100": {
+      "municipality": "09361000",
+      "town": "Amberg"
+    },
+    "D3101": {
+      "municipality": "09361000",
+      "town": "Amberg"
+    },
+    "D3101V": {
+      "municipality": "09361000",
+      "town": "Amberg"
+    },
+    "D3106": {
+      "municipality": "09376161",
+      "town": "Schwandorf"
+    },
+    "D3108": {
+      "municipality": "09372171",
+      "town": "Waldmünchen"
+    },
+    "D3200": {
+      "municipality": "09561000",
+      "town": "Ansbach"
+    },
+    "D3201": {
+      "municipality": "09561000",
+      "town": "Ansbach"
+    },
+    "D3201V": {
+      "municipality": "09561000",
+      "town": "Ansbach"
+    },
+    "D3208": {
+      "municipality": "09577177",
+      "town": "Weißenburg"
+    },
+    "D3300": {
+      "municipality": "09564000",
+      "town": "Nürnberg"
+    },
+    "D3303": {
+      "municipality": "09562000",
+      "town": "Erlangen"
+    },
+    "D3304": {
+      "municipality": "09563000",
+      "town": "Fürth"
+    },
+    "D3304V": {
+      "municipality": "09563000",
+      "town": "Fürth"
+    },
+    "D3305": {
+      "municipality": "09574132",
+      "town": "Hersbruck"
+    },
+    "D3308": {
+      "municipality": "09373147",
+      "town": "Neumarkt in der Oberpfalz"
+    },
+    "D3309": {
+      "municipality": "09575153",
+      "town": "Neustadt an der Aisch"
+    },
+    "D3310": {
+      "municipality": "09564000",
+      "town": "Nürnberg"
+    },
+    "D3310V": {
+      "municipality": "09564000",
+      "town": "Nürnberg"
+    },
+    "D3313": {
+      "municipality": "09565000",
+      "town": "Schwabach"
+    },
+    "D3400": {
+      "municipality": "09362000",
+      "town": "Regensburg"
+    },
+    "D3405": {
+      "municipality": "09273137",
+      "town": "Kelheim"
+    },
+    "D3410": {
+      "municipality": "09362000",
+      "town": "Regensburg"
+    },
+    "D3410V": {
+      "municipality": "09362000",
+      "town": "Regensburg"
+    },
+    "D3413": {
+      "municipality": "09263000",
+      "town": "Straubing"
+    },
+    "D3413V": {
+      "municipality": "09263000",
+      "town": "Straubing"
+    },
+    "D3415": {
+      "municipality": "09372116",
+      "town": "Cham"
+    },
+    "D3420": {
+      "municipality": "09263000",
+      "town": "Straubing"
+    },
+    "D3500": {
+      "municipality": "09363000",
+      "town": "Weiden i.d.OPf."
+    },
+    "D3502": {
+      "municipality": "09377129",
+      "town": "Kemnath"
+    },
+    "D3504": {
+      "municipality": "09376151",
+      "town": "Oberviechtach"
+    },
+    "D3505": {
+      "municipality": "09377154",
+      "town": "Tirschenreuth"
+    },
+    "D3506": {
+      "municipality": "09374162",
+      "town": "Vohenstrauß"
+    },
+    "D3508": {
+      "municipality": "09363000",
+      "town": "Weiden i.d.OPf."
+    },
+    "D3508V": {
+      "municipality": "09363000",
+      "town": "Weiden i.d.OPf."
+    },
+    "D4000": {
+      "municipality": "09461000",
+      "town": "Bamberg"
+    },
+    "D4100": {
+      "municipality": "09661000",
+      "town": "Aschaffenburg"
+    },
+    "D4101": {
+      "municipality": "09671111",
+      "town": "Alzenau in Unterfranken"
+    },
+    "D4102": {
+      "municipality": "09661000",
+      "town": "Aschaffenburg"
+    },
+    "D4102V": {
+      "municipality": "09661000",
+      "town": "Aschaffenburg"
+    },
+    "D4104": {
+      "municipality": "09676139",
+      "town": "Miltenberg"
+    },
+    "D4105": {
+      "municipality": "09676145",
+      "town": "Obernburg am Main"
+    },
+    "D4200": {
+      "municipality": "09461000",
+      "town": "Bamberg"
+    },
+    "D4201": {
+      "municipality": "09461000",
+      "town": "Bamberg"
+    },
+    "D4201V": {
+      "municipality": "09461000",
+      "town": "Bamberg"
+    },
+    "D4203": {
+      "municipality": "09474126",
+      "town": "Forchheim"
+    },
+    "D4204": {
+      "municipality": "09674147",
+      "town": "Haßfurt"
+    },
+    "D4300": {
+      "municipality": "09462000",
+      "town": "Bayreuth"
+    },
+    "D4301": {
+      "municipality": "09462000",
+      "town": "Bayreuth"
+    },
+    "D4301V": {
+      "municipality": "09462000",
+      "town": "Bayreuth"
+    },
+    "D4302": {
+      "municipality": "09477128",
+      "town": "Kulmbach"
+    },
+    "D4303": {
+      "municipality": "09472175",
+      "town": "Pegnitz"
+    },
+    "D4400": {
+      "municipality": "09463000",
+      "town": "Coburg"
+    },
+    "D4401": {
+      "municipality": "09463000",
+      "town": "Coburg"
+    },
+    "D4401M": {
+      "municipality": "09463000",
+      "town": "Coburg"
+    },
+    "D4401V": {
+      "municipality": "09463000",
+      "town": "Coburg"
+    },
+    "D4402": {
+      "municipality": "09476145",
+      "town": "Kronach"
+    },
+    "D4403": {
+      "municipality": "09478139",
+      "town": "Lichtenfels"
+    },
+    "D4420": {
+      "municipality": "09476145",
+      "town": "Kronach"
+    },
+    "D4500": {
+      "municipality": "09464000",
+      "town": "Hof"
+    },
+    "D4501": {
+      "municipality": "09464000",
+      "town": "Hof"
+    },
+    "D4501R": {
+      "municipality": "09464000",
+      "town": "Hof"
+    },
+    "D4501V": {
+      "municipality": "09464000",
+      "town": "Hof"
+    },
+    "D4505": {
+      "municipality": "09479169",
+      "town": "Wunsiedel"
+    },
+    "D4600": {
+      "municipality": "09662000",
+      "town": "Schweinfurt"
+    },
+    "D4601": {
+      "municipality": "09672114",
+      "town": "Bad Kissingen"
+    },
+    "D4602": {
+      "municipality": "09673114",
+      "town": "Bad Neustadt a.d.Saale"
+    },
+    "D4603": {
+      "municipality": "09678134",
+      "town": "Gerolzhofen"
+    },
+    "D4606": {
+      "municipality": "09673142",
+      "town": "Mellrichstadt"
+    },
+    "D4608": {
+      "municipality": "09662000",
+      "town": "Schweinfurt"
+    },
+    "D4608V": {
+      "municipality": "09662000",
+      "town": "Schweinfurt"
+    },
+    "D4620": {
+      "municipality": "09673114",
+      "town": "Bad Neustadt"
+    },
+    "D4700": {
+      "municipality": "09663000",
+      "town": "Würzburg"
+    },
+    "D4703": {
+      "municipality": "09677131",
+      "town": "Gemünden am Main"
+    },
+    "D4705": {
+      "municipality": "09675141",
+      "town": "Kitzingen"
+    },
+    "D4708": {
+      "municipality": "09663000",
+      "town": "Würzburg"
+    },
+    "D4708V": {
+      "municipality": "09663000",
+      "town": "Würzburg"
+    },
+    "D5700": {
+      "municipality": "09161000",
+      "town": "Ingolstadt"
+    },
+    "D5701": {
+      "municipality": "09161000",
+      "town": "Ingolstadt"
+    },
+    "D5701V": {
+      "municipality": "09161000",
+      "town": "Ingolstadt"
+    },
+    "D5702": {
+      "municipality": "09185149",
+      "town": "Neuburg a.d.Donau"
+    },
+    "D5703": {
+      "municipality": "09186143",
+      "town": "Pfaffenhofen a.d.Ilm"
+    },
+    "D5720": {
+      "municipality": "09185149",
+      "town": "Neuburg a.d. Donau"
+    },
+    "D6082": {
+      "municipality": "09562000",
+      "town": "Erlangen"
+    },
+    "D6122": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D6190": {
+      "municipality": "09187118",
+      "town": "Bernau"
+    },
+    "D6248": {
+      "municipality": "09561000",
+      "town": "Ansbach"
+    },
+    "D6249": {
+      "municipality": "09761000",
+      "town": "Augsburg"
+    },
+    "D6250": {
+      "municipality": "09761000",
+      "town": "Augsburg"
+    },
+    "D6251": {
+      "municipality": "09461000",
+      "town": "Bamberg"
+    },
+    "D6252": {
+      "municipality": "09763000",
+      "town": "Kempten (Allgäu)"
+    },
+    "D6253": {
+      "municipality": "09261000",
+      "town": "Landshut"
+    },
+    "D6255": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D6256": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D6257": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D6258": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D6259": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D6260": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D6261": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D6262": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D6263": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D6264": {
+      "municipality": "09564000",
+      "town": "Nürnberg"
+    },
+    "D6265": {
+      "municipality": "09564000",
+      "town": "Nürnberg"
+    },
+    "D6266": {
+      "municipality": "09564000",
+      "town": "Nürnberg"
+    },
+    "D6267": {
+      "municipality": "09564000",
+      "town": "Nürnberg"
+    },
+    "D6268": {
+      "municipality": "09362000",
+      "town": "Regensburg"
+    },
+    "D6269": {
+      "municipality": "09163000",
+      "town": "Rosenheim"
+    },
+    "D6270": {
+      "municipality": "09663000",
+      "town": "Würzburg"
+    },
+    "D6271": {
+      "municipality": "09663000",
+      "town": "Würzburg"
+    },
+    "D6272": {
+      "municipality": "09663000",
+      "town": "Würzburg"
+    },
+    "D6463": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D6539": {
+      "municipality": "09462000",
+      "town": "Bayreuth"
+    },
+    "D6540": {
+      "municipality": "09262000",
+      "town": "Passau"
+    },
+    "D6541": {
+      "municipality": "09362000",
+      "town": "Regensburg"
+    },
+    "D6542": {
+      "municipality": "09363000",
+      "town": "Weiden i.d.OPf."
+    },
+    "D6575": {
+      "municipality": "09462000",
+      "town": "Bayreuth"
+    },
+    "D6577": {
+      "municipality": "09761000",
+      "town": "Augsburg"
+    },
+    "D6578": {
+      "municipality": "09462000",
+      "town": "Bayreuth"
+    },
+    "D6579": {
+      "municipality": "09362000",
+      "town": "Regensburg"
+    },
+    "D6657": {
+      "municipality": "09564000",
+      "town": "Nürnberg"
+    },
+    "D6658": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D7607": {
+      "municipality": "09764000",
+      "town": "Memmingen"
+    },
+    "D7870": {
+      "municipality": "09564000",
+      "town": "Nürnberg"
+    },
+    "D7871": {
+      "municipality": "09779169",
+      "town": "Kaisheim"
+    },
+    "D8047": {
+      "municipality": "09662000",
+      "town": "Schweinfurt"
+    },
+    "D8419": {
+      "municipality": "09181130",
+      "town": "Landsberg"
+    },
+    "D8445": {
+      "municipality": "09663000",
+      "town": "Würzburg"
+    },
+    "D8485": {
+      "municipality": "09185149",
+      "town": "Neuburg an der Donau"
+    },
+    "D8491": {
+      "municipality": "09763000",
+      "town": "Kempten"
+    },
+    "D8517": {
+      "municipality": "09263000",
+      "town": "Straubing"
+    },
+    "D8551": {
+      "municipality": "09771113",
+      "town": "Aichach"
+    },
+    "D8552": {
+      "municipality": "09361000",
+      "town": "Amberg"
+    },
+    "D8553": {
+      "municipality": "09561000",
+      "town": "Ansbach"
+    },
+    "D8554": {
+      "municipality": "09661000",
+      "town": "Aschaffenburg"
+    },
+    "D8555": {
+      "municipality": "09172114",
+      "town": "Bad Reichenhall"
+    },
+    "D8556": {
+      "municipality": "09461000",
+      "town": "Bamberg"
+    },
+    "D8557": {
+      "municipality": "09462000",
+      "town": "Bayreuth"
+    },
+    "D8558": {
+      "municipality": "09471128",
+      "town": "Ebrach"
+    },
+    "D8559": {
+      "municipality": "09176123",
+      "town": "Eichstätt"
+    },
+    "D8560": {
+      "municipality": "09177117",
+      "town": "Erding"
+    },
+    "D8561": {
+      "municipality": "09180117",
+      "town": "Garmisch-Partenkirchen"
+    },
+    "D8562": {
+      "municipality": "09464000",
+      "town": "Hof"
+    },
+    "D8563": {
+      "municipality": "09161000",
+      "town": "Ingolstadt"
+    },
+    "D8564": {
+      "municipality": "09476145",
+      "town": "Kronach"
+    },
+    "D8566": {
+      "municipality": "09261000",
+      "town": "Landshut"
+    },
+    "D8567": {
+      "municipality": "09262000",
+      "town": "Passau"
+    },
+    "D8568": {
+      "municipality": "09362000",
+      "town": "Regensburg"
+    },
+    "D8569": {
+      "municipality": "09662000",
+      "town": "Schweinfurt"
+    },
+    "D8570": {
+      "municipality": "09189155",
+      "town": "Traunstein"
+    },
+    "D8642": {
+      "municipality": "09162000",
+      "town": "München"
+    },
+    "D8686": {
+      "municipality": "09461000",
+      "town": "Bamberg"
+    },
+    "D8699": {
+      "municipality": "09779192",
+      "town": "Niederschönenfeld"
+    },
+    "D8793": {
+      "municipality": "09183128",
+      "town": "Mühldorf a.Inn"
+    },
+    "D8794": {
+      "municipality": "09172122",
+      "town": "Laufen"
+    },
+    "D8821": {
+      "municipality": "09363000",
+      "town": "Weiden"
+    },
+    "D8902": {
+      "municipality": "09761000",
+      "town": "Augsburg"
+    },
+    "D9372": {
+      "municipality": "09772145",
+      "town": "Gablingen"
+    },
+    "D9395": {
+      "municipality": "09775135",
+      "town": "Neu-Ulm"
+    },
+    "D9396": {
+      "municipality": "09463000",
+      "town": "Coburg"
+    },
+    "D9397": {
+      "municipality": "09464000",
+      "town": "Hof"
+    },
+    "D9398": {
+      "municipality": "09161000",
+      "town": "Ingolstadt"
+    },
+    "D9399": {
+      "municipality": "09190157",
+      "town": "Weilheim i.OB"
+    },
+    "D9400": {
+      "municipality": "09271119",
+      "town": "Deggendorf"
+    },
+    "D9401": {
+      "municipality": "09261000",
+      "town": "Landshut"
+    },
+    "D9402": {
+      "municipality": "09189155",
+      "town": "Traunstein"
+    },
+    "D9403": {
+      "municipality": "09376161",
+      "town": "Schwandorf"
+    },
+    "D9404": {
+      "municipality": "09661000",
+      "town": "Aschaffenburg"
+    },
+    "D9405": {
+      "municipality": "09662000",
+      "town": "Schweinfurt"
+    },
+    "U1000": {
+      "municipality": "14612000",
+      "town": "Dresden"
+    },
+    "U1001": {
+      "municipality": "14524330",
+      "town": "Zwickau"
+    },
+    "U1100": {
+      "municipality": "14612000",
+      "town": "Dresden"
+    },
+    "U1101": {
+      "municipality": "14625020",
+      "town": "Bautzen"
+    },
+    "U1103": {
+      "municipality": "14628060",
+      "town": "Dippoldiswalde"
+    },
+    "U1104": {
+      "municipality": "14612000",
+      "town": "Dresden"
+    },
+    "U1107": {
+      "municipality": "14626110",
+      "town": "Görlitz"
+    },
+    "U1109": {
+      "municipality": "14625240",
+      "town": "Hoyerswerda"
+    },
+    "U1110": {
+      "municipality": "14625250",
+      "town": "Kamenz"
+    },
+    "U1112": {
+      "municipality": "14627140",
+      "town": "Meißen"
+    },
+    "U1114": {
+      "municipality": "14628270",
+      "town": "Pirna"
+    },
+    "U1115": {
+      "municipality": "14627230",
+      "town": "Riesa"
+    },
+    "U1117": {
+      "municipality": "14626600",
+      "town": "Weißwasser/O.L."
+    },
+    "U1118": {
+      "municipality": "14626610",
+      "town": "Zittau"
+    },
+    "U1119": {
+      "municipality": "14626290",
+      "town": "Löbau"
+    },
+    "U1130": {
+      "municipality": null,
+      "town": null
+    },
+    "U1200": {
+      "municipality": "14511000",
+      "town": "Chemnitz"
+    },
+    "U1202": {
+      "municipality": "14521035",
+      "town": "Aue-Bad Schlema"
+    },
+    "U1203": {
+      "municipality": "14523020",
+      "town": "Auerbach/Vogtl."
+    },
+    "U1206": {
+      "municipality": "14511000",
+      "town": "Chemnitz"
+    },
+    "U1208": {
+      "municipality": "14522180",
+      "town": "Freiberg"
+    },
+    "U1211": {
+      "municipality": "14524120",
+      "town": "Hohenstein-Ernstthal"
+    },
+    "U1213": {
+      "municipality": "14521390",
+      "town": "Marienberg"
+    },
+    "U1215": {
+      "municipality": "14523320",
+      "town": "Plauen"
+    },
+    "U1222": {
+      "municipality": "14524330",
+      "town": "Zwickau"
+    },
+    "U1222R": {
+      "municipality": "14524330",
+      "town": "Zwickau"
+    },
+    "U1225": {
+      "municipality": "14521590",
+      "town": "Stollberg"
+    },
+    "U1226": {
+      "municipality": "14522230",
+      "town": "Hainichen"
+    },
+    "U1227": {
+      "municipality": "14521020",
+      "town": "Annaberg-Buchholz"
+    },
+    "U1300": {
+      "municipality": "14713000",
+      "town": "Leipzig"
+    },
+    "U1302": {
+      "municipality": "14729050",
+      "town": "Borna"
+    },
+    "U1304": {
+      "municipality": "14522080",
+      "town": "Döbeln"
+    },
+    "U1305": {
+      "municipality": "14730110",
+      "town": "Eilenburg"
+    },
+    "U1306": {
+      "municipality": "14729160",
+      "town": "Grimma"
+    },
+    "U1308": {
+      "municipality": "14713000",
+      "town": "Leipzig"
+    },
+    "U1310": {
+      "municipality": "14730310",
+      "town": "Torgau"
+    },
+    "U1312": {
+      "municipality": "14730230",
+      "town": "Oschatz"
+    },
+    "U1330": {
+      "municipality": "14730310",
+      "town": "Torgau"
+    },
+    "U1340": {
+      "municipality": "14522080",
+      "town": "Döbeln"
+    },
+    "U1350": {
+      "municipality": "14729050",
+      "town": "Borna"
+    },
+    "U1500": {
+      "municipality": "14626110",
+      "town": "Görlitz"
+    },
+    "U1510": {
+      "municipality": "14626110",
+      "town": "Görlitz"
+    },
+    "U1600": {
+      "municipality": "14524330",
+      "town": "Zwickau"
+    },
+    "U1601": {
+      "municipality": "14523320",
+      "town": "Plauen"
+    },
+    "U6001": {
+      "municipality": "14713000",
+      "town": "Leipzig"
+    },
+    "U6008": {
+      "municipality": "14612000",
+      "town": "Dresden"
+    },
+    "U6027": {
+      "municipality": "14612000",
+      "town": "Dresden"
+    },
+    "U6269": {
+      "municipality": "14729360",
+      "town": "Regis-Breitingen"
+    },
+    "U6346": {
+      "municipality": "14627360",
+      "town": "Zeithain"
+    },
+    "U6348": {
+      "municipality": "14626110",
+      "town": "Görlitz"
+    },
+    "U6350": {
+      "municipality": "14730310",
+      "town": "Torgau"
+    },
+    "U6385": {
+      "municipality": "14625020",
+      "town": "Bautzen"
+    },
+    "U6386": {
+      "municipality": "14511000",
+      "town": "Chemnitz"
+    },
+    "U6387": {
+      "municipality": "14612000",
+      "town": "Dresden"
+    },
+    "U6388": {
+      "municipality": "14713000",
+      "town": "Leipzig"
+    },
+    "U6389": {
+      "municipality": "14524330",
+      "town": "Zwickau"
+    },
+    "U6390": {
+      "municipality": "14626110",
+      "town": "Görlitz"
+    },
+    "U6400": {
+      "municipality": "14625020",
+      "town": "Bautzen"
+    },
+    "U6401": {
+      "municipality": "14612000",
+      "town": "Dresden"
+    },
+    "U6409": {
+      "municipality": "14713000",
+      "town": "Leipzig"
+    },
+    "U6418": {
+      "municipality": "14511000",
+      "town": "Chemnitz"
+    },
+    "U6435": {
+      "municipality": "14713000",
+      "town": "Leipzig"
+    },
+    "U6862": {
+      "municipality": "14612000",
+      "town": "Dresden"
+    },
+    "U8517": {
+      "municipality": "14511000",
+      "town": "Chemnitz"
+    },
+    "U8550": {
+      "municipality": "14511000",
+      "town": "Chemnitz"
+    },
+    "U8563": {
+      "municipality": "14511000",
+      "town": "Chemnitz"
+    },
+    "U8572": {
+      "municipality": "14713000",
+      "town": "Leipzig"
+    },
+    "U8594": {
+      "municipality": "14625020",
+      "town": "Bautzen"
+    },
+    "U8598": {
+      "municipality": "14522570",
+      "town": "Waldheim"
+    },
+    "U8613": {
+      "municipality": "14713000",
+      "town": "Leipzig"
+    },
+    "U8616": {
+      "municipality": "14612000",
+      "town": "Dresden"
+    },
+    "U8617": {
+      "municipality": "14511000",
+      "town": "Chemnitz"
+    },
+    "U8647": {
+      "municipality": "14713000",
+      "town": "Leipzig"
+    },
+    "Y1000": {
+      "municipality": "16053000",
+      "town": "Jena"
+    },
+    "Y1100": {
+      "municipality": "16051000",
+      "town": "Erfurt"
+    },
+    "Y1101": {
+      "municipality": "16071001",
+      "town": "Apolda"
+    },
+    "Y1102": {
+      "municipality": "16070004",
+      "town": "Arnstadt"
+    },
+    "Y1105": {
+      "municipality": "16063105",
+      "town": "Eisenach"
+    },
+    "Y1106": {
+      "municipality": "16051000",
+      "town": "Erfurt"
+    },
+    "Y1108": {
+      "municipality": "16067029",
+      "town": "Gotha"
+    },
+    "Y1109": {
+      "municipality": "16061045",
+      "town": "Heilbad Heiligenstadt"
+    },
+    "Y1110": {
+      "municipality": "16064046",
+      "town": "Mühlhausen/Thüringen"
+    },
+    "Y1111": {
+      "municipality": "16062041",
+      "town": "Nordhausen"
+    },
+    "Y1112": {
+      "municipality": "16068051",
+      "town": "Sömmerda"
+    },
+    "Y1113": {
+      "municipality": "16065067",
+      "town": "Sondershausen"
+    },
+    "Y1114": {
+      "municipality": "16055000",
+      "town": "Weimar"
+    },
+    "Y1200": {
+      "municipality": "16052000",
+      "town": "Gera"
+    },
+    "Y1201": {
+      "municipality": "16077001",
+      "town": "Altenburg"
+    },
+    "Y1203": {
+      "municipality": "16052000",
+      "town": "Gera"
+    },
+    "Y1205": {
+      "municipality": "16076022",
+      "town": "Greiz"
+    },
+    "Y1206": {
+      "municipality": "16053000",
+      "town": "Jena"
+    },
+    "Y1206V": {
+      "municipality": "16053000",
+      "town": "Jena"
+    },
+    "Y1208": {
+      "municipality": "16075062",
+      "town": "Bad Lobenstein"
+    },
+    "Y1209": {
+      "municipality": "16075085",
+      "town": "Pößneck"
+    },
+    "Y1210": {
+      "municipality": "16073076",
+      "town": "Rudolstadt"
+    },
+    "Y1211": {
+      "municipality": "16073077",
+      "town": "Saalfeld"
+    },
+    "Y1214": {
+      "municipality": "16074094",
+      "town": "Stadtroda"
+    },
+    "Y1300": {
+      "municipality": "16066042",
+      "town": "Meiningen"
+    },
+    "Y1301": {
+      "municipality": "16063003",
+      "town": "Bad Salzungen"
+    },
+    "Y1302": {
+      "municipality": "16069024",
+      "town": "Hildburghausen"
+    },
+    "Y1303": {
+      "municipality": "16070029",
+      "town": "Ilmenau"
+    },
+    "Y1304": {
+      "municipality": "16066042",
+      "town": "Meiningen"
+    },
+    "Y1304R": {
+      "municipality": "16066042",
+      "town": "Meiningen"
+    },
+    "Y1307": {
+      "municipality": "16072018",
+      "town": "Sonneberg"
+    },
+    "Y1308": {
+      "municipality": "16054000",
+      "town": "Suhl"
+    },
+    "Y1400": {
+      "municipality": "16064046",
+      "town": "Mühlhausen/Thüringen"
+    },
+    "Y6003": {
+      "municipality": "16067029",
+      "town": "Gotha"
+    },
+    "Y6004": {
+      "municipality": "16053000",
+      "town": "Jena"
+    },
+    "Y6010": {
+      "municipality": "16051000",
+      "town": "Erfurt"
+    },
+    "Y6060": {
+      "municipality": "16052000",
+      "town": "Gera"
+    },
+    "Y6061": {
+      "municipality": "16052000",
+      "town": "Gera"
+    },
+    "Y6149": {
+      "municipality": "16055000",
+      "town": "Weimar"
+    },
+    "Y6319": {
+      "municipality": "16054000",
+      "town": "Suhl"
+    },
+    "Y6320": {
+      "municipality": "16076029",
+      "town": "Hohenleuben"
+    },
+    "Y6322": {
+      "municipality": "16066076",
+      "town": "Untermaßfeld"
+    },
+    "Y6323": {
+      "municipality": "16067067",
+      "town": "Tonna"
+    },
+    "Y6325": {
+      "municipality": "16055000",
+      "town": "Weimar"
+    },
+    "Y6342": {
+      "municipality": "16051000",
+      "town": "Erfurt"
+    },
+    "Y6388": {
+      "municipality": "16051000",
+      "town": "Erfurt"
+    },
+    "Y6389": {
+      "municipality": "16063105",
+      "town": "Eisenach"
+    },
+    "Y6390": {
+      "municipality": "16051000",
+      "town": "Erfurt"
+    },
+    "Y6391": {
+      "municipality": "16053000",
+      "town": "Jena"
+    },
+    "Y6392": {
+      "municipality": "16062041",
+      "town": "Nordhausen"
+    },
+    "Y6393": {
+      "municipality": "16054000",
+      "town": "Suhl"
+    },
+    "Y6397": {
+      "municipality": "16055000",
+      "town": "Weimar"
+    },
+    "Y6398": {
+      "municipality": "16066042",
+      "town": "Meiningen"
+    },
+    "Y6402": {
+      "municipality": "16051000",
+      "town": "Erfurt"
+    },
+    "Y6403": {
+      "municipality": "16077001",
+      "town": "Altenburg"
+    },
+    "Y6404": {
+      "municipality": "16067029",
+      "town": "Gotha"
+    },
+    "Y6405": {
+      "municipality": "16066042",
+      "town": "Meiningen"
+    },
+    "Y6406": {
+      "municipality": "16062041",
+      "town": "Nordhausen"
+    },
+    "Y6508": {
+      "municipality": "16070004",
+      "town": "Arnstadt"
+    }
+  }
+}

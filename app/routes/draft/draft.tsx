@@ -391,7 +391,7 @@ export default function CreateTermin() {
               Zeitfenster
             </KernHeading>
 
-            <HolidayAlert count={slots.filter(({ holiday }) => holiday).length} />
+            <HolidayAlert holidays={slots.map(({ holiday }) => holiday)} />
 
             <DraftTable
               caption="Zeitfenster"
@@ -402,7 +402,7 @@ export default function CreateTermin() {
                 <>
                   <KernCell>
                     {date}
-                    {holiday && <HolidayNote name={holiday} />}
+                    {holiday && <HolidayNote holiday={holiday} />}
                   </KernCell>
                   <KernCell>
                     {time}
