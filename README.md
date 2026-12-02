@@ -560,8 +560,13 @@ The draft of a Terminumfrage and its review warn about time slots on a public ho
   days after Easter (`app/core/domain/time/easter.server.ts`), Buß- und Bettag, and the days a law
   added later or only for one year. The first letter of the court code names the Bundesland.
   Courts of the Bund or the EU, and drafts without a court, only get the nationwide holidays.
+- The statewide rules were taken over from the npm library `date-holidays` 4.0.0, not written
+  from the Feiertagsgesetze clause by clause. In December 2026 they were checked against the
+  Python package `holidays` 0.110 for all 16 Länder from 2017 to 2100 (no difference) and against
+  feiertage-api.de from 2017 to 2031. The unusual rules were also checked against the laws
+  themselves, for example the Berlin one-off days against GVBl. 2024, S. 460.
 - When a Land changes its Feiertagsgesetz, add the day there with `since()` or `once()` and a test
-  in `holidays.server.test.ts`.
+  in `holidays.server.test.ts`. Name the day as the law does and cite the law in a comment.
 - Some holidays only hold in some municipalities. `court-seats.json` names the municipality
   (Amtlicher Gemeindeschlüssel) every court in Bayern, Sachsen and Thüringen sits in, and
   `local-holidays.json` names where those holidays hold:
