@@ -5,6 +5,13 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch: # Allow running this workflow manually.
+  # Rebuild main every morning, so Alpine security fixes reach the image even on days without a
+  # merge. The run builds, scans and deploys to staging and production like a push to main.
+  # Cron runs in UTC: 05:45 UTC is 06:45 in Berlin in winter and 07:45 in summer. It is not on the
+  # full hour on purpose: scheduled jobs of many other GitHub users start then, so runs at 07:00 are
+  # more likely to be delayed or dropped.
+  schedule:
+    - cron: "45 5 * * *"
 
 permissions: {} # No permissions by default. Jobs that need any declare their own.
 
@@ -82,13 +89,20 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      # A new date makes the build run `apk upgrade` again instead of reusing the cached layer.
+      - name: Get date for the Alpine upgrade
+        id: apk-upgrade-date
+        run: echo "date=$(date -u +%F)" >> "$GITHUB_OUTPUT"
+
       - name: Build Docker image
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           load: true
           tags: ${{ env.IMAGE_NAME }}:${{ github.sha }}
-          build-args: COMMIT_SHA=${{ github.sha }}
+          build-args: |
+            COMMIT_SHA=${{ github.sha }}
+            APK_UPGRADE_DATE=${{ steps.apk-upgrade-date.outputs.date }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
