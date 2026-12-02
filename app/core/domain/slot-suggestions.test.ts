@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   FALLBACK_HOURS,
   firstSuggestionCount,
+  isSuggestibleDay,
   suggestNextSlot,
   suggestSlots,
   windowLength,
@@ -21,6 +22,7 @@ const range = (date: string, from: number, to: number): DayRange => ({
 // Tuesday, 1 December 2026. Ten working days later is Tuesday, 15 December.
 const base: SuggestionContext = {
   today: "2026-12-01",
+  courtCode: null,
   minDurationMinutes: 30,
   slowInvitations: false,
   hours: FALLBACK_HOURS,
@@ -50,6 +52,41 @@ describe("firstSuggestionCount", () => {
     expect(firstSuggestionCount(3)).toBe(5);
     expect(firstSuggestionCount(9)).toBe(7);
     expect(firstSuggestionCount(30)).toBe(8);
+  });
+});
+
+// Court codes of GDS.Gerichte: the first letter names the Bundesland.
+const BADEN_WUERTTEMBERG = "B2402";
+const BERLIN = "F1101";
+// In the Landkreis Eichsfeld, where Fronleichnam is a holiday.
+const EICHSFELD = "Y1109";
+// In Sachsen, at a place the data does not know, so Fronleichnam is only possibly a holiday there.
+const SACHSEN_UNPLACED = "U1130";
+
+describe("isSuggestibleDay", () => {
+  it("rules out a public holiday at the court", () => {
+    // Heilige Drei Könige, Wednesday 6 January 2027.
+    expect(isSuggestibleDay(BADEN_WUERTTEMBERG, "2027-01-06")).toBe(false);
+    expect(isSuggestibleDay(EICHSFELD, "2027-05-27")).toBe(false);
+  });
+
+  it("rules out a nationwide holiday, also without a court", () => {
+    expect(isSuggestibleDay(null, "2026-12-25")).toBe(false);
+    expect(isSuggestibleDay(BERLIN, "2026-12-25")).toBe(false);
+  });
+
+  it("allows a day that is only possibly a holiday at the court", () => {
+    // Fronleichnam, Thursday 27 May 2027.
+    expect(isSuggestibleDay(SACHSEN_UNPLACED, "2027-05-27")).toBe(true);
+  });
+
+  it("allows a holiday of another Bundesland", () => {
+    expect(isSuggestibleDay(BERLIN, "2027-01-06")).toBe(true);
+  });
+
+  it("allows a normal weekday", () => {
+    expect(isSuggestibleDay(BADEN_WUERTTEMBERG, "2027-01-05")).toBe(true);
+    expect(isSuggestibleDay(null, "2026-12-15")).toBe(true);
   });
 });
 
@@ -141,6 +178,39 @@ describe("suggestNextSlot", () => {
     expect(suggestNextSlot(context({ hours, openOffers }))).toEqual(range("2026-12-29", 9, 10));
   });
 
+  it("skips a nationwide public holiday", () => {
+    // From Friday, 11 December, ten working days later is Friday, 25 December, the 1. Weihnachtstag.
+    // The 26th is a Saturday, so the next day is Monday, 28 December.
+    expect(suggestNextSlot(context({ today: "2026-12-11" }))).toEqual(range("2026-12-28", 9, 10));
+  });
+
+  it("skips a public holiday of the Bundesland of the court, but not elsewhere", () => {
+    // Only Wednesdays. From Wednesday, 23 December, ten working days later is Wednesday, 6 January,
+    // Heilige Drei Könige in Baden-Württemberg but a working day in Berlin.
+    const hours = [{ weekday: 3 as const, start: at(9), end: at(12) }];
+    const wednesdays = context({ today: "2026-12-23", hours });
+    expect(suggestNextSlot({ ...wednesdays, courtCode: BADEN_WUERTTEMBERG })).toEqual(
+      range("2027-01-13", 9, 10),
+    );
+    expect(suggestNextSlot({ ...wednesdays, courtCode: BERLIN })).toEqual(
+      range("2027-01-06", 9, 10),
+    );
+  });
+
+  it("suggests a day that is only possibly a holiday at the court", () => {
+    // Only Thursdays. From Thursday, 13 May 2027, ten working days later is Thursday, 27 May,
+    // Fronleichnam. It holds for certain in the Eichsfeld, but only possibly at a court in Sachsen
+    // the data does not place.
+    const hours = [{ weekday: 4 as const, start: at(9), end: at(12) }];
+    const thursdays = context({ today: "2027-05-13", hours });
+    expect(suggestNextSlot({ ...thursdays, courtCode: SACHSEN_UNPLACED })).toEqual(
+      range("2027-05-27", 9, 10),
+    );
+    expect(suggestNextSlot({ ...thursdays, courtCode: EICHSFELD })).toEqual(
+      range("2027-06-03", 9, 10),
+    );
+  });
+
   it("looks up to twelve weeks ahead when the first eight are full", () => {
     // Eight weeks from 15 December end on Monday, 8 February 2027.
     const busy = Array.from({ length: 8 * 7 }, (_, index) => {
@@ -174,6 +244,15 @@ describe("suggestSlots", () => {
     expect(suggestSlots(context({ existing: [range("2026-12-15", 9, 10)] }), 1)).toEqual([
       range("2026-12-21", 17, 18),
     ]);
+  });
+
+  it("never puts a slot on a public holiday at the court", () => {
+    // From Friday, 11 December, the eight weeks hold Christmas, Neujahr and Heilige Drei Könige.
+    const slots = suggestSlots(context({ today: "2026-12-11", courtCode: BADEN_WUERTTEMBERG }), 8);
+    expect(slots).toHaveLength(8);
+    for (const holiday of ["2026-12-25", "2027-01-01", "2027-01-06"]) {
+      expect(slots.map(({ date }) => date)).not.toContain(holiday);
+    }
   });
 
   it("stops when there is nothing left to suggest", () => {

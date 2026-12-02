@@ -195,6 +195,30 @@ describe("adding suggestions", () => {
       expect(first).toEqual(winter("2026-12-16", "09:00", "10:00"));
     });
 
+    it("skips the public holidays at the court of the draft", async () => {
+      // Friday, 11 December, 11:00 in Berlin. Ten working days later is the 1. Weihnachtstag.
+      const [first] = await addFirstSuggestions(
+        db,
+        "j1",
+        draft(),
+        new Date("2026-12-11T10:00:00Z"),
+      );
+      expect(first).toEqual(winter("2026-12-28", "09:00", "10:00"));
+    });
+
+    it("counts from the Berlin day shortly after midnight, when the UTC day is still the day before", async () => {
+      // 00:30 on Friday, 11 December in Berlin, but Thursday in UTC. From Thursday, ten working days
+      // later would be Thursday, 24 December; from Friday it is the 1. Weihnachtstag, which is
+      // skipped.
+      const [first] = await addFirstSuggestions(
+        db,
+        "j1",
+        draft(),
+        new Date("2026-12-10T23:30:00Z"),
+      );
+      expect(first).toEqual(winter("2026-12-28", "09:00", "10:00"));
+    });
+
     it("adds nothing to a draft that has slots", async () => {
       const slots = [{ id: "s1", ...winter("2026-12-15", "09:00", "10:00") }];
 

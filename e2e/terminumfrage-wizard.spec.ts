@@ -81,6 +81,8 @@ test("a judge creates a Terminumfrage in two steps with suggested time slots", a
   }
   const weeks = suggested.map(({ start }) => Math.floor((start / 86_400_000 + 3) / 7));
   expect(new Set(weeks).size).toBe(4);
+  // No suggestion lies on a public holiday at the court, so no row warns about one.
+  await expect(page.getByText(/^Feiertag:/)).toHaveCount(0);
 
   // Deleting a slot keeps its time from being suggested again.
   await slotRows(page)

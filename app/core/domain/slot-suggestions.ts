@@ -1,3 +1,4 @@
+import { holidayAt } from "./court/holidays.server.ts";
 import { isWeekday, WEEKDAYS, type SitzungstagTimes } from "./sitzungstag.ts";
 import type { TimeOfDay } from "./time/time-of-day.ts";
 
@@ -8,6 +9,7 @@ import type { TimeOfDay } from "./time/time-of-day.ts";
 // 1. Days: from LEAD_WORKING_DAYS working days after today (SLOW_LEAD_WORKING_DAYS when a guest
 //    can only be invited through the ERV or by link, which takes longer), for HORIZON_WEEKS weeks.
 //    Only when that finds nothing, it looks EXTENDED_HORIZON_WEEKS weeks ahead.
+//    Public holidays at the court are left out, see isSuggestibleDay().
 // 2. Hours: the judge's Sitzungstage on these days, or FALLBACK_HOURS without any.
 // 3. Hard limits: the judge's confirmed appointments, the slots the draft already has and the
 //    slots the judge deleted from it are taken out of the hours. What is left are free blocks.
@@ -55,6 +57,9 @@ export const windowLength = (minDurationMinutes: number) =>
 export type SuggestionContext = {
   // The Berlin day of now.
   today: string;
+  // The court of the draft, whose public holidays get no suggestions. Without a court, only the
+  // nationwide holidays count.
+  courtCode: string | null;
   minDurationMinutes: number;
   // Some guest can only be invited through the ERV or by link.
   slowInvitations: boolean;
@@ -68,6 +73,13 @@ export type SuggestionContext = {
   busy: readonly DayRange[];
   openOffers: readonly OpenOffer[];
 };
+
+// Whether a Berlin day "YYYY-MM-DD" may get suggestions at the court: not on a public holiday there.
+// A day that is only possibly a holiday, because it holds in some places of the Land and the data
+// does not say whether the court sits in one of them, may: the draft warns about it, and the judge
+// decides.
+export const isSuggestibleDay = (courtCode: string | null, date: string): boolean =>
+  holidayAt(courtCode, date)?.certain !== true;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -166,6 +178,7 @@ function bestWithin(context: SuggestionContext, weeks: number): DayRange | undef
     const weekday = weekdayOf(day);
     if (!isWeekday(weekday)) continue;
     const date = dateOf(day);
+    if (!isSuggestibleDay(context.courtCode, date)) continue;
     const takenToday = taken.filter((range) => range.date === date);
     for (const hours of context.hours.filter((block) => block.weekday === weekday)) {
       for (const free of subtract(hours, takenToday)) {

@@ -89,6 +89,7 @@ async function addSuggestedSlots(
   const suggested = suggestSlots(
     {
       today: berlinDay(now),
+      courtCode: draft.courtCode ?? null,
       minDurationMinutes,
       // Without an e-mail address, a guest is invited through the ERV or by link.
       slowInvitations: participants.some(({ email }) => !email),
