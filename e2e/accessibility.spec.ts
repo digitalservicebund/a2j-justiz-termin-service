@@ -180,6 +180,15 @@ for (const colorScheme of ["light", "dark"] as const) {
           status: "no",
         })
         .execute();
+      // A slot on Christmas Day, so the draft and its review also show the holiday warning.
+      await db
+        .insertInto("time_slot")
+        .values({
+          appointment_id: draft.id,
+          start_time: "2099-12-25T08:00:00Z",
+          end_time: "2099-12-25T10:00:00Z",
+        })
+        .execute();
       const sitzungstag = await db
         .insertInto("sitzungstag")
         .values({ user_id: judge.id, weekday: 2, start_time: "10:00", end_time: "17:00" })

@@ -279,7 +279,7 @@ describe("CreateTermin form", () => {
 
   it("lists the saved time slots with edit, copy and delete actions", async () => {
     seedDraft("A 1", [
-      [6, 9, 11],
+      [7, 9, 11],
       [5, 10, 14],
     ]);
     renderPage("/overview/new?entwurf=abc");
@@ -288,8 +288,9 @@ describe("CreateTermin form", () => {
     expect(screen.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("A 1");
     expect(rows().map((row) => row.textContent)).toEqual([
       expect.stringContaining("Montag, 5. Januar 209910:00 bis 14:00"),
-      expect.stringContaining("Dienstag, 6. Januar 209909:00 bis 11:00"),
+      expect.stringContaining("Mittwoch, 7. Januar 209909:00 bis 11:00"),
     ]);
+    expect(screen.queryByText(/Feiertag/)).not.toBeInTheDocument();
     const first = within(rows()[0]!);
     for (const verb of ["bearbeiten", "kopieren", "löschen"]) {
       expect(
@@ -298,6 +299,86 @@ describe("CreateTermin form", () => {
         }),
       ).toBeInTheDocument();
     }
+  });
+});
+
+describe("CreateTermin public holidays", () => {
+  it("warns about a slot on a public holiday at the court and names the holiday", async () => {
+    // Heilige Drei Könige, a holiday in Baden-Württemberg, where court B2402 is.
+    seedDraft("A 1", [
+      [5, 10, 14],
+      [6, 9, 11],
+    ]);
+    renderPage("/overview/new?entwurf=abc");
+
+    await screen.findByRole("table", { name: "Zeitfenster" });
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Ein Zeitfenster liegt auf einem Feiertag.",
+    );
+    const [workingDay, holiday] = rows();
+    expect(workingDay).not.toHaveTextContent("Feiertag");
+    expect(holiday).toHaveTextContent("Feiertag: Heilige Drei Könige");
+    // It is a warning: the slot can still be kept and the draft continued.
+    expect(screen.getByRole("button", { name: "Weiter" })).toBeEnabled();
+  });
+
+  it("counts every slot on a holiday", async () => {
+    seedDraft("A 1", [
+      [1, 9, 11],
+      [6, 9, 11],
+      [6, 13, 15],
+    ]);
+    renderPage("/overview/new?entwurf=abc");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "3 Zeitfenster liegen auf einem Feiertag.",
+    );
+    expect(rows().map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Feiertag: Neujahr"),
+      expect.stringContaining("Feiertag: Heilige Drei Könige"),
+      expect.stringContaining("Feiertag: Heilige Drei Könige"),
+    ]);
+  });
+
+  it("takes the holidays of the Bundesland of the court", async () => {
+    // Heilige Drei Könige is a working day in Berlin, where court F1101 is.
+    seedDraft("A 1", [[6, 9, 11]], [], 60, "F1101");
+    renderPage("/overview/new?entwurf=abc");
+
+    await screen.findByRole("table", { name: "Zeitfenster" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Feiertag/)).not.toBeInTheDocument();
+  });
+
+  it("only warns about nationwide holidays while the draft has no court", async () => {
+    seedDraft(
+      "A 1",
+      [
+        [1, 9, 11],
+        [6, 9, 11],
+      ],
+      [],
+      60,
+      null,
+    );
+    renderPage("/overview/new?entwurf=abc");
+
+    await screen.findByRole("table", { name: "Zeitfenster" });
+    expect(rows().map((row) => row.textContent)).toEqual([
+      expect.stringContaining("Feiertag: Neujahr"),
+      expect.not.stringContaining("Feiertag"),
+    ]);
+  });
+
+  it("warns on the review before publishing", async () => {
+    // The review step offers 5 and 6 January; 6 January is a holiday at court B2402.
+    await reviewStep();
+
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Ein Zeitfenster liegt auf einem Feiertag.",
+    );
+    expect(screen.getByText("Feiertag: Heilige Drei Könige")).toBeVisible();
+    expect(screen.getByRole("button", { name: "Terminumfrage erstellen" })).toBeEnabled();
   });
 });
 

@@ -32,6 +32,8 @@ import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { KernCell } from "~/components/shared/kern/KernTable";
 import { courtGroups, courtName } from "~/core/domain/court/court";
+import { holidayAt } from "~/core/domain/court/holidays.server";
+import { berlinDay } from "~/core/domain/time/time-zone";
 import { getDb } from "~/database/database";
 import { getOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import { parseCourtField, wantsSaveAsDefault } from "~/lib/web/court-field";
@@ -49,6 +51,7 @@ import { badRequest, notFound } from "~/lib/web/responses";
 
 import { createTerminBreadcrumbs } from "./breadcrumbs";
 import { DraftTable } from "./draft-table";
+import { HolidayAlert, HolidayNote } from "./holiday-note";
 import { INTENT, intent, parseIntent } from "./intent";
 import { MAX_PARTICIPANTS } from "./participant.schema";
 import {
@@ -87,9 +90,10 @@ export async function loader({ request }: { request: Request }) {
     status: "draft",
     otherwise: OVERVIEW_PATH,
   });
+  const page = courtOfPage(appointment.courtCode ?? null, defaultCourt);
   return {
     user,
-    ...courtOfPage(appointment.courtCode ?? null, defaultCourt),
+    ...page,
     draft: {
       id: appointment.id,
       aktenzeichen: appointment.aktenzeichen,
@@ -98,6 +102,8 @@ export async function loader({ request }: { request: Request }) {
       slots: appointment.slots.map((slot) => ({
         id: slot.id,
         ...describeSlot(slot),
+        // The public holiday at the court on the day of the slot, if any.
+        holiday: holidayAt(page.court?.code, berlinDay(slot.start)) ?? null,
         // Lets the server say which row a problem belongs to.
         input: rangeToSlot(slot),
       })),
@@ -385,14 +391,19 @@ export default function CreateTermin() {
               Zeitfenster
             </KernHeading>
 
+            <HolidayAlert holidays={slots.map(({ holiday }) => holiday)} />
+
             <DraftTable
               caption="Zeitfenster"
               columns={["Datum", "Uhrzeit"]}
               rows={slots}
               empty="Sie haben keine Zeitfenster angegeben."
-              renderCells={({ id, date, time }, index) => (
+              renderCells={({ id, date, time, holiday }, index) => (
                 <>
-                  <KernCell>{date}</KernCell>
+                  <KernCell>
+                    {date}
+                    {holiday && <HolidayNote holiday={holiday} />}
+                  </KernCell>
                   <KernCell>
                     {time}
                     {rowErrors(index).map((message, position) => (

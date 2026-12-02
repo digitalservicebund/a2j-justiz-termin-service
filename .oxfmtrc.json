@@ -1,5 +1,9 @@
 {
   "$schema": "./node_modules/oxfmt/configuration_schema.json",
   "sortImports": true,
-  "ignorePatterns": ["app/core/domain/court/GDS.Gerichte_*.json"]
+  "ignorePatterns": [
+    "app/core/domain/court/GDS.Gerichte_*.json",
+    "app/core/domain/court/court-seats.json",
+    "app/core/domain/court/local-holidays.json"
+  ]
 }
