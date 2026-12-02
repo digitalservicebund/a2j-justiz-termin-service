@@ -1,0 +1,39 @@
+import { windowKey } from "~/core/domain/availability";
+import { formatInstant } from "~/core/domain/time/format";
+import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
+import { figma, judge } from "~/routes/kitchen-sink/fixtures";
+
+import type * as route from "./select.confirm";
+import OverviewSelectConfirm from "./select.confirm";
+
+const window = {
+  slotId: "s1",
+  start: new Date("2099-11-09T09:00:00Z"),
+  end: new Date("2099-11-09T13:00:00Z"),
+};
+const start = new Date("2099-11-09T10:30:00Z");
+
+export const overviewSelectConfirmEntry = kitchenSinkEntry<typeof route>({
+  id: "termin-bestaetigen",
+  title: "Termin bestätigen",
+  path: "/overview/:appointmentId/select/confirm",
+  figma: figma("2305-188360"),
+  Component: OverviewSelectConfirm,
+  states: {
+    zusammenfassung: {
+      title: "Zusammenfassung",
+      status: {
+        kind: "differs",
+        reason:
+          "Ohne Buttons „Alle einblenden“/„Alle ausblenden“; ohne Abschnitt „Verfahrensbeteiligte“; Verhandlungsdaten mit „Gericht“ statt „Rückmeldung spätestens am“",
+      },
+      loaderData: {
+        user: judge,
+        values: { slot: windowKey(window), hour: "11", minute: "30" },
+        aktenzeichen: "574 C 2/99",
+        court: "Court X",
+        termin: formatInstant(start),
+      },
+    },
+  },
+});

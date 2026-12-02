@@ -30,6 +30,8 @@ export default [
   route("umfrage/:token/naechste-schritte", "routes/survey/result.tsx"),
   route("admin/users", "routes/admin/users.tsx"),
   route("admin/domains", "routes/admin/domains.tsx"),
+  route("kitchen-sink", "routes/kitchen-sink/kitchen-sink.tsx"),
+  route("kitchen-sink/:entryId/:stateId", "routes/kitchen-sink/state.tsx"),
   route("api/auth/*", "routes/auth.ts"),
 
   route("health", "routes/health/health.ts"),
