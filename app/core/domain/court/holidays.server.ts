@@ -6,8 +6,8 @@ import localHolidays from "./local-holidays.json";
 //
 // The Bundesland decides most of them, by its Feiertagsgesetz. Some only hold in some municipalities
 // of Bayern, Sachsen and Thüringen; court-seats.json says where each court sits and
-// local-holidays.json where those days hold. Both files come from public government sources, see
-// scripts/update-local-holidays.ts.
+// local-holidays.json where those days hold. Both files name their public government sources and
+// hold until 2031, see "Public holidays" in the README.
 //
 // The rules are those in force since 2017, with the days that came later from the year they first
 // held. Earlier years are not needed: a Terminumfrage asks for days in the future.

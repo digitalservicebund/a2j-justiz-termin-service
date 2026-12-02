@@ -3,8 +3,7 @@
     "description": "The municipality (Amtlicher Gemeindeschlüssel) each court in Bayern, Sachsen and Thüringen sits in, by its code in GDS.Gerichte, and the town of its delivery address.",
     "courts": "https://www.justizadressen.nrw.de/de/nrw/behoerden (Orts- und Gerichtsverzeichnis, Ministerium der Justiz Nordrhein-Westfalen)",
     "municipalities": "https://www.destatis.de/DE/Themen/Laender-Regionen/Regionales/Gemeindeverzeichnis/Administrativ/Archiv/GVAuszugQ/AuszugGV3QAktuell.xlsx (Statistisches Bundesamt, Gemeindeverzeichnis-Informationssystem GV-ISys). Quelle: Statistisches Bundesamt (Destatis)",
-    "retrieved": "2026-12-01",
-    "script": "scripts/update-local-holidays.ts"
+    "retrieved": "2026-12-01"
   },
   "seats": {
     "D1000": {

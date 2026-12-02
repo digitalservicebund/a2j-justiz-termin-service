@@ -577,10 +577,14 @@ The draft of a Terminumfrage and its review warn about time slots on a public ho
 - A court in those Länder that the data does not place gets a "Möglicherweise Feiertag" warning
   on these days. A unit test fails when a court a judge can pick is missing.
 
-Run `pnpm holidays:update` after updating GDS.Gerichte, and when one of the sources changes (a
-new census, a new regulation). It downloads the sources one request at a time and rewrites both
-files; review the diff, and settle every court it cannot place in `SEAT_OVERRIDES` in
-`scripts/update-local-holidays.ts`.
+Both files are fixed data, retrieved on 1 December 2026, and each names its sources. They only
+need to hold until 2031. The Bavarian list follows the Zensus 2022 and changes only after the next
+census. After 2031 the app keeps computing the local holidays from this data, so they rest on the
+old census until someone updates the list.
+
+When an update of GDS.Gerichte adds a court in Bayern, Sachsen or Thüringen, add it to
+`court-seats.json` by hand, with the Amtlicher Gemeindeschlüssel of its municipality from the
+Gemeindeverzeichnis of Destatis.
 
 #### Datenquellen
 

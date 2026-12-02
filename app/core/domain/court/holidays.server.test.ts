@@ -250,7 +250,7 @@ describe("the data of the local holidays", () => {
       .filter(({ label }) => label in LAENDER)
       .flatMap(({ courts }) => courts.map(({ code }) => code))
       .filter((code) => !seats[code]);
-    // Run pnpm holidays:update after updating GDS.Gerichte.
+    // After updating GDS.Gerichte, add a new court to court-seats.json by hand.
     expect(missing).toEqual([]);
   });
 

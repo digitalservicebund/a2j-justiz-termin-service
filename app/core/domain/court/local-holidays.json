@@ -1,8 +1,7 @@
 {
   "source": {
     "description": "Public holidays that only some municipalities of a Land observe. municipalities: firm, by Amtlicher Gemeindeschlüssel. districts: firm, by the first five digits of the key (Kreis). parts: firm, only for a court in that part, matched by the town of its address.",
-    "retrieved": "2026-12-01",
-    "script": "scripts/update-local-holidays.ts"
+    "retrieved": "2026-12-01"
   },
   "holidays": [
     {
