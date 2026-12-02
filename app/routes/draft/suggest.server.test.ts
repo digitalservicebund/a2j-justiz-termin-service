@@ -195,8 +195,9 @@ describe("adding suggestions", () => {
       expect(first).toEqual(winter("2026-12-16", "09:00", "10:00"));
     });
 
-    it("skips the public holidays at the court of the draft", async () => {
-      // Friday, 11 December, 11:00 in Berlin. Ten working days later is the 1. Weihnachtstag.
+    it("counts working days without the public holidays at the court of the draft", async () => {
+      // Friday, 11 December, 11:00 in Berlin. The 1. Weihnachtstag is no working day, so the tenth
+      // working day is Monday, 28 December.
       const [first] = await addFirstSuggestions(
         db,
         "j1",
@@ -207,9 +208,9 @@ describe("adding suggestions", () => {
     });
 
     it("counts from the Berlin day shortly after midnight, when the UTC day is still the day before", async () => {
-      // 00:30 on Friday, 11 December in Berlin, but Thursday in UTC. From Thursday, ten working days
-      // later would be Thursday, 24 December; from Friday it is the 1. Weihnachtstag, which is
-      // skipped.
+      // 00:30 on Friday, 11 December in Berlin, but Thursday in UTC. From Thursday, the tenth
+      // working day would be Thursday, 24 December; from Friday it is Monday, 28 December, after
+      // the 1. Weihnachtstag.
       const [first] = await addFirstSuggestions(
         db,
         "j1",

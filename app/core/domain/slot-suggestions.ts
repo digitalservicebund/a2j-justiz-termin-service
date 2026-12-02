@@ -9,7 +9,7 @@ import type { TimeOfDay } from "./time/time-of-day.ts";
 // 1. Days: from LEAD_WORKING_DAYS working days after today (SLOW_LEAD_WORKING_DAYS when a guest
 //    can only be invited through the ERV or by link, which takes longer), for HORIZON_WEEKS weeks.
 //    Only when that finds nothing, it looks EXTENDED_HORIZON_WEEKS weeks ahead.
-//    Public holidays at the court are left out, see isSuggestibleDay().
+//    Public holidays at the court are left out and are no working days, see isSuggestibleDay().
 // 2. Hours: the judge's Sitzungstage on these days, or FALLBACK_HOURS without any.
 // 3. Hard limits: the judge's confirmed appointments, the slots the draft already has and the
 //    slots the judge deleted from it are taken out of the hours. What is left are free blocks.
@@ -77,7 +77,7 @@ export type SuggestionContext = {
 // Whether a Berlin day "YYYY-MM-DD" may get suggestions at the court: not on a public holiday there.
 // A day that is only possibly a holiday, because it holds in some places of the Land and the data
 // does not say whether the court sits in one of them, may: the draft warns about it, and the judge
-// decides.
+// decides. The same days count as working days for the lead time.
 export const isSuggestibleDay = (courtCode: string | null, date: string): boolean =>
   holidayAt(courtCode, date)?.certain !== true;
 
@@ -97,14 +97,16 @@ const weekdayOf = (day: number) => ((new Date(day * DAY_MS).getUTCDay() + 6) % 7
 // The Monday of the week, which names the calendar week.
 const weekOf = (day: number) => day - (weekdayOf(day) - 1);
 
-const isWorkingDay = (day: number) => weekdayOf(day) <= 5;
+// Monday to Friday, except the public holidays at the court.
+const isWorkingDay = (courtCode: string | null, day: number) =>
+  weekdayOf(day) <= 5 && isSuggestibleDay(courtCode, dateOf(day));
 
-// The day that lies the given number of working days after today.
-function addWorkingDays(today: string, count: number): number {
+// The day that lies the given number of working days at the court after today.
+function addWorkingDays(today: string, count: number, courtCode: string | null): number {
   let day = dayNumber(today);
   for (let left = count; left > 0;) {
     day += 1;
-    if (isWorkingDay(day)) left -= 1;
+    if (isWorkingDay(courtCode, day)) left -= 1;
   }
   return day;
 }
@@ -169,6 +171,7 @@ function bestWithin(context: SuggestionContext, weeks: number): DayRange | undef
   const first = addWorkingDays(
     context.today,
     context.slowInvitations ? SLOW_LEAD_WORKING_DAYS : LEAD_WORKING_DAYS,
+    context.courtCode,
   );
   const length = windowLength(minDurationMinutes);
   const taken = [...existing, ...rejected, ...busy];

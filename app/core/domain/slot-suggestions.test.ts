@@ -179,16 +179,20 @@ describe("suggestNextSlot", () => {
   });
 
   it("skips a nationwide public holiday", () => {
-    // From Friday, 11 December, ten working days later is Friday, 25 December, the 1. Weihnachtstag.
-    // The 26th is a Saturday, so the next day is Monday, 28 December.
-    expect(suggestNextSlot(context({ today: "2026-12-11" }))).toEqual(range("2026-12-28", 9, 10));
+    // Only Fridays. From Thursday, 10 December, ten working days later is Thursday, 24 December.
+    // The next two Fridays are the 1. Weihnachtstag and Neujahr.
+    const hours = [{ weekday: 5 as const, start: at(9), end: at(12) }];
+    expect(suggestNextSlot(context({ today: "2026-12-10", hours }))).toEqual(
+      range("2027-01-08", 9, 10),
+    );
   });
 
   it("skips a public holiday of the Bundesland of the court, but not elsewhere", () => {
-    // Only Wednesdays. From Wednesday, 23 December, ten working days later is Wednesday, 6 January,
-    // Heilige Drei Könige in Baden-Württemberg but a working day in Berlin.
+    // Only Wednesdays. From Thursday, 17 December, ten working days later is Monday, 4 January. The
+    // next Wednesday is 6 January, Heilige Drei Könige in Baden-Württemberg but a working day in
+    // Berlin.
     const hours = [{ weekday: 3 as const, start: at(9), end: at(12) }];
-    const wednesdays = context({ today: "2026-12-23", hours });
+    const wednesdays = context({ today: "2026-12-17", hours });
     expect(suggestNextSlot({ ...wednesdays, courtCode: BADEN_WUERTTEMBERG })).toEqual(
       range("2027-01-13", 9, 10),
     );
@@ -198,11 +202,11 @@ describe("suggestNextSlot", () => {
   });
 
   it("suggests a day that is only possibly a holiday at the court", () => {
-    // Only Thursdays. From Thursday, 13 May 2027, ten working days later is Thursday, 27 May,
-    // Fronleichnam. It holds for certain in the Eichsfeld, but only possibly at a court in Sachsen
-    // the data does not place.
+    // Only Thursdays. From Wednesday, 12 May 2027, ten working days later (without Pfingstmontag)
+    // is Thursday, 27 May, Fronleichnam. It holds for certain in the Eichsfeld, but only possibly
+    // at a court in Sachsen the data does not place.
     const hours = [{ weekday: 4 as const, start: at(9), end: at(12) }];
-    const thursdays = context({ today: "2027-05-13", hours });
+    const thursdays = context({ today: "2027-05-12", hours });
     expect(suggestNextSlot({ ...thursdays, courtCode: SACHSEN_UNPLACED })).toEqual(
       range("2027-05-27", 9, 10),
     );
@@ -226,6 +230,50 @@ describe("suggestNextSlot", () => {
       return range(date, 0, 24);
     });
     expect(suggestNextSlot(context({ busy }))).toBeUndefined();
+  });
+});
+
+describe("the lead time", () => {
+  // With the hours of every weekday, the first suggestion lies on the first day of the lead window
+  // that is open.
+  it("does not count a public holiday as a working day", () => {
+    // From Thursday, 29 April 2027, ten weekdays later is Thursday, 13 May. Christi Himmelfahrt on
+    // 6 May is no working day, so it is Friday, 14 May.
+    expect(suggestNextSlot(context({ today: "2027-04-29" }))).toEqual(range("2027-05-14", 9, 10));
+  });
+
+  it("does not count a public holiday for slow invitations either", () => {
+    // From Thursday, 22 April 2027, fifteen weekdays later is Thursday, 13 May.
+    expect(suggestNextSlot(context({ today: "2027-04-22", slowInvitations: true }))).toEqual(
+      range("2027-05-14", 9, 10),
+    );
+  });
+
+  it("counts a day that is only possibly a holiday at the court as a working day", () => {
+    // From Thursday, 20 May 2027, ten weekdays later is Thursday, 3 June. Fronleichnam on 27 May
+    // holds for certain in the Eichsfeld, but only possibly at a court in Sachsen the data does not
+    // place.
+    const late = context({ today: "2027-05-20" });
+    expect(suggestNextSlot({ ...late, courtCode: SACHSEN_UNPLACED })).toEqual(
+      range("2027-06-03", 9, 10),
+    );
+    expect(suggestNextSlot({ ...late, courtCode: EICHSFELD })).toEqual(range("2027-06-04", 9, 10));
+  });
+
+  it("only skips the holidays of the Bundesland of the court", () => {
+    // From Monday, 4 January 2027, ten weekdays later is Monday, 18 January. Heilige Drei Könige on
+    // 6 January is a holiday in Baden-Württemberg, but not in Berlin.
+    const january = context({ today: "2027-01-04" });
+    expect(suggestNextSlot({ ...january, courtCode: BERLIN })).toEqual(range("2027-01-18", 9, 10));
+    expect(suggestNextSlot({ ...january, courtCode: BADEN_WUERTTEMBERG })).toEqual(
+      range("2027-01-19", 9, 10),
+    );
+  });
+
+  it("skips the nationwide holidays without a court", () => {
+    // From Thursday, 17 December 2026, ten weekdays later is Thursday, 31 December. The
+    // 1. Weihnachtstag and Neujahr are no working days, so it is Monday, 4 January.
+    expect(suggestNextSlot(context({ today: "2026-12-17" }))).toEqual(range("2027-01-04", 9, 10));
   });
 });
 
