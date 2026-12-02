@@ -1,22 +1,26 @@
 import type { Kysely } from "kysely";
 
-import { isPilotFeature, type PilotFeature } from "../../core/domain/pilot-feature.ts";
+import {
+  enabledPilotFeatures,
+  PILOT_FEATURES,
+  type PilotFeature,
+} from "../../core/domain/pilot-feature.ts";
 import type { Database } from "../../database/types.ts";
 
-// The pilot features the user switched on. Rows of features that no longer exist are left out.
+// The pilot features that are on for the user: the ones they chose, else the defaults.
 export async function listPilotFeatures(
   db: Kysely<Database>,
   userId: string,
 ): Promise<PilotFeature[]> {
   const rows = await db
     .selectFrom("pilot_feature")
-    .select("feature")
+    .select(["feature", "enabled"])
     .where("user_id", "=", userId)
     .execute();
-  return rows.map(({ feature }) => feature).filter(isPilotFeature);
+  return enabledPilotFeatures(rows);
 }
 
-// Switches on exactly the given features and all others off.
+// Records the user's choice for every feature: the given ones on, all others off.
 export async function setPilotFeatures(
   db: Kysely<Database>,
   userId: string,
@@ -24,10 +28,15 @@ export async function setPilotFeatures(
 ): Promise<void> {
   await db.transaction().execute(async (trx) => {
     await trx.deleteFrom("pilot_feature").where("user_id", "=", userId).execute();
-    if (features.length === 0) return;
     await trx
       .insertInto("pilot_feature")
-      .values(features.map((feature) => ({ user_id: userId, feature })))
+      .values(
+        PILOT_FEATURES.map((feature) => ({
+          user_id: userId,
+          feature,
+          enabled: features.includes(feature),
+        })),
+      )
       .execute();
   });
 }

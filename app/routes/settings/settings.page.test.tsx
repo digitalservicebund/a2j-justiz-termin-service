@@ -187,7 +187,7 @@ describe("Settings", () => {
     );
   });
 
-  it("offers the pilot features, off by default, with what they do", async () => {
+  it("offers the pilot features with what they do", async () => {
     renderPage();
 
     expect(await screen.findByRole("heading", { level: 2, name: "Pilotfunktionen" })).toBeVisible();

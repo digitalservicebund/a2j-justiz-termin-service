@@ -8,7 +8,7 @@ export const ROOT_ROUTE_ID = "root";
 // The part of the root loader's data this hook reads.
 type RootData = { pilotFeatures: readonly PilotFeature[] };
 
-// Whether the signed-in user switched the pilot feature on. Off for guests, and off where the root
+// Whether the pilot feature is on for the user, or by default for a guest. Off where the root
 // loader did not run, such as in tests that do not stub it.
 export function usePilotFeature(feature: PilotFeature): boolean {
   const root = useRouteLoaderData<RootData>(ROOT_ROUTE_ID);

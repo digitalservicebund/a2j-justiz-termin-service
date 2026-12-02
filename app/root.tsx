@@ -18,6 +18,7 @@ import { AppShell } from "~/components/shared/AppShell";
 import { DefaultPage } from "~/components/shared/DefaultPage";
 import { KernAlert } from "~/components/shared/kern/KernAlert";
 import { NOT_FOUND_TITLE, NotFoundPage } from "~/components/shared/NotFoundPage";
+import { enabledPilotFeatures } from "~/core/domain/pilot-feature";
 import { getDb } from "~/database/database";
 import { requireEnv } from "~/lib/infra/env";
 import { BASE_PATH } from "~/lib/web/base-path";
@@ -29,13 +30,14 @@ import "./app.css";
 import "./root.css";
 
 // The user is loaded here so that the header shows it on every page while signed in. Its pilot
-// features too, so that any component can ask for them with usePilotFeature().
+// features too, so that any component can ask for them with usePilotFeature(). Guests, who have
+// no settings, get the defaults.
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await getSessionUser(request);
   return {
     baseUrl: requireEnv("BASE_URL"),
     user,
-    pilotFeatures: user ? await listPilotFeatures(getDb(), user.id) : [],
+    pilotFeatures: user ? await listPilotFeatures(getDb(), user.id) : enabledPilotFeatures([]),
   };
 }
 

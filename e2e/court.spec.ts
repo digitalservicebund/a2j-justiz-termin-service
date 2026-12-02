@@ -2,30 +2,23 @@ import type { Page } from "@playwright/test";
 
 import { BASE_PATH, expect, signIn, test } from "./fixtures.ts";
 
-// Dates relative to today so the "no past dates" rule never makes this test age badly.
+// Dates relative to today so the "no past dates" rule never makes this test age badly, in the
+// form of a native date input.
 function inDays(days: number) {
   const date = new Date();
   date.setDate(date.getDate() + days);
-  return {
-    day: String(date.getDate()),
-    month: String(date.getMonth() + 1),
-    year: String(date.getFullYear()),
-  };
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
-const groupField = (page: Page, group: string, label: string) =>
-  page.getByRole("group", { name: group, exact: true }).getByRole("textbox", { name: label });
+const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 
 async function addSlot(page: Page, daysFromToday: number) {
   await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
-  const { day, month, year } = inDays(daysFromToday);
-  await groupField(page, "Datum", "Tag").fill(day);
-  await groupField(page, "Datum", "Monat").fill(month);
-  await groupField(page, "Datum", "Jahr").fill(year);
-  await groupField(page, "Beginn", "Stunde").fill("9");
-  await groupField(page, "Beginn", "Minute").fill("0");
-  await groupField(page, "Ende", "Stunde").fill("11");
-  await groupField(page, "Ende", "Minute").fill("0");
+  await field(page, "Datum").fill(inDays(daysFromToday));
+  await field(page, "Beginn").fill("09:00");
+  await field(page, "Ende").fill("11:00");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(
     page.getByRole("heading", { level: 1, name: "Geben Sie die Verhandlungsdaten an" }),

@@ -285,11 +285,12 @@ describe("survey window page", () => {
     );
   });
 
-  it("keeps hour and minute for a judge who switched on native inputs, as guests have no settings", async () => {
+  it("shows native time inputs, prefilled, with the pilot feature, which guests get by default", async () => {
     renderPage(`angebot=${offerKey}`, ["native-date-time"]);
 
-    expect(await screen.findAllByRole("textbox", { name: "Stunde" })).toHaveLength(2);
-    expect(screen.getAllByRole("textbox", { name: "Minute" })).toHaveLength(2);
+    expect(await screen.findByLabelText("Beginn")).toHaveValue("14:00");
+    expect(screen.getByLabelText("Ende")).toHaveValue("17:00");
+    expect(screen.queryByRole("textbox", { name: "Stunde" })).not.toBeInTheDocument();
   });
 
   it("names the change in the heading", async () => {

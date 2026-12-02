@@ -6,25 +6,24 @@ import { BASE_PATH, expect, messages, readMail, signIn, test } from "./fixtures.
 
 const TOO_FEW = "Geben Sie mindestens zwei Zeitfenster an.";
 
-// Dates relative to today so the "no past dates" rule never makes this test age badly.
+// Dates relative to today so the "no past dates" rule never makes this test age badly, in the
+// form of a native date input.
 function inDays(days: number) {
   const date = new Date();
   date.setDate(date.getDate() + days);
-  return {
-    day: String(date.getDate()),
-    month: String(date.getMonth() + 1),
-    year: String(date.getFullYear()),
-  };
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
 }
 
-type Window = { daysFromToday: number; start: [string, string]; end: [string, string] };
+type Window = { daysFromToday: number; start: string; end: string };
 
 // Four different windows spread over next week.
 const nextWeek: Window[] = [
-  { daysFromToday: 7, start: ["9", "0"], end: ["10", "30"] },
-  { daysFromToday: 8, start: ["11", "0"], end: ["12", "0"] },
-  { daysFromToday: 9, start: ["13", "30"], end: ["15", "0"] },
-  { daysFromToday: 10, start: ["16", "0"], end: ["17", "15"] },
+  { daysFromToday: 7, start: "09:00", end: "10:30" },
+  { daysFromToday: 8, start: "11:00", end: "12:00" },
+  { daysFromToday: 9, start: "13:30", end: "15:00" },
+  { daysFromToday: 10, start: "16:00", end: "17:15" },
 ];
 
 let judgeId: string;
@@ -70,19 +69,14 @@ test.beforeEach(async ({ page, users, db }) => {
 const minDuration = (page: Page) =>
   page.getByRole("textbox", { name: "Mindestdauer der Verhandlung in Minuten" });
 
-const groupField = (page: Page, group: string, label: string) =>
-  page.getByRole("group", { name: group, exact: true }).getByRole("textbox", { name: label });
+// A native date or time input of the slot page.
+const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 
 // Fills the page of a single time slot.
 async function fillSlotPage(page: Page, window: Window) {
-  const { day, month, year } = inDays(window.daysFromToday);
-  await groupField(page, "Datum", "Tag").fill(day);
-  await groupField(page, "Datum", "Monat").fill(month);
-  await groupField(page, "Datum", "Jahr").fill(year);
-  await groupField(page, "Beginn", "Stunde").fill(window.start[0]);
-  await groupField(page, "Beginn", "Minute").fill(window.start[1]);
-  await groupField(page, "Ende", "Stunde").fill(window.end[0]);
-  await groupField(page, "Ende", "Minute").fill(window.end[1]);
+  await field(page, "Datum").fill(inDays(window.daysFromToday));
+  await field(page, "Beginn").fill(window.start);
+  await field(page, "Ende").fill(window.end);
 }
 
 // Adds a time slot the way a user does without JavaScript: through the page of its own.
@@ -358,13 +352,13 @@ test("no time slot can be shorter than the minimum duration", async ({ page, db 
     page.getByText("Das Zeitfenster muss mindestens 90 Minuten lang sein."),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/zeitfenster\/neu$/);
-  await expect(groupField(page, "Ende", "Stunde")).toHaveValue("12");
-  await expect(groupField(page, "Ende", "Stunde")).toHaveAttribute("aria-invalid", "true");
+  await expect(field(page, "Ende")).toHaveValue("12:00");
+  await expect(field(page, "Ende")).toHaveAttribute("aria-invalid", "true");
   const id = appointmentId(page);
   expect(await slotCount(db, id)).toBe(1);
 
   // Exactly the minimum is long enough.
-  await groupField(page, "Ende", "Minute").fill("30");
+  await field(page, "Ende").fill("12:30");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(slotRows(page)).toHaveCount(2);
 
@@ -420,19 +414,19 @@ test("a time slot with a problem is flagged in place and nothing is saved", asyn
   await minDuration(page).fill("60");
   await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
   const url = page.url();
-  await fillSlotPage(page, { ...nextWeek[1]!, end: ["10", "0"] });
+  await fillSlotPage(page, { ...nextWeek[1]!, end: "10:00" });
 
   await page.getByRole("button", { name: "Speichern" }).click();
 
   await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen.")).toBeVisible();
   await expect(page).toHaveURL(url);
-  await expect(groupField(page, "Beginn", "Stunde")).toHaveValue("11");
-  await expect(groupField(page, "Ende", "Stunde")).toHaveValue("10");
-  await expect(groupField(page, "Ende", "Stunde")).toHaveAttribute("aria-invalid", "true");
+  await expect(field(page, "Beginn")).toHaveValue("11:00");
+  await expect(field(page, "Ende")).toHaveValue("10:00");
+  await expect(field(page, "Ende")).toHaveAttribute("aria-invalid", "true");
   expect(await slotCount(db, appointmentId(page))).toBe(0);
 
   // Fixing it and saving again works.
-  await groupField(page, "Ende", "Stunde").fill("12");
+  await field(page, "Ende").fill("12:00");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(slotRows(page)).toHaveCount(1);
 });
@@ -453,14 +447,13 @@ test("a time slot that overlaps another names it, and one that only touches is f
   await addSlot(page, nextWeek[0]!);
   await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
 
-  await fillSlotPage(page, { ...nextWeek[0]!, start: ["10", "0"], end: ["11", "0"] });
+  await fillSlotPage(page, { ...nextWeek[0]!, start: "10:00", end: "11:00" });
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(
     page.getByText(/überschneidet sich mit dem Zeitfenster am .*09:00 bis 10:30\./),
   ).toBeVisible();
 
-  await groupField(page, "Beginn", "Stunde").fill("10");
-  await groupField(page, "Beginn", "Minute").fill("30");
+  await field(page, "Beginn").fill("10:30");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(slotRows(page)).toHaveCount(2);
 });
@@ -476,8 +469,8 @@ test("a time slot can be edited, copied and deleted", async ({ page, db }) => {
   // Edit: the page starts with the slot's values, and saving replaces it.
   await first.getByRole("button", { name: /bearbeiten$/ }).click();
   await expect(page).toHaveURL(new RegExp(`/overview/${id}/zeitfenster/(?!neu)[^/]+$`));
-  await expect(groupField(page, "Beginn", "Stunde")).toHaveValue("09");
-  await groupField(page, "Ende", "Minute").fill("45");
+  await expect(field(page, "Beginn")).toHaveValue("09:00");
+  await field(page, "Ende").fill("10:45");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(slotRows(page)).toHaveCount(2);
   await expect(slotRows(page).first()).toContainText("09:00 bis 10:45");
@@ -489,12 +482,10 @@ test("a time slot can be edited, copied and deleted", async ({ page, db }) => {
     .getByRole("button", { name: /kopieren$/ })
     .click();
   await expect(page).toHaveURL(/\/zeitfenster\/neu\?kopie=/);
-  await expect(groupField(page, "Ende", "Minute")).toHaveValue("45");
+  await expect(field(page, "Ende")).toHaveValue("10:45");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText(/überschneidet sich mit dem Zeitfenster am/)).toBeVisible();
-  await groupField(page, "Datum", "Tag").fill(String(Number(inDays(12).day)));
-  await groupField(page, "Datum", "Monat").fill(inDays(12).month);
-  await groupField(page, "Datum", "Jahr").fill(inDays(12).year);
+  await field(page, "Datum").fill(inDays(12));
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(slotRows(page)).toHaveCount(3);
   expect(await slotCount(db, id)).toBe(3);
