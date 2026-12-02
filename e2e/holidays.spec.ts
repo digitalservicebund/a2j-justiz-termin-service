@@ -2,18 +2,14 @@ import type { Page } from "@playwright/test";
 
 import { BASE_PATH, expect, signIn, test } from "./fixtures.ts";
 
-const field = (page: Page, group: string, label: string) =>
-  page.getByRole("group", { name: group, exact: true }).getByRole("textbox", { name: label });
+const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 
-async function addSlot(page: Page, day: string, month: string, year: string) {
+// Adds a slot from 09:00 to 11:00 on a day "YYYY-MM-DD", through the native date and time inputs.
+async function addSlot(page: Page, day: string) {
   await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
-  await field(page, "Datum", "Tag").fill(day);
-  await field(page, "Datum", "Monat").fill(month);
-  await field(page, "Datum", "Jahr").fill(year);
-  await field(page, "Beginn", "Stunde").fill("09");
-  await field(page, "Beginn", "Minute").fill("00");
-  await field(page, "Ende", "Stunde").fill("11");
-  await field(page, "Ende", "Minute").fill("00");
+  await field(page, "Datum").fill(day);
+  await field(page, "Beginn").fill("09:00");
+  await field(page, "Ende").fill("11:00");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page).toHaveURL(/\/overview\/new\?entwurf=/);
 }
@@ -36,12 +32,12 @@ test("a judge is warned about a time slot on a public holiday at the court", asy
   await page.getByRole("textbox", { name: "Mindestdauer der Verhandlung in Minuten" }).fill("60");
 
   // A working day: no warning.
-  await addSlot(page, "5", "1", "2099");
+  await addSlot(page, "2099-01-05");
   await expect(page.getByText(/Feiertag/)).toHaveCount(0);
 
   // Heilige Drei Könige in Bavaria, and the Friedensfest in Augsburg.
-  await addSlot(page, "6", "1", "2099");
-  await addSlot(page, "8", "8", "2099");
+  await addSlot(page, "2099-01-06");
+  await addSlot(page, "2099-08-08");
   const rows = page.getByRole("table", { name: "Zeitfenster" }).locator("tbody tr");
   await expect(rows).toHaveCount(3);
   await expect(page.getByRole("alert")).toContainText("2 Zeitfenster liegen auf einem Feiertag.");
