@@ -25,10 +25,10 @@ export type Appointment = {
 };
 
 // What the judge enters about the proceeding itself, on the first page. Without a court code the
-// court of the draft stays as it is.
+// court of the draft stays as it is, and so does its minimum duration without one.
 export type DraftDetails = {
   aktenzeichen: string;
-  minDurationMinutes: number | null;
+  minDurationMinutes?: number | null;
   courtCode?: string | null;
 };
 
@@ -44,7 +44,7 @@ export async function createDraftAppointment(
     .values({
       user_id: userId,
       aktenzeichen,
-      min_duration_minutes: minDurationMinutes,
+      min_duration_minutes: minDurationMinutes ?? null,
       court_code: courtCode ?? null,
       status: "draft",
     })
@@ -65,7 +65,7 @@ export async function updateDraftDetails(
     .updateTable("appointment")
     .set({
       aktenzeichen,
-      min_duration_minutes: minDurationMinutes,
+      ...(minDurationMinutes === undefined ? {} : { min_duration_minutes: minDurationMinutes }),
       ...(courtCode === undefined ? {} : { court_code: courtCode }),
       updated_at: new Date(),
     })

@@ -58,7 +58,6 @@ test("a richter sets a default court, overrides it for one Terminumfrage and gue
   await expect(draftCourt(page)).toContainText("Amtsgericht Biberach an der Riß");
   await expect(page.getByRole("combobox", { name: "Gericht" })).toHaveCount(0);
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 1/26");
-  await page.getByRole("textbox", { name: "Mindestdauer der Verhandlung in Minuten" }).fill("60");
 
   // The pencil opens a page of its own; what was typed survives the trip.
   await page.getByRole("button", { name: "Gericht ändern" }).click();

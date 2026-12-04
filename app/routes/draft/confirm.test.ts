@@ -9,6 +9,7 @@ import {
 } from "~/adapters/appointments/appointments.server";
 import { listParticipants } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
+import { isPilotFeatureEnabled } from "~/adapters/users/pilot-features.server";
 import type { AuthUser } from "~/core/domain/user";
 import { sendTerminCreatedEmail } from "~/lib/email/send-termin-created-email";
 
@@ -21,6 +22,7 @@ vi.mock("~/adapters/appointments/appointments.server", () => ({
   publishAppointment: vi.fn(),
 }));
 vi.mock("~/adapters/appointments/participants.server", () => ({ listParticipants: vi.fn() }));
+vi.mock("~/adapters/users/pilot-features.server", () => ({ isPilotFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/email/send-termin-created-email", () => ({ sendTerminCreatedEmail: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
@@ -71,6 +73,7 @@ describe("create-termin confirm route", () => {
     vi.mocked(publishAppointment).mockResolvedValue(true);
     vi.mocked(getAppointment).mockResolvedValue(published);
     vi.mocked(nextCalendarSequence).mockResolvedValue(1);
+    vi.mocked(isPilotFeatureEnabled).mockResolvedValue(true);
     vi.mocked(listParticipants).mockResolvedValue([
       { id: "p1", email: "person.a@example.com", safeId: null, name: "Person A" },
     ]);
@@ -157,6 +160,26 @@ describe("create-termin confirm route", () => {
       });
     });
 
+    it("reviews a draft without a minimum duration when the judge has not switched it on", async () => {
+      vi.mocked(isPilotFeatureEnabled).mockResolvedValue(false);
+      vi.mocked(getAppointment).mockResolvedValue({ ...completeDraft, minDurationMinutes: null });
+
+      const result = await loader({ request: new Request(url), params });
+
+      expect(isPilotFeatureEnabled).toHaveBeenCalledWith({ db: true }, "1", "min-duration");
+      expect(result.values.minDurationMinutes).toBeNull();
+    });
+
+    it("still sends back a draft whose slot is shorter than its stored minimum duration", async () => {
+      vi.mocked(isPilotFeatureEnabled).mockResolvedValue(false);
+      vi.mocked(getAppointment).mockResolvedValue({ ...completeDraft, minDurationMinutes: 91 });
+
+      expect(await callLoader(loader, { request: new Request(url), params })).toMatchObject({
+        thrown: true,
+        location: "/overview/new?entwurf=d1",
+      });
+    });
+
     it("answers 404 for an unknown appointment or one of another user", async () => {
       vi.mocked(getAppointment).mockResolvedValue(undefined);
 
@@ -206,6 +229,16 @@ describe("create-termin confirm route", () => {
       expect(response.location).toBe("/overview/new?entwurf=d1");
       expect(publishAppointment).not.toHaveBeenCalled();
       expect(sendTerminCreatedEmail).not.toHaveBeenCalled();
+    });
+
+    it("publishes a draft without a minimum duration when the judge has not switched it on", async () => {
+      vi.mocked(isPilotFeatureEnabled).mockResolvedValue(false);
+      vi.mocked(getAppointment).mockResolvedValue({ ...completeDraft, minDurationMinutes: null });
+
+      const response = await callAction(action, { request: postRequest("create"), params });
+
+      expect(publishAppointment).toHaveBeenCalledWith({ db: true }, "1", "d1");
+      expect(response.location).toBe("/overview/d1/created");
     });
 
     it("answers 404 when there is no such appointment to publish", async () => {

@@ -172,7 +172,7 @@ function checkSlot(
 const overlaps = (a: Omit<CompleteSlot, "index">, b: Omit<CompleteSlot, "index">) =>
   a.date === b.date && a.start < b.end && b.start < a.end;
 
-function createTerminSchema(now: Date = new Date()) {
+function createTerminSchema(now: Date, minDurationRequired: boolean) {
   return z
     .object({
       aktenzeichen: z
@@ -190,7 +190,7 @@ function createTerminSchema(now: Date = new Date()) {
         ctx.addIssue({ code: "custom", path: ["courtCode"], message: messages.courtRequired });
       }
 
-      if (minDurationMinutes === null) {
+      if (minDurationRequired && minDurationMinutes === null) {
         ctx.addIssue({
           code: "custom",
           path: ["minDurationMinutes"],
@@ -298,11 +298,16 @@ export function parseSlotForm(form: FormData): SlotInput {
   };
 }
 
+// Without the pilot feature "min-duration" the judge is not asked for a minimum duration, so it is
+// not required. One that is stored still applies to the slots.
 export function validateCreateTermin(
   values: CreateTerminValues,
-  now?: Date,
+  {
+    now = new Date(),
+    minDurationRequired = true,
+  }: { now?: Date; minDurationRequired?: boolean } = {},
 ): { success: true } | { success: false; errors: CreateTerminErrors } {
-  const result = createTerminSchema(now).safeParse(values);
+  const result = createTerminSchema(now, minDurationRequired).safeParse(values);
   if (result.success) return { success: true };
 
   const errors: CreateTerminErrors = { rows: {} };

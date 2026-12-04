@@ -27,13 +27,15 @@ type Draft = {
 };
 type Details = {
   aktenzeichen: string;
-  minDurationMinutes: number | null;
+  minDurationMinutes?: number | null;
   courtCode?: string | null;
 };
 
 const drafts = vi.hoisted(() => new Map<string, Draft>());
 // The judge's default court, as the fake of the richter adapter keeps it.
 const richter = vi.hoisted(() => ({ defaultCourt: null as string | null }));
+// Whether the judge switched on the pilot feature "min-duration".
+const pilot = vi.hoisted(() => ({ minDuration: true }));
 
 // A fake of the database adapter: drafts live in a map, so the pages can be exercised end to end.
 vi.mock("~/adapters/appointments/appointments.server", () => {
@@ -44,6 +46,7 @@ vi.mock("~/adapters/appointments/appointments.server", () => {
         id: "abc",
         status: "draft",
         ...details,
+        minDurationMinutes: details.minDurationMinutes ?? null,
         courtCode: courtCode ?? null,
         slots: [],
         participants: [],
@@ -51,9 +54,11 @@ vi.mock("~/adapters/appointments/appointments.server", () => {
       return "abc";
     }),
     updateDraftDetails: vi.fn(
-      async (_db, _userId, id: string, { courtCode, ...details }: Details) => {
+      async (_db, _userId, id: string, { courtCode, minDurationMinutes, ...details }: Details) => {
         const draft = drafts.get(id);
         if (draft) Object.assign(draft, details);
+        if (draft && minDurationMinutes !== undefined)
+          draft.minDurationMinutes = minDurationMinutes;
         if (draft && courtCode !== undefined) draft.courtCode = courtCode;
         return Boolean(draft);
       },
@@ -132,6 +137,9 @@ vi.mock("~/adapters/users/richter.server", () => ({
     richter.defaultCourt = courtCode;
   }),
 }));
+vi.mock("~/adapters/users/pilot-features.server", () => ({
+  isPilotFeatureEnabled: vi.fn(async () => pilot.minDuration),
+}));
 vi.mock("~/lib/email/send-termin-created-email", () => ({ sendTerminCreatedEmail: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({}) }));
 vi.mock("~/adapters/session/session", () => ({
@@ -180,6 +188,7 @@ function seedDraft(
 beforeEach(() => {
   drafts.clear();
   richter.defaultCourt = null;
+  pilot.minDuration = true;
   vi.clearAllMocks();
 });
 
@@ -583,6 +592,37 @@ describe("CreateTermin court", () => {
     const section = await screen.findByRole("group", { name: "Verhandlungsdaten" });
     expect(within(section).getByText("Gericht")).toBeVisible();
     expect(within(section).getByText("Amtsgericht Biberach an der Riß")).toBeVisible();
+  });
+});
+
+describe("CreateTermin form without the pilot feature for the minimum duration", () => {
+  beforeEach(() => {
+    pilot.minDuration = false;
+  });
+
+  it("does not ask for a minimum duration", async () => {
+    renderPage();
+
+    await screen.findByRole("textbox", { name: "Aktenzeichen" });
+    expect(screen.queryByRole("textbox", { name: MIN_DURATION })).not.toBeInTheDocument();
+  });
+
+  it("keeps the minimum duration a draft already has", async () => {
+    seedDraft(
+      "A 1",
+      [
+        [5, 9, 11],
+        [6, 9, 11],
+      ],
+      [],
+      90,
+    );
+    renderPage("/overview/new?entwurf=abc");
+
+    await user().click(await screen.findByRole("button", { name: "Person hinzufügen" }));
+
+    await screen.findByRole("heading", { name: "Wie erreichen Sie die Person?" });
+    expect(drafts.get("abc")!.minDurationMinutes).toBe(90);
   });
 });
 

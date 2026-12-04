@@ -81,7 +81,12 @@ test("a judge has native date and time inputs by default and switches them off a
   await pilotCheckbox(page).uncheck();
   await savePilotFeatures(page);
   await expect(pilotCheckbox(page)).not.toBeChecked();
-  expect(await choices(db, judge.id)).toEqual([{ feature: "native-date-time", enabled: false }]);
+  expect(await choices(db, judge.id)).toEqual(
+    expect.arrayContaining([
+      { feature: "native-date-time", enabled: false },
+      { feature: "min-duration", enabled: false },
+    ]),
+  );
   await page.goto(newSlot);
   await expect(
     page.getByRole("group", { name: "Datum" }).getByRole("textbox", { name: "Tag" }),
@@ -91,7 +96,12 @@ test("a judge has native date and time inputs by default and switches them off a
   await page.goto(SETTINGS);
   await pilotCheckbox(page).check();
   await savePilotFeatures(page);
-  expect(await choices(db, judge.id)).toEqual([{ feature: "native-date-time", enabled: true }]);
+  expect(await choices(db, judge.id)).toEqual(
+    expect.arrayContaining([
+      { feature: "native-date-time", enabled: true },
+      { feature: "min-duration", enabled: false },
+    ]),
+  );
   await page.goto(newSlot);
   await expect(page.getByLabel("Datum", { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Tag" })).toHaveCount(0);

@@ -8,6 +8,7 @@ import {
 } from "~/adapters/appointments/appointments.server";
 import { listParticipants } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
+import { isPilotFeatureEnabled } from "~/adapters/users/pilot-features.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { courtName } from "~/core/domain/court/court";
 import { holidayAt, type Holiday } from "~/core/domain/court/holidays.server";
@@ -36,6 +37,13 @@ const draftValues = (appointment: Appointment): CreateTerminValues => ({
   slots: appointment.slots.map(rangeToSlot),
 });
 
+// Complete as the draft page asks for it: with a minimum duration only for judges who switched on
+// the pilot feature.
+async function isComplete(userId: string, values: CreateTerminValues) {
+  const minDurationRequired = await isPilotFeatureEnabled(getDb(), userId, "min-duration");
+  return validateCreateTermin(values, { minDurationRequired }).success;
+}
+
 export async function loader({ request, params }: { request: Request } & Params) {
   // Only drafts are reviewed; a published appointment has nothing left to confirm.
   const { user, appointment } = await requireOwnAppointment(request, params, {
@@ -45,7 +53,7 @@ export async function loader({ request, params }: { request: Request } & Params)
 
   // A draft can be saved half-finished, so it is only reviewed once it is complete.
   const values = draftValues(appointment);
-  if (!validateCreateTermin(values).success) throw redirect(draftPath(appointment.id));
+  if (!(await isComplete(user.id, values))) throw redirect(draftPath(appointment.id));
   return {
     user,
     values,
@@ -92,7 +100,7 @@ export async function action({ request, params }: { request: Request } & Params)
     // The draft may have changed since it was reviewed, so it is checked again before publishing.
     const appointment = await getOwnAppointment(user.id, id);
     const values = draftValues(appointment);
-    if (appointment.status === "draft" && !validateCreateTermin(values).success) {
+    if (appointment.status === "draft" && !(await isComplete(user.id, values))) {
       return redirect(draftPath(id));
     }
     if (!(await publishAppointment(getDb(), user.id, id))) throw notFound();

@@ -20,6 +20,15 @@ export async function listPilotFeatures(
   return enabledPilotFeatures(rows);
 }
 
+// Whether one pilot feature is on for the user, for loaders and actions that act on it.
+export async function isPilotFeatureEnabled(
+  db: Kysely<Database>,
+  userId: string,
+  feature: PilotFeature,
+): Promise<boolean> {
+  return (await listPilotFeatures(db, userId)).includes(feature);
+}
+
 // Records the user's choice for every feature: the given ones on, all others off.
 export async function setPilotFeatures(
   db: Kysely<Database>,
