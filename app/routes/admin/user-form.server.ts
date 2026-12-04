@@ -18,11 +18,12 @@ const NameSchema = z.string().trim().min(1).max(200);
 const EmailSchema = z.string().trim().toLowerCase().pipe(z.email());
 
 // Reads the form of a user as typed, so a rejected submit shows it again, and checks every field.
-// The court is required only for the role richter; for anyone else an empty court keeps the court
-// the user has, so it is back when the role is given again.
+// The court is required for the role richter, and for a user who has one already: an administrator
+// can change an assigned court but not clear it. Without the role richter the court stays with the
+// user, so it is back when the role is given again.
 export function parseUserForm(
   formData: FormData,
-  { withEmail }: { withEmail: boolean },
+  { withEmail, courtAssigned = false }: { withEmail: boolean; courtAssigned?: boolean },
 ): ParsedUserForm {
   const text = (name: string) => {
     const value = formData.get(name);
@@ -47,7 +48,7 @@ export function parseUserForm(
     .safeParse(values.roles);
   if (!roles.success) errors.roles = userFormMessages.roles;
   const court = parseCourtField(values.courtCode, {
-    required: roles.success && roles.data.includes("richter"),
+    required: courtAssigned || (roles.success && roles.data.includes("richter")),
   });
   if (court.problem !== undefined) errors.court = court.problem;
 

@@ -21,8 +21,9 @@ export function CourtSelect({
   groups: readonly CourtGroup[];
   // The code of the court that is selected at first. Null selects the empty option.
   defaultValue: string | null;
-  // The text of the option that stands for no court.
-  emptyLabel: string;
+  // The text of the option that stands for no court. Without it there is no such option, so a
+  // court that is already set can be changed but not cleared.
+  emptyLabel?: string;
   error?: string;
   hint?: string;
 }>) {
@@ -37,7 +38,7 @@ export function CourtSelect({
       // Remounts when a rejected submit brings back what was picked.
       key={defaultValue ?? ""}
     >
-      <option value="">{emptyLabel}</option>
+      {emptyLabel !== undefined && <option value="">{emptyLabel}</option>}
       {groups.map(({ label: groupLabel, courts }) => (
         <optgroup key={groupLabel} label={groupLabel}>
           {courts.map(({ code, name: courtName }) => (

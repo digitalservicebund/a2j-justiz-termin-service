@@ -45,6 +45,7 @@ export async function loader({ request, params }: { request: Request } & Params)
 type ActionResult = { courtCode: string; error?: string; formError?: string };
 
 // Changes the court that new users of the domain get. Users who signed up already keep theirs.
+// The court is required, so a court once assigned cannot be cleared.
 export async function action({ request, params }: { request: Request } & Params) {
   const { user, row } = await load(request, { params });
   const courtCode = String((await request.formData()).get(COURT_FIELD) ?? "");
@@ -104,7 +105,8 @@ export default function EditDomain() {
               groups={groups}
               // What the admin just submitted wins over the saved court.
               defaultValue={(result?.courtCode ?? courtCode) || null}
-              emptyLabel="Bitte auswählen"
+              // Once the domain has a court, it can be changed but not cleared.
+              emptyLabel={courtCode ? undefined : "Bitte auswählen"}
               error={result?.error}
             />
           </FieldColumn>

@@ -180,7 +180,12 @@ describe("editing a person", () => {
 
     expect(await screen.findByText("judge.b@example.com")).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Judge B");
-    expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue("B2402");
+    const court = screen.getByRole("combobox", { name: "Gericht" });
+    expect(court).toHaveValue("B2402");
+    // An assigned court can be changed but not cleared.
+    expect(
+      within(court).queryByRole("option", { name: "Bitte auswählen" }),
+    ).not.toBeInTheDocument();
     expect(screen.queryByRole("textbox", { name: "E‑Mail-Adresse" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Benutzer löschen" })).toBeVisible();
   });
@@ -225,5 +230,16 @@ describe("domains", () => {
 
     expect(await screen.findByRole("alert")).toHaveTextContent("Gericht fehlt");
     expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue("");
+  });
+
+  it("offers no way to clear the court a domain has", async () => {
+    vi.mocked(getAllowedDomain).mockResolvedValue({ domain: "example.com", courtCode: "B2402" });
+    renderAt("/admin/domains/example.com");
+
+    const court = await screen.findByRole("combobox", { name: "Gericht" });
+    expect(court).toHaveValue("B2402");
+    expect(
+      within(court).queryByRole("option", { name: "Bitte auswählen" }),
+    ).not.toBeInTheDocument();
   });
 });

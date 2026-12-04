@@ -82,7 +82,11 @@ export async function action({ request, params }: { request: Request } & Params)
   }
   if (intent !== "update") throw badRequest();
 
-  const parsed = parseUserForm(formData, { withEmail: false });
+  // A court once assigned can be changed but not cleared.
+  const parsed = parseUserForm(formData, {
+    withEmail: false,
+    courtAssigned: target.courtCode !== null,
+  });
   const { values } = parsed;
   if (parsed.errors) {
     return data({ values, errors: parsed.errors } satisfies ActionResult, { status: 400 });
@@ -131,6 +135,7 @@ export default function EditUser() {
               groups={groups}
               withEmail={false}
               ownAccount={ownAccount}
+              courtAssigned={target.courtCode !== null}
             />
             <FormActions>
               <KernLinkButton style="secondary" to={ADMIN_USERS_PATH}>

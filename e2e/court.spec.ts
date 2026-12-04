@@ -126,7 +126,12 @@ test("an administrator assigns a judge's court, which the judge's Terminumfragen
     await page.getByRole("link", { name: `${email} bearbeiten` }).click();
     await page.getByRole("checkbox", { name: "Richter", exact: true }).uncheck();
     await page.getByRole("checkbox", { name: "Kläger", exact: true }).check();
-    await page.getByRole("combobox", { name: "Gericht" }).selectOption("");
+    // An assigned court can be changed but not cleared.
+    await expect(
+      page
+        .getByRole("combobox", { name: "Gericht" })
+        .getByRole("option", { name: "Bitte auswählen" }),
+    ).toHaveCount(0);
     await page.getByRole("button", { name: "Speichern" }).click();
     await expect(page.getByRole("alert")).toContainText("Gespeichert");
     expect(

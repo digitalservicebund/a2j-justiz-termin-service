@@ -226,5 +226,20 @@ describe("admin domains routes", () => {
       expect(outcome).toMatchObject({ status: 400, data: { courtCode, error: message } });
       expect(setAllowedDomainCourt).not.toHaveBeenCalled();
     });
+
+    it("refuses to clear a court the domain has", async () => {
+      vi.mocked(getAllowedDomain).mockResolvedValue({ domain: "example.com", courtCode: "B2402" });
+      for (const body of [{ courtCode: "" }, {}] as Array<Record<string, string>>) {
+        const outcome = await callAction(editAction, {
+          request: post("/admin/domains/example.com", body),
+          params,
+        });
+        expect(outcome).toMatchObject({
+          status: 400,
+          data: { courtCode: "", error: "Wählen Sie ein Gericht aus." },
+        });
+      }
+      expect(setAllowedDomainCourt).not.toHaveBeenCalled();
+    });
   });
 });

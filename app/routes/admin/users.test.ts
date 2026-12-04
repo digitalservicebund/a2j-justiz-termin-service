@@ -241,6 +241,48 @@ describe("user management routes", () => {
           ["intent", "update"],
           ["name", "Judge A"],
           ["roles", "klaeger"],
+          ["courtCode", "B2402"],
+        ]),
+        params,
+      });
+
+      expect(updateUser).toHaveBeenCalledWith(
+        { name: "db" },
+        "admin-1",
+        expect.objectContaining({ roles: ["klaeger"], courtCode: "B2402" }),
+      );
+    });
+
+    it.each([
+      ["a judge", "richter"],
+      ["a person without the role richter", "klaeger"],
+    ])("refuses to clear the court of %s", async (_who, role) => {
+      for (const fields of [[["courtCode", ""]], []] as Array<Array<[string, string]>>) {
+        const outcome = await callAction(editAction, {
+          request: post("/admin/users/u1", [
+            ["intent", "update"],
+            ["name", "Judge A"],
+            ["roles", role],
+            ...fields,
+          ]),
+          params,
+        });
+
+        expect(outcome).toMatchObject({
+          status: 400,
+          data: { errors: { court: "Wählen Sie ein Gericht aus." } },
+        });
+      }
+      expect(updateUser).not.toHaveBeenCalled();
+    });
+
+    it("leaves a person without the role richter and without a court without one", async () => {
+      vi.mocked(getUser).mockResolvedValue({ ...target, roles: ["klaeger"], courtCode: null });
+      await callAction(editAction, {
+        request: post("/admin/users/u1", [
+          ["intent", "update"],
+          ["name", "Guest C"],
+          ["roles", "klaeger"],
           ["courtCode", ""],
         ]),
         params,

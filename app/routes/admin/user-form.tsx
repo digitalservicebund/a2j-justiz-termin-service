@@ -45,6 +45,7 @@ export function UserFields({
   groups,
   withEmail,
   ownAccount = false,
+  courtAssigned = false,
   courtHint,
 }: Readonly<{
   values: UserFormValues;
@@ -53,6 +54,9 @@ export function UserFields({
   withEmail: boolean;
   // An administrator cannot take away their own administrator rights.
   ownAccount?: boolean;
+  // The user has a court already. It can be changed but not cleared, so the dropdown has no
+  // empty option.
+  courtAssigned?: boolean;
   courtHint?: string;
 }>) {
   // Remounts the fields when a rejected submit brings back what was typed.
@@ -108,7 +112,7 @@ export function UserFields({
           hint={courtHint ?? "Pflichtfeld für die Rolle Richter."}
           groups={groups}
           defaultValue={values.courtCode || null}
-          emptyLabel="Bitte auswählen"
+          emptyLabel={courtAssigned ? undefined : "Bitte auswählen"}
           error={errors?.court}
         />
       </FieldColumn>
