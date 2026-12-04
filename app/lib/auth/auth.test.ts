@@ -4,16 +4,19 @@ import { magicLink } from "better-auth/plugins";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireEnv } from "../infra/env.ts";
-import { log } from "../infra/logging.ts";
+import { log, logAudit } from "../infra/logging.ts";
 import { getAuth } from "./auth.server.ts";
 
-const { canSignIn, userExists, isEmailDomainAllowed, sendMail, close } = vi.hoisted(() => ({
-  canSignIn: vi.fn(),
-  userExists: vi.fn(),
-  isEmailDomainAllowed: vi.fn(),
-  sendMail: vi.fn(),
-  close: vi.fn(),
-}));
+const { canSignIn, userExists, signupCourtOf, assignSignupCourt, sendMail, close } = vi.hoisted(
+  () => ({
+    canSignIn: vi.fn(),
+    userExists: vi.fn(),
+    signupCourtOf: vi.fn(),
+    assignSignupCourt: vi.fn(),
+    sendMail: vi.fn(),
+    close: vi.fn(),
+  }),
+);
 
 vi.mock("better-auth", () => ({ betterAuth: vi.fn((options) => ({ options })) }));
 vi.mock("better-auth/plugins", () => ({
@@ -21,7 +24,10 @@ vi.mock("better-auth/plugins", () => ({
 }));
 vi.mock("../../database/database.ts", () => ({ getDb: () => ({ name: "db" }) }));
 vi.mock("../../adapters/users/users.server.ts", () => ({ canSignIn, userExists }));
-vi.mock("../../adapters/users/allowed-domains.server.ts", () => ({ isEmailDomainAllowed }));
+vi.mock("../../adapters/users/allowed-domains.server.ts", () => ({
+  signupCourtOf,
+  assignSignupCourt,
+}));
 vi.mock("../infra/smtp.ts", () => ({
   createSmtpTransport: () => ({ sendMail, close }),
 }));
@@ -124,26 +130,39 @@ describe("magic-link configuration", () => {
 
 describe("self sign-up", () => {
   const before = options.databaseHooks!.user!.create!.before!;
+  const after = options.databaseHooks!.user!.create!.after!;
 
   beforeEach(() => vi.clearAllMocks());
 
-  it("creates an account with the self sign-up role for an allowed domain", async () => {
-    isEmailDomainAllowed.mockResolvedValue(true);
+  it("creates an account with the self sign-up role for a domain with a court", async () => {
+    signupCourtOf.mockResolvedValue("B2402");
     const result = await before({ email: " Person.A@Example.com ", name: "" } as never, null);
-    expect(isEmailDomainAllowed).toHaveBeenCalledWith({ name: "db" }, "person.a@example.com");
+    expect(signupCourtOf).toHaveBeenCalledWith({ name: "db" }, "person.a@example.com");
     expect(result).toMatchObject({
       data: { email: "person.a@example.com", name: "person.a", roles: "{richter}" },
     });
   });
 
   it("keeps a name that was provided", async () => {
-    isEmailDomainAllowed.mockResolvedValue(true);
+    signupCourtOf.mockResolvedValue("B2402");
     const result = await before({ email: "person@example.com", name: "Person A" } as never, null);
     expect(result).toMatchObject({ data: { name: "Person A" } });
   });
 
-  it("refuses to create an account for any other domain", async () => {
-    isEmailDomainAllowed.mockResolvedValue(false);
+  it("refuses to create an account for a domain that is not allowed or has no court", async () => {
+    signupCourtOf.mockResolvedValue(null);
     expect(await before({ email: "person@example.org", name: "" } as never, null)).toBe(false);
+  });
+
+  it("gives the new user the court of the domain and records it", async () => {
+    assignSignupCourt.mockResolvedValue("B2402");
+    await after({ id: "u1", email: "person.a@example.com" } as never, null);
+    expect(assignSignupCourt).toHaveBeenCalledWith({ name: "db" }, "u1", "person.a@example.com");
+    expect(logAudit).toHaveBeenCalledWith("user.created", {
+      actorId: "u1",
+      userId: "u1",
+      selfSignup: true,
+      courtCode: "B2402",
+    });
   });
 });

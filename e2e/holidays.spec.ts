@@ -17,14 +17,9 @@ async function addSlot(page: Page, day: string) {
 test("a judge is warned about a time slot on a public holiday at the court", async ({
   page,
   users,
-  db,
 }) => {
-  const judge = await users.create({ roles: ["richter"] });
   // Amtsgericht Augsburg: Bavarian holidays and the Augsburger Hohes Friedensfest.
-  await db
-    .insertInto("richter")
-    .values({ user_id: judge.id, default_court_code: "D2102" })
-    .execute();
+  const judge = await users.create({ roles: ["richter"], courtCode: "D2102" });
   await signIn(page, judge);
 
   await page.goto(`${BASE_PATH}/overview/new`);

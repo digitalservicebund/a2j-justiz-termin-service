@@ -6,7 +6,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { wallClockToInstant } from "~/core/domain/time/berlin.server";
 
 import CreateTerminConfirm, { action as confirmAction, loader as confirmLoader } from "./confirm";
-import CreateTerminCourt, { action as courtAction, loader as courtLoader } from "./court";
 import CreateTermin, { action, loader } from "./draft";
 import CreateTerminParticipant, {
   action as participantAction,
@@ -32,8 +31,8 @@ type Details = {
 };
 
 const drafts = vi.hoisted(() => new Map<string, Draft>());
-// The judge's default court, as the fake of the richter adapter keeps it.
-const richter = vi.hoisted(() => ({ defaultCourt: null as string | null }));
+// The judge's court, as the fake of the richter adapter keeps it. Only administrators change it.
+const richter = vi.hoisted(() => ({ court: "B2402" as string | null }));
 // Whether the judge switched on the pilot feature "min-duration".
 const pilot = vi.hoisted(() => ({ minDuration: true }));
 
@@ -63,11 +62,6 @@ vi.mock("~/adapters/appointments/appointments.server", () => {
         return Boolean(draft);
       },
     ),
-    setDraftCourt: vi.fn(async (_db, _userId, id: string, courtCode: string) => {
-      const draft = drafts.get(id);
-      if (draft) draft.courtCode = courtCode;
-      return Boolean(draft);
-    }),
     addDraftSlot: vi.fn(async (_db, _userId, id: string, range: { start: Date; end: Date }) => {
       const draft = drafts.get(id);
       draft?.slots.push({ id: `slot-${(counter += 1)}`, ...range });
@@ -132,10 +126,7 @@ vi.mock("~/adapters/appointments/participants.server", () => {
   };
 });
 vi.mock("~/adapters/users/richter.server", () => ({
-  getDefaultCourt: vi.fn(async () => richter.defaultCourt),
-  setDefaultCourt: vi.fn(async (_db, _userId, courtCode: string | null) => {
-    richter.defaultCourt = courtCode;
-  }),
+  getCourt: vi.fn(async () => richter.court),
 }));
 vi.mock("~/adapters/users/pilot-features.server", () => ({
   isPilotFeatureEnabled: vi.fn(async () => pilot.minDuration),
@@ -187,7 +178,7 @@ function seedDraft(
 
 beforeEach(() => {
   drafts.clear();
-  richter.defaultCourt = null;
+  richter.court = "B2402";
   pilot.minDuration = true;
   vi.clearAllMocks();
 });
@@ -206,12 +197,6 @@ function renderPage(entry = "/overview/new") {
       Component: CreateTerminParticipant,
       action: participantAction,
       loader: participantLoader,
-    },
-    {
-      path: "/overview/:appointmentId/gericht",
-      Component: CreateTerminCourt,
-      action: courtAction,
-      loader: courtLoader,
     },
     {
       path: "/overview/:appointmentId/confirm",
@@ -351,6 +336,7 @@ describe("CreateTermin public holidays", () => {
 
   it("takes the holidays of the Bundesland of the court", async () => {
     // Heilige Drei Könige is a working day in Berlin, where court F1101 is.
+    richter.court = "F1101";
     seedDraft("A 1", [[6, 9, 11]], [], 60, "F1101");
     renderPage("/overview/new?entwurf=abc");
 
@@ -359,7 +345,8 @@ describe("CreateTermin public holidays", () => {
     expect(screen.queryByText(/Feiertag/)).not.toBeInTheDocument();
   });
 
-  it("only warns about nationwide holidays while the draft has no court", async () => {
+  it("only warns about nationwide holidays while the judge has no court", async () => {
+    richter.court = null;
     seedDraft(
       "A 1",
       [
@@ -496,87 +483,68 @@ describe("CreateTermin participants", () => {
 });
 
 describe("CreateTermin court", () => {
-  it("starts a new Terminumfrage with the default court and a button to change it", async () => {
-    richter.defaultCourt = "B2402";
+  it("names the judge's court without a way to change it", async () => {
     renderPage();
 
     expect(await screen.findByText("Amtsgericht Biberach an der Riß")).toBeVisible();
     expect(screen.getByText("Gericht")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Gericht ändern" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Gericht ändern" })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Gericht" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
   });
 
-  it("asks for a court with the list when the judge has no default court", async () => {
-    renderPage();
-
-    const select = await screen.findByRole("combobox", { name: "Gericht" });
-    expect(select).toHaveValue("");
-    expect(
-      screen.getByRole("checkbox", { name: "Als mein Standardgericht speichern" }),
-    ).not.toBeChecked();
-    expect(screen.queryByRole("button", { name: "Gericht ändern" })).not.toBeInTheDocument();
-  });
-
-  it("saves the picked court with the draft, and as the default when asked", async () => {
+  it("saves the judge's court with a new draft", async () => {
     renderPage();
     const typist = user();
 
-    await typist.selectOptions(await screen.findByRole("combobox", { name: "Gericht" }), "D2000");
-    await typist.click(
-      screen.getByRole("checkbox", { name: "Als mein Standardgericht speichern" }),
-    );
-    await typist.click(screen.getByRole("button", { name: "Person hinzufügen" }));
+    await typist.click(await screen.findByRole("button", { name: "Person hinzufügen" }));
     await screen.findByRole("heading", { name: "Wie erreichen Sie die Person?" });
 
-    expect(drafts.get("abc")?.courtCode).toBe("D2000");
-    expect(richter.defaultCourt).toBe("D2000");
-  });
-
-  it("changes the court of one Terminumfrage on its own page and keeps the default", async () => {
-    richter.defaultCourt = "B2402";
-    seedDraft("A 1");
-    renderPage("/overview/new?entwurf=abc");
-    const typist = user();
-
-    await typist.click(await screen.findByRole("button", { name: "Gericht ändern" }));
-    const select = await screen.findByRole("combobox", { name: "Gericht" });
-    expect(select).toHaveValue("B2402");
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    await typist.selectOptions(select, "D2000");
-    await typist.click(screen.getByRole("button", { name: "Speichern" }));
-
-    // The option of the dropdown has the same text, so the test waits for the form first.
-    await screen.findByRole("heading", { name: "Geben Sie die Verhandlungsdaten an" });
-    expect(screen.getByText("Oberlandesgericht München")).toBeVisible();
-    expect(drafts.get("abc")?.courtCode).toBe("D2000");
-    expect(richter.defaultCourt).toBe("B2402");
-  });
-
-  it("goes back from the page of the court without saving", async () => {
-    seedDraft("A 1");
-    renderPage("/overview/abc/gericht");
-    const typist = user();
-
-    await typist.selectOptions(await screen.findByRole("combobox", { name: "Gericht" }), "D2000");
-    await typist.click(screen.getByRole("link", { name: "Abbrechen" }));
-
-    await screen.findByRole("heading", { name: "Geben Sie die Verhandlungsdaten an" });
-    expect(screen.getByText("Amtsgericht Biberach an der Riß")).toBeVisible();
     expect(drafts.get("abc")?.courtCode).toBe("B2402");
   });
 
-  it("asks for a court on its page when none is picked", async () => {
-    seedDraft("A 1", [], [], 60, null);
-    renderPage("/overview/abc/gericht");
-    const typist = user();
+  it("moves a draft of another court to the judge's court on the next save", async () => {
+    seedDraft("A 1", [], [], 60, "D2000");
+    renderPage("/overview/new?entwurf=abc");
 
-    await typist.click(await screen.findByRole("button", { name: "Speichern" }));
+    expect(await screen.findByText("Amtsgericht Biberach an der Riß")).toBeVisible();
+    await user().click(screen.getByRole("button", { name: "Person hinzufügen" }));
+    await screen.findByRole("heading", { name: "Wie erreichen Sie die Person?" });
 
-    // The dropdown is there before the submit too, so the test waits for the message first.
-    await screen.findByText("Wählen Sie ein Gericht aus.");
-    expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveAccessibleDescription(
-      "Wählen Sie ein Gericht aus.",
+    expect(drafts.get("abc")?.courtCode).toBe("B2402");
+  });
+
+  it("tells a judge without a court to ask the administration", async () => {
+    richter.court = null;
+    renderPage();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Kein Gericht zugeordnet");
+    expect(alert).toHaveTextContent(
+      "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.",
+    );
+    expect(alert).toHaveClass("kern-alert--warning");
+  });
+
+  it("keeps a judge without a court from going on to the review", async () => {
+    richter.court = null;
+    seedDraft(
+      "A 1",
+      [
+        [5, 9, 10],
+        [6, 9, 10],
+      ],
+      [],
+      60,
+      null,
+    );
+    renderPage("/overview/new?entwurf=abc");
+
+    await user().click(await screen.findByRole("button", { name: "Weiter" }));
+
+    await vi.waitFor(() => expect(screen.getByRole("alert")).toHaveClass("kern-alert--danger"));
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Geben Sie die Verhandlungsdaten an",
     );
   });
 

@@ -33,9 +33,6 @@ export const slotPath = (id: string, slotId: string, copyOf?: string) =>
 export const participantPath = (id: string, participantId: string) =>
   `${appointmentPath(id)}/verfahrensbeteiligte/${segment(participantId)}`;
 
-// Choosing another court for a draft than the judge's default.
-export const courtPath = (id: string) => `${appointmentPath(id)}/gericht`;
-
 // The invitation of a guest as a PDF, for the judge to send through the ERV.
 export const ervInvitationPdfPath = (id: string, participantId: string) =>
   `${participantPath(id, participantId)}/erv.pdf`;
@@ -77,6 +74,12 @@ export const kitchenSinkStatePath = (entryId: string, stateId: string) =>
 // The judge's settings, and the page of one Sitzungstag. NEW_ITEM stands for a new one.
 export const SETTINGS_PATH = "/einstellungen";
 export const sitzungstagPath = (id: string) => `${SETTINGS_PATH}/sitzungstage/${segment(id)}`;
+
+// The administration: the users and the allowed domains, with a page for each one and for a new one.
+export const ADMIN_USERS_PATH = "/admin/users";
+export const adminUserPath = (id: string) => `${ADMIN_USERS_PATH}/${segment(id)}`;
+export const ADMIN_DOMAINS_PATH = "/admin/domains";
+export const adminDomainPath = (domain: string) => `${ADMIN_DOMAINS_PATH}/${segment(domain)}`;
 
 // Full URLs, for links that leave the app: copied survey links, e-mails and calendar events.
 export const appointmentUrl = (origin: string, id: string) =>

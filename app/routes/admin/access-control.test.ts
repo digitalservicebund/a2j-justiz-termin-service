@@ -4,21 +4,37 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { requireAdmin } from "~/adapters/session/session";
 import { hasRole, NewUserSchema, UserRoleSchema } from "~/core/domain/user";
 
-import { action as adminAction, loader as adminLoader } from "./users";
+import { action as editUserAction, loader as editUserLoader } from "./user-edit";
+import { action as newUserAction, loader as newUserLoader } from "./user-new";
+import { loader as adminLoader } from "./users";
 
 vi.mock("~/adapters/session/session", () => ({
   requireAdmin: vi.fn(),
 }));
+vi.mock("~/adapters/users/users.server", () => ({
+  listUsers: vi.fn(),
+  getUser: vi.fn(),
+  insertUser: vi.fn(),
+  updateUser: vi.fn(),
+  deleteUser: vi.fn(),
+  UserManagementError: class UserManagementError extends Error {},
+}));
+vi.mock("~/adapters/users/allowed-domains.server", () => ({ signupCourtOf: vi.fn() }));
+vi.mock("~/database/database", () => ({ getDb: () => ({}) }));
 
 describe("protected route entry points", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("requires administrator permission on both management entry points", async () => {
+  it("requires administrator permission on every page of the user management", async () => {
     const forbidden = new Response("Forbidden", { status: 403 });
     vi.mocked(requireAdmin).mockRejectedValue(forbidden);
     const request = new Request("http://localhost/admin/users");
+    const params = { userId: "u1" };
     await expect(adminLoader({ request })).rejects.toBe(forbidden);
-    await expect(adminAction({ request })).rejects.toBe(forbidden);
+    await expect(newUserLoader({ request })).rejects.toBe(forbidden);
+    await expect(newUserAction({ request })).rejects.toBe(forbidden);
+    await expect(editUserLoader({ request, params })).rejects.toBe(forbidden);
+    await expect(editUserAction({ request, params })).rejects.toBe(forbidden);
   });
 
   it("normalizes provisioned addresses and rejects invalid roles", () => {

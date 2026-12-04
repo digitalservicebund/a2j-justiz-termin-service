@@ -104,12 +104,12 @@ type SitzungstagTable = {
   updated_at: Generated<Date>;
 };
 
-// What only a judge has. The row is written the first time something is saved; until then the
-// judge has none of it.
+// What only a judge has. The row is written when an administrator assigns a court or the user signs
+// up; until then the user has none of it. It stays when the role richter is taken away.
 type RichterTable = {
   user_id: string;
-  // The court the judge normally works at, as a code of GDS.Gerichte.
-  default_court_code: string | null;
+  // The court of the user, as a code of GDS.Gerichte. Only administrators change it.
+  court_code: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 };
@@ -174,6 +174,8 @@ export type Database = {
   };
   allowed_domain: {
     domain: string;
+    // The court that users who sign up through the domain get. Domains from before courts had none.
+    court_code: string | null;
     created_at: Generated<Date>;
   };
   appointment: AppointmentsTable;

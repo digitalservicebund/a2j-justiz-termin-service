@@ -49,15 +49,11 @@ async function draftExists(db: Kysely<Database>, id: string) {
   return rows.length > 0;
 }
 
-test.beforeEach(async ({ page, users, db }) => {
-  const judge = await users.create({ roles: ["richter"] });
+test.beforeEach(async ({ page, users }) => {
+  // New Terminumfragen take the judge's court.
+  const judge = await users.create({ roles: ["richter"], courtCode: "B2402" });
   judgeId = judge.id;
   judgeEmail = judge.email;
-  // New Terminumfragen start with this court, so the flow needs no court to be picked.
-  await db
-    .insertInto("richter")
-    .values({ user_id: judge.id, default_court_code: "B2402" })
-    .execute();
   await signIn(page, judge);
   await page.goto(`${BASE_PATH}/overview/new`);
   await expect(

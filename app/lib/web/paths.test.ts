@@ -9,7 +9,8 @@ import {
   draftPath,
   NEW_ITEM,
   participantPath,
-  courtPath,
+  adminDomainPath,
+  adminUserPath,
   selectedPath,
   selectPath,
   slotPath,
@@ -38,7 +39,11 @@ describe("appointment paths", () => {
     expect(slotPath("a1", NEW_ITEM, "s/1")).toBe("/overview/a1/zeitfenster/neu?kopie=s%2F1");
     expect(participantPath("a1", NEW_ITEM)).toBe("/overview/a1/verfahrensbeteiligte/neu");
     expect(participantPath("a1", "p/1")).toBe("/overview/a1/verfahrensbeteiligte/p%2F1");
-    expect(courtPath("a/1")).toBe("/overview/a%2F1/gericht");
+  });
+
+  it("escapes the user and the domain of the administration pages", () => {
+    expect(adminUserPath("u/1")).toBe("/admin/users/u%2F1");
+    expect(adminDomainPath("court-x.example.com")).toBe("/admin/domains/court-x.example.com");
   });
 
   it("carries the choice of a Termin in the query", () => {

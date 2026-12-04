@@ -15,7 +15,7 @@ import {
 } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
 import { isPilotFeatureEnabled } from "~/adapters/users/pilot-features.server";
-import { getDefaultCourt, setDefaultCourt } from "~/adapters/users/richter.server";
+import { getCourt } from "~/adapters/users/richter.server";
 import type { AuthUser } from "~/core/domain/user";
 
 import { action, loader } from "./draft";
@@ -32,10 +32,7 @@ vi.mock("~/adapters/appointments/participants.server", () => ({
   deleteDraftParticipant: vi.fn(),
   listParticipants: vi.fn(),
 }));
-vi.mock("~/adapters/users/richter.server", () => ({
-  getDefaultCourt: vi.fn(),
-  setDefaultCourt: vi.fn(),
-}));
+vi.mock("~/adapters/users/richter.server", () => ({ getCourt: vi.fn() }));
 vi.mock("~/adapters/users/pilot-features.server", () => ({ isPilotFeatureEnabled: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
@@ -80,7 +77,7 @@ describe("create-termin route", () => {
       courtCode: "B2402",
       slots: [stored("5"), stored("6")],
     });
-    vi.mocked(getDefaultCourt).mockResolvedValue(null);
+    vi.mocked(getCourt).mockResolvedValue("B2402");
     vi.mocked(isPilotFeatureEnabled).mockResolvedValue(true);
   });
 
@@ -112,8 +109,7 @@ describe("create-termin route", () => {
       await expect(loader({ request })).resolves.toMatchObject({
         user: judge,
         draft: null,
-        court: null,
-        defaultCourt: null,
+        court: { code: "B2402", name: "Amtsgericht Biberach an der Riß" },
       });
       expect(getAppointment).not.toHaveBeenCalled();
     });
@@ -167,7 +163,7 @@ describe("create-termin route", () => {
       expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
         aktenzeichen: "A 1",
         minDurationMinutes: null,
-        courtCode: null,
+        courtCode: "B2402",
       });
       expect(response.location).toBe("/overview/new-id/zeitfenster/neu");
     });
@@ -180,7 +176,7 @@ describe("create-termin route", () => {
       expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
         aktenzeichen: "",
         minDurationMinutes: null,
-        courtCode: null,
+        courtCode: "B2402",
       });
       expect(response.location).toBe("/overview/new-id/zeitfenster/neu");
     });
@@ -193,6 +189,7 @@ describe("create-termin route", () => {
       expect(updateDraftDetails).toHaveBeenCalledWith({ db: true }, "1", "d1", {
         aktenzeichen: "A 2",
         minDurationMinutes: null,
+        courtCode: "B2402",
       });
       expect(createDraftAppointment).not.toHaveBeenCalled();
       expect(response.location).toBe("/overview/d1/zeitfenster/neu");
@@ -243,6 +240,7 @@ describe("create-termin route", () => {
       expect(updateDraftDetails).toHaveBeenCalledWith({ db: true }, "1", "d1", {
         aktenzeichen: "A 2",
         minDurationMinutes: null,
+        courtCode: "B2402",
       });
       expect(response.location).toBe(expected);
     });
@@ -255,7 +253,7 @@ describe("create-termin route", () => {
       expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
         aktenzeichen: "A 1",
         minDurationMinutes: null,
-        courtCode: null,
+        courtCode: "B2402",
       });
       expect(response.location).toBe("/overview/new-id/verfahrensbeteiligte/neu");
     });
@@ -330,6 +328,7 @@ describe("create-termin route", () => {
       expect(updateDraftDetails).toHaveBeenCalledWith({ db: true }, "1", "d1", {
         aktenzeichen: "A 1",
         minDurationMinutes: 60,
+        courtCode: "B2402",
       });
       expect(response.location).toBe("/overview/d1/confirm");
     });
@@ -437,11 +436,12 @@ describe("create-termin route", () => {
       expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
         aktenzeichen: "A 1",
         minDurationMinutes: 90,
-        courtCode: null,
+        courtCode: "B2402",
       });
       expect(updateDraftDetails).toHaveBeenCalledWith({ db: true }, "1", "d1", {
         aktenzeichen: "A 1",
         minDurationMinutes: 45,
+        courtCode: "B2402",
       });
     });
 
@@ -563,10 +563,14 @@ describe("create-termin route", () => {
         expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
           aktenzeichen: "A 1",
           minDurationMinutes: undefined,
-          courtCode: null,
+          courtCode: "B2402",
         });
         const details = vi.mocked(updateDraftDetails).mock.calls[0]?.[3];
-        expect(details).toEqual({ aktenzeichen: "A 1", minDurationMinutes: undefined });
+        expect(details).toEqual({
+          aktenzeichen: "A 1",
+          minDurationMinutes: undefined,
+          courtCode: "B2402",
+        });
       });
 
       it("continues without a minimum duration", async () => {
@@ -644,175 +648,58 @@ describe("create-termin route", () => {
   });
 
   describe("court", () => {
-    it("shows the default court for a new Terminumfrage, without the list", async () => {
-      vi.mocked(getDefaultCourt).mockResolvedValue("B2402");
-
+    it("shows the court of the judge for a new Terminumfrage", async () => {
       const result = await loader({ request: new Request("http://localhost/overview/new") });
 
       expect(result).toMatchObject({
         court: { code: "B2402", name: "Amtsgericht Biberach an der Riß" },
-        groups: [],
-        defaultCourt: "B2402",
       });
-      expect(getDefaultCourt).toHaveBeenCalledWith({ db: true }, "1");
+      expect(getCourt).toHaveBeenCalledWith({ db: true }, "1");
     });
 
-    it("offers the list when the judge has no default court", async () => {
+    it("shows the court of the judge for a draft, not the one the draft was saved with", async () => {
+      vi.mocked(getCourt).mockResolvedValue("D2000");
+
+      const result = await loader({
+        request: new Request("http://localhost/overview/new?entwurf=d1"),
+      });
+
+      expect(result.court).toEqual({ code: "D2000", name: "Oberlandesgericht München" });
+    });
+
+    it("has no court for a judge without one", async () => {
+      vi.mocked(getCourt).mockResolvedValue(null);
+
       const result = await loader({ request: new Request("http://localhost/overview/new") });
 
       expect(result.court).toBeNull();
-      expect(result.groups.length).toBeGreaterThan(0);
     });
 
-    it("shows the court of a draft, also when it is not the default court", async () => {
-      vi.mocked(getDefaultCourt).mockResolvedValue("D2000");
-
-      const result = await loader({
-        request: new Request("http://localhost/overview/new?entwurf=d1"),
-      });
-
-      expect(result.court).toEqual({ code: "B2402", name: "Amtsgericht Biberach an der Riß" });
-    });
-
-    it("offers the list, starting with the default court, for a draft without a court", async () => {
-      vi.mocked(getDefaultCourt).mockResolvedValue("D2000");
-      vi.mocked(getAppointment).mockResolvedValue({
-        id: "d1",
-        status: "draft",
-        aktenzeichen: "A 1",
-        courtCode: null,
-        slots: [],
-      });
-
-      const result = await loader({
-        request: new Request("http://localhost/overview/new?entwurf=d1"),
-      });
-
-      expect(result).toMatchObject({ court: null, defaultCourt: "D2000" });
-      expect(result.groups.length).toBeGreaterThan(0);
-    });
-
-    it("starts a new draft with the default court", async () => {
-      vi.mocked(getDefaultCourt).mockResolvedValue("B2402");
-
-      await callAction(action, { request: post({ intent: "add-slot", aktenzeichen: "A 1" }) });
-
-      expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
-        aktenzeichen: "A 1",
-        minDurationMinutes: null,
-        courtCode: "B2402",
-      });
-    });
-
-    it("starts a new draft with the court picked in the list", async () => {
+    it("saves the judge's court into the draft and ignores a court sent with the form", async () => {
       await callAction(action, {
-        request: post({ intent: "add-slot", aktenzeichen: "A 1", courtCode: "D2000" }),
+        request: post({
+          intent: "add-slot",
+          aktenzeichen: "A 1",
+          appointmentId: "d1",
+          courtCode: "D2000",
+        }),
       });
 
-      expect(createDraftAppointment).toHaveBeenCalledWith(
+      expect(updateDraftDetails).toHaveBeenCalledWith(
         { db: true },
         "1",
-        expect.objectContaining({ courtCode: "D2000" }),
+        "d1",
+        expect.objectContaining({ courtCode: "B2402" }),
       );
-      expect(setDefaultCourt).not.toHaveBeenCalled();
     });
 
-    it("saves the court picked in the list into the draft", async () => {
-      await callAction(action, {
-        request: post({
-          intent: "add-slot",
-          appointmentId: "d1",
-          aktenzeichen: "A 1",
-          courtCode: "D2000",
-        }),
-      });
-
-      expect(updateDraftDetails).toHaveBeenCalledWith({ db: true }, "1", "d1", {
-        aktenzeichen: "A 1",
-        minDurationMinutes: null,
-        courtCode: "D2000",
-      });
-    });
-
-    it("keeps the court of the draft when the page shows no list", async () => {
-      await callAction(action, {
-        request: post({ intent: "add-slot", appointmentId: "d1", aktenzeichen: "A 1" }),
-      });
-
-      expect(vi.mocked(updateDraftDetails).mock.calls[0]?.[3].courtCode).toBeUndefined();
-    });
-
-    it("saves the picked court as the default when the judge asks and has none", async () => {
-      await callAction(action, {
-        request: post({
-          intent: "add-slot",
-          aktenzeichen: "A 1",
-          courtCode: "D2000",
-          saveAsDefault: "on",
-        }),
-      });
-
-      expect(setDefaultCourt).toHaveBeenCalledWith({ db: true }, "1", "D2000");
-    });
-
-    it("never overwrites a default court", async () => {
-      vi.mocked(getDefaultCourt).mockResolvedValue("B2402");
-
-      await callAction(action, {
-        request: post({
-          intent: "add-slot",
-          appointmentId: "d1",
-          aktenzeichen: "A 1",
-          courtCode: "D2000",
-          saveAsDefault: "on",
-        }),
-      });
-
-      expect(setDefaultCourt).not.toHaveBeenCalled();
-    });
-
-    it("rejects a court that is not in the list and saves nothing", async () => {
-      const outcome = await callAction(action, {
-        request: post({
-          intent: "add-slot",
-          appointmentId: "d1",
-          aktenzeichen: "A 1",
-          courtCode: "A1000S",
-        }),
-      });
-
-      expect(outcome).toMatchObject({
-        status: 400,
-        data: {
-          courtCode: "A1000S",
-          errors: { court: "Wählen Sie ein Gericht aus der Liste aus." },
-        },
-      });
-      expect(updateDraftDetails).not.toHaveBeenCalled();
-    });
-
-    it("asks for a court when continuing with the empty option", async () => {
-      const outcome = await callAction(action, {
-        request: post({
-          intent: "next",
-          appointmentId: "d1",
-          aktenzeichen: "A 1",
-          minDuration: "60",
-          courtCode: "",
-        }),
-      });
-
-      expect(outcome).toMatchObject({
-        status: 400,
-        data: { errors: { court: "Wählen Sie ein Gericht aus." } },
-      });
-    });
-
-    it("does not continue with a draft that has no court", async () => {
+    it("lets a judge without a court save the draft but not continue", async () => {
+      vi.mocked(getCourt).mockResolvedValue(null);
       vi.mocked(getAppointment).mockResolvedValue({
         id: "d1",
         status: "draft",
         aktenzeichen: "A 1",
+        minDurationMinutes: 60,
         courtCode: null,
         slots: [stored("5"), stored("6")],
       });
@@ -820,41 +707,49 @@ describe("create-termin route", () => {
       const outcome = await callAction(action, {
         request: post({
           intent: "next",
-          appointmentId: "d1",
           aktenzeichen: "A 1",
           minDuration: "60",
+          appointmentId: "d1",
         }),
-      });
-
-      expect(outcome).toMatchObject({
-        status: 400,
-        data: { errors: { court: "Wählen Sie ein Gericht aus." } },
-      });
-    });
-
-    it("edit-court saves what was typed and opens the page of the court", async () => {
-      const outcome = await callAction(action, {
-        request: post({ intent: "edit-court", appointmentId: "d1", aktenzeichen: "A 2" }),
       });
 
       expect(updateDraftDetails).toHaveBeenCalledWith(
         { db: true },
         "1",
         "d1",
-        expect.objectContaining({ aktenzeichen: "A 2" }),
+        expect.objectContaining({ courtCode: null }),
       );
-      expect(outcome).toMatchObject({ status: 302, location: "/overview/d1/gericht" });
+      expect(outcome).toMatchObject({
+        status: 400,
+        data: {
+          errors: {
+            court:
+              "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.",
+          },
+        },
+      });
     });
 
-    it("edit-court creates the draft first on a new Terminumfrage", async () => {
-      vi.mocked(getDefaultCourt).mockResolvedValue("B2402");
+    it("reports the missing court together with a missing Aktenzeichen", async () => {
+      vi.mocked(getCourt).mockResolvedValue(null);
 
       const outcome = await callAction(action, {
-        request: post({ intent: "edit-court", aktenzeichen: "" }),
+        request: post({ intent: "next", aktenzeichen: "", minDuration: "60" }),
       });
 
-      expect(createDraftAppointment).toHaveBeenCalled();
-      expect(outcome).toMatchObject({ status: 302, location: "/overview/new-id/gericht" });
+      expect(outcome).toMatchObject({
+        status: 400,
+        data: { errors: { aktenzeichen: expect.any(String), court: expect.any(String) } },
+      });
+    });
+
+    it("no longer knows the intent to change the court", async () => {
+      expect(
+        await callAction(action, {
+          request: post({ intent: "edit-court", appointmentId: "d1", aktenzeichen: "A 2" }),
+        }),
+      ).toMatchObject({ thrown: true, status: 400 });
+      expect(updateDraftDetails).not.toHaveBeenCalled();
     });
   });
 });

@@ -105,7 +105,9 @@ export type AuditEvent =
   | "user.created"
   | "user.updated"
   | "user.deleted"
+  | "user.court-changed"
   | "allowed-domain.added"
+  | "allowed-domain.court-changed"
   | "allowed-domain.removed"
   | "pilot-feature.changed";
 

@@ -41,12 +41,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The court names are long, so the dropdown gets the width of a medium field. */
-.settings__court {
-  width: 100%;
-  max-width: 36rem;
-}
-
 /* The explanation of a pilot feature lines up with its label, right of the checkbox. */
 .settings__pilot .kern-hint {
   margin-block: var(--kern-metric-space-x-small) 0;

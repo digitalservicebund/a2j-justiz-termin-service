@@ -1,5 +1,5 @@
 import { isPickableCourt } from "../../core/domain/court/court.ts";
-import { courtMessages, SAVE_AS_DEFAULT_FIELD } from "./court-form.ts";
+import { courtMessages } from "./court-form.ts";
 
 export type CourtField = { code: string | null; problem?: undefined } | { problem: string };
 
@@ -14,6 +14,3 @@ export function parseCourtField(
   if (!isPickableCourt(code)) return { problem: courtMessages.invalid };
   return { code };
 }
-
-export const wantsSaveAsDefault = (formData: FormData) =>
-  formData.get(SAVE_AS_DEFAULT_FIELD) === "on";

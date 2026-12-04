@@ -23,6 +23,9 @@ const mailpitURL = requireEnv("MAILPIT_URL");
 
 type NewUser = z.infer<typeof NewUserSchema>;
 
+// The court that judges and domains of the tests get: Amtsgericht Biberach an der Riß.
+const DEFAULT_COURT = "B2402";
+
 class Users {
   readonly emails = new Set<string>();
   readonly domains = new Set<string>();
@@ -33,26 +36,36 @@ class Users {
     return email;
   }
 
-  // A unique domain on which addresses may sign in without being provisioned.
-  async allowedDomain() {
-    const { domain } = await insertAllowedDomain(
-      getDb(),
-      SYSTEM_ACTOR,
-      `e2e-${randomUUID()}.example.com`,
-    );
+  // A unique domain on which addresses may sign up without being provisioned. They get its court.
+  async allowedDomain(courtCode = DEFAULT_COURT) {
+    const { domain } = await insertAllowedDomain(getDb(), SYSTEM_ACTOR, {
+      domain: `e2e-${randomUUID()}.example.com`,
+      courtCode,
+    });
     this.domains.add(domain);
     return domain;
   }
 
-  async create(input: Partial<NewUser> = {}): Promise<AuthUser> {
+  // A judge gets DEFAULT_COURT unless the test passes another court, or null for a judge without
+  // one, as judges from before courts can be. The app refuses to create those, so the role is
+  // given afterwards.
+  async create(input: Partial<NewUser> & { courtCode?: string | null } = {}): Promise<AuthUser> {
     const email = input.email ?? this.email();
     this.emails.add(email);
-    return insertUser(getDb(), SYSTEM_ACTOR, {
+    const roles = input.roles ?? ["klaeger"];
+    const courtCode =
+      input.courtCode === undefined && roles.includes("richter") ? DEFAULT_COURT : input.courtCode;
+    const withoutCourt = !courtCode && roles.includes("richter");
+    const { id, name } = await insertUser(getDb(), SYSTEM_ACTOR, {
       email,
       name: "E2E user",
-      roles: ["klaeger"],
       ...input,
+      roles: withoutCourt ? ["klaeger"] : roles,
+      courtCode: courtCode ?? null,
     });
+    if (withoutCourt)
+      await getDb().updateTable("user").set({ roles }).where("id", "=", id).execute();
+    return { id, name, email, roles };
   }
 
   async createAdmin(): Promise<AuthUser> {

@@ -49,12 +49,16 @@ describe("validateCreateTermin", () => {
   });
 
   describe("court", () => {
-    it("requires one", () => {
+    it("requires one, which only the administration can assign", () => {
       const result = validateCreateTermin(
         { aktenzeichen: "A", minDurationMinutes: 1, courtCode: null, slots: validSlots() },
         { now },
       );
-      expect(errorsOf(result)).toEqual({ rows: {}, court: "Wählen Sie ein Gericht aus." });
+      expect(errorsOf(result)).toEqual({
+        rows: {},
+        court:
+          "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.",
+      });
     });
   });
 

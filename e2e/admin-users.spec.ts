@@ -2,6 +2,8 @@ import { sql } from "kysely";
 
 import { BASE_PATH, expect, issueMagicLink, signIn, startPageURL, test } from "./fixtures.ts";
 
+const editLink = (email: string) => ({ name: `${email} bearbeiten`, exact: true });
+
 test("an administrator can downgrade another CLI-provisioned administrator through the UI", async ({
   page,
   users,
@@ -11,10 +13,10 @@ test("an administrator can downgrade another CLI-provisioned administrator throu
   const target = await users.createAdmin();
   await signIn(page, actor);
   await page.goto(`${BASE_PATH}/admin/users`);
-  const entry = page.getByRole("region", { name: target.email, exact: true });
-  await entry.getByRole("checkbox", { name: "Administratorrechte" }).uncheck();
-  await entry.getByRole("checkbox", { name: "Kläger", exact: true }).check();
-  await entry.getByRole("button", { name: "Speichern" }).click();
+  await page.getByRole("link", editLink(target.email)).click();
+  await page.getByRole("checkbox", { name: "Administratorrechte" }).uncheck();
+  await page.getByRole("checkbox", { name: "Kläger", exact: true }).check();
+  await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("alert")).toContainText("Gespeichert");
   expect(
     await db.selectFrom("user").select("roles").where("id", "=", target.id).executeTakeFirst(),
@@ -36,13 +38,13 @@ test("administrator can create, edit, grant/revoke admin rights and delete users
   const admin = await users.createAdmin();
   await signIn(page, admin);
   await page.goto(`${BASE_PATH}/admin/users`);
+  await page.getByRole("link", { name: "Person hinzufügen" }).click();
   const email = users.email();
-  const newUser = page.getByRole("region", { name: "Benutzer hinzufügen", exact: true });
-  await newUser.getByRole("textbox", { name: "Name", exact: true }).fill("Managed user");
-  await newUser.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(email);
-  await newUser.getByRole("checkbox", { name: "Richter", exact: true }).uncheck();
-  await newUser.getByRole("checkbox", { name: "Beklagter", exact: true }).check();
-  await newUser.getByRole("button", { name: "Hinzufügen" }).click();
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Managed user");
+  await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(email);
+  await page.getByRole("checkbox", { name: "Richter", exact: true }).uncheck();
+  await page.getByRole("checkbox", { name: "Beklagter", exact: true }).check();
+  await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("alert")).toContainText("Gespeichert");
   const stored = await db
     .selectFrom("user")
@@ -50,8 +52,7 @@ test("administrator can create, edit, grant/revoke admin rights and delete users
     .where("email", "=", email)
     .executeTakeFirstOrThrow();
   expect(stored).toMatchObject({ name: "Managed user", roles: ["beklagter"] });
-  const entry = page.getByRole("region", { name: email, exact: true });
-  await expect(entry).toBeVisible();
+  await expect(page.getByRole("link", editLink(email))).toBeVisible();
 
   const otherContext = await browser.newContext({ extraHTTPHeaders });
   try {
@@ -59,12 +60,13 @@ test("administrator can create, edit, grant/revoke admin rights and delete users
     await signIn(otherPage, stored);
     expect((await otherPage.request.get(`${BASE_PATH}/admin/users`)).status()).toBe(403);
 
-    await entry.getByRole("textbox", { name: "Name", exact: true }).fill("Updated managed user");
-    await entry.getByRole("checkbox", { name: "Beklagter", exact: true }).uncheck();
-    await entry.getByRole("checkbox", { name: "Kläger", exact: true }).check();
-    await entry.getByRole("checkbox", { name: "Administratorrechte" }).check();
-    await entry.getByRole("button", { name: "Speichern" }).click();
-    await expect(entry.getByRole("checkbox", { name: "Administratorrechte" })).toBeChecked();
+    await page.getByRole("link", editLink(email)).click();
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill("Updated managed user");
+    await page.getByRole("checkbox", { name: "Beklagter", exact: true }).uncheck();
+    await page.getByRole("checkbox", { name: "Kläger", exact: true }).check();
+    await page.getByRole("checkbox", { name: "Administratorrechte" }).check();
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByRole("alert")).toContainText("Gespeichert");
     await expect
       .poll(async () =>
         db
@@ -86,9 +88,11 @@ test("administrator can create, edit, grant/revoke admin rights and delete users
     });
     expect((await otherPage.request.get(`${BASE_PATH}/admin/users`)).status()).toBe(200);
 
-    await entry.getByRole("checkbox", { name: "Administratorrechte" }).uncheck();
-    await entry.getByRole("button", { name: "Speichern" }).click();
-    await expect(entry.getByRole("checkbox", { name: "Administratorrechte" })).not.toBeChecked();
+    await page.getByRole("link", editLink(email)).click();
+    await expect(page.getByRole("checkbox", { name: "Administratorrechte" })).toBeChecked();
+    await page.getByRole("checkbox", { name: "Administratorrechte" }).uncheck();
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByRole("alert")).toContainText("Gespeichert");
     await expect
       .poll(async () =>
         db.selectFrom("user").select("roles").where("id", "=", stored.id).executeTakeFirst(),
@@ -99,8 +103,10 @@ test("administrator can create, edit, grant/revoke admin rights and delete users
     ).toBe(302);
 
     const pendingLink = await issueMagicLink(page.request, email);
-    await entry.getByRole("button", { name: "Benutzer löschen" }).click();
-    await expect(entry).toHaveCount(0);
+    await page.getByRole("link", editLink(email)).click();
+    await page.getByRole("button", { name: "Benutzer löschen" }).click();
+    await expect(page.getByRole("alert")).toContainText("Gespeichert");
+    await expect(page.getByRole("link", editLink(email))).toHaveCount(0);
     expect(await db.selectFrom("user").select("id").where("id", "=", stored.id).execute()).toEqual(
       [],
     );
@@ -115,10 +121,12 @@ test("administrator can create, edit, grant/revoke admin rights and delete users
         .execute(),
     ).toEqual([]);
 
-    await newUser.getByRole("textbox", { name: "Name", exact: true }).fill("Recreated user");
-    await newUser.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(email);
-    await newUser.getByRole("button", { name: "Hinzufügen" }).click();
-    await expect(entry).toBeVisible();
+    await page.getByRole("link", { name: "Person hinzufügen" }).click();
+    await page.getByRole("textbox", { name: "Name", exact: true }).fill("Recreated user");
+    await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(email);
+    await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByRole("link", editLink(email))).toBeVisible();
     const recreated = await db
       .selectFrom("user")
       .select("id")
@@ -135,6 +143,50 @@ test("administrator can create, edit, grant/revoke admin rights and delete users
   }
 });
 
+test("a new judge gets the court of the domain proposed, and needs one", async ({
+  page,
+  users,
+  db,
+}) => {
+  const domain = await users.allowedDomain("D2000");
+  await signIn(page, await users.createAdmin());
+  await page.goto(`${BASE_PATH}/admin/users/neu`);
+
+  // Without a domain court, the court is missing.
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Judge B");
+  await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(users.email());
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Wählen Sie ein Gericht aus.")).toBeVisible();
+
+  // An address on a domain with a court gets that court proposed, and is saved on confirming.
+  const email = users.email(domain);
+  await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(email);
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("alert")).toContainText("Gericht der Domain vorausgewählt");
+  await expect(page.getByRole("combobox", { name: "Gericht" })).toHaveValue("D2000");
+  expect(await db.selectFrom("user").select("id").where("email", "=", email).execute()).toEqual([]);
+  // The admin may pick another court.
+  await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("alert")).toContainText("Gespeichert");
+  const user = await db
+    .selectFrom("user")
+    .innerJoin("richter", "richter.user_id", "user.id")
+    .select(["user.roles", "richter.court_code"])
+    .where("user.email", "=", email)
+    .executeTakeFirstOrThrow();
+  expect(user).toEqual({ roles: ["richter"], court_code: "B2402" });
+});
+
+test("the list flags judges without a court", async ({ page, users }) => {
+  const judge = await users.create({ roles: ["richter"], courtCode: null });
+  await signIn(page, await users.createAdmin());
+  await page.goto(`${BASE_PATH}/admin/users`);
+  await expect(page.getByRole("row").filter({ hasText: judge.email })).toContainText(
+    "Gericht fehlt",
+  );
+});
+
 test("management validates duplicates, blocks self-removal and rejects cross-origin mutations", async ({
   page,
   users,
@@ -144,14 +196,15 @@ test("management validates duplicates, blocks self-removal and rejects cross-ori
   const user = await users.create();
   await signIn(page, admin);
   await page.goto(`${BASE_PATH}/admin/users`);
-  const ownEntry = page.getByRole("region", { name: admin.email, exact: true });
-  await expect(ownEntry.getByRole("checkbox", { name: "Administratorrechte" })).toBeDisabled();
-  await expect(ownEntry.getByRole("button", { name: "Benutzer löschen" })).toHaveCount(0);
+  await page.getByRole("link", editLink(admin.email)).click();
+  await expect(page.getByRole("checkbox", { name: "Administratorrechte" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Benutzer löschen" })).toHaveCount(0);
 
-  const newUser = page.getByRole("region", { name: "Benutzer hinzufügen", exact: true });
-  await newUser.getByRole("textbox", { name: "Name", exact: true }).fill("Duplicate");
-  await newUser.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(user.email);
-  await newUser.getByRole("button", { name: "Hinzufügen" }).click();
+  await page.goto(`${BASE_PATH}/admin/users/neu`);
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Duplicate");
+  await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(user.email);
+  await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
+  await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByRole("alert")).toContainText(
     "Diese E‑Mail-Adresse ist bereits hinterlegt.",
   );
@@ -159,16 +212,20 @@ test("management validates duplicates, blocks self-removal and rejects cross-ori
     await db.selectFrom("user").select("id").where("email", "=", user.email).execute(),
   ).toEqual([{ id: user.id }]);
 
-  const invalidForms: Array<Record<string, string>> = [
-    { intent: "update", id: admin.id, name: admin.name, roles: "klaeger" },
-    { intent: "delete", id: admin.id },
-    { intent: "create", name: "Invalid role", email: users.email(), roles: "ADMIN" },
+  const invalidForms: Array<[string, Record<string, string>]> = [
+    [`/admin/users/${admin.id}`, { intent: "update", name: admin.name, roles: "klaeger" }],
+    [`/admin/users/${admin.id}`, { intent: "delete" }],
+    ["/admin/users/neu", { name: "Invalid role", email: users.email(), roles: "ADMIN" }],
+    [
+      "/admin/users/neu",
+      { name: "Unknown court", email: users.email(), roles: "richter", courtCode: "Q0000" },
+    ],
   ];
-  for (const form of invalidForms) {
-    expect((await page.request.post(`${BASE_PATH}/admin/users`, { form })).status()).toBe(400);
+  for (const [path, form] of invalidForms) {
+    expect((await page.request.post(`${BASE_PATH}${path}`, { form })).status()).toBe(400);
   }
-  const crossOrigin = await page.request.post(`${BASE_PATH}/admin/users`, {
-    form: { intent: "delete", id: user.id },
+  const crossOrigin = await page.request.post(`${BASE_PATH}/admin/users/${user.id}`, {
+    form: { intent: "delete" },
     headers: { Origin: "https://untrusted.example" },
   });
   expect(crossOrigin.status()).toBe(400);

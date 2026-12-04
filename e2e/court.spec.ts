@@ -25,121 +25,155 @@ async function addSlot(page: Page, daysFromToday: number) {
   ).toBeVisible();
 }
 
-const settingsSelect = (page: Page) =>
-  page.getByRole("combobox", { name: "Gericht, an dem Sie normalerweise arbeiten" });
-
-// The court of the draft, as the form names it, next to the button to change it.
+// The court of the draft, as the form names it.
 const draftCourt = (page: Page) =>
   page.locator(".create-termin__court .kern-description-list-item__value");
 
-test("a richter sets a default court, overrides it for one Terminumfrage and guests see it", async ({
+test("an administrator assigns a judge's court, which the judge's Terminumfragen take", async ({
   page,
+  browser,
+  extraHTTPHeaders,
   users,
   db,
 }) => {
-  const judge = await users.create({ roles: ["richter"] });
+  // The administrator adds the judge with a court.
+  const admin = await users.createAdmin();
+  await signIn(page, admin);
+  await page.goto(`${BASE_PATH}/admin/users/neu`);
+  const email = users.email();
+  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Judge A");
+  await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(email);
+  await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("alert")).toContainText("Gespeichert");
+  const judge = await db
+    .selectFrom("user")
+    .select(["id", "name", "email", "roles"])
+    .where("email", "=", email)
+    .executeTakeFirstOrThrow();
+  expect(judge.roles).toEqual(["richter"]);
+  const row = page.getByRole("row").filter({ hasText: email });
+  await expect(row).toContainText("Amtsgericht Biberach an der Riß");
+
+  const judgeContext = await browser.newContext({ extraHTTPHeaders });
+  try {
+    const judgePage = await judgeContext.newPage();
+    await signIn(judgePage, judge);
+
+    // The settings name the court and offer no way to change it.
+    await judgePage.goto(`${BASE_PATH}/einstellungen`);
+    await expect(
+      judgePage.getByText(
+        "Ihr Gericht: Amtsgericht Biberach an der Riß. Änderungen nimmt die Administration vor.",
+      ),
+    ).toBeVisible();
+    await expect(judgePage.getByRole("combobox")).toHaveCount(0);
+
+    // A new Terminumfrage names it, without a way to change it.
+    await judgePage.goto(`${BASE_PATH}/overview/new`);
+    await expect(draftCourt(judgePage)).toHaveText("Amtsgericht Biberach an der Riß");
+    await expect(judgePage.getByRole("combobox", { name: "Gericht" })).toHaveCount(0);
+    await expect(judgePage.getByRole("button", { name: "Gericht ändern" })).toHaveCount(0);
+    await judgePage.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 1/26");
+    await addSlot(judgePage, 7);
+    await addSlot(judgePage, 8);
+    await judgePage.getByRole("button", { name: "Weiter" }).click();
+    const verhandlungsdaten = judgePage.getByRole("group", {
+      name: "Verhandlungsdaten",
+      exact: true,
+    });
+    await expect(verhandlungsdaten.getByText("Amtsgericht Biberach an der Riß")).toBeVisible();
+    await judgePage.getByRole("button", { name: "Terminumfrage erstellen" }).click();
+    await expect(judgePage).toHaveURL(/\/overview\/[^/]+\/created$/);
+    const sentId = new URL(judgePage.url()).pathname.split("/").at(-2)!;
+
+    // A second Terminumfrage stays a draft.
+    await judgePage.goto(`${BASE_PATH}/overview/new`);
+    await judgePage.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 2/26");
+    await judgePage.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+    const draftId = judgePage.url().split("/overview/")[1]!.split("/")[0]!;
+
+    // The administrator moves the judge to another court.
+    await page.goto(`${BASE_PATH}/admin/users`);
+    await page.getByRole("link", { name: `${email} bearbeiten` }).click();
+    await expect(page.getByRole("combobox", { name: "Gericht" })).toHaveValue("B2402");
+    await page.getByRole("combobox", { name: "Gericht" }).selectOption("D2000");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByRole("alert")).toContainText("Gespeichert");
+    await expect(page.getByRole("row").filter({ hasText: email })).toContainText(
+      "Oberlandesgericht München",
+    );
+
+    // The draft moved with the judge; the sent Terminumfrage keeps its court.
+    const courts = await db
+      .selectFrom("appointment")
+      .select(["id", "court_code"])
+      .where("id", "in", [sentId, draftId])
+      .execute();
+    expect(Object.fromEntries(courts.map(({ id, court_code }) => [id, court_code]))).toEqual({
+      [sentId]: "B2402",
+      [draftId]: "D2000",
+    });
+    expect(
+      await db
+        .selectFrom("richter")
+        .select("court_code")
+        .where("user_id", "=", judge.id)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ court_code: "D2000" });
+
+    // Taking the role richter away keeps the court for when it comes back.
+    await page.getByRole("link", { name: `${email} bearbeiten` }).click();
+    await page.getByRole("checkbox", { name: "Richter", exact: true }).uncheck();
+    await page.getByRole("checkbox", { name: "Kläger", exact: true }).check();
+    await page.getByRole("combobox", { name: "Gericht" }).selectOption("");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByRole("alert")).toContainText("Gespeichert");
+    expect(
+      await db
+        .selectFrom("richter")
+        .select("court_code")
+        .where("user_id", "=", judge.id)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ court_code: "D2000" });
+  } finally {
+    await judgeContext.close();
+  }
+});
+
+test("a judge without a court cannot go on to the review", async ({ page, users }) => {
+  const judge = await users.create({ roles: ["richter"], courtCode: null });
   await signIn(page, judge);
 
-  // The settings save the court the judge normally works at.
-  await page.goto(`${BASE_PATH}/einstellungen`);
-  await expect(settingsSelect(page)).toHaveValue("");
-  await settingsSelect(page).selectOption("B2402");
-  // The pilot features have a save button of their own.
-  await page
-    .locator("form")
-    .filter({ has: settingsSelect(page) })
-    .getByRole("button", { name: "Speichern" })
-    .click();
-  await expect(page.getByText("Ihr Standardgericht wurde gespeichert.")).toBeVisible();
-  await expect(settingsSelect(page)).toHaveValue("B2402");
-
-  // A new Terminumfrage starts with it.
   await page.goto(`${BASE_PATH}/overview/new`);
-  await expect(draftCourt(page)).toContainText("Amtsgericht Biberach an der Riß");
-  await expect(page.getByRole("combobox", { name: "Gericht" })).toHaveCount(0);
-  await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 1/26");
-
-  // The pencil opens a page of its own; what was typed survives the trip.
-  await page.getByRole("button", { name: "Gericht ändern" }).click();
-  await expect(
-    page.getByRole("heading", { name: "An welchem Gericht findet die Verhandlung statt?" }),
-  ).toBeVisible();
-  const select = page.getByRole("combobox", { name: "Gericht" });
-  await expect(select).toHaveValue("B2402");
-  await select.selectOption("D2000");
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(draftCourt(page)).toContainText("Oberlandesgericht München");
-  await expect(page.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("574 C 1/26");
-
+  const notice =
+    "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.";
+  await expect(page.getByRole("alert")).toContainText(notice);
+  await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 3/26");
   await addSlot(page, 7);
   await addSlot(page, 8);
   await page.getByRole("button", { name: "Weiter" }).click();
-
-  const verhandlungsdaten = page.getByRole("group", { name: "Verhandlungsdaten", exact: true });
-  await expect(verhandlungsdaten.getByText("Oberlandesgericht München")).toBeVisible();
-  await page.getByRole("button", { name: "Terminumfrage erstellen" }).click();
-  await expect(page).toHaveURL(/\/overview\/[^/]+\/created$/);
-  const id = new URL(page.url()).pathname.split("/").at(-2)!;
-
-  // The code is stored, and the default court stays as it was.
-  const appointment = await db
-    .selectFrom("appointment")
-    .select(["court_code", "universal_token"])
-    .where("id", "=", id)
-    .executeTakeFirstOrThrow();
-  expect(appointment.court_code).toBe("D2000");
-  const richter = await db
-    .selectFrom("richter")
-    .select("default_court_code")
-    .where("user_id", "=", judge.id)
-    .executeTakeFirstOrThrow();
-  expect(richter.default_court_code).toBe("B2402");
-
-  // The judge's pages name the court under the Aktenzeichen.
-  await page.goto(`${BASE_PATH}/overview/${id}`);
-  await expect(page.getByText("Oberlandesgericht München", { exact: true })).toBeVisible();
-  await page.goto(`${BASE_PATH}/overview`);
   await expect(
-    page.getByRole("cell", { name: "574 C 1/26 Oberlandesgericht München" }),
+    page.getByRole("heading", { level: 1, name: "Geben Sie die Verhandlungsdaten an" }),
   ).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: notice })).toBeVisible();
 
-  // So does the survey of the guests.
-  await page.goto(`${BASE_PATH}/umfrage/${appointment.universal_token}`);
-  await expect(page.getByText("Gericht", { exact: true })).toBeVisible();
-  await expect(page.getByText("Oberlandesgericht München")).toBeVisible();
+  // Nor straight to the review.
+  const id = new URL(page.url()).searchParams.get("entwurf")!;
+  await page.goto(`${BASE_PATH}/overview/${id}/confirm`);
+  await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));
+
+  await page.goto(`${BASE_PATH}/einstellungen`);
+  await expect(page.getByText(notice)).toBeVisible();
 });
 
-test("a richter without a default court picks one in the form and keeps it as the default", async ({
-  page,
-  users,
-  db,
-}) => {
+test("the page to change the court of a draft is gone", async ({ page, users, db }) => {
   const judge = await users.create({ roles: ["richter"] });
-  await signIn(page, judge);
-  await page.goto(`${BASE_PATH}/overview/new`);
-
-  // Without a court, the review is out of reach.
-  await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 2/26");
-  await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(page.getByText("Wählen Sie ein Gericht aus.")).toBeVisible();
-
-  await page.getByRole("combobox", { name: "Gericht" }).selectOption("D2000");
-  await page.getByRole("checkbox", { name: "Als mein Standardgericht speichern" }).check();
-  await page.getByRole("button", { name: "Person hinzufügen" }).click();
-  await page.getByRole("link", { name: "Abbrechen" }).click();
-
-  // Back in the form, the court is the draft's and the list is gone.
-  await expect(draftCourt(page)).toContainText("Oberlandesgericht München");
-  await expect(page.getByRole("checkbox")).toHaveCount(0);
-  const id = new URL(page.url()).searchParams.get("entwurf")!;
-  const draft = await db
-    .selectFrom("appointment")
-    .select("court_code")
-    .where("id", "=", id)
+  const { id } = await db
+    .insertInto("appointment")
+    .values({ user_id: judge.id, aktenzeichen: "574 C 4/26", status: "draft", court_code: "B2402" })
+    .returning("id")
     .executeTakeFirstOrThrow();
-  expect(draft.court_code).toBe("D2000");
-
-  // The settings show it as the default court.
-  await page.goto(`${BASE_PATH}/einstellungen`);
-  await expect(settingsSelect(page)).toHaveValue("D2000");
+  await signIn(page, judge);
+  expect((await page.request.get(`${BASE_PATH}/overview/${id}/gericht`)).status()).toBe(404);
 });

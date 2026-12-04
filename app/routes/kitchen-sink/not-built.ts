@@ -101,11 +101,6 @@ export const notBuiltScreens: readonly NotBuiltScreen[] = [
     figma: figma("2330-76558"),
   },
   {
-    title: "Einrichtung: Gericht wählen",
-    description: "Erster Schritt der Einrichtung nach der Anmeldung (in Figma unter „Redundant?“)",
-    figma: figma("2649-188585"),
-  },
-  {
     title: "Einrichtung: Sitzungstage",
     description: "Verhandlungszeiten und Sitzungstage bei der Einrichtung, mit Zurück und Weiter",
     figma: figma("2668-123386"),
@@ -114,16 +109,6 @@ export const notBuiltScreens: readonly NotBuiltScreen[] = [
     title: "Einrichtung abgeschlossen",
     description: "Abschluss der Einrichtung mit „Zur Übersicht“",
     figma: figma("2649-195197"),
-  },
-  {
-    title: "Administration: Person hinzufügen",
-    description: "Eigene Seite für E-Mail-Adresse und Rolle einer neuen Person",
-    figma: figma("2672-106835"),
-  },
-  {
-    title: "Administration: Domain hinzufügen",
-    description: "Eigene Seite für eine neue Domain",
-    figma: figma("2672-106836"),
   },
   {
     title: "Startseite ohne Anmeldung (Teaser)",
