@@ -5,13 +5,21 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "~/adapters/session/session";
 import { listPilotFeatures, setPilotFeatures } from "~/adapters/users/pilot-features.server";
-import { getCourt } from "~/adapters/users/richter.server";
+import {
+  getCourt,
+  getNotificationSettings,
+  setNotificationSettings,
+} from "~/adapters/users/richter.server";
 import { deleteSitzungstag, listSitzungstage } from "~/adapters/users/sitzungstage.server";
 
 import Settings, { action, loader } from "./settings";
 
 vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
-vi.mock("~/adapters/users/richter.server", () => ({ getCourt: vi.fn() }));
+vi.mock("~/adapters/users/richter.server", () => ({
+  getCourt: vi.fn(),
+  getNotificationSettings: vi.fn(),
+  setNotificationSettings: vi.fn(),
+}));
 vi.mock("~/adapters/users/sitzungstage.server", () => ({
   listSitzungstage: vi.fn(),
   deleteSitzungstag: vi.fn(),
@@ -38,6 +46,11 @@ const formOf = (element: HTMLElement) => {
 };
 
 const PILOT_LABEL = "Datum und Uhrzeit mit der Auswahl Ihres Browsers eingeben";
+const FINISHED_LABEL = "E-Mail, wenn eine Terminumfrage abgeschlossen ist";
+const EACH_ANSWER_LABEL = "E-Mail bei jeder Antwort einer beteiligten Person";
+const FINISHED_HINT =
+  "Alle Beteiligten haben geantwortet oder es gibt kein gemeinsames Zeitfenster mehr.";
+const OFF_HINT = "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.";
 
 describe("Settings", () => {
   beforeEach(() => {
@@ -55,6 +68,10 @@ describe("Settings", () => {
     vi.mocked(deleteSitzungstag).mockResolvedValue(true);
     vi.mocked(getCourt).mockResolvedValue(null);
     vi.mocked(listPilotFeatures).mockResolvedValue([]);
+    vi.mocked(getNotificationSettings).mockResolvedValue({
+      onFinished: true,
+      onEachAnswer: false,
+    });
   });
 
   it("shows the Sitzungstage in a table with their times", async () => {
@@ -191,5 +208,55 @@ describe("Settings", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Ihre Pilotfunktionen wurden gespeichert.",
     );
+  });
+
+  describe("e-mail notifications", () => {
+    it("offers the e-mail about finished Terminumfragen, checked by default, with what it means", async () => {
+      renderPage();
+
+      expect(
+        await screen.findByRole("heading", { level: 2, name: "E-Mail-Benachrichtigungen" }),
+      ).toBeVisible();
+      const finished = screen.getByRole("checkbox", { name: FINISHED_LABEL });
+      expect(finished).toBeChecked();
+      expect(finished).toHaveAccessibleDescription(FINISHED_HINT);
+      expect(screen.getByRole("checkbox", { name: EACH_ANSWER_LABEL })).not.toBeChecked();
+      expect(screen.queryByText(OFF_HINT)).not.toBeInTheDocument();
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("says what the judge misses with the finished e-mail switched off", async () => {
+      vi.mocked(getNotificationSettings).mockResolvedValue({
+        onFinished: false,
+        onEachAnswer: false,
+      });
+      renderPage();
+
+      const finished = await screen.findByRole("checkbox", { name: FINISHED_LABEL });
+      expect(finished).not.toBeChecked();
+      expect(finished).toHaveAccessibleDescription(`${FINISHED_HINT} ${OFF_HINT}`);
+      expect(screen.getByRole("checkbox", { name: EACH_ANSWER_LABEL })).not.toBeChecked();
+    });
+
+    it("saves the checked e-mails with their own button and says so", async () => {
+      renderPage();
+
+      const finished = await screen.findByRole("checkbox", { name: FINISHED_LABEL });
+      await userEvent.click(finished);
+      await userEvent.click(screen.getByRole("checkbox", { name: EACH_ANSWER_LABEL }));
+      const form = formOf(finished);
+      expect(within(form).queryByRole("checkbox", { name: PILOT_LABEL })).not.toBeInTheDocument();
+      await userEvent.click(within(form).getByRole("button", { name: "Speichern" }));
+
+      await vi.waitFor(() =>
+        expect(setNotificationSettings).toHaveBeenCalledWith({ db: true }, "j1", {
+          onFinished: false,
+          onEachAnswer: true,
+        }),
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Ihre E-Mail-Benachrichtigungen wurden gespeichert.",
+      );
+    });
   });
 });

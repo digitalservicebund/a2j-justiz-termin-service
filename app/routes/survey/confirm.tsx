@@ -1,6 +1,7 @@
 import { redirect, useLoaderData } from "react-router";
 
 import { issueResponseOverview, saveAnswer } from "~/adapters/appointments/survey.server";
+import { getJudgeNotificationSettings } from "~/adapters/users/richter.server";
 import { AppShell } from "~/components/shared/AppShell";
 import {
   KernDescriptionList,
@@ -8,9 +9,11 @@ import {
 } from "~/components/shared/kern/KernDescriptionList";
 import { ReviewPage } from "~/components/shared/ReviewPage";
 import { courtName } from "~/core/domain/court/court";
+import { judgeEmailFor, type FinishedReason } from "~/core/domain/notification-settings";
 import { getDb } from "~/database/database";
 import { requireSurvey } from "~/lib/auth/survey-guard.server";
 import { sendAnswerReceivedEmail } from "~/lib/email/send-answer-received-email";
+import { sendSurveyFinishedEmail } from "~/lib/email/send-survey-finished-email";
 import { surveyPath, surveyResultPath } from "~/lib/web/paths";
 import { badRequest } from "~/lib/web/responses";
 
@@ -53,11 +56,21 @@ export async function loader({ request, params }: { request: Request } & Params)
   };
 }
 
-// Tells the judge about the answer and where the appointment stands now. The answer is saved
-// either way.
-async function notifyJudge(appointmentId: string, responder: { id: string; name: string }) {
+// Tells the judge, if their settings ask for it, that the answer finished the Terminumfrage, or
+// else about the answer, and where the appointment stands now. The answer is saved either way.
+async function notifyJudge(
+  appointmentId: string,
+  responder: { id: string; name: string },
+  finished: FinishedReason | null,
+) {
+  const settings = await getJudgeNotificationSettings(getDb(), appointmentId);
+  const email = settings && judgeEmailFor(settings, finished);
+  if (!email) return;
+  // Only a mail that goes out takes the next calendar SEQUENCE.
   const overview = await issueResponseOverview(getDb(), appointmentId);
-  if (overview) await sendAnswerReceivedEmail(overview, responder);
+  if (!overview) return;
+  if (email === "finished" && finished) await sendSurveyFinishedEmail(overview, finished);
+  else await sendAnswerReceivedEmail(overview, responder);
 }
 
 export async function action({ request, params }: { request: Request } & Params) {
@@ -88,7 +101,7 @@ export async function action({ request, params }: { request: Request } & Params)
   // Another answer ruled a window out in the meantime, or the survey closed: the form shows
   // what is left, or the page is gone.
   if (!saved.saved) return redirect(back);
-  await notifyJudge(survey.appointmentId, { id: saved.participantId, name });
+  await notifyJudge(survey.appointmentId, { id: saved.participantId, name }, saved.finished);
   return redirect(surveyResultPath(token, saved.participantId));
 }
 

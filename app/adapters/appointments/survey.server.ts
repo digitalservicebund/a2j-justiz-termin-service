@@ -7,6 +7,7 @@ import {
   type Slot,
   type SlotWindow,
 } from "../../core/domain/availability.ts";
+import type { FinishedReason } from "../../core/domain/notification-settings.ts";
 import { stateAfterAnswer, type SurveyState } from "../../core/domain/survey.ts";
 import { rowToRange } from "../../core/domain/time/time-range.ts";
 import type { Database } from "../../database/types.ts";
@@ -96,16 +97,25 @@ export type Answer = {
 };
 
 export type SaveResult =
-  | { saved: true; participantId: string }
+  // finished: why this answer finished the Terminumfrage, if it did. Only one answer per
+  // Terminumfrage gets it, so the judge is told at most once.
+  | { saved: true; participantId: string; finished: FinishedReason | null }
   | { saved: false; reason: "closed" | "answered" | "unavailable" };
 
 // What the rules in stateAfterAnswer() need. Call it in the transaction that saves the answer: it
 // locks the appointment row, so no other answer can change what is left meanwhile.
 async function readSurveyState(trx: Executor, answer: Answer): Promise<SurveyState> {
-  const nothing = { minDurationMinutes: null, slots: [], answers: [] };
+  const nothing = {
+    minDurationMinutes: null,
+    slots: [],
+    answers: [],
+    invited: 0,
+    waitingFor: 0,
+    finishedNotified: false,
+  };
   const open = await trx
     .selectFrom("appointment")
-    .select("id")
+    .select(["id", "finished_notified_at"])
     .where("id", "=", answer.appointmentId)
     .where("status", "=", "open")
     .forUpdate()
@@ -133,15 +143,52 @@ async function readSurveyState(trx: Executor, answer: Answer): Promise<SurveySta
     answer.appointmentId,
     answer.participantId,
   );
+  const { invited, waitingFor } = await countInvited(trx, answer);
   return {
     open: true,
     alreadyAnswered: false,
+    invited,
+    waitingFor,
+    finishedNotified: open.finished_notified_at !== null,
     minDurationMinutes,
     slots: slots.map(({ id, start, end }) => ({ id, start, end })),
     answers: slots.flatMap(({ id, responses }) =>
       responses.map(({ windows }) => ({ slotId: id, windows })),
     ),
   };
+}
+
+// The invited guests of the appointment, and how many of them other than the one answering have not
+// answered yet. A guest has answered once there is a response of theirs.
+async function countInvited(
+  trx: Executor,
+  answer: Answer,
+): Promise<{ invited: number; waitingFor: number }> {
+  const row = await trx
+    .selectFrom("participant")
+    .select((eb) => [
+      eb.fn.countAll<string>().as("invited"),
+      eb.fn
+        .countAll<string>()
+        .filterWhere((filter) =>
+          filter.and([
+            filter.not(
+              filter.exists(
+                filter
+                  .selectFrom("participant_response")
+                  .select("participant_response.id")
+                  .whereRef("participant_response.participant_id", "=", "participant.id"),
+              ),
+            ),
+            ...(answer.participantId ? [filter("participant.id", "!=", answer.participantId)] : []),
+          ]),
+        )
+        .as("waiting_for"),
+    ])
+    .where("participant.appointment_id", "=", answer.appointmentId)
+    .where("participant.type", "=", "individual")
+    .executeTakeFirstOrThrow();
+  return { invited: Number(row.invited), waitingFor: Number(row.waiting_for) };
 }
 
 // Stores one yes or no per slot that still has a remaining window, and the availability windows of
@@ -151,7 +198,7 @@ export async function saveAnswer(db: Executor, answer: Answer): Promise<SaveResu
   const result = await db.transaction().execute(async (trx): Promise<SaveResult> => {
     const outcome = stateAfterAnswer(await readSurveyState(trx, answer), answer.availability);
     if (!outcome.ok) return { saved: false, reason: outcome.reason };
-    const { responses, windows, cancelled } = outcome.answer;
+    const { responses, windows, cancelled, finished } = outcome.answer;
 
     const participantId =
       answer.participantId ??
@@ -203,7 +250,23 @@ export async function saveAnswer(db: Executor, answer: Answer): Promise<SaveResu
         reason: "no window left",
       });
     }
-    return { saved: true, participantId };
+
+    // The appointment row is locked, and the update only takes while nobody was told, so two
+    // answers can never both finish the Terminumfrage. It is set even when the judge does not get
+    // the e-mail, so that switching it on later does not send an old notice.
+    const told = finished
+      ? await trx
+          .updateTable("appointment")
+          .set({ finished_notified_at: new Date() })
+          .where("id", "=", answer.appointmentId)
+          .where("finished_notified_at", "is", null)
+          .executeTakeFirst()
+      : undefined;
+    return {
+      saved: true,
+      participantId,
+      finished: told && told.numUpdatedRows > 0n ? finished : null,
+    };
   });
   if (result.saved) {
     logAudit("participant.answered", {

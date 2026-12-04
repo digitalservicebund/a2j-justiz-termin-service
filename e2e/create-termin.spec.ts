@@ -2,7 +2,15 @@ import type { Locator, Page } from "@playwright/test";
 import type { Kysely } from "kysely";
 
 import type { Database } from "../app/database/types.ts";
-import { BASE_PATH, expect, messages, readMail, signIn, test } from "./fixtures.ts";
+import {
+  BASE_PATH,
+  expect,
+  messages,
+  notifyOnEachAnswer,
+  readMail,
+  signIn,
+  test,
+} from "./fixtures.ts";
 
 const TOO_FEW = "Geben Sie mindestens zwei Zeitfenster an.";
 
@@ -921,6 +929,12 @@ test("the people are reviewed, published with personal links and never e-mailed"
 
   // The personal link of a person who only has an address knows them, so the judge is told by
   // that address.
+  const { id: judgeId } = await db
+    .selectFrom("user")
+    .select("id")
+    .where("email", "=", judgeEmail)
+    .executeTakeFirstOrThrow();
+  await notifyOnEachAnswer(db, judgeId);
   await page.goto(`${BASE_PATH}/umfrage/${stored[0]!.token}`);
   await expect(page.getByRole("textbox", { name: "Ihr Name" })).toHaveCount(0);
   await page

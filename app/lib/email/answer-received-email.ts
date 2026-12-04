@@ -45,7 +45,6 @@ function summarize({ overview, responder }: AnswerReceivedEmail) {
       .filter(({ participantId }) => participantId === responder.id)
       .map((response) => ({ slot, response })),
   );
-  const open = overview.slots.filter((slot) => !isCancelled(slot));
 
   return {
     heading: `${responder.name} hat auf Ihre Terminumfrage geantwortet.`,
@@ -61,7 +60,6 @@ function summarize({ overview, responder }: AnswerReceivedEmail) {
       if (isCancelled(slot)) return `${formatRange(slot)}: abgesagt`;
       return `${formatRanges(slot.remaining)}: verfügbar: ${availableNames(slot).join(", ")}`;
     }),
-    nothingLeft: open.length === 0,
   };
 }
 
@@ -89,9 +87,7 @@ function Content(email: AnswerReceivedEmail, summary: ReturnType<typeof summariz
         $${summary.court ? TextRow({ children: html`Gericht: ${summary.court}`, padding: "0 0 16px 0", size: 18, color: COLOR.text }) : ""}
         $${Section("Verfügbar", summary.available)}
         $${Section("Nicht verfügbar", summary.cancelled, summary.cancelled.length > 0 ? "Diese Zeitfenster wurden abgesagt." : undefined)}
-        $${Section("Aktueller Stand", summary.states)}
-        $${summary.nothingLeft ? TextRow({ children: html`Es ist kein Zeitfenster mehr möglich.`, padding: "0 0 16px 0", size: 18, color: COLOR.text, bold: true }) : ""}
-        $${Button(BUTTON, email.terminUrl)}
+        $${Section("Aktueller Stand", summary.states)} $${Button(BUTTON, email.terminUrl)}
         $${TextRow({ children: html`${CALENDAR_HINT}`, padding: "0 0 32px 0", size: 18, color: COLOR.muted })}
         $${Divider("0 0 24px 0")} $${Footer()}
       </table>
@@ -119,7 +115,6 @@ function renderText(email: AnswerReceivedEmail, summary: ReturnType<typeof summa
     "",
     "Aktueller Stand:",
     ...list(summary.states),
-    ...(summary.nothingLeft ? ["", "Es ist kein Zeitfenster mehr möglich."] : []),
     "",
     `${BUTTON}:`,
     email.terminUrl,

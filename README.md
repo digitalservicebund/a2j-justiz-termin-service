@@ -148,6 +148,9 @@ Tests in [`e2e/`](e2e/) cover:
   domain and court management in the admin UI and the `domain:add` CLI.
 - Courts assigned by administrators: drafts take the judge's court and move with it, sent
   Terminumfragen keep theirs, and judges without a court cannot send a Terminumfrage.
+- E-mails to the judge about answers: one when a Terminumfrage is finished (every invited guest
+  answered, or no window is left), sent once, and one per answer when the judge switches it on in
+  the settings.
 - Anonymous access, each scheduling role, admin access, privilege escalation,
   profile updates, and cross-origin management requests.
 - Accessibility: every page, including its error states, passes axe-core's WCAG 2.2 AA rules in

@@ -8,6 +8,7 @@ import {
   createdPath,
   draftPath,
   NEW_ITEM,
+  newAppointmentUrl,
   participantPath,
   adminDomainPath,
   adminUserPath,
@@ -56,6 +57,12 @@ describe("appointment paths", () => {
   it("builds the full link of a Terminumfrage below the base path", () => {
     expect(appointmentUrl("https://example.com", "a/1")).toBe(
       "https://example.com/verhandlungstermin-finder/overview/a%2F1",
+    );
+  });
+
+  it("builds the full link of a new Terminumfrage below the base path", () => {
+    expect(newAppointmentUrl("https://example.com")).toBe(
+      "https://example.com/verhandlungstermin-finder/overview/new",
     );
   });
 });

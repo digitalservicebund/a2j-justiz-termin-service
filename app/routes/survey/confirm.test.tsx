@@ -9,8 +9,10 @@ import {
   saveAnswer,
   type Survey,
 } from "~/adapters/appointments/survey.server";
+import { getJudgeNotificationSettings } from "~/adapters/users/richter.server";
 import { windowKey, type ResponseOverview } from "~/core/domain/availability";
 import { sendAnswerReceivedEmail } from "~/lib/email/send-answer-received-email";
+import { sendSurveyFinishedEmail } from "~/lib/email/send-survey-finished-email";
 
 import SurveyConfirm, { action, loader } from "./confirm";
 
@@ -19,7 +21,9 @@ vi.mock("~/adapters/appointments/survey.server", () => ({
   issueResponseOverview: vi.fn(),
   saveAnswer: vi.fn(),
 }));
+vi.mock("~/adapters/users/richter.server", () => ({ getJudgeNotificationSettings: vi.fn() }));
 vi.mock("~/lib/email/send-answer-received-email", () => ({ sendAnswerReceivedEmail: vi.fn() }));
+vi.mock("~/lib/email/send-survey-finished-email", () => ({ sendSurveyFinishedEmail: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
 const params = { token: "t1" };
@@ -73,12 +77,22 @@ const finish: Array<[string, string]> = [
   ["verfuegbar", k3],
 ];
 
+const settings = (onFinished: boolean, onEachAnswer: boolean) =>
+  vi.mocked(getJudgeNotificationSettings).mockResolvedValue({ onFinished, onEachAnswer });
+const finishWith = (finished: "all-answered" | "no-window" | null) =>
+  vi.mocked(saveAnswer).mockResolvedValue({ saved: true, participantId: "p9", finished });
+
 describe("survey confirm route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(findSurvey).mockResolvedValue(universal);
-    vi.mocked(saveAnswer).mockResolvedValue({ saved: true, participantId: "p9" });
+    vi.mocked(saveAnswer).mockResolvedValue({ saved: true, participantId: "p9", finished: null });
     vi.mocked(issueResponseOverview).mockResolvedValue(overview);
+    // The judge asked for an e-mail on every answer, so the tests about that e-mail get one.
+    vi.mocked(getJudgeNotificationSettings).mockResolvedValue({
+      onFinished: true,
+      onEachAnswer: true,
+    });
   });
 
   it("answers 404 for an unknown or closed survey", async () => {
@@ -202,11 +216,94 @@ describe("survey confirm route", () => {
 
   it("names the guest of a personal link in the e-mail to the judge", async () => {
     vi.mocked(findSurvey).mockResolvedValue(personal);
-    vi.mocked(saveAnswer).mockResolvedValue({ saved: true, participantId: "p1" });
+    vi.mocked(saveAnswer).mockResolvedValue({ saved: true, participantId: "p1", finished: null });
 
     await action({ request: postRequest(finish), params });
 
     expect(sendAnswerReceivedEmail).toHaveBeenCalledWith(overview, { id: "p1", name: "Guest D" });
+  });
+
+  describe("which e-mail the judge gets", () => {
+    it("reads the settings of the appointment's judge", async () => {
+      await action({ request: postRequest(finish), params });
+
+      expect(getJudgeNotificationSettings).toHaveBeenCalledWith({ db: true }, "a1");
+    });
+
+    it("sends nothing for an answer with the defaults, and takes no calendar SEQUENCE", async () => {
+      settings(true, false);
+
+      const response = await callAction(action, { request: postRequest(finish), params });
+
+      expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
+      expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
+      expect(issueResponseOverview).not.toHaveBeenCalled();
+      expect(response.location).toBe("/umfrage/t1/naechste-schritte?teilnehmer=p9");
+    });
+
+    it.each(["all-answered", "no-window"] as const)(
+      "sends only the finished e-mail for the answer that finished the survey (%s)",
+      async (reason) => {
+        settings(true, true);
+        finishWith(reason);
+
+        await action({ request: postRequest(finish), params });
+
+        expect(issueResponseOverview).toHaveBeenCalledWith({ db: true }, "a1");
+        expect(sendSurveyFinishedEmail).toHaveBeenCalledWith(overview, reason);
+        expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
+      },
+    );
+
+    it("sends the finished e-mail with the defaults", async () => {
+      settings(true, false);
+      finishWith("all-answered");
+
+      await action({ request: postRequest(finish), params });
+
+      expect(sendSurveyFinishedEmail).toHaveBeenCalledWith(overview, "all-answered");
+    });
+
+    it("sends nothing for the last answer when the judge switched the finished e-mail off", async () => {
+      settings(false, true);
+      finishWith("no-window");
+
+      await action({ request: postRequest(finish), params });
+
+      expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
+      expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
+      expect(issueResponseOverview).not.toHaveBeenCalled();
+    });
+
+    it("sends the e-mail for every answer without the finished one", async () => {
+      settings(false, true);
+
+      await action({ request: postRequest(finish), params });
+
+      expect(sendAnswerReceivedEmail).toHaveBeenCalledWith(overview, { id: "p9", name: "Guest C" });
+      expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
+    });
+
+    it("sends nothing at all with both switched off", async () => {
+      settings(false, false);
+      for (const finished of [null, "all-answered", "no-window"] as const) {
+        finishWith(finished);
+        await action({ request: postRequest(finish), params });
+      }
+
+      expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
+      expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
+    });
+
+    it("sends nothing when the appointment has gone", async () => {
+      vi.mocked(getJudgeNotificationSettings).mockResolvedValue(undefined);
+      finishWith("all-answered");
+
+      const response = await callAction(action, { request: postRequest(finish), params });
+
+      expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
+      expect(response.location).toBe("/umfrage/t1/naechste-schritte?teilnehmer=p9");
+    });
   });
 
   it("sends nothing when the appointment is gone after saving", async () => {
@@ -261,6 +358,7 @@ describe("survey confirm route", () => {
 
     expect(saveAnswer).not.toHaveBeenCalled();
     expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
+    expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
     expect(response.location).toBe("/umfrage/t1?name=Guest+C");
   });
 
@@ -273,6 +371,7 @@ describe("survey confirm route", () => {
 
       expect(response.location).toBe(`/umfrage/t1?name=Guest+C&verfuegbar=${k1}&verfuegbar=${k3}`);
       expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
+      expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
     },
   );
 });
@@ -288,7 +387,7 @@ describe("survey confirm page", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.mocked(findSurvey).mockResolvedValue(universal);
-    vi.mocked(saveAnswer).mockResolvedValue({ saved: true, participantId: "p9" });
+    vi.mocked(saveAnswer).mockResolvedValue({ saved: true, participantId: "p9", finished: null });
   });
 
   it("summarises the Aktenzeichen, the name and the windows", async () => {

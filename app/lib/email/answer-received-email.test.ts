@@ -147,16 +147,16 @@ describe("renderAnswerReceivedEmail", () => {
     it("cancels the slot when what is left is shorter than the minimum duration", () => {
       const mail = render({ s1: [smaller], s2: false }, 90);
       expect(mail.text).toContain("09:00 bis 10:30 Uhr: abgesagt");
-      expect(mail.text).toContain("Es ist kein Zeitfenster mehr möglich.");
       expect(events(mail)[0]!.getFirstPropertyValue("status")).toBe("CANCELLED");
     });
   });
 
-  it("says so when no window is left", () => {
+  // The answer that leaves no window gets the mail about the finished Terminumfrage instead.
+  it("does not say whether a window is left", () => {
     const { text, html } = render({ s1: false, s2: false });
-    expect(text).toContain("Es ist kein Zeitfenster mehr möglich.");
-    expect(html).toContain("Es ist kein Zeitfenster mehr möglich.");
-    expect(render().text).not.toContain("kein Zeitfenster mehr");
+    expect(text).not.toContain("kein Zeitfenster mehr");
+    expect(html).not.toContain("kein Zeitfenster mehr");
+    expect(text).toContain("09:00 bis 10:30 Uhr: abgesagt");
   });
 
   it("escapes a hostile name in the HTML version and keeps it raw in the text", () => {

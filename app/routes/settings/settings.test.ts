@@ -4,7 +4,11 @@ import { callAction, callLoader } from "~tests/route";
 
 import { requireRole } from "~/adapters/session/session";
 import { listPilotFeatures, setPilotFeatures } from "~/adapters/users/pilot-features.server";
-import { getCourt } from "~/adapters/users/richter.server";
+import {
+  getCourt,
+  getNotificationSettings,
+  setNotificationSettings,
+} from "~/adapters/users/richter.server";
 import { deleteSitzungstag, listSitzungstage } from "~/adapters/users/sitzungstage.server";
 import type { AuthUser } from "~/core/domain/user";
 import { logAudit } from "~/lib/infra/logging";
@@ -12,7 +16,11 @@ import { logAudit } from "~/lib/infra/logging";
 import { action, loader } from "./settings";
 
 vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
-vi.mock("~/adapters/users/richter.server", () => ({ getCourt: vi.fn() }));
+vi.mock("~/adapters/users/richter.server", () => ({
+  getCourt: vi.fn(),
+  getNotificationSettings: vi.fn(),
+  setNotificationSettings: vi.fn(),
+}));
 vi.mock("~/adapters/users/sitzungstage.server", () => ({
   listSitzungstage: vi.fn(),
   deleteSitzungstag: vi.fn(),
@@ -39,6 +47,15 @@ const post = (body: Record<string, string> | Array<[string, string]>) => ({
   }),
 });
 
+const save = (...checked: string[]) =>
+  callAction(
+    action,
+    post([
+      ["intent", "notifications"],
+      ...checked.map((value): [string, string] => ["benachrichtigung", value]),
+    ]),
+  );
+
 describe("settings route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -47,6 +64,10 @@ describe("settings route", () => {
     vi.mocked(deleteSitzungstag).mockResolvedValue(true);
     vi.mocked(getCourt).mockResolvedValue(null);
     vi.mocked(listPilotFeatures).mockResolvedValue([]);
+    vi.mocked(getNotificationSettings).mockResolvedValue({
+      onFinished: true,
+      onEachAnswer: false,
+    });
   });
 
   it("requires the richter role to load and to submit", async () => {
@@ -209,6 +230,97 @@ describe("settings route", () => {
       expect(outcome).toMatchObject({ thrown: true, status: 400 });
       expect(setPilotFeatures).not.toHaveBeenCalled();
       expect(logAudit).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("e-mail notifications", () => {
+    it("loads the judge's settings", async () => {
+      vi.mocked(getNotificationSettings).mockResolvedValue({
+        onFinished: false,
+        onEachAnswer: true,
+      });
+
+      const outcome = await callLoader(loader, get());
+
+      expect(outcome).toMatchObject({
+        data: {
+          notifications: { onFinished: false, onEachAnswer: true },
+          notificationsSaved: false,
+        },
+      });
+      expect(getNotificationSettings).toHaveBeenCalledWith({ db: true }, "j1");
+    });
+
+    it("stores the checked e-mails, records each change and says so on the page", async () => {
+      const outcome = await save("jede-antwort");
+
+      expect(outcome).toMatchObject({
+        status: 302,
+        location: "/einstellungen?benachrichtigungen-gespeichert",
+      });
+      expect(setNotificationSettings).toHaveBeenCalledWith({ db: true }, "j1", {
+        onFinished: false,
+        onEachAnswer: true,
+      });
+      expect(logAudit).toHaveBeenCalledTimes(2);
+      expect(logAudit).toHaveBeenCalledWith("notification-setting.changed", {
+        actorId: "j1",
+        setting: "on-finished",
+        previous: true,
+        enabled: false,
+      });
+      expect(logAudit).toHaveBeenCalledWith("notification-setting.changed", {
+        actorId: "j1",
+        setting: "on-each-answer",
+        previous: false,
+        enabled: true,
+      });
+      const after = await callLoader(loader, {
+        request: new Request("http://localhost/einstellungen?benachrichtigungen-gespeichert"),
+      });
+      expect(after).toMatchObject({ data: { notificationsSaved: true } });
+    });
+
+    it("lets the judge switch both off", async () => {
+      await save();
+
+      expect(setNotificationSettings).toHaveBeenCalledWith({ db: true }, "j1", {
+        onFinished: false,
+        onEachAnswer: false,
+      });
+      expect(logAudit).toHaveBeenCalledOnce();
+      expect(logAudit).toHaveBeenCalledWith("notification-setting.changed", {
+        actorId: "j1",
+        setting: "on-finished",
+        previous: true,
+        enabled: false,
+      });
+    });
+
+    it("records nothing when no setting changed", async () => {
+      await save("abgeschlossen");
+
+      expect(setNotificationSettings).toHaveBeenCalledWith({ db: true }, "j1", {
+        onFinished: true,
+        onEachAnswer: false,
+      });
+      expect(logAudit).not.toHaveBeenCalled();
+    });
+
+    it("answers 400 to an e-mail that does not exist", async () => {
+      expect(await save("abgeschlossen", "jede-stunde")).toMatchObject({
+        thrown: true,
+        status: 400,
+      });
+      expect(setNotificationSettings).not.toHaveBeenCalled();
+      expect(logAudit).not.toHaveBeenCalled();
+    });
+
+    it("requires the richter role to save", async () => {
+      vi.mocked(requireRole).mockRejectedValue(new Response("Forbidden", { status: 403 }));
+
+      expect(await save("abgeschlossen")).toMatchObject({ thrown: true, status: 403 });
+      expect(setNotificationSettings).not.toHaveBeenCalled();
     });
   });
 });

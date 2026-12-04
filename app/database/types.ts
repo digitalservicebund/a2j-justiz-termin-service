@@ -29,6 +29,9 @@ type AppointmentsTable = {
   confirmed_end_time: Date | string | null;
   // Raised every time a calendar file is issued for the appointment.
   calendar_sequence: Generated<number>;
+  // When the Terminumfrage was found finished: every invited guest answered, or no window is left.
+  // Set once, so the judge is told at most once.
+  finished_notified_at: Date | string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 };
@@ -104,12 +107,16 @@ type SitzungstagTable = {
   updated_at: Generated<Date>;
 };
 
-// What only a judge has. The row is written when an administrator assigns a court or the user signs
-// up; until then the user has none of it. It stays when the role richter is taken away.
+// What only a judge has. The row is written when an administrator assigns a court, the user signs
+// up or the user saves the e-mail settings; until then the user has none of it. It stays when the role richter is taken away.
 type RichterTable = {
   user_id: string;
   // The court of the user, as a code of GDS.Gerichte. Only administrators change it.
   court_code: string | null;
+  // Which e-mails the judge gets about answers. Read them with notificationSettings(), which also
+  // knows the defaults for judges without a row.
+  notify_on_finished: Generated<boolean>;
+  notify_on_each_answer: Generated<boolean>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 };
