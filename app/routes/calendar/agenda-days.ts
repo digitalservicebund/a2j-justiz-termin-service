@@ -4,7 +4,14 @@ import type { TimeRange } from "~/core/domain/time/time-range";
 import { berlinDay } from "~/core/domain/time/time-zone";
 import { availableNames } from "~/lib/calendar/termin-calendar";
 
-type Status = "confirmed" | "tentative" | "cancelled";
+export type AgendaStatus = "confirmed" | "tentative" | "cancelled";
+
+// How the page names each status, next to the event.
+export const statusText: Record<AgendaStatus, string> = {
+  confirmed: "Bestätigt",
+  tentative: "Vorläufig",
+  cancelled: "Abgesagt",
+};
 
 // One event of the judge's calendar, as the calendar page shows it.
 export type AgendaEntry = {
@@ -16,7 +23,7 @@ export type AgendaEntry = {
   time: string;
   // A confirmed hearing, a part of a slot of an open Terminumfrage that may still become one, or a
   // part the answers ruled out.
-  status: Status;
+  status: AgendaStatus;
   // Who said they are available, for a tentative entry.
   available: string[];
 };
@@ -29,7 +36,16 @@ export type AgendaDay = {
   entries: AgendaEntry[];
 };
 
-type Part = TimeRange & { status: Status };
+// An entry with its start and end, before the times are written out.
+export type AgendaEvent = Omit<AgendaEntry, "time"> & TimeRange;
+
+// "Verfügbar: Person A, Person B" under a tentative entry, why a cancelled one is cancelled.
+export const detailsOf = ({ status, available }: Pick<AgendaEntry, "status" | "available">) => {
+  if (status === "cancelled") return "Nicht alle Verfahrensbeteiligten sind verfügbar.";
+  return available.length > 0 ? `Verfügbar: ${available.join(", ")}` : null;
+};
+
+type Part = TimeRange & { status: AgendaStatus };
 
 // A slot of an open Terminumfrage, cut into what the answers left of it and the gaps between,
 // before and after: 10:00 to 14:00 with 10:00 to 11:00 and 13:00 to 14:00 left becomes three parts,
@@ -51,13 +67,13 @@ function partsOf({ start, end, remaining }: AnsweredSlot): Part[] {
 
 const times = ({ start, end }: TimeRange) => `${formatTime(start)} bis ${formatTime(end)}`;
 
-// The events of the judge's calendar from today on, by Berlin day, earliest first. A confirmed
-// Terminumfrage shows the chosen window. An open one shows each slot, split into what the answers
-// left of it and, marked as cancelled, what they ruled out. An event that started on an earlier day
-// and has not ended yet is still shown, on the day it started.
-export function buildAgenda(appointments: readonly FeedAppointment[], now: Date): AgendaDay[] {
+// The events of the judge's calendar from today on, earliest first. A confirmed Terminumfrage shows
+// the chosen window. An open one shows each slot, split into what the answers left of it and,
+// marked as cancelled, what they ruled out. An event that started on an earlier day and has not
+// ended yet is still shown.
+export function upcomingEvents(appointments: readonly FeedAppointment[], now: Date): AgendaEvent[] {
   const today = berlinDay(now);
-  const events = appointments.flatMap((appointment) => {
+  const events = appointments.flatMap((appointment): AgendaEvent[] => {
     const { id, aktenzeichen, confirmed, slots } = appointment;
     const base = { appointmentId: id, aktenzeichen };
     if (confirmed) {
@@ -67,7 +83,7 @@ export function buildAgenda(appointments: readonly FeedAppointment[], now: Date)
           id: confirmed.slotId,
           start: confirmed.start,
           end: confirmed.end,
-          status: "confirmed" as const,
+          status: "confirmed",
           available: [],
         },
       ];
@@ -90,9 +106,13 @@ export function buildAgenda(appointments: readonly FeedAppointment[], now: Date)
       a.end.getTime() - b.end.getTime() ||
       a.aktenzeichen.localeCompare(b.aktenzeichen, "de"),
   );
+  return upcoming;
+}
 
+// The upcoming events by Berlin day. An event is shown on the day it started.
+export function buildAgenda(appointments: readonly FeedAppointment[], now: Date): AgendaDay[] {
   const days: AgendaDay[] = [];
-  for (const { start, end, ...event } of upcoming) {
+  for (const { start, end, ...event } of upcomingEvents(appointments, now)) {
     const key = berlinDay(start);
     const entry: AgendaEntry = { ...event, time: times({ start, end }) };
     const last = days.at(-1);

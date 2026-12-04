@@ -5,6 +5,8 @@
 
 // Whether a feature is on for users who have not chosen.
 const DEFAULTS = {
+  // List, week and month views of the calendar page, with FullCalendar.
+  "fullcalendar-views": false,
   // Native date and time inputs instead of separate fields for day, month, year, hour and minute.
   "native-date-time": true,
   // The judge enters the shortest a proposed time slot may be (Mindestdauer) with the Aktenzeichen.
