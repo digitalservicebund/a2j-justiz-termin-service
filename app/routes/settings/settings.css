@@ -41,9 +41,15 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* The explanation of a pilot feature lines up with its label, right of the checkbox. */
-.settings__pilot .kern-hint {
+/* The explanation of a checkbox lines up with its label, right of the checkbox. */
+.settings__checks .kern-hint {
   margin-block: var(--kern-metric-space-x-small) 0;
   padding-inline: calc(var(--kern-metric-dimension-large) + var(--kern-metric-space-default))
     var(--kern-metric-space-default);
+}
+
+/* The consequence of switching a notification off stands out from its explanation. */
+.settings__checks .settings__off {
+  color: var(--kern-color-layout-text-default);
+  font-weight: var(--kern-typography-font-weight-semi);
 }

@@ -18,6 +18,8 @@ const empty = {
   court: null,
   pilotFeatures: [],
   pilotSaved: false,
+  notifications: { onFinished: true, onEachAnswer: false },
+  notificationsSaved: false,
   rows: [],
 };
 
@@ -32,7 +34,7 @@ const filled = {
 };
 
 const reason =
-  "Überschrift „Verhandlungszeiten und Sitzungstage“ und Einleitungstext fehlen; zusätzliche Abschnitte „Gericht“ (nur Anzeige) und „Pilotfunktionen“ mit eigenem „Speichern“; keine allgemeinen Verhandlungszeiten (Stunde/Minute) über der Tabelle; Spalte „Reguläre Verhandlungszeiten“ statt „Abweichende Verhandlungszeiten“; Button „Sitzungstag hinzufügen“ unter statt über der Tabelle; Überschrift „Sitzungstage und reguläre Verhandlungszeiten“ statt „Sitzungstage - Optional“";
+  "Überschrift „Verhandlungszeiten und Sitzungstage“ und Einleitungstext fehlen; zusätzliche Abschnitte „Gericht“ (nur Anzeige), „E-Mail-Benachrichtigungen“ und „Pilotfunktionen“ mit eigenem „Speichern“; keine allgemeinen Verhandlungszeiten (Stunde/Minute) über der Tabelle; Spalte „Reguläre Verhandlungszeiten“ statt „Abweichende Verhandlungszeiten“; Button „Sitzungstag hinzufügen“ unter statt über der Tabelle; Überschrift „Sitzungstage und reguläre Verhandlungszeiten“ statt „Sitzungstage - Optional“";
 
 export const settingsEntry = kitchenSinkEntry<typeof route>({
   id: "einstellungen",
@@ -61,6 +63,25 @@ export const settingsEntry = kitchenSinkEntry<typeof route>({
       title: "Pilotfunktionen gespeichert",
       status: { kind: "needs-design" },
       loaderData: { ...filled, pilotSaved: true },
+    },
+    benachrichtigungen: {
+      title: "E-Mail-Benachrichtigungen: Voreinstellung",
+      status: { kind: "needs-design" },
+      loaderData: filled,
+    },
+    "benachrichtigungen-gespeichert": {
+      title: "E-Mail-Benachrichtigungen gespeichert",
+      status: { kind: "needs-design" },
+      loaderData: { ...filled, notificationsSaved: true },
+    },
+    "benachrichtigungen-aus": {
+      title: "E-Mail-Benachrichtigungen: alle aus",
+      status: { kind: "needs-design" },
+      loaderData: {
+        ...filled,
+        notifications: { onFinished: false, onEachAnswer: false },
+        notificationsSaved: true,
+      },
     },
   },
 });

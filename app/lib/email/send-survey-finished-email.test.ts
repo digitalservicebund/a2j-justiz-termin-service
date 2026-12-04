@@ -1,0 +1,71 @@
+// @vitest-environment node
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+import { toAnsweredSlot, type ResponseOverview } from "../../core/domain/availability.ts";
+import { log } from "../infra/logging.ts";
+import { sendSurveyFinishedEmail } from "./send-survey-finished-email.ts";
+
+const { sendMail, close } = vi.hoisted(() => ({ sendMail: vi.fn(), close: vi.fn() }));
+
+vi.mock("../infra/smtp.ts", () => ({ createSmtpTransport: vi.fn(() => ({ sendMail, close })) }));
+vi.mock("../infra/env.ts", () => ({ requireEnv: () => "http://localhost:3000" }));
+vi.mock("../infra/secrets.ts", () => ({ requireSecret: () => "sender@example.com" }));
+vi.mock("../infra/logging.ts", async () => (await import("~tests/logging")).loggingMock());
+
+const s1 = { start: new Date("2026-09-17T07:00:00Z"), end: new Date("2026-09-17T08:30:00Z") };
+
+const overview: ResponseOverview = {
+  appointmentId: "a 1",
+  aktenzeichen: "574 C 65412/26",
+  courtCode: null,
+  judgeEmail: " Judge.A@Example.com ",
+  calendarSequence: 3,
+  slots: [
+    toAnsweredSlot({ id: "s1", ...s1 }, [
+      { participantId: "p1", name: "Guest A", available: false, windows: [] },
+    ]),
+  ],
+};
+
+describe("sendSurveyFinishedEmail", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    sendMail.mockResolvedValue({});
+  });
+
+  it("mails the judge with links to the Termin and to a new Terminumfrage", async () => {
+    expect(await sendSurveyFinishedEmail(overview, "no-window")).toBe(true);
+
+    const message = sendMail.mock.calls[0]![0];
+    expect(message).toMatchObject({
+      from: "sender@example.com",
+      to: "judge.a@example.com",
+      subject: "Kein Zeitfenster passt allen Verfahrensbeteiligten. 574 C 65412/26.",
+    });
+    expect(message.text).toContain(
+      "http://localhost:3000/verhandlungstermin-finder/overview/a%201",
+    );
+    expect(message.text).toContain("http://localhost:3000/verhandlungstermin-finder/overview/new");
+    expect(message.attachments.map(({ filename }: { filename: string }) => filename)).toContain(
+      "terminumfrage.ics",
+    );
+    expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("names the court of the code in GDS.Gerichte", async () => {
+    await sendSurveyFinishedEmail({ ...overview, courtCode: "B2402" }, "all-answered");
+
+    expect(sendMail.mock.calls[0]![0].text).toContain("Amtsgericht Biberach an der Riß");
+  });
+
+  it("logs a delivery failure instead of throwing", async () => {
+    const failure = new Error("SMTP down");
+    sendMail.mockRejectedValue(failure);
+
+    expect(await sendSurveyFinishedEmail(overview, "all-answered")).toBe(false);
+    expect(log.error).toHaveBeenCalledWith(
+      { err: failure },
+      "Failed to send survey-finished email",
+    );
+  });
+});

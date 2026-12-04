@@ -148,6 +148,20 @@ export async function readMail(request: APIRequestContext, email: string, subjec
   return { text: mail.Text, attachments };
 }
 
+// The mails to the address with this subject.
+export async function mailsWithSubject(request: APIRequestContext, email: string, subject: string) {
+  return (await messages(request, email)).filter((message) => message.Subject === subject);
+}
+
+// Lets the judge get an e-mail for every answer, which is off by default, as the settings page does.
+export async function notifyOnEachAnswer(db: Kysely<Database>, userId: string) {
+  await db
+    .insertInto("richter")
+    .values({ user_id: userId, notify_on_each_answer: true })
+    .onConflict((oc) => oc.column("user_id").doUpdateSet({ notify_on_each_answer: true }))
+    .execute();
+}
+
 const ervVersandURL = requireEnv("ERV_VERSAND_URL");
 
 const ervMessageListSchema = z.object({

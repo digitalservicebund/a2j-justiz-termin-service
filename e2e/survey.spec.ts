@@ -4,7 +4,15 @@ import type { Kysely } from "kysely";
 
 import { windowKey } from "../app/core/domain/availability.ts";
 import type { AppointmentStatus, Database } from "../app/database/types.ts";
-import { BASE_PATH, expect, readMail, signIn, test } from "./fixtures.ts";
+import {
+  BASE_PATH,
+  expect,
+  mailsWithSubject,
+  notifyOnEachAnswer,
+  readMail,
+  signIn,
+  test,
+} from "./fixtures.ts";
 
 // 15:30 to 18:00, 09:00 to 13:00 and 15:00 to 17:00 Berlin time in November are 14:30 to 17:00,
 // 08:00 to 12:00 and 14:00 to 16:00 UTC.
@@ -85,6 +93,7 @@ const key = (slotId: string, start: string, end: string) =>
   windowKey({ slotId, start: new Date(start), end: new Date(end) });
 
 const ANSWER_SUBJECT = "Neue Antwort auf Ihre Terminumfrage";
+const NO_WINDOW_SUBJECT = "Kein Zeitfenster passt allen Verfahrensbeteiligten. 574 C 65412/26.";
 
 // The events of the calendar in a mail, with folded lines joined and the status of each.
 const eventStatuses = (calendar: string) =>
@@ -100,6 +109,7 @@ test("a guest of the universal link gives a name and availabilities, reviews the
   db,
 }) => {
   const judge = await users.create({ roles: ["richter"] });
+  await notifyOnEachAnswer(db, judge.id);
   const { id, token } = await seedSurvey(db, judge.id);
 
   // No login is needed.
@@ -229,15 +239,22 @@ test("a guest who has no time at all is told that no option works", async ({ pag
     .execute();
   expect(statuses.map((response) => response.status)).toEqual(["no", "no", "no"]);
 
-  // No window is left, so the appointment is cancelled and the judge is told.
-  const { status } = await db
+  // No window is left, so the appointment is cancelled and the judge is told that the survey is
+  // finished. With the defaults that is the only mail.
+  const { status, finished_notified_at } = await db
     .selectFrom("appointment")
-    .select("status")
+    .select(["status", "finished_notified_at"])
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
   expect(status).toBe("cancelled");
-  const mail = await readMail(page.request, judge.email, ANSWER_SUBJECT);
-  expect(mail.text).toContain("Es ist kein Zeitfenster mehr möglich.");
+  expect(finished_notified_at).not.toBeNull();
+  const mail = await readMail(page.request, judge.email, NO_WINDOW_SUBJECT);
+  expect(mail.text).toContain("Kein Zeitfenster passt.");
+  // Mailpit gives the text with CRLF line ends.
+  expect(mail.text).toContain(
+    `Neue Terminumfrage starten:\r\n${new URL(`${BASE_PATH}/overview/new`, page.url()).href}\r\n`,
+  );
+  expect(await mailsWithSubject(page.request, judge.email, ANSWER_SUBJECT)).toEqual([]);
   expect(eventStatuses(mail.attachments["terminumfrage.ics"]!)).toEqual([
     "CANCELLED",
     "CANCELLED",
@@ -252,6 +269,7 @@ test("every answer raises the calendar sequence, and the last window being ruled
   db,
 }) => {
   const judge = await users.create({ roles: ["richter"] });
+  await notifyOnEachAnswer(db, judge.id);
   const { id, token } = await seedSurvey(db, judge.id);
   const sequence = async () =>
     (
@@ -294,12 +312,11 @@ test("every answer raises the calendar sequence, and the last window being ruled
   );
   await guest.close();
 
-  await expect
-    .poll(async () => (await readMail(page.request, judge.email, ANSWER_SUBJECT)).attachments)
-    .toHaveProperty(["terminumfrage.ics"], expect.stringContaining("SEQUENCE:2"));
-  const second = await readMail(page.request, judge.email, ANSWER_SUBJECT);
-  expect(second.text).toContain("Guest D hat auf Ihre Terminumfrage geantwortet.");
-  expect(second.text).toContain("Es ist kein Zeitfenster mehr möglich.");
+  // The answer that leaves no window gets only the mail about the finished survey, not a second
+  // mail about the answer.
+  const second = await readMail(page.request, judge.email, NO_WINDOW_SUBJECT);
+  expect(second.attachments["terminumfrage.ics"]).toContain("SEQUENCE:2");
+  expect(await mailsWithSubject(page.request, judge.email, ANSWER_SUBJECT)).toHaveLength(1);
   expect(eventStatuses(second.attachments["terminumfrage.ics"]!)).toEqual([
     "CANCELLED",
     "CANCELLED",
@@ -428,6 +445,7 @@ test("a personal link knows the guest, asks for no name and answers once", async
 
 test("a window another participant has no time for is not offered", async ({ page, users, db }) => {
   const judge = await users.create({ roles: ["richter"] });
+  await notifyOnEachAnswer(db, judge.id);
   const { id, token, slotIds } = await seedSurvey(db, judge.id);
   const { id: other } = await db
     .insertInto("participant")
@@ -548,6 +566,7 @@ test("a smaller availability window is stored and narrows the slot for the next 
   db,
 }) => {
   const judge = await users.create({ roles: ["richter"] });
+  await notifyOnEachAnswer(db, judge.id);
   const { id, token, slotIds } = await seedSurvey(db, judge.id, "open", 60);
 
   // Guest C is available from 16:00 to 17:00 and from 16:30 to 17:30 in the first slot, which

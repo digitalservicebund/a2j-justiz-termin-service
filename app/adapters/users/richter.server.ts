@@ -1,5 +1,9 @@
 import type { Kysely } from "kysely";
 
+import {
+  notificationSettings,
+  type NotificationSettings,
+} from "../../core/domain/notification-settings.ts";
 import type { Database } from "../../database/types.ts";
 
 // The court of the user, as a code of GDS.Gerichte. Null when no administrator has assigned one.
@@ -36,4 +40,54 @@ export async function setCourt(
     .where((eb) => eb.or([eb("court_code", "is", null), eb("court_code", "!=", courtCode)]))
     .executeTakeFirst();
   return { previous, movedDrafts: Number(moved.numUpdatedRows) };
+}
+
+// Which e-mails the user gets about answers: what they chose, else the defaults.
+export async function getNotificationSettings(
+  db: Kysely<Database>,
+  userId: string,
+): Promise<NotificationSettings> {
+  const row = await db
+    .selectFrom("richter")
+    .select(["notify_on_finished", "notify_on_each_answer"])
+    .where("user_id", "=", userId)
+    .executeTakeFirst();
+  return notificationSettings(row);
+}
+
+// The settings of the judge of the appointment, who gets the e-mails about its answers. Undefined
+// for an unknown appointment.
+export async function getJudgeNotificationSettings(
+  db: Kysely<Database>,
+  appointmentId: string,
+): Promise<NotificationSettings | undefined> {
+  const row = await db
+    .selectFrom("appointment")
+    .leftJoin("richter", "richter.user_id", "appointment.user_id")
+    .select(["richter.notify_on_finished", "richter.notify_on_each_answer"])
+    .where("appointment.id", "=", appointmentId)
+    .executeTakeFirst();
+  if (!row) return undefined;
+  const { notify_on_finished, notify_on_each_answer } = row;
+  // Without a richter row the left join leaves both columns empty.
+  return notificationSettings(
+    notify_on_finished === null || notify_on_each_answer === null
+      ? undefined
+      : { notify_on_finished, notify_on_each_answer },
+  );
+}
+
+// Stores which e-mails the user gets about answers. Creates the richter row if there is none and
+// leaves the court alone.
+export async function setNotificationSettings(
+  db: Kysely<Database>,
+  userId: string,
+  { onFinished, onEachAnswer }: NotificationSettings,
+): Promise<void> {
+  const settings = { notify_on_finished: onFinished, notify_on_each_answer: onEachAnswer };
+  await db
+    .insertInto("richter")
+    .values({ user_id: userId, ...settings })
+    .onConflict((oc) => oc.column("user_id").doUpdateSet({ ...settings, updated_at: new Date() }))
+    .execute();
 }

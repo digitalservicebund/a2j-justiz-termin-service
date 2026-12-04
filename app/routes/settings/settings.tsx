@@ -2,7 +2,11 @@ import { Form, redirect, useLoaderData, useNavigation } from "react-router";
 
 import { requireRole } from "~/adapters/session/session";
 import { listPilotFeatures, setPilotFeatures } from "~/adapters/users/pilot-features.server";
-import { getCourt } from "~/adapters/users/richter.server";
+import {
+  getCourt,
+  getNotificationSettings,
+  setNotificationSettings,
+} from "~/adapters/users/richter.server";
 import { deleteSitzungstag, listSitzungstage } from "~/adapters/users/sitzungstage.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { KernAlert } from "~/components/shared/kern/KernAlert";
@@ -25,6 +29,11 @@ import {
 } from "~/components/shared/kern/KernTable";
 import { SidebarPage } from "~/components/shared/SidebarPage";
 import { courtName } from "~/core/domain/court/court";
+import {
+  NOTIFICATION_SETTINGS,
+  type NotificationSetting,
+  type NotificationSettings,
+} from "~/core/domain/notification-settings";
 import { isPilotFeature, PILOT_FEATURES, type PilotFeature } from "~/core/domain/pilot-feature";
 import { formatIsoWeekday, formatTimeOfDay } from "~/core/domain/time/format";
 import { getDb } from "~/database/database";
@@ -47,6 +56,8 @@ export async function loader({ request }: { request: Request }) {
     court: courtName(await getCourt(getDb(), user.id)) ?? null,
     pilotFeatures: await listPilotFeatures(getDb(), user.id),
     pilotSaved: search.has(PILOT_SAVED),
+    notifications: await getNotificationSettings(getDb(), user.id),
+    notificationsSaved: search.has(NOTIFICATIONS_SAVED),
     rows: sitzungstage.map(({ id, weekday, start, end }) => ({
       id,
       weekday: formatIsoWeekday(weekday),
@@ -55,11 +66,42 @@ export async function loader({ request }: { request: Request }) {
   };
 }
 
-// The delete buttons of the rows submit "delete:<id>" and the button of the pilot features "pilot".
-// It works without JavaScript.
+// The delete buttons of the rows submit "delete:<id>", the button of the pilot features "pilot" and
+// the one of the e-mail notifications "notifications". It works without JavaScript.
 const INTENT = "intent";
 const DELETE = "delete:";
 const PILOT = "pilot";
+const NOTIFICATIONS = "notifications";
+// The checkboxes of the e-mail notifications, one value per notification that is switched on.
+const NOTIFICATION_FIELD = "benachrichtigung";
+// Set after the e-mail notifications were saved, so the page can say so.
+const NOTIFICATIONS_SAVED = "benachrichtigungen-gespeichert";
+
+// The value of the checkbox of each notification.
+const notificationValues: Record<NotificationSetting, string> = {
+  onFinished: "abgeschlossen",
+  onEachAnswer: "jede-antwort",
+};
+
+// offHint: shown while the saved setting is off.
+const notificationTexts: Record<
+  NotificationSetting,
+  { label: string; hint?: string; offHint?: string }
+> = {
+  onFinished: {
+    label: "E-Mail, wenn eine Terminumfrage abgeschlossen ist",
+    hint: "Alle Beteiligten haben geantwortet oder es gibt kein gemeinsames Zeitfenster mehr.",
+    offHint: "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.",
+  },
+  onEachAnswer: { label: "E-Mail bei jeder Antwort einer beteiligten Person" },
+};
+
+// The name of each notification in the audit log.
+const auditNames: Record<NotificationSetting, string> = {
+  onFinished: "on-finished",
+  onEachAnswer: "on-each-answer",
+};
+
 // The checkboxes of the pilot features, one value per feature that is switched on.
 const PILOT_FIELD = "pilotfunktion";
 // Set after the pilot features were saved, so the page can say so.
@@ -94,6 +136,34 @@ async function savePilotFeatures(userId: string, formData: FormData) {
   }
 }
 
+// Stores exactly the checked notifications and records each setting that changed.
+async function saveNotifications(userId: string, formData: FormData) {
+  const checked = formData.getAll(NOTIFICATION_FIELD);
+  const values = Object.values(notificationValues);
+  if (!checked.every((value) => typeof value === "string" && values.includes(value))) {
+    throw badRequest();
+  }
+  const settings = Object.fromEntries(
+    NOTIFICATION_SETTINGS.map((setting) => [
+      setting,
+      checked.includes(notificationValues[setting]),
+    ]),
+  ) as NotificationSettings;
+  const db = getDb();
+  const before = await getNotificationSettings(db, userId);
+  await setNotificationSettings(db, userId, settings);
+  for (const setting of NOTIFICATION_SETTINGS) {
+    if (settings[setting] !== before[setting]) {
+      logAudit("notification-setting.changed", {
+        actorId: userId,
+        setting: auditNames[setting],
+        previous: before[setting],
+        enabled: settings[setting],
+      });
+    }
+  }
+}
+
 export async function action({ request }: { request: Request }) {
   const user = await requireRole(request, "richter");
   const formData = await request.formData();
@@ -101,6 +171,10 @@ export async function action({ request }: { request: Request }) {
   if (value === PILOT) {
     await savePilotFeatures(user.id, formData);
     return redirect(`${SETTINGS_PATH}?${PILOT_SAVED}`);
+  }
+  if (value === NOTIFICATIONS) {
+    await saveNotifications(user.id, formData);
+    return redirect(`${SETTINGS_PATH}?${NOTIFICATIONS_SAVED}`);
   }
   if (typeof value !== "string" || !value.startsWith(DELETE) || value === DELETE) {
     throw badRequest();
@@ -111,7 +185,8 @@ export async function action({ request }: { request: Request }) {
 }
 
 export default function Settings() {
-  const { user, rows, court, pilotFeatures, pilotSaved } = useLoaderData<typeof loader>();
+  const { user, rows, court, pilotFeatures, pilotSaved, notifications, notificationsSaved } =
+    useLoaderData<typeof loader>();
   const pending = useNavigation().state !== "idle";
   return (
     <AppShell user={user} breadcrumbs={settingsBreadcrumbs}>
@@ -195,6 +270,62 @@ export default function Settings() {
           </KernLinkButton>
           <Form method="post" className="kern-w-full">
             <KernStack gap="md" align="start">
+              <KernHeading size="medium" level={2} id="benachrichtigungen">
+                E-Mail-Benachrichtigungen
+              </KernHeading>
+              {notificationsSaved && (
+                <KernAlert
+                  type="success"
+                  title="Ihre E-Mail-Benachrichtigungen wurden gespeichert."
+                />
+              )}
+              <KernBody className="kern-m-none">
+                Wählen Sie, wann wir Ihnen zu Ihren Terminumfragen eine E-Mail schicken. Das gilt
+                auch für Terminumfragen, die schon laufen.
+              </KernBody>
+              <fieldset className="kern-fieldset settings__checks">
+                <legend className="kern-sr-only">E-Mail-Benachrichtigungen</legend>
+                <KernStack gap="md" className="kern-fieldset__body">
+                  {NOTIFICATION_SETTINGS.map((setting) => {
+                    const { label, hint, offHint } = notificationTexts[setting];
+                    const id = `benachrichtigung-${notificationValues[setting]}`;
+                    const off = offHint && !notifications[setting] ? offHint : undefined;
+                    const describedBy = [hint && `${id}-hint`, off && `${id}-aus`]
+                      .filter(Boolean)
+                      .join(" ");
+                    return (
+                      <div key={setting}>
+                        <KernFormCheck
+                          id={id}
+                          type="checkbox"
+                          name={NOTIFICATION_FIELD}
+                          value={notificationValues[setting]}
+                          label={label}
+                          defaultChecked={notifications[setting]}
+                          aria-describedby={describedBy || undefined}
+                        />
+                        {hint && (
+                          <p className="kern-hint" id={`${id}-hint`}>
+                            {hint}
+                          </p>
+                        )}
+                        {off && (
+                          <p className="kern-hint settings__off" id={`${id}-aus`}>
+                            {off}
+                          </p>
+                        )}
+                      </div>
+                    );
+                  })}
+                </KernStack>
+              </fieldset>
+              <KernButton type="submit" name={INTENT} value={NOTIFICATIONS} disabled={pending}>
+                Speichern
+              </KernButton>
+            </KernStack>
+          </Form>
+          <Form method="post" className="kern-w-full">
+            <KernStack gap="md" align="start">
               <KernHeading size="medium" level={2} id="pilotfunktionen">
                 Pilotfunktionen
               </KernHeading>
@@ -204,7 +335,7 @@ export default function Settings() {
               <KernBody className="kern-m-none">
                 Neue Funktionen, die wir erproben. Sie können sie jederzeit ein- und ausschalten.
               </KernBody>
-              <fieldset className="kern-fieldset settings__pilot">
+              <fieldset className="kern-fieldset settings__checks">
                 <legend className="kern-sr-only">Pilotfunktionen</legend>
                 <KernStack gap="md" className="kern-fieldset__body">
                   {PILOT_FEATURES.map((feature) => (

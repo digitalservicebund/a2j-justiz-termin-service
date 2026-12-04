@@ -59,6 +59,7 @@ const render = (
   renderAnswerReceivedEmail({
     overview: overview(guestBAnswers, minDurationMinutes),
     responder: { id: "p2", name: "Guest B" },
+    court: null,
     terminUrl,
     organizerEmail: "sender@example.com",
   });
@@ -71,17 +72,16 @@ function events(mail: ReturnType<typeof render>) {
 describe("renderAnswerReceivedEmail", () => {
   it("names the court under the Aktenzeichen and as the place of the calendar events", () => {
     const mail = renderAnswerReceivedEmail({
-      overview: { ...overview(), courtCode: "B2402" },
+      overview: overview(),
       responder: { id: "p2", name: "Guest B" },
+      court: "Court X",
       terminUrl,
       organizerEmail: "sender@example.com",
     });
-    expect(mail.html).toContain("Gericht: Amtsgericht Biberach an der Riß");
-    expect(mail.text).toContain(
-      "Aktenzeichen: 574 C 65412/26\nGericht: Amtsgericht Biberach an der Riß\n",
-    );
+    expect(mail.html).toContain("Gericht: Court X");
+    expect(mail.text).toContain("Aktenzeichen: 574 C 65412/26\nGericht: Court X\n");
     for (const event of events(mail)) {
-      expect(event.getFirstPropertyValue("location")).toBe("Amtsgericht Biberach an der Riß");
+      expect(event.getFirstPropertyValue("location")).toBe("Court X");
     }
   });
 
@@ -147,16 +147,16 @@ describe("renderAnswerReceivedEmail", () => {
     it("cancels the slot when what is left is shorter than the minimum duration", () => {
       const mail = render({ s1: [smaller], s2: false }, 90);
       expect(mail.text).toContain("09:00 bis 10:30 Uhr: abgesagt");
-      expect(mail.text).toContain("Es ist kein Zeitfenster mehr möglich.");
       expect(events(mail)[0]!.getFirstPropertyValue("status")).toBe("CANCELLED");
     });
   });
 
-  it("says so when no window is left", () => {
+  // The answer that leaves no window gets the mail about the finished Terminumfrage instead.
+  it("does not say whether a window is left", () => {
     const { text, html } = render({ s1: false, s2: false });
-    expect(text).toContain("Es ist kein Zeitfenster mehr möglich.");
-    expect(html).toContain("Es ist kein Zeitfenster mehr möglich.");
-    expect(render().text).not.toContain("kein Zeitfenster mehr");
+    expect(text).not.toContain("kein Zeitfenster mehr");
+    expect(html).not.toContain("kein Zeitfenster mehr");
+    expect(text).toContain("09:00 bis 10:30 Uhr: abgesagt");
   });
 
   it("escapes a hostile name in the HTML version and keeps it raw in the text", () => {
@@ -164,6 +164,7 @@ describe("renderAnswerReceivedEmail", () => {
     const mail = renderAnswerReceivedEmail({
       overview: overview(),
       responder: { id: "p2", name: hostile },
+      court: null,
       terminUrl,
       organizerEmail: "sender@example.com",
     });

@@ -17,8 +17,20 @@ const state = (overrides: Partial<SurveyState> = {}): SurveyState => ({
     { id: "s2", ...range("16:00", "18:00") },
   ],
   answers: [],
+  // Two invited guests, one of whom has not answered yet.
+  invited: 2,
+  waitingFor: 1,
+  finishedNotified: false,
   ...overrides,
 });
+
+const finished = (
+  overrides: Partial<SurveyState>,
+  availability = [window("s1", "11:00", "15:00")],
+) => {
+  const result = stateAfterAnswer(state(overrides), availability);
+  return result.ok ? result.answer.finished : "rejected";
+};
 
 describe("stateAfterAnswer", () => {
   it("rejects an answer to a Terminumfrage that is not open", () => {
@@ -71,6 +83,7 @@ describe("stateAfterAnswer", () => {
         windows: [window("s1", "12:00", "14:00")],
         remaining: [window("s1", "12:00", "14:00")],
         cancelled: false,
+        finished: null,
       },
     });
   });
@@ -109,6 +122,7 @@ describe("stateAfterAnswer", () => {
         windows: [],
         remaining: [],
         cancelled: true,
+        finished: "no-window",
       },
     });
   });
@@ -131,5 +145,37 @@ describe("stateAfterAnswer", () => {
 
     expect(result.ok && result.answer.remaining).toEqual([window("s2", "16:00", "17:00")]);
     expect(result.ok && result.answer.cancelled).toBe(false);
+  });
+
+  describe("finished", () => {
+    it("is not finished while an invited guest has not answered", () => {
+      expect(finished({ invited: 2, waitingFor: 1 })).toBeNull();
+    });
+
+    it("is finished when the last invited guest answers", () => {
+      expect(finished({ invited: 2, waitingFor: 0 })).toBe("all-answered");
+    });
+
+    it("is finished when no window is left, even while invited guests are still to answer", () => {
+      expect(finished({ invited: 2, waitingFor: 1 }, [])).toBe("no-window");
+    });
+
+    it("says no window is left rather than that everyone answered when both are true", () => {
+      expect(finished({ invited: 1, waitingFor: 0 }, [])).toBe("no-window");
+    });
+
+    it("never counts guests of the universal link as everyone", () => {
+      expect(finished({ invited: 0, waitingFor: 0 })).toBeNull();
+      expect(finished({ invited: 0, waitingFor: 0 }, [])).toBe("no-window");
+    });
+
+    it("is not reported again once the judge was told", () => {
+      expect(finished({ invited: 2, waitingFor: 0, finishedNotified: true })).toBeNull();
+      expect(finished({ finishedNotified: true }, [])).toBeNull();
+    });
+
+    it("leaves a rejected answer without an outcome", () => {
+      expect(finished({ open: false, waitingFor: 0 })).toBe("rejected");
+    });
   });
 });

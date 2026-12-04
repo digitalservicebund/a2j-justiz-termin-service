@@ -10,7 +10,8 @@ export type DesignStatus =
   // Built from a Figma node and matching it.
   | { kind: "designed" }
   // Built without a design, or the design is missing for this state. A designer has to draw it.
-  | { kind: "needs-design" }
+  // The reason can say what is provisional.
+  | { kind: "needs-design"; reason?: string }
   // Built from a Figma node, but differs from it on purpose.
   | { kind: "differs"; reason: string };
 

@@ -70,6 +70,9 @@ export const calendarOpenedInBrowserPath = `${CALENDAR_SUBSCRIBE_PATH}?${OPENED_
 const KITCHEN_SINK_PATH = "/kitchen-sink";
 export const kitchenSinkStatePath = (entryId: string, stateId: string) =>
   `${KITCHEN_SINK_PATH}/${segment(entryId)}/${segment(stateId)}`;
+// The preview of an e-mail in one of its variants.
+export const kitchenSinkEmailPath = (entryId: string, stateId: string) =>
+  `${KITCHEN_SINK_PATH}/e-mail/${segment(entryId)}/${segment(stateId)}`;
 
 // The judge's settings, and the page of one Sitzungstag. NEW_ITEM stands for a new one.
 export const SETTINGS_PATH = "/einstellungen";
@@ -86,3 +89,4 @@ export const appointmentUrl = (origin: string, id: string) =>
   `${origin}${BASE_PATH}${appointmentPath(id)}`;
 export const surveyUrl = (origin: string, token: string) =>
   `${origin}${BASE_PATH}${surveyPath(token)}`;
+export const newAppointmentUrl = (origin: string) => `${origin}${BASE_PATH}${NEW_APPOINTMENT_PATH}`;

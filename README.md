@@ -66,6 +66,15 @@ Figma is right for a page until it ships; after that the code is, and the design
 to date from the kitchen sink. Pages built without a design are marked "Design fehlt", so they show
 up as work for the designer.
 
+Below the pages it lists the e-mails of the app in each of their variants, with their subject,
+status and Figma node. A variant opens as the mail's own HTML, rendered from its template with
+fixture data (`/verhandlungstermin-finder/kitchen-sink/e-mail/<e-mail>/<variant>`). Templates run on
+the server only, so an e-mail keeps its entry next to its template as
+`<template>.kitchen-sink.server.ts`, for example
+[`app/lib/email/survey-finished-email.kitchen-sink.server.ts`](app/lib/email/survey-finished-email.kitchen-sink.server.ts),
+and [`app/routes/kitchen-sink/email-entries.server.ts`](app/routes/kitchen-sink/email-entries.server.ts)
+lists them.
+
 The kitchen sink is available in every environment, production included. It shows fixture data
 only, never real data.
 
@@ -148,6 +157,9 @@ Tests in [`e2e/`](e2e/) cover:
   domain and court management in the admin UI and the `domain:add` CLI.
 - Courts assigned by administrators: drafts take the judge's court and move with it, sent
   Terminumfragen keep theirs, and judges without a court cannot send a Terminumfrage.
+- E-mails to the judge about answers: one when a Terminumfrage is finished (every invited guest
+  answered, or no window is left), sent once, and one per answer when the judge switches it on in
+  the settings.
 - Anonymous access, each scheduling role, admin access, privilege escalation,
   profile updates, and cross-origin management requests.
 - Accessibility: every page, including its error states, passes axe-core's WCAG 2.2 AA rules in
