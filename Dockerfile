@@ -1,6 +1,6 @@
 # Hardened Alpine base image with security upgrades
 # See: https://stackoverflow.com/a/76440791/1239760
-FROM node:26.13.1-alpine3.23 AS alpine-upgraded
+FROM node:26.14.0-alpine3.23 AS alpine-upgraded
 # CI passes the current date. Without it the build cache keeps the layer of an earlier upgrade, and
 # Alpine security fixes released since then never reach the image.
 ARG APK_UPGRADE_DATE=unknown
