@@ -5,16 +5,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "~/adapters/session/session";
 import { listPilotFeatures, setPilotFeatures } from "~/adapters/users/pilot-features.server";
-import { getDefaultCourt, setDefaultCourt } from "~/adapters/users/richter.server";
+import { getCourt } from "~/adapters/users/richter.server";
 import { deleteSitzungstag, listSitzungstage } from "~/adapters/users/sitzungstage.server";
 
 import Settings, { action, loader } from "./settings";
 
 vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
-vi.mock("~/adapters/users/richter.server", () => ({
-  getDefaultCourt: vi.fn(),
-  setDefaultCourt: vi.fn(),
-}));
+vi.mock("~/adapters/users/richter.server", () => ({ getCourt: vi.fn() }));
 vi.mock("~/adapters/users/sitzungstage.server", () => ({
   listSitzungstage: vi.fn(),
   deleteSitzungstag: vi.fn(),
@@ -56,7 +53,7 @@ describe("Settings", () => {
       { id: "s2", weekday: 4, start: 9 * 60, end: 16 * 60 },
     ]);
     vi.mocked(deleteSitzungstag).mockResolvedValue(true);
-    vi.mocked(getDefaultCourt).mockResolvedValue(null);
+    vi.mocked(getCourt).mockResolvedValue(null);
     vi.mocked(listPilotFeatures).mockResolvedValue([]);
   });
 
@@ -91,51 +88,27 @@ describe("Settings", () => {
     ]);
   });
 
-  it("offers the courts grouped by Bundesland, with none picked by default", async () => {
+  it("names the judge's court without a way to change it", async () => {
+    vi.mocked(getCourt).mockResolvedValue("B2402");
     renderPage();
 
+    expect(await screen.findByRole("heading", { level: 2, name: "Gericht" })).toBeVisible();
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Einstellungen" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 2, name: "Standardgericht" })).toBeVisible();
-    const select = screen.getByRole("combobox", {
-      name: "Gericht, an dem Sie normalerweise arbeiten",
-    });
-    expect(select).toHaveValue("");
-    expect(
-      within(select).getByRole("option", { name: "Kein Standardgericht" }),
-    ).toBeInTheDocument();
-    const bayern = within(select).getByRole("group", { name: "Bayern" });
-    expect(within(bayern).getByRole("option", { name: "Oberlandesgericht München" })).toHaveValue(
-      "D2000",
-    );
+      screen.getByText(
+        "Ihr Gericht: Amtsgericht Biberach an der Riß. Änderungen nimmt die Administration vor.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
   });
 
-  it("shows the saved default court", async () => {
-    vi.mocked(getDefaultCourt).mockResolvedValue("B2402");
+  it("tells a judge without a court to ask the administration", async () => {
     renderPage();
 
     expect(
-      await screen.findByRole("combobox", { name: "Gericht, an dem Sie normalerweise arbeiten" }),
-    ).toHaveValue("B2402");
-  });
-
-  it("saves the picked court as the default and says so", async () => {
-    renderPage();
-
-    const select = await screen.findByRole("combobox", {
-      name: "Gericht, an dem Sie normalerweise arbeiten",
-    });
-    await userEvent.selectOptions(select, "B2402");
-    await userEvent.click(within(formOf(select)).getByRole("button", { name: "Speichern" }));
-
-    await vi.waitFor(() =>
-      expect(setDefaultCourt).toHaveBeenCalledWith({ db: true }, "j1", "B2402"),
-    );
-    vi.mocked(getDefaultCourt).mockResolvedValue("B2402");
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Ihr Standardgericht wurde gespeichert.",
-    );
+      await screen.findByText(
+        "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.",
+      ),
+    ).toBeVisible();
   });
 
   it("links each row to its form and the add button to a new one", async () => {

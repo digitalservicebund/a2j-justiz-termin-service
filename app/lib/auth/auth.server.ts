@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { magicLink } from "better-auth/plugins";
 
-import { isEmailDomainAllowed } from "../../adapters/users/allowed-domains.server.ts";
+import { assignSignupCourt, signupCourtOf } from "../../adapters/users/allowed-domains.server.ts";
 import { canSignIn, userExists } from "../../adapters/users/users.server.ts";
 import { SELF_SIGNUP_ROLES } from "../../core/domain/user.ts";
 import { getDb } from "../../database/database.ts";
@@ -37,10 +37,11 @@ function createAuth() {
       user: {
         create: {
           // Only reached when a verified magic link belongs to an address without an
-          // account; provisioned users are created by administrators directly.
+          // account; provisioned users are created by administrators directly. Only a domain
+          // with a court lets users sign up, since every judge needs one.
           async before(user) {
             const email = user.email.trim().toLowerCase();
-            if (!(await isEmailDomainAllowed(getDb(), email))) return false;
+            if ((await signupCourtOf(getDb(), email)) === null) return false;
             return {
               data: {
                 ...user,
@@ -52,9 +53,15 @@ function createAuth() {
               },
             };
           },
-          // Self sign-up: the person creates their own account.
+          // Self sign-up: the person creates their own account and gets the court of the domain.
           async after(user) {
-            logAudit("user.created", { actorId: user.id, userId: user.id, selfSignup: true });
+            const courtCode = await assignSignupCourt(getDb(), user.id, user.email);
+            logAudit("user.created", {
+              actorId: user.id,
+              userId: user.id,
+              selfSignup: true,
+              ...(courtCode === null ? {} : { courtCode }),
+            });
           },
         },
       },

@@ -46,16 +46,6 @@ const slotRow = (input: SlotInput, index: number, holiday: Holiday | null = null
 });
 
 const court = { code: "X", name: "Court X" };
-const courtGroups = [
-  {
-    label: "Land X",
-    courts: [
-      { code: "X", name: "Court X" },
-      { code: "Y", name: "Court Y" },
-      { code: "Z", name: "Court Z" },
-    ],
-  },
-];
 
 const draft = {
   id: "kitchen-sink-draft",
@@ -66,17 +56,10 @@ const draft = {
 };
 
 // The judge switched on the pilot feature "min-duration", as in the design.
-const empty = {
-  user: judge,
-  minDurationEnabled: true,
-  draft: null,
-  court,
-  groups: [],
-  defaultCourt: "X",
-};
+const empty = { user: judge, minDurationEnabled: true, draft: null, court };
 const filled = { ...empty, draft };
-// A judge without a default court picks the court in a dropdown.
-const withoutCourt = { ...empty, court: null, groups: courtGroups, defaultCourt: null };
+// Only administrators assign courts; a judge without one cannot go on.
+const withoutCourt = { ...empty, court: null };
 
 export const draftEntry = kitchenSinkEntry<typeof route>({
   id: "terminumfrage-erstellen",
@@ -91,7 +74,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht mit Ändern-Button; Abschnitt „Rückmeldedatum“ fehlt; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Leertext „angegeben“ statt „hinzugefügt“",
+          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Abschnitt „Rückmeldedatum“ fehlt; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Leertext „angegeben“ statt „hinzugefügt“",
       },
       loaderData: empty,
     },
@@ -100,7 +83,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht mit Ändern-Button; Abschnitt „Rückmeldedatum“ fehlt; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Datum mit Wochentag",
+          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Abschnitt „Rückmeldedatum“ fehlt; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Datum mit Wochentag",
       },
       loaderData: filled,
     },
@@ -110,7 +93,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Ohne Feld „Mindestdauer der Verhandlung in Minuten“: Die Mindestdauer ist eine Pilotfunktion, standardmäßig aus; Gericht mit Ändern-Button; Abschnitt „Rückmeldedatum“ fehlt; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Leertext „angegeben“ statt „hinzugefügt“",
+          "Ohne Feld „Mindestdauer der Verhandlung in Minuten“: Die Mindestdauer ist eine Pilotfunktion, standardmäßig aus; Gericht als Text (von der Administration zugeordnet); Abschnitt „Rückmeldedatum“ fehlt; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Leertext „angegeben“ statt „hinzugefügt“",
       },
       loaderData: { ...empty, minDurationEnabled: false },
     },
@@ -131,8 +114,8 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
         },
       },
     },
-    "ohne-standardgericht": {
-      title: "Ohne Standardgericht",
+    "ohne-gericht": {
+      title: "Kein Gericht zugeordnet",
       status: { kind: "needs-design" },
       loaderData: withoutCourt,
     },
@@ -148,18 +131,16 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       actionData: {
         aktenzeichen: "",
         minDuration: "30",
-        courtCode: undefined,
         errors: { aktenzeichen: messages.aktenzeichenRequired, rows: {} },
       },
     },
     "fehlende-angaben": {
-      title: "Fehler: Mindestdauer und Gericht fehlen",
+      title: "Fehler: Mindestdauer fehlt, kein Gericht zugeordnet",
       status: { kind: "needs-design" },
       loaderData: withoutCourt,
       actionData: {
         aktenzeichen: "574 C 2/99",
         minDuration: "",
-        courtCode: "",
         errors: {
           minDuration: messages.minDurationRequired,
           court: messages.courtRequired,
@@ -174,7 +155,6 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       actionData: {
         aktenzeichen: "574 C 2/99",
         minDuration: "30",
-        courtCode: undefined,
         errors: { slots: messages.tooFewSlots, rows: {} },
       },
     },
@@ -196,7 +176,6 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       actionData: {
         aktenzeichen: "574 C 2/99",
         minDuration: "180",
-        courtCode: undefined,
         errors: {
           rows: {
             1: { overlap: messages.overlap(1) },

@@ -24,8 +24,9 @@ export type Appointment = {
   confirmedSlot?: TimeRange | null;
 };
 
-// What the judge enters about the proceeding itself, on the first page. Without a court code the
-// court of the draft stays as it is, and so does its minimum duration without one.
+// What the judge enters about the proceeding itself, on the first page, and the court of the judge,
+// which the draft takes over. Without a court code the court of the draft stays as it is, and so
+// does its minimum duration without one.
 export type DraftDetails = {
   aktenzeichen: string;
   minDurationMinutes?: number | null;
@@ -69,24 +70,6 @@ export async function updateDraftDetails(
       ...(courtCode === undefined ? {} : { court_code: courtCode }),
       updated_at: new Date(),
     })
-    .where("id", "=", id)
-    .where("user_id", "=", userId)
-    .where("status", "=", "draft")
-    .returning("id")
-    .executeTakeFirst();
-  return Boolean(updated);
-}
-
-// Sets the court of a draft. Returns false when the user has no such draft.
-export async function setDraftCourt(
-  db: Kysely<Database>,
-  userId: string,
-  id: string,
-  courtCode: string,
-): Promise<boolean> {
-  const updated = await db
-    .updateTable("appointment")
-    .set({ court_code: courtCode, updated_at: new Date() })
     .where("id", "=", id)
     .where("user_id", "=", userId)
     .where("status", "=", "draft")

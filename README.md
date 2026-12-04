@@ -144,8 +144,10 @@ Tests in [`e2e/`](e2e/) cover:
 - Rejection of addresses that are neither provisioned nor on an allowed domain (no
   outgoing mail, no account), invalid addresses, hashed tokens, token expiry/replay,
   invalid links, and unthrottled API/form requests.
-- Self sign-up from allowed domains, domain management in the admin UI and the
-  `domain:add` CLI.
+- Self sign-up from allowed domains with the domain's court, refusal of domains without a court,
+  domain and court management in the admin UI and the `domain:add` CLI.
+- Courts assigned by administrators: drafts take the judge's court and move with it, sent
+  Terminumfragen keep theirs, and judges without a court cannot send a Terminumfrage.
 - Anonymous access, each scheduling role, admin access, privilege escalation,
   profile updates, and cross-origin management requests.
 - Accessibility: every page, including its error states, passes axe-core's WCAG 2.2 AA rules in
@@ -335,7 +337,9 @@ The initial schema is split deliberately:
   sets `emailVerified` to `false`; email normalization happens in the application.
   Role names are validated in the application, not constrained in the database.
 
-Migrations `0003` to `0014` add the appointment, time slot and participant tables, the confirmed
+Migration `0020` moves the court from the judges to the administrators: `richter.court_code`
+replaces the default court, `allowed_domain.court_code` names the court of a domain, and drafts
+take their judge's court. Migrations `0003` to `0014` add the appointment, time slot and participant tables, the confirmed
 window, survey tokens, allowed domains, the calendar sequence and token, participant e-mail
 addresses, the minimum duration of an appointment, the availability windows of a response,
 participant SAFE-IDs, and the invitations sent to participants.
@@ -490,20 +494,25 @@ valid sender address for the real mail server.
 ### Allowed domains
 
 Anyone with an address on an allowed domain can sign up themselves: the account is
-created with the `richter` role when they open their first magic link, so only
-owners of the address get an account. Domains are exact matches (subdomains need
-their own entry), stored in the `allowed_domain` table. Removing a domain keeps
-existing accounts and invalidates links that were not opened yet.
+created with the `richter` role and the court of the domain when they open their first magic
+link, so only owners of the address get an account. Every domain has one court
+(`allowed_domain.court_code`); a domain without one, which only domains from before courts can
+be, lets nobody sign up and answers like any other domain. Changing a domain's court only applies
+to accounts created afterwards. Domains are exact matches (subdomains need their own entry),
+stored in the `allowed_domain` table. Removing a domain keeps existing accounts and invalidates
+links that were not opened yet.
 
-Administrators manage the list at `/admin/domains`. To bootstrap the first domain
-without an administrator, run:
+Administrators manage the list at `/admin/domains`, add domains at `/admin/domains/neu` and change
+a domain's court at `/admin/domains/<domain>`. To bootstrap the first domain without an
+administrator, run:
 
 ```bash
-pnpm domain:add --domain example.com
+pnpm domain:add --domain example.com --court B2402
 ```
 
-In the deployed container, run `node scripts/add-domain.ts --domain example.com`.
-The command runs migrations and fails if the domain is already allowed.
+`--court` is a code of GDS.Gerichte (see "Courts"). In the deployed container, run
+`node scripts/add-domain.ts --domain example.com --court B2402`. The command runs migrations and
+fails if the domain is already allowed or the court cannot be picked.
 
 ### Provision the first administrator
 
@@ -514,7 +523,9 @@ pnpm user:create-admin --email admin@example.com --name "Administrator"
 ```
 
 The command runs migrations and creates an administrator; it fails if the
-address already exists. It assigns only `admin` and accepts no role options.
+address already exists. It assigns only `admin` and accepts no role options. An optional
+`--court <code>` gives the administrator a court, which they need to create Terminumfragen
+themselves.
 Another administrator can change the user's roles in the admin UI, including
 removing `admin`; users cannot remove their own administrator access.
 In the deployed container, run the equivalent command using its mounted
@@ -526,8 +537,9 @@ node scripts/create-admin.ts --email admin@example.com --name "Administrator"
 
 Request a link on the welcome page (`/`), then open the email in
 [Mailpit](http://localhost:8025) locally. The account menu links administrators
-to `/admin/users`, where they can add users, change names/roles/admin rights,
-and delete users. Updating a user revokes their sessions. Deleting one removes
+to `/admin/users`, which lists the users with their courts. Users are added at
+`/admin/users/neu` and edited (name, roles, admin rights, court) or deleted at
+`/admin/users/<id>`. Updating a user revokes their sessions. Deleting one removes
 their sessions and outstanding magic links. Email addresses are immutable:
 delete and re-create a user to change their address.
 
@@ -566,16 +578,21 @@ Every Terminumfrage belongs to a court (Gericht). The courts come from the XJust
 committed unchanged as `app/core/domain/court/GDS.Gerichte_3.7.json`. oxfmt leaves the file
 alone, so a new version is a plain diff.
 
-- The database stores the code of a court (`appointment.court_code`,
-  `richter.default_court_code`). The name is looked up with `courtName()` in
+- The database stores the code of a court (`appointment.court_code`, `richter.court_code`,
+  `allowed_domain.court_code`). The name is looked up with `courtName()` in
   `app/core/domain/court/court.ts` wherever it is shown: pages, e-mails, the ERV PDF and the
   calendar (`LOCATION`). The XJustiz message of an ERV invitation names no court.
 - A judge can pick an open court, but no Staatsanwaltschaft (code ends in `S`), Grundbuchamt
   (`G`), test entry or closed court. The list keeps a closed court with the prefix `aufgelöst-`,
   so a stored code always has a name; it is shown without the prefix.
-- A judge can set a default court in the settings. A new Terminumfrage starts with it, and the
-  judge can change the court of one Terminumfrage before sending it. Terminumfragen from before
-  courts existed have none.
+- Every user has at most one court, which only administrators assign: when they add or edit a
+  user, or through the domain at self sign-up. Users with the role `richter` must have one. When
+  the role is taken away, the court stays for when it comes back. Judges see their court in the
+  settings and on the draft, but cannot change it.
+- A draft always belongs to its judge's court: it takes the court every time it is saved, and
+  moves along when an administrator changes the judge's court. A sent Terminumfrage keeps the
+  court it was sent with. A judge without a court can save drafts but cannot send them.
+  Terminumfragen from before courts existed have none.
 - The code list stays on the server. Pages get the grouped list from their loader, and only
   when they show the dropdown.
 

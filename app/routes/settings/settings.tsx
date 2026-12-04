@@ -1,11 +1,10 @@
-import { data, Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
+import { Form, redirect, useLoaderData, useNavigation } from "react-router";
 
 import { requireRole } from "~/adapters/session/session";
 import { listPilotFeatures, setPilotFeatures } from "~/adapters/users/pilot-features.server";
-import { getDefaultCourt, setDefaultCourt } from "~/adapters/users/richter.server";
+import { getCourt } from "~/adapters/users/richter.server";
 import { deleteSitzungstag, listSitzungstage } from "~/adapters/users/sitzungstage.server";
 import { AppShell } from "~/components/shared/AppShell";
-import { CourtSelect } from "~/components/shared/CourtSelect";
 import { KernAlert } from "~/components/shared/kern/KernAlert";
 import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernButton } from "~/components/shared/kern/KernButton";
@@ -25,13 +24,12 @@ import {
   KernTableHead,
 } from "~/components/shared/kern/KernTable";
 import { SidebarPage } from "~/components/shared/SidebarPage";
-import { courtGroups } from "~/core/domain/court/court";
+import { courtName } from "~/core/domain/court/court";
 import { isPilotFeature, PILOT_FEATURES, type PilotFeature } from "~/core/domain/pilot-feature";
 import { formatIsoWeekday, formatTimeOfDay } from "~/core/domain/time/format";
 import { getDb } from "~/database/database";
 import { logAudit } from "~/lib/infra/logging";
-import { parseCourtField } from "~/lib/web/court-field";
-import { COURT_FIELD } from "~/lib/web/court-form";
+import { courtMessages } from "~/lib/web/court-form";
 import { NEW_ITEM, SETTINGS_PATH, sitzungstagPath } from "~/lib/web/paths";
 import { badRequest, notFound } from "~/lib/web/responses";
 
@@ -45,9 +43,8 @@ export async function loader({ request }: { request: Request }) {
   const search = new URL(request.url).searchParams;
   return {
     user,
-    defaultCourt: await getDefaultCourt(getDb(), user.id),
-    courtGroups,
-    saved: search.has(SAVED),
+    // Only administrators assign the court, so the page just names it.
+    court: courtName(await getCourt(getDb(), user.id)) ?? null,
     pilotFeatures: await listPilotFeatures(getDb(), user.id),
     pilotSaved: search.has(PILOT_SAVED),
     rows: sitzungstage.map(({ id, weekday, start, end }) => ({
@@ -58,16 +55,14 @@ export async function loader({ request }: { request: Request }) {
   };
 }
 
-// The delete buttons of the rows submit "delete:<id>", the button of the default court "court" and
-// the button of the pilot features "pilot". It works without JavaScript.
+// The delete buttons of the rows submit "delete:<id>" and the button of the pilot features "pilot".
+// It works without JavaScript.
 const INTENT = "intent";
 const DELETE = "delete:";
-const COURT = "court";
 const PILOT = "pilot";
 // The checkboxes of the pilot features, one value per feature that is switched on.
 const PILOT_FIELD = "pilotfunktion";
-// Set after the default court or the pilot features were saved, so the page can say so.
-const SAVED = "gespeichert";
+// Set after the pilot features were saved, so the page can say so.
 const PILOT_SAVED = "pilotfunktionen-gespeichert";
 
 const pilotFeatureTexts: Record<PilotFeature, { label: string; hint: string }> = {
@@ -103,17 +98,6 @@ export async function action({ request }: { request: Request }) {
   const user = await requireRole(request, "richter");
   const formData = await request.formData();
   const value = formData.get(INTENT);
-  if (value === COURT) {
-    const picked = parseCourtField(formData.get(COURT_FIELD), { required: false });
-    if (picked.problem !== undefined) {
-      return data(
-        { courtCode: String(formData.get(COURT_FIELD) ?? ""), error: picked.problem },
-        { status: 400 },
-      );
-    }
-    await setDefaultCourt(getDb(), user.id, picked.code);
-    return redirect(`${SETTINGS_PATH}?${SAVED}`);
-  }
   if (value === PILOT) {
     await savePilotFeatures(user.id, formData);
     return redirect(`${SETTINGS_PATH}?${PILOT_SAVED}`);
@@ -127,16 +111,7 @@ export async function action({ request }: { request: Request }) {
 }
 
 export default function Settings() {
-  const {
-    user,
-    rows,
-    defaultCourt,
-    courtGroups: groups,
-    saved,
-    pilotFeatures,
-    pilotSaved,
-  } = useLoaderData<typeof loader>();
-  const result = useActionData<typeof action>();
+  const { user, rows, court, pilotFeatures, pilotSaved } = useLoaderData<typeof loader>();
   const pending = useNavigation().state !== "idle";
   return (
     <AppShell user={user} breadcrumbs={settingsBreadcrumbs}>
@@ -145,31 +120,16 @@ export default function Settings() {
           <KernHeading size="medium" level={1} className="kern-sr-only">
             Einstellungen
           </KernHeading>
-          <Form method="post" className="kern-w-full" noValidate>
-            <KernStack gap="md" align="start">
-              <KernHeading size="medium" level={2} id="standardgericht">
-                Standardgericht
-              </KernHeading>
-              {saved && !result && (
-                <KernAlert type="success" title="Ihr Standardgericht wurde gespeichert." />
-              )}
-              <div className="settings__court">
-                <CourtSelect
-                  id="court"
-                  name={COURT_FIELD}
-                  label="Gericht, an dem Sie normalerweise arbeiten"
-                  hint="Neue Terminumfragen starten mit diesem Gericht. Sie können es für jede Terminumfrage ändern."
-                  groups={groups}
-                  defaultValue={(result?.courtCode ?? defaultCourt) || null}
-                  emptyLabel="Kein Standardgericht"
-                  error={result?.error}
-                />
-              </div>
-              <KernButton type="submit" name={INTENT} value={COURT} disabled={pending}>
-                Speichern
-              </KernButton>
-            </KernStack>
-          </Form>
+          <KernStack as="section" gap="sm" align="start" aria-labelledby="gericht">
+            <KernHeading size="medium" level={2} id="gericht" className="kern-m-none">
+              Gericht
+            </KernHeading>
+            <KernBody className="kern-m-none">
+              {court
+                ? `Ihr Gericht: ${court}. Änderungen nimmt die Administration vor.`
+                : courtMessages.none}
+            </KernBody>
+          </KernStack>
           <Form method="post" className="kern-w-full">
             <KernHeading size="medium" level={2}>
               Sitzungstage und reguläre Verhandlungszeiten

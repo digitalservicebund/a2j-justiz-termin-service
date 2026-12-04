@@ -1,4 +1,12 @@
-.admin-users__section {
-  border-top: var(--kern-metric-border-width-light) solid var(--kern-color-layout-border-contextual);
+/* The lists of users and domains. Addresses and court names are long, so they wrap anywhere. */
+.admin-table {
   overflow-wrap: anywhere;
+}
+
+/* The action column is only as wide as its buttons, which sit at its right edge with its title. */
+.admin-table .kern-table__header--action,
+.admin-table .kern-table__cell--action {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
 }

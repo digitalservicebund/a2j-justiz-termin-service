@@ -6,12 +6,21 @@ import { migrateToLatest } from "../app/database/migrate.ts";
 import { CLI_ACTOR, log } from "../app/lib/infra/logging.ts";
 
 try {
-  const { values } = parseArgs({ options: { domain: { type: "string" } } });
+  const { values } = parseArgs({
+    options: { domain: { type: "string" }, court: { type: "string" } },
+  });
   await migrateToLatest();
-  const { domain } = await insertAllowedDomain(getDb(), CLI_ACTOR, values.domain ?? "");
-  log.info({ domain }, "domain allowed; its addresses can now request a login link");
+  // Every domain needs the court that the users who sign up through it get.
+  const { domain, courtCode } = await insertAllowedDomain(getDb(), CLI_ACTOR, {
+    domain: values.domain ?? "",
+    courtCode: values.court ?? "",
+  });
+  log.info({ domain, courtCode }, "domain allowed; its addresses can now request a login link");
 } catch (error) {
-  log.error({ err: error }, "could not allow domain; usage: pnpm domain:add --domain <domain>");
+  log.error(
+    { err: error },
+    "could not allow domain; usage: pnpm domain:add --domain <domain> --court <GDS.Gerichte code>",
+  );
   process.exitCode = 1;
 } finally {
   await getDb().destroy();

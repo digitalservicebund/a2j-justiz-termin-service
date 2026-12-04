@@ -13,35 +13,31 @@ import {
 } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
 import { isPilotFeatureEnabled } from "~/adapters/users/pilot-features.server";
-import { getDefaultCourt, setDefaultCourt } from "~/adapters/users/richter.server";
+import { getCourt } from "~/adapters/users/richter.server";
 import { AppShell } from "~/components/shared/AppShell";
-import { CourtSelect } from "~/components/shared/CourtSelect";
 import { ErrorMessage } from "~/components/shared/ErrorMessage";
 import { FlowPage } from "~/components/shared/FlowPage";
 import { FieldColumn, FormActions, FormStack } from "~/components/shared/FormLayout";
+import { KernAlert } from "~/components/shared/kern/KernAlert";
 import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernButton } from "~/components/shared/kern/KernButton";
 import {
   KernDescriptionList,
   KernDescriptionListItem,
 } from "~/components/shared/kern/KernDescriptionList";
-import { KernFormCheck } from "~/components/shared/kern/KernFormCheck";
 import { KernFormInput } from "~/components/shared/kern/KernFormInput";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
-import { KernIcon } from "~/components/shared/kern/KernIcon";
 import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { KernCell } from "~/components/shared/kern/KernTable";
-import { courtGroups, courtName } from "~/core/domain/court/court";
+import { courtName } from "~/core/domain/court/court";
 import { holidayAt } from "~/core/domain/court/holidays.server";
 import { berlinDay } from "~/core/domain/time/time-zone";
 import { getDb } from "~/database/database";
 import { getOwnAppointment } from "~/lib/auth/appointment-guard.server";
-import { parseCourtField, wantsSaveAsDefault } from "~/lib/web/court-field";
-import { COURT_FIELD, SAVE_AS_DEFAULT_FIELD } from "~/lib/web/court-form";
+import { courtMessages } from "~/lib/web/court-form";
 import {
   confirmDraftPath,
-  courtPath,
   draftPath,
   NEW_ITEM,
   OVERVIEW_PATH,
@@ -66,40 +62,27 @@ import { describeSlot, rangeToSlot } from "./slots";
 
 import "./draft.css";
 
-// The court the page shows. A new Terminumfrage starts with the judge's default court, and a draft
-// keeps the court it has. With a court, the page names it and offers a button to change it; without
-// one, it shows the dropdown, which starts with the default court, if the judge has one. Only a judge
-// without a default court is offered to save the picked one as the default.
-function courtOfPage(draftCourt: string | null | undefined, defaultCourt: string | null) {
-  const code = draftCourt === undefined ? defaultCourt : draftCourt;
-  return {
-    court: code ? { code, name: courtName(code) ?? code } : null,
-    // The list is only sent with the page when the dropdown is shown.
-    groups: code ? [] : courtGroups,
-    defaultCourt,
-  };
-}
+// A Terminumfrage belongs to the court of its judge, which only administrators assign. The page
+// names it; a judge without one is told to ask the administration and cannot go on.
+const courtOf = (code: string | null) => (code ? { code, name: courtName(code) ?? code } : null);
 
 export async function loader({ request }: { request: Request }) {
   const user = await requireRole(request, "richter");
-  const defaultCourt = await getDefaultCourt(getDb(), user.id);
+  const court = courtOf(await getCourt(getDb(), user.id));
   // Only judges who switched on the pilot feature are asked for a minimum duration.
   const minDurationEnabled = await isPilotFeatureEnabled(getDb(), user.id, "min-duration");
   const draftId = new URL(request.url).searchParams.get("entwurf");
-  if (!draftId) {
-    return { user, minDurationEnabled, draft: null, ...courtOfPage(undefined, defaultCourt) };
-  }
+  if (!draftId) return { user, minDurationEnabled, draft: null, court };
 
   // The draft is the only place the entered data lives, so every visit reads it from there.
   const appointment = await getOwnAppointment(user.id, draftId, {
     status: "draft",
     otherwise: OVERVIEW_PATH,
   });
-  const page = courtOfPage(appointment.courtCode ?? null, defaultCourt);
   return {
     user,
     minDurationEnabled,
-    ...page,
+    court,
     draft: {
       id: appointment.id,
       aktenzeichen: appointment.aktenzeichen,
@@ -109,7 +92,7 @@ export async function loader({ request }: { request: Request }) {
         id: slot.id,
         ...describeSlot(slot),
         // The public holiday at the court on the day of the slot, if any.
-        holiday: holidayAt(page.court?.code, berlinDay(slot.start)) ?? null,
+        holiday: holidayAt(court?.code, berlinDay(slot.start)) ?? null,
         // Lets the server say which row a problem belongs to.
         input: rangeToSlot(slot),
       })),
@@ -121,8 +104,6 @@ type ActionResult = {
   aktenzeichen: string;
   // As typed, so a rejected submit can show it again.
   minDuration: string;
-  // As picked in the dropdown, when the page showed one.
-  courtCode?: string;
   errors: {
     aktenzeichen?: string;
     minDuration?: string;
@@ -159,38 +140,24 @@ export async function action({ request }: { request: Request }) {
   const duration = minDurationEnabled
     ? parseMinDuration(minDuration, { required: final })
     : { minutes: undefined, problem: undefined };
-  // The dropdown is only part of the form while the draft has no court.
-  const pickedCourt = formData.has(COURT_FIELD)
-    ? parseCourtField(formData.get(COURT_FIELD), { required: final })
-    : undefined;
-  const courtCode = formData.has(COURT_FIELD) ? String(formData.get(COURT_FIELD)) : undefined;
+  // The draft always takes the judge's court, so a court assigned meanwhile is the one it gets.
+  const courtCode = await getCourt(db, user.id);
   const rejected = (errors: Partial<ActionResult["errors"]>) =>
-    data(
-      {
-        aktenzeichen,
-        minDuration,
-        courtCode,
-        errors: { rows: {}, ...errors },
-      } satisfies ActionResult,
-      { status: 400 },
-    );
-  if (problem || duration.problem !== undefined || pickedCourt?.problem !== undefined) {
+    data({ aktenzeichen, minDuration, errors: { rows: {}, ...errors } } satisfies ActionResult, {
+      status: 400,
+    });
+  if (problem || duration.problem !== undefined) {
     return rejected({
       aktenzeichen: problem,
       minDuration: duration.problem,
-      court: pickedCourt?.problem,
+      court: final && courtCode === null ? courtMessages.none : undefined,
     });
-  }
-
-  const defaultCourt = await getDefaultCourt(db, user.id);
-  if (pickedCourt?.code && !defaultCourt && wantsSaveAsDefault(formData)) {
-    await setDefaultCourt(db, user.id, pickedCourt.code);
   }
 
   const details = {
     aktenzeichen: aktenzeichen.trim(),
     minDurationMinutes: duration.minutes,
-    courtCode: pickedCourt?.code,
+    courtCode,
   };
   let id = draftId;
   if (id) {
@@ -198,11 +165,7 @@ export async function action({ request }: { request: Request }) {
   } else if (final) {
     // Nothing was entered, so there is no draft; the checks below report what is missing.
   } else {
-    // A new draft starts with the default court, unless the judge picked one.
-    id = await createDraftAppointment(db, user.id, {
-      ...details,
-      courtCode: pickedCourt ? pickedCourt.code : defaultCourt,
-    });
+    id = await createDraftAppointment(db, user.id, details);
   }
 
   switch (submitted.command) {
@@ -217,8 +180,6 @@ export async function action({ request }: { request: Request }) {
       return redirect(draftPath(id));
     case "add-person":
       return redirect(participantPath(id, NEW_ITEM));
-    case "edit-court":
-      return redirect(courtPath(id));
     case "edit-person":
       return redirect(participantPath(id, submitted.id));
     case "delete-person":
@@ -233,16 +194,14 @@ export async function action({ request }: { request: Request }) {
             duration.minutes === undefined
               ? (appointment?.minDurationMinutes ?? null)
               : duration.minutes,
-          courtCode: appointment
-            ? (appointment.courtCode ?? null)
-            : (pickedCourt?.code ?? defaultCourt),
+          courtCode,
           slots: appointment?.slots.map(rangeToSlot) ?? [],
         },
         { minDurationRequired: minDurationEnabled },
       );
       if (!result.success) {
         const { errors } = result;
-        return data({ aktenzeichen, minDuration, courtCode, errors } satisfies ActionResult, {
+        return data({ aktenzeichen, minDuration, errors } satisfies ActionResult, {
           status: 400,
         });
       }
@@ -252,15 +211,13 @@ export async function action({ request }: { request: Request }) {
 }
 
 export default function CreateTermin() {
-  const { user, minDurationEnabled, draft, court, groups, defaultCourt } =
-    useLoaderData<typeof loader>();
+  const { user, minDurationEnabled, draft, court } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const pending = useNavigation().state !== "idle";
 
   // What the user just submitted wins over the saved draft.
   const aktenzeichen = result?.aktenzeichen ?? draft?.aktenzeichen ?? "";
   const minDuration = result?.minDuration ?? draft?.minDurationMinutes?.toString() ?? "";
-  const pickedCourt = result?.courtCode ?? defaultCourt;
   const errors = result?.errors;
   const slots = draft?.slots ?? [];
   const participants = draft?.participants ?? [];
@@ -315,42 +272,15 @@ export default function CreateTermin() {
             )}
             {court ? (
               <KernDescriptionList column className="create-termin__court">
-                <KernDescriptionListItem label="Gericht">
-                  <span>{court.name}</span>
-                  <KernButton
-                    type="submit"
-                    name={INTENT}
-                    value={intent({ command: "edit-court" })}
-                    style="tertiary"
-                    aria-label="Gericht ändern"
-                    title="Gericht ändern"
-                  >
-                    <KernIcon name="edit" />
-                  </KernButton>
-                </KernDescriptionListItem>
+                <KernDescriptionListItem label="Gericht">{court.name}</KernDescriptionListItem>
               </KernDescriptionList>
             ) : (
-              <FieldColumn size="medium">
-                <KernStack gap="sm">
-                  <CourtSelect
-                    id="court"
-                    name={COURT_FIELD}
-                    label="Gericht"
-                    groups={groups}
-                    defaultValue={pickedCourt || null}
-                    emptyLabel="Bitte auswählen"
-                    error={errors?.court}
-                  />
-                  {!defaultCourt && (
-                    <KernFormCheck
-                      id="saveAsDefault"
-                      type="checkbox"
-                      name={SAVE_AS_DEFAULT_FIELD}
-                      label="Als mein Standardgericht speichern"
-                    />
-                  )}
-                </KernStack>
-              </FieldColumn>
+              // An error once the judge tried to go on, a warning before.
+              <KernAlert
+                type={errors?.court ? "error" : "warning"}
+                title="Kein Gericht zugeordnet"
+                message={courtMessages.none}
+              />
             )}
           </KernStack>
 

@@ -24,7 +24,8 @@ export const formatMinutes = (minutes: number) =>
 export const messages = {
   aktenzeichenRequired: "Geben Sie ein Aktenzeichen an.",
   aktenzeichenTooLong: `Das Aktenzeichen darf höchstens ${MAX_AKTENZEICHEN_LENGTH} Zeichen lang sein.`,
-  courtRequired: courtMessages.required,
+  // A draft takes the court of its judge, so it only lacks one when the judge has none.
+  courtRequired: courtMessages.none,
   minDurationRequired: "Geben Sie eine Mindestdauer an.",
   minDurationInvalid: "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30.",
   minDurationTooLong: `Die Mindestdauer darf höchstens ${MAX_MIN_DURATION} Minuten betragen.`,

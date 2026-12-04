@@ -11,8 +11,8 @@ test("anonymous users cannot read protected pages or invoke administration actio
     expect(response.status()).toBe(302);
     expect(response.headers().location).toBe(`${BASE_PATH}/`);
   }
-  const response = await request.post(`${BASE_PATH}/admin/users`, {
-    form: { intent: "delete", id: user.id },
+  const response = await request.post(`${BASE_PATH}/admin/users/${user.id}`, {
+    form: { intent: "delete" },
     maxRedirects: 0,
   });
   expect(response.status()).toBe(302);
@@ -32,8 +32,8 @@ for (const role of ["richter", "klaeger", "beklagter"] as const) {
     expect((await page.request.get(`${BASE_PATH}/admin/users`)).status()).toBe(403);
     expect(
       (
-        await page.request.post(`${BASE_PATH}/admin/users`, {
-          form: { intent: "delete", id: user.id },
+        await page.request.post(`${BASE_PATH}/admin/users/${user.id}`, {
+          form: { intent: "delete" },
         })
       ).status(),
     ).toBe(403);

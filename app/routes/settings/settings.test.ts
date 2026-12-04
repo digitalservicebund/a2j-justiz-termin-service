@@ -4,7 +4,7 @@ import { callAction, callLoader } from "~tests/route";
 
 import { requireRole } from "~/adapters/session/session";
 import { listPilotFeatures, setPilotFeatures } from "~/adapters/users/pilot-features.server";
-import { getDefaultCourt, setDefaultCourt } from "~/adapters/users/richter.server";
+import { getCourt } from "~/adapters/users/richter.server";
 import { deleteSitzungstag, listSitzungstage } from "~/adapters/users/sitzungstage.server";
 import type { AuthUser } from "~/core/domain/user";
 import { logAudit } from "~/lib/infra/logging";
@@ -12,10 +12,7 @@ import { logAudit } from "~/lib/infra/logging";
 import { action, loader } from "./settings";
 
 vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
-vi.mock("~/adapters/users/richter.server", () => ({
-  getDefaultCourt: vi.fn(),
-  setDefaultCourt: vi.fn(),
-}));
+vi.mock("~/adapters/users/richter.server", () => ({ getCourt: vi.fn() }));
 vi.mock("~/adapters/users/sitzungstage.server", () => ({
   listSitzungstage: vi.fn(),
   deleteSitzungstag: vi.fn(),
@@ -48,7 +45,7 @@ describe("settings route", () => {
     vi.mocked(requireRole).mockResolvedValue(judge);
     vi.mocked(listSitzungstage).mockResolvedValue([]);
     vi.mocked(deleteSitzungstag).mockResolvedValue(true);
-    vi.mocked(getDefaultCourt).mockResolvedValue(null);
+    vi.mocked(getCourt).mockResolvedValue(null);
     vi.mocked(listPilotFeatures).mockResolvedValue([]);
   });
 
@@ -85,43 +82,27 @@ describe("settings route", () => {
     expect(listSitzungstage).toHaveBeenCalledWith({ db: true }, "j1");
   });
 
-  it("loads the judge's default court and the courts to pick from", async () => {
-    vi.mocked(getDefaultCourt).mockResolvedValue("B2402");
+  it("names the court the administration assigned to the judge", async () => {
+    vi.mocked(getCourt).mockResolvedValue("B2402");
 
     const outcome = await callLoader(loader, get());
 
-    expect(outcome).toMatchObject({ thrown: false, data: { defaultCourt: "B2402", saved: false } });
-    expect(getDefaultCourt).toHaveBeenCalledWith({ db: true }, "j1");
-  });
-
-  it("saves the default court and says so on the page", async () => {
-    const outcome = await callAction(action, post({ intent: "court", courtCode: "B2402" }));
-
-    expect(outcome).toMatchObject({ status: 302, location: "/einstellungen?gespeichert" });
-    expect(setDefaultCourt).toHaveBeenCalledWith({ db: true }, "j1", "B2402");
-    const after = await callLoader(loader, {
-      request: new Request("http://localhost/einstellungen?gespeichert"),
-    });
-    expect(after).toMatchObject({ data: { saved: true } });
-  });
-
-  it("clears the default court with the empty option", async () => {
-    await callAction(action, post({ intent: "court", courtCode: "" }));
-
-    expect(setDefaultCourt).toHaveBeenCalledWith({ db: true }, "j1", null);
-  });
-
-  it.each([
-    ["an unknown code", "Q0000"],
-    ["a Staatsanwaltschaft", "A1000S"],
-  ])("rejects %s as the default court", async (_, courtCode) => {
-    const outcome = await callAction(action, post({ intent: "court", courtCode }));
-
     expect(outcome).toMatchObject({
-      status: 400,
-      data: { courtCode, error: "Wählen Sie ein Gericht aus der Liste aus." },
+      thrown: false,
+      data: { court: "Amtsgericht Biberach an der Riß" },
     });
-    expect(setDefaultCourt).not.toHaveBeenCalled();
+    expect(getCourt).toHaveBeenCalledWith({ db: true }, "j1");
+  });
+
+  it("has no court for a judge without one", async () => {
+    expect(await callLoader(loader, get())).toMatchObject({ data: { court: null } });
+  });
+
+  it("no longer lets the judge change the court", async () => {
+    expect(await callAction(action, post({ intent: "court", courtCode: "B2402" }))).toMatchObject({
+      thrown: true,
+      status: 400,
+    });
   });
 
   it("deletes a Sitzungstag of the judge and shows the list again", async () => {
@@ -184,7 +165,7 @@ describe("settings route", () => {
       const after = await callLoader(loader, {
         request: new Request("http://localhost/einstellungen?pilotfunktionen-gespeichert"),
       });
-      expect(after).toMatchObject({ data: { pilotSaved: true, saved: false } });
+      expect(after).toMatchObject({ data: { pilotSaved: true } });
     });
 
     it("switches off the features that are not checked", async () => {

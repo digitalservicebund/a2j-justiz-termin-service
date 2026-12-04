@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { parseCourtField, wantsSaveAsDefault } from "./court-field.ts";
+import { parseCourtField } from "./court-field.ts";
 import { courtMessages } from "./court-form.ts";
 
 describe("parseCourtField", () => {
@@ -24,14 +24,5 @@ describe("parseCourtField", () => {
     ["a Staatsanwaltschaft", "A1000S"],
   ])("rejects %s", (_, code) => {
     expect(parseCourtField(code, { required: false })).toEqual({ problem: courtMessages.invalid });
-  });
-});
-
-describe("wantsSaveAsDefault", () => {
-  it("is true only for a checked checkbox", () => {
-    const checked = new FormData();
-    checked.set("saveAsDefault", "on");
-    expect(wantsSaveAsDefault(checked)).toBe(true);
-    expect(wantsSaveAsDefault(new FormData())).toBe(false);
   });
 });

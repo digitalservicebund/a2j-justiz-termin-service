@@ -1,7 +1,8 @@
 // The courts of the XJustiz code list GDS.Gerichte. The file is committed as published at
 // https://www.xrepository.de/details/urn:xoev-de:xjustiz:codeliste:gds.gerichte_3.7 and updated
 // with scripts/update-court-codelist.ts. The database stores the code; the name is looked up here.
-import codeList from "./GDS.Gerichte_3.7.json";
+// The attribute lets Node load the list directly, for the CLI scripts and the E2E fixtures.
+import codeList from "./GDS.Gerichte_3.7.json" with { type: "json" };
 
 type Court = { code: string; name: string };
 
