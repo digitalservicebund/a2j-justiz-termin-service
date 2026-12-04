@@ -29,6 +29,8 @@ export async function readCalendarFeed(
 export async function readFeedAppointments(
   db: Kysely<Database>,
   userId: string,
+  // Only this appointment, for the calendar file of one Terminumfrage.
+  appointmentId?: string,
 ): Promise<FeedAppointment[]> {
   const appointments = await db
     .selectFrom("appointment")
@@ -43,6 +45,7 @@ export async function readFeedAppointments(
       "confirmed_end_time",
     ])
     .where("user_id", "=", userId)
+    .$if(appointmentId !== undefined, (qb) => qb.where("id", "=", appointmentId ?? ""))
     .where("status", "in", ["open", "confirmed"])
     .orderBy("created_at")
     .orderBy("id")

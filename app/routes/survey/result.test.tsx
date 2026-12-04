@@ -88,6 +88,7 @@ describe("survey result route", () => {
       ["17. September 2026", ["10:00"]],
       ["24. September 2026", ["14:00"]],
     ]);
+    expect(result.calendarPath).toBe("/umfrage/t1/terminblocker.ics?teilnehmer=p1");
   });
 
   it("lists the proposed windows only when the participant has no window left", async () => {
@@ -156,7 +157,9 @@ describe("survey result page", () => {
     const steps = within(list)
       .getAllByRole("listitem")
       .filter((item) => item.parentElement?.tagName === "OL");
-    expect(steps.map((step) => within(step).getByRole("heading").textContent)).toEqual([
+    expect(
+      steps.map((step) => within(step).getByRole("heading", { level: 3 }).textContent),
+    ).toEqual([
       "Halten Sie sich die angegebenen Zeitfenster frei, bis vom Gericht ein Termin festgelegt wurde.",
       "Alle anderen Verfahrensbeteiligten geben Ihre Verfügbarkeiten an.",
       "Das Gericht legt einen passenden Termin fest.",
@@ -167,6 +170,28 @@ describe("survey result page", () => {
     expect(within(steps[0]!).getByText("24. September 2026")).toBeVisible();
     expect(within(steps[0]!).getByText("14:00 bis 17:00")).toBeVisible();
     expect(within(steps[0]!).queryByText(/–/)).toBeNull();
+  });
+
+  it("offers the guest a calendar file of their windows in the first step, without a subscription", async () => {
+    renderResult();
+
+    await screen.findByRole("heading", { level: 1 });
+    const teaser = screen
+      .getByRole("heading", { level: 4, name: "Terminblocker im Kalender speichern - Optional" })
+      .closest("section")!;
+    expect(teaser.closest("li")).toHaveTextContent(
+      "Halten Sie sich die angegebenen Zeitfenster frei",
+    );
+    expect(
+      within(teaser).getByText(
+        "Wenn Sie die Datei öffnen, speichern Sie die Zeitfenster und Termine einmalig in Ihrem Kalender. Änderungen werden nicht automatisch aktualisiert.",
+      ),
+    ).toBeVisible();
+    expect(within(teaser).getByRole("link", { name: "Termindatei herunterladen" })).toHaveAttribute(
+      "href",
+      "/umfrage/t1/terminblocker.ics?teilnehmer=p1",
+    );
+    expect(within(teaser).queryByRole("link", { name: "Kalender abonnieren" })).toBeNull();
   });
 
   it("shows no sidebar and links the breadcrumb to the public start page without a user", async () => {

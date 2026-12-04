@@ -82,7 +82,10 @@ export default function KitchenSink() {
                       return (
                         <KernRow key={stateId}>
                           <KernRowHeader>
-                            <KernLink as={Link} to={kitchenSinkStatePath(entry.id, stateId)}>
+                            <KernLink
+                              as={Link}
+                              to={`${kitchenSinkStatePath(entry.id, stateId)}${state.fragment ? `#${state.fragment}` : ""}`}
+                            >
                               {state.title}
                             </KernLink>
                           </KernRowHeader>

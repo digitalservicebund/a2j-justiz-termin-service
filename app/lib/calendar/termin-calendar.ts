@@ -200,3 +200,64 @@ export function wrapCalendar(events: string[], header: string[] = []): string {
 export function createTerminCalendar(calendar: TerminCalendar): string {
   return wrapCalendar(createTerminEvents(calendar));
 }
+
+type GuestEvent = TimeRange & {
+  // Unique for the guest and the event, so that opening a second file replaces the first event.
+  uid: string;
+};
+
+type GuestCalendar = {
+  aktenzeichen: string;
+  // The name of the court, as the place of the events. Older Terminumfragen have none.
+  court?: string | null;
+  // "blocker": the windows the guest said they are available in, until the court picks one.
+  // "termin": the Termin the court picked.
+  kind: "blocker" | "termin";
+  events: GuestEvent[];
+  now?: Date;
+};
+
+// What a guest's event says. Unlike the judge's events it has no link: the judge's page is not the
+// guest's to open, and a survey link is personal.
+function describeForGuest({ aktenzeichen, court, kind }: GuestCalendar) {
+  const courtLine = court ? [`Gericht: ${court}`] : [];
+  if (kind === "termin") {
+    return [
+      `Das Gericht hat diesen Termin für die Verhandlung ${aktenzeichen} ausgewählt.`,
+      ...courtLine,
+      "Halten Sie sich den Termin unverbindlich bis zur Ladung frei.",
+    ].join("\n");
+  }
+  return [
+    `Sie haben angegeben, in diesem Zeitraum für die Verhandlung ${aktenzeichen} verfügbar zu sein.`,
+    ...courtLine,
+    "Halten Sie sich den Zeitraum frei, bis das Gericht einen Termin ausgewählt hat.",
+  ].join("\n");
+}
+
+// A calendar file for a guest: their availability windows as tentative blockers, or the Termin the
+// court picked. It has no URL and no organizer, and never contains the judge's link or a survey
+// link.
+export function createGuestCalendar(calendar: GuestCalendar): string {
+  const { aktenzeichen, court, kind, events, now = new Date() } = calendar;
+  const stamp = toUtcStamp(now);
+  const label = kind === "termin" ? "Termin" : "Terminblocker";
+  const description = describeForGuest(calendar);
+  return wrapCalendar(
+    events.flatMap(({ uid, start, end }) => [
+      "BEGIN:VEVENT",
+      `UID:${uid}`,
+      "SEQUENCE:0",
+      `DTSTAMP:${stamp}`,
+      `DTSTART:${toUtcStamp(start)}`,
+      `DTEND:${toUtcStamp(end)}`,
+      `SUMMARY:${escapeText(`${label}: Verhandlung ${aktenzeichen}`)}`,
+      `DESCRIPTION:${escapeText(description)}`,
+      ...(court ? [`LOCATION:${escapeText(court)}`] : []),
+      `STATUS:${kind === "termin" ? "CONFIRMED" : "TENTATIVE"}`,
+      "TRANSP:OPAQUE",
+      `X-MICROSOFT-CDO-BUSYSTATUS:${kind === "termin" ? "BUSY" : "TENTATIVE"}`,
+      "END:VEVENT",
+    ]),
+  );
+}

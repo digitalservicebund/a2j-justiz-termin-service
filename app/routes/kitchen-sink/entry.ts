@@ -36,6 +36,9 @@ export type KitchenSinkState<Module extends RouteModule> = {
   // The Figma node of this state. Without it, the entry's node applies.
   figma?: string;
   status: DesignStatus;
+  // The id of a part of the page that the link to the state opens and scrolls to, such as a
+  // <details> that the page renders closed.
+  fragment?: string;
   loaderData: RouteData<Module["loader"]>;
   // For states that a form submission leads to, such as validation errors.
   actionData?: RouteData<Module["action"]>;

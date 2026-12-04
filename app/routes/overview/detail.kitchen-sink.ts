@@ -1,5 +1,11 @@
+import { CALENDAR_TEASER_ID } from "~/components/shared/CalendarTeaser";
 import { formatInstant } from "~/core/domain/time/format";
-import { ervInvitationPdfPath, selectPath, surveyUrl } from "~/lib/web/paths";
+import {
+  appointmentCalendarPath,
+  ervInvitationPdfPath,
+  selectPath,
+  surveyUrl,
+} from "~/lib/web/paths";
 import { groupSlotsByDay } from "~/routes/draft/slot-days";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
 import { figma, judge } from "~/routes/kitchen-sink/fixtures";
@@ -68,11 +74,23 @@ const invited: GuestRow[] = notInvited.map((guest, index) => ({
   ],
 }));
 
-const base = { user: judge, aktenzeichen: "574 C 2/99", court: "Court X", days };
+const base = {
+  user: judge,
+  aktenzeichen: "574 C 2/99",
+  court: "Court X",
+  days,
+};
+
+const calendarPath = appointmentCalendarPath(id);
+
+// The teaser is a <details> the page renders closed, while Figma shows it open.
+const accordionClosed =
+  "Akkordeon standardmäßig geschlossen; Figma zeigt es geöffnet (bewusste Abweichung bzw. möglicher Fehler im Figma-Entwurf)";
 
 const open = {
   ...base,
   state: "open" as const,
+  calendarPath,
   selectUrl: selectPath(id),
   surveyUrl: surveyUrl("https://example.com", "kitchen-sink-token"),
 };
@@ -86,6 +104,25 @@ const pastSlot = {
   end: new Date("2001-11-12T14:00:00Z"),
 };
 
+const confirmed = {
+  ...base,
+  state: "confirmed" as const,
+  calendarPath,
+  past: false,
+  badge: describeStatus({ status: "confirmed", confirmedSlot: upcomingSlot }),
+  termin: formatInstant(upcomingSlot.start),
+  guests: invited,
+};
+
+const openDiffers =
+  "Banner „Die Terminumfrage ist aktiv …“ statt „Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.“; Button „Termin auswählen“ statt „Zeitfenster überprüfen“; Umfrage-Link als Textfeld mit Kopier-Hinweis unter dem Banner statt Link und Button „Link zur Terminanfrage kopieren“ im Banner; Verhandlungsdaten untereinander statt zweispaltig, ohne „Rückmeldung spätestens am“; Verfahrensbeteiligte mit Spalten Person/Einladung/Einladen und Einladen-Buttons statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb";
+
+const confirmedDiffers =
+  "Banner ohne „dem“ im Datum; Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“ und „Rückmeldung spätestens am“; Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb";
+
+const dateSelectedText =
+  "Termin steht fest: Text nennt keine vorgeschlagenen Zeitfenster (bewusste Abweichung von Figma)";
+
 export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
   id: "terminumfrage",
   title: "Terminumfrage",
@@ -95,11 +132,15 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
   states: {
     offen: {
       title: "Offen für Rückmeldungen",
-      status: {
-        kind: "differs",
-        reason:
-          "Banner „Die Terminumfrage ist aktiv …“ statt „Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.“; Button „Termin auswählen“ statt „Zeitfenster überprüfen“; Umfrage-Link als Textfeld mit Kopier-Hinweis unter dem Banner statt Link und Button „Link zur Terminanfrage kopieren“ im Banner; Verhandlungsdaten untereinander statt zweispaltig, ohne „Rückmeldung spätestens am“; Verfahrensbeteiligte mit Spalten Person/Einladung/Einladen und Einladen-Buttons statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; ohne Aufklapper „Terminblocker im Kalender speichern“; Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb",
-      },
+      figma: figma("2829-131274"),
+      status: { kind: "differs", reason: `${openDiffers}; ${accordionClosed}` },
+      loaderData: { ...open, guests: notInvited },
+    },
+    "offen-kalender-geoeffnet": {
+      title: "Offen: „Terminblocker im Kalender speichern“ aufgeklappt",
+      figma: figma("2829-131274"),
+      status: { kind: "differs", reason: `${openDiffers}; ${accordionClosed}` },
+      fragment: CALENDAR_TEASER_ID,
       loaderData: { ...open, guests: notInvited },
     },
     "offen-eingeladen": {
@@ -120,20 +161,22 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
     },
     termin: {
       title: "Termin bestätigt",
-      figma: figma("2327-69533"),
+      figma: figma("2829-131279"),
       status: {
         kind: "differs",
-        reason:
-          "Banner ohne „dem“ im Datum; Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“ und „Rückmeldung spätestens am“; Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; ohne Aufklapper „Termin im Kalender speichern“; Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb",
+        reason: `${confirmedDiffers}; ${accordionClosed}; ${dateSelectedText}`,
       },
-      loaderData: {
-        ...base,
-        state: "confirmed",
-        past: false,
-        badge: describeStatus({ status: "confirmed", confirmedSlot: upcomingSlot }),
-        termin: formatInstant(upcomingSlot.start),
-        guests: invited,
+      loaderData: confirmed,
+    },
+    "termin-kalender-geoeffnet": {
+      title: "Termin bestätigt: „Termin im Kalender speichern“ aufgeklappt",
+      figma: figma("2829-131279"),
+      status: {
+        kind: "differs",
+        reason: `${confirmedDiffers}; ${accordionClosed}; ${dateSelectedText}`,
       },
+      fragment: CALENDAR_TEASER_ID,
+      loaderData: confirmed,
     },
     "termin-vergangen": {
       title: "Termin vorbei",
@@ -146,6 +189,7 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
       loaderData: {
         ...base,
         state: "confirmed",
+        calendarPath,
         past: true,
         badge: describeStatus({ status: "confirmed", confirmedSlot: pastSlot }),
         termin: formatInstant(pastSlot.start),

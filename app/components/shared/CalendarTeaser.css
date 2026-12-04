@@ -1,0 +1,12 @@
+/* The teaser fills its step or section, so the text runs as wide as the table above it. */
+.calendar-teaser {
+  width: 100%;
+}
+
+/* "- Optional" after the heading: in body size and weight, muted, as KERN marks optional fields. */
+.calendar-teaser__optional {
+  color: var(--kern-color-layout-text-muted);
+  font-size: var(--kern-typography-font-size-medium-static);
+  font-weight: var(--kern-typography-font-weight-regular);
+  white-space: nowrap;
+}

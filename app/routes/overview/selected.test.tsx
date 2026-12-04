@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -68,6 +68,7 @@ describe("overview selected route", () => {
       aktenzeichen: "574 C 65412/26",
       court: "Amtsgericht Biberach an der Riß",
       termin: expect.stringMatching(/^\p{L}+, 9\. November 2026 um 15:30$/u),
+      calendarPath: "/overview/a1/terminumfrage.ics",
     });
   });
 
@@ -114,6 +115,22 @@ describe("OverviewSelected", () => {
       "href",
       "#naechste-schritte",
     );
+    const calendar = screen
+      .getByRole("heading", { level: 3, name: "Notieren Sie sich den Termin im Kalender." })
+      .closest("li")!;
+    expect(
+      within(calendar).getByRole("heading", {
+        level: 4,
+        name: "Termin im Kalender speichern - Optional",
+      }),
+    ).toBeVisible();
+    expect(within(calendar).getByRole("link", { name: "Kalender abonnieren" })).toHaveAttribute(
+      "href",
+      "/kalender-abonnieren",
+    );
+    expect(
+      within(calendar).getByRole("link", { name: "Termindatei herunterladen" }),
+    ).toHaveAttribute("href", "/overview/a1/terminumfrage.ics");
     expect(
       screen.getByRole("heading", {
         name: "Informieren Sie alle Verfahrensbeteiligten und Ihre Servicestelle über den Termin.",
