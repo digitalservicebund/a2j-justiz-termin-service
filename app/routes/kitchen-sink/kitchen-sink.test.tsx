@@ -2,8 +2,9 @@ import { render, screen, within } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import type { KitchenSinkEmailEntry } from "./email-entry";
 import type { KitchenSinkEntry } from "./entry";
-import KitchenSink from "./kitchen-sink";
+import KitchenSink, { loader } from "./kitchen-sink";
 import type { NotBuiltScreen } from "./not-built";
 
 // The page is tested with entries of its own, so that it does not depend on the statuses of the real
@@ -41,10 +42,32 @@ const mocks = vi.hoisted(() => {
       },
     },
   ];
-  return { node, entries, notBuilt: [] as NotBuiltScreen[] };
+  const emails: KitchenSinkEmailEntry[] = [
+    {
+      id: "mail-a",
+      title: "E-Mail A",
+      sentWhen: "Wenn etwas passiert",
+      figma: `${node}2-1`,
+      states: {
+        entworfen: {
+          title: "Wie entworfen",
+          status: { kind: "differs", reason: "Ohne Rückmeldedatum" },
+          render: () => ({ subject: "Betreff A", html: "", attachments: [] }),
+        },
+        vorlaeufig: {
+          title: "Vorläufig",
+          figma: `${node}2-2`,
+          status: { kind: "needs-design", reason: "Wortlaut vorläufig" },
+          render: () => ({ subject: "Betreff B", html: "", attachments: [] }),
+        },
+      },
+    },
+  ];
+  return { node, entries, emails, notBuilt: [] as NotBuiltScreen[] };
 });
 
 vi.mock("./entries", () => ({ kitchenSinkEntries: mocks.entries }));
+vi.mock("./email-entries.server", () => ({ kitchenSinkEmailEntries: mocks.emails }));
 vi.mock("./not-built", () => ({
   get notBuiltScreens() {
     return mocks.notBuilt;
@@ -54,7 +77,7 @@ vi.mock("./not-built", () => ({
 const figmaNode = (id: string) => `${mocks.node}${id}`;
 
 async function renderPage() {
-  const Stub = createRoutesStub([{ path: "/kitchen-sink", Component: KitchenSink }]);
+  const Stub = createRoutesStub([{ path: "/kitchen-sink", Component: KitchenSink, loader }]);
   render(<Stub initialEntries={["/kitchen-sink"]} />);
   await screen.findByRole("heading", { level: 1, name: "Kitchen Sink" });
 }
@@ -125,5 +148,36 @@ describe("kitchen sink", () => {
     await renderPage();
     const section = screen.getByRole("region", { name: "In Figma, noch nicht umgesetzt" });
     expect(within(section).getByText("Alle Entwürfe sind umgesetzt.")).toBeVisible();
+  });
+
+  describe("e-mails", () => {
+    it("links each variant to its preview and names its subject", async () => {
+      await renderPage();
+      const row = stateRow("E-Mail A", "Wie entworfen");
+      expect(within(row).getByRole("link", { name: "Wie entworfen" })).toHaveAttribute(
+        "href",
+        "/kitchen-sink/e-mail/mail-a/entworfen",
+      );
+      expect(within(row).getByText("Betreff: Betreff A")).toBeVisible();
+      expect(screen.getByText("Wenn etwas passiert")).toBeVisible();
+    });
+
+    it("shows the status of each variant with its Figma node or the e-mail's", async () => {
+      await renderPage();
+      const designed = stateRow("E-Mail A", "Wie entworfen");
+      expect(within(designed).getByText("Weicht bewusst ab")).toBeVisible();
+      expect(within(designed).getByText("Ohne Rückmeldedatum")).toBeVisible();
+      expect(within(designed).getByRole("link", { name: /^In Figma öffnen/ })).toHaveAttribute(
+        "href",
+        figmaNode("2-1"),
+      );
+      const provisional = stateRow("E-Mail A", "Vorläufig");
+      expect(within(provisional).getByText("Design fehlt")).toBeVisible();
+      expect(within(provisional).getByText("Wortlaut vorläufig")).toBeVisible();
+      expect(within(provisional).getByRole("link", { name: /^In Figma öffnen/ })).toHaveAttribute(
+        "href",
+        figmaNode("2-2"),
+      );
+    });
   });
 });

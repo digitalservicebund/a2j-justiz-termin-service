@@ -20,6 +20,26 @@ test("a state that a form submission leads to renders its action data", async ({
   await expect(page.getByText(/Ihr Anmelde-Link wurde versendet/)).toBeVisible();
 });
 
+test("the kitchen sink lists the e-mails and previews each variant", async ({ page }) => {
+  await page.goto(`${BASE_PATH}/kitchen-sink`);
+  const section = page.getByRole("region", { name: "E-Mail: Terminumfrage abgeschlossen" });
+  await expect(
+    section.getByText(
+      "Betreff: Alle Verfahrensbeteiligten haben ihre Verfügbarkeiten angegeben. 574 C 65412/26.",
+    ),
+  ).toBeVisible();
+  await section.getByRole("link", { name: "Alle haben geantwortet", exact: true }).click();
+
+  await expect(page).toHaveURL(
+    `${BASE_PATH}/kitchen-sink/e-mail/terminumfrage-abgeschlossen/alle-geantwortet`,
+  );
+  await expect(page.getByText("Alle haben ihre Verfügbarkeiten angegeben.")).toBeVisible();
+  await expect(page.getByRole("img", { name: /Bundesministerium der Justiz/ })).toBeVisible();
+
+  const response = await page.goto(`${BASE_PATH}/kitchen-sink/e-mail/neue-antwort/gibt-es-nicht`);
+  expect(response?.status()).toBe(404);
+});
+
 test("an unknown state answers 404", async ({ page }) => {
   const response = await page.goto(`${BASE_PATH}/kitchen-sink/startseite/gibt-es-nicht`);
   expect(response?.status()).toBe(404);

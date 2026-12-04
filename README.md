@@ -66,6 +66,15 @@ Figma is right for a page until it ships; after that the code is, and the design
 to date from the kitchen sink. Pages built without a design are marked "Design fehlt", so they show
 up as work for the designer.
 
+Below the pages it lists the e-mails of the app in each of their variants, with their subject,
+status and Figma node. A variant opens as the mail's own HTML, rendered from its template with
+fixture data (`/verhandlungstermin-finder/kitchen-sink/e-mail/<e-mail>/<variant>`). Templates run on
+the server only, so an e-mail keeps its entry next to its template as
+`<template>.kitchen-sink.server.ts`, for example
+[`app/lib/email/survey-finished-email.kitchen-sink.server.ts`](app/lib/email/survey-finished-email.kitchen-sink.server.ts),
+and [`app/routes/kitchen-sink/email-entries.server.ts`](app/routes/kitchen-sink/email-entries.server.ts)
+lists them.
+
 The kitchen sink is available in every environment, production included. It shows fixture data
 only, never real data.
 

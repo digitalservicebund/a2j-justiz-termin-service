@@ -14,10 +14,10 @@ const s1 = { start: new Date("2026-09-17T07:00:00Z"), end: new Date("2026-09-17T
 const s2 = { start: new Date("2026-09-18T12:00:00Z"), end: new Date("2026-09-18T13:00:00Z") };
 
 // Guest A and Guest B can both attend s1; Guest B ruled out s2.
-const overview = (courtCode: string | null = "B2402"): ResponseOverview => ({
+const overview = (): ResponseOverview => ({
   appointmentId: "a1",
   aktenzeichen: "574 C 65412/26",
-  courtCode,
+  courtCode: null,
   judgeEmail: "judge.a@example.com",
   calendarSequence: 4,
   slots: [
@@ -32,10 +32,11 @@ const overview = (courtCode: string | null = "B2402"): ResponseOverview => ({
   ],
 });
 
-const render = (reason: FinishedReason, courtCode?: string | null) =>
+const render = (reason: FinishedReason, court: string | null = "Court X") =>
   renderSurveyFinishedEmail({
     reason,
-    overview: overview(courtCode),
+    overview: overview(),
+    court,
     terminUrl,
     newTerminUrl,
     organizerEmail: "sender@example.com",
@@ -101,14 +102,10 @@ describe("renderSurveyFinishedEmail", () => {
     "names the court and the Aktenzeichen (%s)",
     (reason) => {
       const { html, text } = render(reason);
-      expect(html).toContain("Amtsgericht Biberach an der Riß");
+      expect(html).toContain("Court X");
       expect(html).toContain(">Aktenzeichen<");
-      expect(text).toContain(
-        "Gericht: Amtsgericht Biberach an der Riß\nAktenzeichen: 574 C 65412/26\n",
-      );
-      expect(events(render(reason))[0]!.getFirstPropertyValue("location")).toBe(
-        "Amtsgericht Biberach an der Riß",
-      );
+      expect(text).toContain("Gericht: Court X\nAktenzeichen: 574 C 65412/26\n");
+      expect(events(render(reason))[0]!.getFirstPropertyValue("location")).toBe("Court X");
     },
   );
 
@@ -123,6 +120,7 @@ describe("renderSurveyFinishedEmail", () => {
     const mail = renderSurveyFinishedEmail({
       reason: "all-answered",
       overview: { ...overview(), aktenzeichen: '<script>alert("x")</script>' },
+      court: null,
       terminUrl,
       newTerminUrl,
       organizerEmail: "sender@example.com",

@@ -1,4 +1,5 @@
 import type { ResponseOverview } from "../../core/domain/availability.ts";
+import { courtName } from "../../core/domain/court/court.ts";
 import { appointmentUrl } from "../web/paths.ts";
 import { renderAnswerReceivedEmail } from "./answer-received-email.ts";
 import { deliverEmail } from "./deliver-email.ts";
@@ -13,6 +14,12 @@ export function sendAnswerReceivedEmail(
     link: (baseUrl) => appointmentUrl(baseUrl, overview.appointmentId),
     failure: "Failed to send answer-received email",
     render: ({ url, from }) =>
-      renderAnswerReceivedEmail({ overview, responder, terminUrl: url, organizerEmail: from }),
+      renderAnswerReceivedEmail({
+        overview,
+        responder,
+        court: courtName(overview.courtCode) ?? null,
+        terminUrl: url,
+        organizerEmail: from,
+      }),
   });
 }

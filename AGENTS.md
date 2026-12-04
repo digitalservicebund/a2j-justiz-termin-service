@@ -94,6 +94,7 @@ Log with `log` and `logAudit` from `app/lib/infra/logging.ts`, never with `conso
 `/kitchen-sink` shows pages in each of their states with fixture data, so a designer can compare them with Figma. See "Kitchen sink" in the README.
 
 - When you add a page or change what a page shows, add or update its entry: `<route>.kitchen-sink.ts` next to the route, listed in `app/routes/kitchen-sink/entries.ts`. Give every state that looks different its own entry state, including error and empty states.
+- When you add an e-mail or change what it says, add or update its entry: `<template>.kitchen-sink.server.ts` next to the template, listed in `app/routes/kitchen-sink/email-entries.server.ts`, with one state per variant.
 - Set each state's `status` truthfully: `designed` if it matches its Figma node, `differs` with the reason if it deviates on purpose, `needs-design` if there is no node for it. Built without a design means `needs-design`, so the designer finds it.
 - Link the Figma node of the state if it has one of its own, else the node of the page.
 - Screens that Figma designs but the app does not have yet are listed in `app/routes/kitchen-sink/not-built.ts`. Remove a screen there in the pull request that builds it.

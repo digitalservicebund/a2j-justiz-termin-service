@@ -1,7 +1,6 @@
 import html from "html-template-tag";
 
 import type { ResponseOverview } from "../../core/domain/availability.ts";
-import { courtName } from "../../core/domain/court/court.ts";
 import { formatRange, formatTime } from "../../core/domain/time/format.ts";
 import type { TimeRange } from "../../core/domain/time/time-range.ts";
 import {
@@ -34,12 +33,14 @@ const CALENDAR_FILENAME = "terminumfrage.ics";
 export type AnswerReceivedEmail = {
   overview: ResponseOverview;
   responder: { id: string; name: string };
+  // The name of the court. Older Terminumfragen have none.
+  court: string | null;
   terminUrl: string;
   organizerEmail: string;
 };
 
 // What the mail says, apart from layout: kept as plain strings so the text and HTML versions agree.
-function summarize({ overview, responder }: AnswerReceivedEmail) {
+function summarize({ overview, responder, court }: AnswerReceivedEmail) {
   const own = overview.slots.flatMap((slot) =>
     slot.responses
       .filter(({ participantId }) => participantId === responder.id)
@@ -48,7 +49,7 @@ function summarize({ overview, responder }: AnswerReceivedEmail) {
 
   return {
     heading: `${responder.name} hat auf Ihre Terminumfrage geantwortet.`,
-    court: courtName(overview.courtCode),
+    court,
     // The exact availability windows, which may be shorter than the slot.
     available: own.flatMap(({ response }) => response.windows.map(formatRange)),
     cancelled: own

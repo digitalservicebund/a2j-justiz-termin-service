@@ -1,4 +1,5 @@
 import type { ResponseOverview } from "../../core/domain/availability.ts";
+import { courtName } from "../../core/domain/court/court.ts";
 import type { FinishedReason } from "../../core/domain/notification-settings.ts";
 import { appointmentUrl, newAppointmentUrl } from "../web/paths.ts";
 import { deliverEmail } from "./deliver-email.ts";
@@ -14,6 +15,7 @@ export function sendSurveyFinishedEmail(overview: ResponseOverview, reason: Fini
       renderSurveyFinishedEmail({
         reason,
         overview,
+        court: courtName(overview.courtCode) ?? null,
         terminUrl: url,
         newTerminUrl: newAppointmentUrl(baseUrl),
         organizerEmail: from,

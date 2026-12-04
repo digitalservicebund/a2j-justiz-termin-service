@@ -59,6 +59,7 @@ const render = (
   renderAnswerReceivedEmail({
     overview: overview(guestBAnswers, minDurationMinutes),
     responder: { id: "p2", name: "Guest B" },
+    court: null,
     terminUrl,
     organizerEmail: "sender@example.com",
   });
@@ -71,17 +72,16 @@ function events(mail: ReturnType<typeof render>) {
 describe("renderAnswerReceivedEmail", () => {
   it("names the court under the Aktenzeichen and as the place of the calendar events", () => {
     const mail = renderAnswerReceivedEmail({
-      overview: { ...overview(), courtCode: "B2402" },
+      overview: overview(),
       responder: { id: "p2", name: "Guest B" },
+      court: "Court X",
       terminUrl,
       organizerEmail: "sender@example.com",
     });
-    expect(mail.html).toContain("Gericht: Amtsgericht Biberach an der Riß");
-    expect(mail.text).toContain(
-      "Aktenzeichen: 574 C 65412/26\nGericht: Amtsgericht Biberach an der Riß\n",
-    );
+    expect(mail.html).toContain("Gericht: Court X");
+    expect(mail.text).toContain("Aktenzeichen: 574 C 65412/26\nGericht: Court X\n");
     for (const event of events(mail)) {
-      expect(event.getFirstPropertyValue("location")).toBe("Amtsgericht Biberach an der Riß");
+      expect(event.getFirstPropertyValue("location")).toBe("Court X");
     }
   });
 
@@ -164,6 +164,7 @@ describe("renderAnswerReceivedEmail", () => {
     const mail = renderAnswerReceivedEmail({
       overview: overview(),
       responder: { id: "p2", name: hostile },
+      court: null,
       terminUrl,
       organizerEmail: "sender@example.com",
     });

@@ -1,0 +1,19 @@
+import { answerReceivedEmailEntry } from "~/lib/email/answer-received-email.kitchen-sink.server";
+import { surveyFinishedEmailEntry } from "~/lib/email/survey-finished-email.kitchen-sink.server";
+
+import type { KitchenSinkEmailEntry, KitchenSinkEmailState } from "./email-entry";
+
+// Every e-mail entry of the kitchen sink, in the order the index lists them. Add an e-mail's entry
+// here.
+export const kitchenSinkEmailEntries: readonly KitchenSinkEmailEntry[] = [
+  surveyFinishedEmailEntry,
+  answerReceivedEmailEntry,
+];
+
+export function findKitchenSinkEmail(
+  entryId: string | undefined,
+  stateId: string | undefined,
+): KitchenSinkEmailState | undefined {
+  const entry = kitchenSinkEmailEntries.find(({ id }) => id === entryId);
+  return entry && stateId !== undefined ? entry.states[stateId] : undefined;
+}

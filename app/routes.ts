@@ -35,6 +35,7 @@ export default [
   route("admin/domains/:domain", "routes/admin/domain-edit.tsx"),
   route("kitchen-sink", "routes/kitchen-sink/kitchen-sink.tsx"),
   route("kitchen-sink/:entryId/:stateId", "routes/kitchen-sink/state.tsx"),
+  route("kitchen-sink/e-mail/:entryId/:stateId", "routes/kitchen-sink/email.ts"),
   route("api/auth/*", "routes/auth.ts"),
 
   route("health", "routes/health/health.ts"),

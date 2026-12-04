@@ -1,4 +1,4 @@
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 
 // Judges choose which e-mails they get about the answers to their Terminumfragen.
 //
@@ -21,6 +21,34 @@ export async function up(db: Kysely<any>): Promise<void> {
     .alterTable("appointment")
     .addColumn("finished_notified_at", "timestamptz")
     .execute();
+  await markFinishedSurveys(db);
+}
+
+// Terminumfragen that are finished already count as told, so the next answer to one of them does
+// not bring a late notice: those without a window left, and open ones with invited guests who all
+// answered. Drafts and unfinished Terminumfragen stay null. Exported for the E2E spec that checks it.
+export async function markFinishedSurveys(db: Kysely<any>): Promise<void> {
+  await sql`
+    update appointment
+    set finished_notified_at = now()
+    where status = 'cancelled'
+      or (
+        status = 'open'
+        and exists (
+          select 1 from participant
+          where participant.appointment_id = appointment.id and participant.type = 'individual'
+        )
+        and not exists (
+          select 1 from participant
+          where participant.appointment_id = appointment.id
+            and participant.type = 'individual'
+            and not exists (
+              select 1 from participant_response
+              where participant_response.participant_id = participant.id
+            )
+        )
+      )
+  `.execute(db);
 }
 
 export async function down(db: Kysely<any>): Promise<void> {

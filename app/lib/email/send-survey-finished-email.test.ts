@@ -52,6 +52,12 @@ describe("sendSurveyFinishedEmail", () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it("names the court of the code in GDS.Gerichte", async () => {
+    await sendSurveyFinishedEmail({ ...overview, courtCode: "B2402" }, "all-answered");
+
+    expect(sendMail.mock.calls[0]![0].text).toContain("Amtsgericht Biberach an der Riß");
+  });
+
   it("logs a delivery failure instead of throwing", async () => {
     const failure = new Error("SMTP down");
     sendMail.mockRejectedValue(failure);

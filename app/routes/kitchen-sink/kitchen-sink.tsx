@@ -1,4 +1,4 @@
-import { Link } from "react-router";
+import { Link, useLoaderData } from "react-router";
 
 import { AppShell } from "~/components/shared/AppShell";
 import { DefaultPage } from "~/components/shared/DefaultPage";
@@ -16,13 +16,20 @@ import {
   KernTableBody,
   KernTableHead,
 } from "~/components/shared/kern/KernTable";
-import { kitchenSinkStatePath } from "~/lib/web/paths";
+import { kitchenSinkEmailPath, kitchenSinkStatePath } from "~/lib/web/paths";
 
+import { kitchenSinkEmailEntries } from "./email-entries.server";
+import { summarizeEmailEntry } from "./email-entry";
 import { kitchenSinkEntries } from "./entries";
 import { type DesignStatus, figmaNode } from "./entry";
 import { notBuiltScreens } from "./not-built";
 
 import "./kitchen-sink.css";
+
+// The e-mails render on the server only, so the page gets their titles, subjects and statuses here.
+export function loader() {
+  return { emails: kitchenSinkEmailEntries.map(summarizeEmailEntry) };
+}
 
 const statusBadges: Record<DesignStatus["kind"], { type: KernBadgeType; text: string }> = {
   designed: { type: "success", text: "Wie im Design" },
@@ -35,7 +42,7 @@ function Status({ status }: Readonly<{ status: DesignStatus }>) {
   return (
     <KernStack gap="xs" align="start">
       <KernBadge type={badge.type}>{badge.text}</KernBadge>
-      {status.kind === "differs" && (
+      {status.kind !== "designed" && status.reason && (
         <KernBody size="small" className="kern-m-none">
           {status.reason}
         </KernBody>
@@ -44,7 +51,64 @@ function Status({ status }: Readonly<{ status: DesignStatus }>) {
   );
 }
 
+type StateRow = {
+  id: string;
+  title: string;
+  // A line under the title, such as the subject of an e-mail.
+  detail?: string;
+  link: { to: string; reloadDocument?: boolean };
+  status: DesignStatus;
+  figma?: string;
+};
+
+// The states of a page or the variants of an e-mail, with their design status and Figma node.
+function StatesTable({ caption, rows }: Readonly<{ caption: string; rows: StateRow[] }>) {
+  return (
+    <div className="kitchen-sink__table-scroll">
+      <KernTable caption={caption} hideCaption className="kern-w-full">
+        <KernTableHead>
+          <KernRow>
+            <KernColumn>Zustand</KernColumn>
+            <KernColumn>Status</KernColumn>
+            <KernColumn>Figma</KernColumn>
+          </KernRow>
+        </KernTableHead>
+        <KernTableBody>
+          {rows.map((row) => (
+            <KernRow key={row.id}>
+              <KernRowHeader>
+                <KernLink as={Link} {...row.link}>
+                  {row.title}
+                </KernLink>
+                {row.detail && (
+                  <KernBody size="small" className="kern-m-none">
+                    {row.detail}
+                  </KernBody>
+                )}
+              </KernRowHeader>
+              <KernCell>
+                <Status status={row.status} />
+              </KernCell>
+              <KernCell>
+                {row.figma ? (
+                  <KernLink href={row.figma} target="_blank" rel="noreferrer">
+                    In Figma öffnen
+                    <span className="kern-sr-only">{` (${row.title}, öffnet in neuem Fenster)`}</span>
+                  </KernLink>
+                ) : (
+                  "Noch kein Design"
+                )}
+              </KernCell>
+            </KernRow>
+          ))}
+        </KernTableBody>
+      </KernTable>
+    </div>
+  );
+}
+
 export default function KitchenSink() {
+  const { emails } = useLoaderData<typeof loader>();
   return (
     <AppShell breadcrumbs={[{ label: "Kitchen Sink" }]}>
       <DefaultPage width="wide">
@@ -67,46 +131,37 @@ export default function KitchenSink() {
               <KernBody className="kern-m-none">
                 <code>{entry.path}</code>
               </KernBody>
-              <div className="kitchen-sink__table-scroll">
-                <KernTable caption={`Zustände: ${entry.title}`} hideCaption className="kern-w-full">
-                  <KernTableHead>
-                    <KernRow>
-                      <KernColumn>Zustand</KernColumn>
-                      <KernColumn>Status</KernColumn>
-                      <KernColumn>Figma</KernColumn>
-                    </KernRow>
-                  </KernTableHead>
-                  <KernTableBody>
-                    {Object.entries(entry.states).map(([stateId, state]) => {
-                      const node = figmaNode(entry, stateId);
-                      return (
-                        <KernRow key={stateId}>
-                          <KernRowHeader>
-                            <KernLink as={Link} to={kitchenSinkStatePath(entry.id, stateId)}>
-                              {state.title}
-                            </KernLink>
-                          </KernRowHeader>
-                          <KernCell>
-                            <Status status={state.status} />
-                          </KernCell>
-                          <KernCell>
-                            {node ? (
-                              <KernLink href={node} target="_blank" rel="noreferrer">
-                                In Figma öffnen
-                                <span className="kern-sr-only">
-                                  {` (${state.title}, öffnet in neuem Fenster)`}
-                                </span>
-                              </KernLink>
-                            ) : (
-                              "Noch kein Design"
-                            )}
-                          </KernCell>
-                        </KernRow>
-                      );
-                    })}
-                  </KernTableBody>
-                </KernTable>
-              </div>
+              <StatesTable
+                caption={`Zustände: ${entry.title}`}
+                rows={Object.entries(entry.states).map(([stateId, state]) => ({
+                  id: stateId,
+                  title: state.title,
+                  link: { to: kitchenSinkStatePath(entry.id, stateId) },
+                  status: state.status,
+                  figma: figmaNode(entry, stateId),
+                }))}
+              />
+            </KernStack>
+          ))}
+
+          {emails.map((email) => (
+            <KernStack as="section" gap="sm" key={email.id} aria-labelledby={`e-mail-${email.id}`}>
+              <KernHeading size="large" level={2} id={`e-mail-${email.id}`}>
+                {email.title}
+              </KernHeading>
+              <KernBody className="kern-m-none">{email.sentWhen}</KernBody>
+              <StatesTable
+                caption={`Varianten: ${email.title}`}
+                rows={email.states.map((state) => ({
+                  id: state.id,
+                  title: state.title,
+                  detail: `Betreff: ${state.subject}`,
+                  // The preview is a resource route with a document of its own.
+                  link: { to: kitchenSinkEmailPath(email.id, state.id), reloadDocument: true },
+                  status: state.status,
+                  figma: state.figma,
+                }))}
+              />
             </KernStack>
           ))}
 

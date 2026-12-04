@@ -1,7 +1,6 @@
 import html from "html-template-tag";
 
 import type { ResponseOverview } from "../../core/domain/availability.ts";
-import { courtName } from "../../core/domain/court/court.ts";
 import type { FinishedReason } from "../../core/domain/notification-settings.ts";
 import {
   createTerminCalendar,
@@ -33,6 +32,8 @@ type Link = { label: string; url: string };
 export type SurveyFinishedEmail = {
   reason: FinishedReason;
   overview: ResponseOverview;
+  // The name of the court. Older Terminumfragen have none.
+  court: string | null;
   terminUrl: string;
   // Where the judge starts a new Terminumfrage.
   newTerminUrl: string;
@@ -41,9 +42,8 @@ export type SurveyFinishedEmail = {
 
 // What the mail says, apart from layout: kept as plain strings so the text and HTML versions agree.
 // "all-answered" follows Figma node 2874:128446; "no-window" has no design yet.
-function summarize({ reason, overview, terminUrl, newTerminUrl }: SurveyFinishedEmail) {
+function summarize({ reason, overview, court, terminUrl, newTerminUrl }: SurveyFinishedEmail) {
   const { aktenzeichen } = overview;
-  const court = courtName(overview.courtCode);
   if (reason === "all-answered") {
     return {
       subject: `Alle Verfahrensbeteiligten haben ihre Verfügbarkeiten angegeben. ${aktenzeichen}.`,

@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Page } from "@playwright/test";
 import type { Kysely } from "kysely";
 
+import { markFinishedSurveys } from "../app/database/migrations/0021-judge-notifications.ts";
 import type { Database } from "../app/database/types.ts";
 import {
   BASE_PATH,
@@ -199,4 +200,73 @@ test("a judge switches the finished mail off and on in the settings, and gets no
   const late = await invite(db, id, "Guest E");
   await answer(page, late, [FIRST]);
   expect(await mailsWithSubject(page.request, judge.email, FINISHED_SUBJECT)).toEqual([]);
+});
+
+// Ends the transaction of the backfill check with what it found, so nothing stays changed.
+class Rollback extends Error {
+  constructor(readonly ids: string[]) {
+    super("rollback");
+  }
+}
+
+test("migration 0021 counts the surveys that are already finished as told", async ({
+  users,
+  db,
+}) => {
+  const judge = await users.create({ roles: ["richter"] });
+  const seed = async (status: "draft" | "open" | "cancelled", guests: string[]) => {
+    const { id } = await seedSurvey(db, judge.id, guests);
+    await db.updateTable("appointment").set({ status }).where("id", "=", id).execute();
+    return id;
+  };
+  const answered = async (appointmentId: string, name: string) => {
+    const { id } = await db
+      .selectFrom("participant")
+      .select("id")
+      .where("appointment_id", "=", appointmentId)
+      .where("name", "=", name)
+      .executeTakeFirstOrThrow();
+    const { id: slotId } = await db
+      .selectFrom("time_slot")
+      .select("id")
+      .where("appointment_id", "=", appointmentId)
+      .executeTakeFirstOrThrow();
+    await db
+      .insertInto("participant_response")
+      .values({ participant_id: id, slot_id: slotId, status: "yes" })
+      .execute();
+  };
+
+  const cancelled = await seed("cancelled", ["Guest D"]);
+  const allAnswered = await seed("open", ["Guest D", "Guest E"]);
+  await answered(allAnswered, "Guest D");
+  await answered(allAnswered, "Guest E");
+  const oneWaiting = await seed("open", ["Guest D", "Guest E"]);
+  await answered(oneWaiting, "Guest D");
+  const universalOnly = await seed("open", []);
+  const draft = await seed("draft", ["Guest D"]);
+  await answered(draft, "Guest D");
+  const ids = [cancelled, allAnswered, oneWaiting, universalOnly, draft];
+
+  // The backfill runs in a transaction that is rolled back, so it leaves the surveys of other specs
+  // as they are.
+  const marked = await db
+    .transaction()
+    .execute(async (trx) => {
+      await markFinishedSurveys(trx);
+      const rows = await trx
+        .selectFrom("appointment")
+        .select(["id", "finished_notified_at"])
+        .where("id", "in", ids)
+        .execute();
+      throw new Rollback(
+        rows.filter((row) => row.finished_notified_at !== null).map(({ id }) => id),
+      );
+    })
+    .catch((error: unknown) => {
+      if (error instanceof Rollback) return error.ids;
+      throw error;
+    });
+
+  expect(marked.sort()).toEqual([cancelled, allAnswered].sort());
 });
