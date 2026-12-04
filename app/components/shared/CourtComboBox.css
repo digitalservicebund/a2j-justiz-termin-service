@@ -1,0 +1,86 @@
+/* The searchable court list. The field looks like a KERN input; the button with the arrow sits
+   inside it on the right, as the arrow of the native dropdown does. */
+.court-combobox__field {
+  position: relative;
+  display: flex;
+  width: 100%;
+}
+
+.court-combobox__input {
+  width: 100%;
+  padding-inline-end: calc(var(--kern-metric-dimension-large) + var(--kern-metric-space-default));
+}
+
+.court-combobox__button {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--kern-metric-dimension-large) + var(--kern-metric-space-default));
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--kern-color-action-default);
+  cursor: pointer;
+}
+
+.court-combobox__button .kern-icon {
+  background-color: var(--kern-color-action-default);
+  transform: rotate(90deg);
+}
+
+.court-combobox__button[data-focus-visible] {
+  outline: 4px solid var(--kern-color-action-focus-default-contextual);
+  outline-offset: -4px;
+}
+
+.court-combobox__popover {
+  width: var(--trigger-width);
+  display: flex;
+  border: var(--kern-metric-border-width-light) solid var(--kern-color-layout-border);
+  background-color: var(--kern-color-layout-background-default);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+}
+
+/* The list scrolls, so the Virtualizer only renders the courts in view out of about 1,600. */
+.court-combobox__list {
+  flex: 1;
+  max-height: inherit;
+  overflow: auto;
+  outline: none;
+}
+
+.court-combobox__header {
+  padding: var(--kern-metric-space-small) var(--kern-metric-space-default);
+  background-color: var(--kern-color-layout-background-hued);
+  color: var(--kern-color-layout-text-muted);
+  font-weight: 600;
+}
+
+.court-combobox__option {
+  display: flex;
+  align-items: center;
+  min-height: 40px;
+  margin: 0;
+  padding: var(--kern-metric-space-x-small) var(--kern-metric-space-default);
+  color: var(--kern-color-layout-text-default);
+  cursor: pointer;
+  outline: none;
+}
+
+.court-combobox__option[data-focused] {
+  background-color: var(--kern-color-action-default);
+  color: var(--kern-color-action-on-default);
+}
+
+.court-combobox__option[data-selected] {
+  font-weight: 600;
+}
+
+.court-combobox__empty {
+  margin: 0;
+  padding: var(--kern-metric-space-default);
+  color: var(--kern-color-layout-text-muted);
+}

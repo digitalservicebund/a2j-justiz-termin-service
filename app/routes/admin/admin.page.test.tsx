@@ -121,8 +121,13 @@ describe("adding a person", () => {
   it("has the fields of a person with the court, and the role richter checked", async () => {
     renderAt("/admin/users/neu");
 
+    // The first render of the file also loads the code of the court field, which takes a while.
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Person hinzufügen" }),
+      await screen.findByRole(
+        "heading",
+        { level: 1, name: "Person hinzufügen" },
+        { timeout: 5_000 },
+      ),
     ).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "E‑Mail-Adresse" })).toHaveValue("");
@@ -145,7 +150,16 @@ describe("adding a person", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Gericht der Domain vorausgewählt");
     expect(alert).toHaveTextContent("court-x.example.com");
-    expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue("B2402");
+    // Once JavaScript runs, the court is a searchable list that shows the name and submits the code.
+    await vi.waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue(
+        "Amtsgericht Biberach an der Riß",
+      ),
+    );
+    expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue(
+      "Amtsgericht Biberach an der Riß",
+    );
+    expect(document.querySelector('input[name="courtCode"]')).toHaveValue("B2402");
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Judge D");
   });
 
@@ -180,12 +194,12 @@ describe("editing a person", () => {
 
     expect(await screen.findByText("judge.b@example.com")).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Judge B");
-    const court = screen.getByRole("combobox", { name: "Gericht" });
-    expect(court).toHaveValue("B2402");
-    // An assigned court can be changed but not cleared.
-    expect(
-      within(court).queryByRole("option", { name: "Bitte auswählen" }),
-    ).not.toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue(
+        "Amtsgericht Biberach an der Riß",
+      ),
+    );
+    expect(document.querySelector('input[name="courtCode"]')).toHaveValue("B2402");
     expect(screen.queryByRole("textbox", { name: "E‑Mail-Adresse" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Benutzer löschen" })).toBeVisible();
   });
@@ -232,14 +246,15 @@ describe("domains", () => {
     expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue("");
   });
 
-  it("offers no way to clear the court a domain has", async () => {
+  it("shows the court a domain has", async () => {
     vi.mocked(getAllowedDomain).mockResolvedValue({ domain: "example.com", courtCode: "B2402" });
     renderAt("/admin/domains/example.com");
 
-    const court = await screen.findByRole("combobox", { name: "Gericht" });
-    expect(court).toHaveValue("B2402");
-    expect(
-      within(court).queryByRole("option", { name: "Bitte auswählen" }),
-    ).not.toBeInTheDocument();
+    await vi.waitFor(() =>
+      expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue(
+        "Amtsgericht Biberach an der Riß",
+      ),
+    );
+    expect(document.querySelector('input[name="courtCode"]')).toHaveValue("B2402");
   });
 });

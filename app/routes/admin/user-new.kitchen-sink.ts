@@ -31,6 +31,17 @@ export const newUserEntry = kitchenSinkEntry<typeof route>({
       status: { kind: "differs", reason },
       loaderData: page,
     },
+    // With JavaScript the court field is a searchable list (React Aria ComboBox); without it, a
+    // native dropdown. Open the list and type a court name or code to see the filtered list.
+    "gericht-suchen": {
+      title: "Gericht suchen (Liste mit Suche, mit JavaScript)",
+      status: { kind: "needs-design" },
+      loaderData: page,
+      actionData: {
+        values: { ...typed, courtCode: "X1002" },
+        errors: {},
+      },
+    },
     "gericht-der-domain": {
       title: "Gericht der Domain vorausgewählt",
       status: { kind: "needs-design" },
