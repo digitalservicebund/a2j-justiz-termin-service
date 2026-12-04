@@ -1,6 +1,7 @@
 import { redirect, useLoaderData } from "react-router";
 
 import { AppShell } from "~/components/shared/AppShell";
+import { CalendarTeaser } from "~/components/shared/CalendarTeaser";
 import { CopyButton } from "~/components/shared/CopyButton";
 import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernStack } from "~/components/shared/kern/KernStack";
@@ -8,7 +9,7 @@ import { NextSteps, Step, SuccessBanner } from "~/components/shared/NextSteps";
 import { courtName } from "~/core/domain/court/court";
 import { formatInstant } from "~/core/domain/time/format";
 import { requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
-import { appointmentPath } from "~/lib/web/paths";
+import { appointmentCalendarPath, appointmentPath } from "~/lib/web/paths";
 
 import { selectBreadcrumbs } from "./select.schema";
 
@@ -27,11 +28,12 @@ export async function loader({ request, params }: { request: Request } & Params)
     aktenzeichen: appointment.aktenzeichen,
     court: courtName(appointment.courtCode) ?? null,
     termin: formatInstant(appointment.confirmedSlot.start),
+    calendarPath: appointmentCalendarPath(id),
   };
 }
 
 export default function OverviewSelected() {
-  const { user, aktenzeichen, court, termin } = useLoaderData<typeof loader>();
+  const { user, aktenzeichen, court, termin, calendarPath } = useLoaderData<typeof loader>();
   const details = [
     `Aktenzeichen: ${aktenzeichen}`,
     ...(court ? [`Gericht: ${court}`] : []),
@@ -43,6 +45,14 @@ export default function OverviewSelected() {
         <SuccessBanner title={`Der Termin ist am ${termin}.`} />
 
         <NextSteps>
+          <Step title="Notieren Sie sich den Termin im Kalender.">
+            <CalendarTeaser
+              audience="judge"
+              dateSelected
+              downloadPath={calendarPath}
+              variant="prominent"
+            />
+          </Step>
           <Step title="Informieren Sie alle Verfahrensbeteiligten und Ihre Servicestelle über den Termin.">
             <KernBody>{termin}</KernBody>
             <CopyButton

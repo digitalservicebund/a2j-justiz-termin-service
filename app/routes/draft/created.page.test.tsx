@@ -51,6 +51,31 @@ describe("CreateTerminCreated", () => {
     ]);
   });
 
+  it("offers to save the proposed windows in the calendar in the step that asks to keep them free", async () => {
+    renderPage();
+
+    const step = (
+      await screen.findByRole("heading", {
+        level: 3,
+        name: "Halten Sie sich die vorgeschlagenen Zeitfenster frei.",
+      })
+    ).closest("li")!;
+    expect(
+      within(step).getByRole("heading", {
+        level: 4,
+        name: "Terminblocker im Kalender speichern - Optional",
+      }),
+    ).toBeVisible();
+    expect(within(step).getByRole("link", { name: "Kalender abonnieren" })).toHaveAttribute(
+      "href",
+      "/kalender-abonnieren",
+    );
+    expect(within(step).getByRole("link", { name: "Termindatei herunterladen" })).toHaveAttribute(
+      "href",
+      "/overview/a1/terminumfrage.ics",
+    );
+  });
+
   it("asks the judge to invite the guests, with the shared link as a fallback", async () => {
     renderPage();
 

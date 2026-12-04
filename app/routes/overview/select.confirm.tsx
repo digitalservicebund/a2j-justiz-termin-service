@@ -2,6 +2,7 @@ import { redirect, useLoaderData } from "react-router";
 
 import { confirmAppointment } from "~/adapters/appointments/appointments.server";
 import { readAvailability } from "~/adapters/appointments/availability.server";
+import { listGuests } from "~/adapters/appointments/invitations.server";
 import { requireRole } from "~/adapters/session/session";
 import { AppShell } from "~/components/shared/AppShell";
 import { KernBody } from "~/components/shared/kern/KernBody";
@@ -12,13 +13,17 @@ import {
 import { ReviewPage } from "~/components/shared/ReviewPage";
 import { remainingOf } from "~/core/domain/availability";
 import { courtName } from "~/core/domain/court/court";
+import { emailOfInvitedGuest } from "~/core/domain/invitation";
 import { formatInstant } from "~/core/domain/time/format";
+import type { TimeRange } from "~/core/domain/time/time-range";
 import { getDb } from "~/database/database";
 import {
   appointmentIdOf,
   getOwnAppointment,
   requireOwnAppointment,
 } from "~/lib/auth/appointment-guard.server";
+import { sendTerminSelectedEmail } from "~/lib/email/send-termin-selected-email";
+import { log } from "~/lib/infra/logging";
 import { appointmentPath, selectedPath, selectPath } from "~/lib/web/paths";
 import { badRequest } from "~/lib/web/responses";
 
@@ -64,7 +69,7 @@ export async function action({ request, params }: { request: Request } & Params)
   if (intent === "back") return redirect(selectPath(id, selectionSearch(values)));
   if (intent !== "confirm") throw badRequest();
 
-  await getOwnAppointment(user.id, id);
+  const appointment = await getOwnAppointment(user.id, id);
   const availability = await readAvailability(getDb(), id);
   const result = validateSelection(
     values,
@@ -77,7 +82,36 @@ export async function action({ request, params }: { request: Request } & Params)
     // detail page shows where the appointment stands.
     return redirect(appointmentPath(id));
   }
+  await notifyGuests(user.id, appointment, result.window);
   return redirect(selectedPath(id));
+}
+
+// Tells the guests the app invited by e-mail which Termin was chosen. Guests invited through the
+// ERV, outside the app or by the universal link are not mailed. Nothing here stops the judge from
+// seeing the confirmation: a failure is logged with ids only.
+async function notifyGuests(
+  userId: string,
+  { id, aktenzeichen, courtCode }: { id: string; aktenzeichen: string; courtCode?: string | null },
+  termin: TimeRange,
+) {
+  try {
+    const guests = await listGuests(getDb(), userId, id);
+    const court = courtName(courtCode) ?? null;
+    for (const guest of guests) {
+      const to = emailOfInvitedGuest(guest);
+      if (!to) continue;
+      await sendTerminSelectedEmail({
+        to,
+        aktenzeichen,
+        court,
+        termin,
+        appointmentId: id,
+        participantId: guest.id,
+      });
+    }
+  } catch (error) {
+    log.error({ err: error, appointmentId: id }, "Failed to notify guests of the chosen Termin");
+  }
 }
 
 export default function OverviewSelectConfirm() {

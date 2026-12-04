@@ -3,6 +3,7 @@ import { redirect, useLoaderData } from "react-router";
 import { getSavedAnswer } from "~/adapters/appointments/survey.server";
 import { getSessionUser } from "~/adapters/session/session";
 import { AppShell } from "~/components/shared/AppShell";
+import { CalendarTeaser } from "~/components/shared/CalendarTeaser";
 import { DefaultPage } from "~/components/shared/DefaultPage";
 import {
   KernDescriptionList,
@@ -17,7 +18,7 @@ import { SidebarPage } from "~/components/shared/SidebarPage";
 import { courtName } from "~/core/domain/court/court";
 import { getDb } from "~/database/database";
 import { requireSurvey } from "~/lib/auth/survey-guard.server";
-import { surveyPath } from "~/lib/web/paths";
+import { surveyCalendarPath, surveyPath } from "~/lib/web/paths";
 
 import { groupWindows, noMatchBreadcrumbs, surveyBreadcrumbs, type SurveyDay } from "./schema";
 
@@ -40,6 +41,8 @@ export async function loader({ request, params }: { request: Request } & Params)
     // Guests are not signed in: only a signed-in user gets the sidebar. Never forces a login.
     user: await getSessionUser(request),
     days,
+    // The windows the guest gave, as a file for their own calendar.
+    calendarPath: surveyCalendarPath(token, participantId),
     // Only the sorry page shows these: what was proposed, once nothing is left to choose from.
     aktenzeichen: survey.aktenzeichen,
     court: courtName(survey.courtCode) ?? null,
@@ -48,14 +51,15 @@ export async function loader({ request, params }: { request: Request } & Params)
 }
 
 export default function SurveyResult() {
-  const { user, days, aktenzeichen, court, proposedDays } = useLoaderData<typeof loader>();
+  const { user, days, calendarPath, aktenzeichen, court, proposedDays } =
+    useLoaderData<typeof loader>();
   if (days.length === 0) {
     return <NoOption aktenzeichen={aktenzeichen} court={court} days={proposedDays} />;
   }
   const signedIn = Boolean(user);
   const content = (
     <KernStack className={classNames("next-steps__page", signedIn && "survey-result__main")}>
-      <Positive days={days} />
+      <Positive days={days} calendarPath={calendarPath} />
     </KernStack>
   );
   return (
@@ -71,7 +75,10 @@ export default function SurveyResult() {
   );
 }
 
-function Positive({ days }: Readonly<{ days: ReturnType<typeof groupWindows> }>) {
+function Positive({
+  days,
+  calendarPath,
+}: Readonly<{ days: ReturnType<typeof groupWindows>; calendarPath: string }>) {
   return (
     <>
       <ResultBanner inline type="info" title="Danke für das Angeben Ihrer Verfügbarkeiten." />
@@ -89,6 +96,12 @@ function Positive({ days }: Readonly<{ days: ReturnType<typeof groupWindows> }>)
               </KernDescriptionListItem>
             ))}
           </KernDescriptionList>
+          <CalendarTeaser
+            audience="guest"
+            dateSelected={false}
+            downloadPath={calendarPath}
+            variant="prominent"
+          />
         </Step>
         <Step title="Alle anderen Verfahrensbeteiligten geben Ihre Verfügbarkeiten an." />
         <Step title="Das Gericht legt einen passenden Termin fest." />

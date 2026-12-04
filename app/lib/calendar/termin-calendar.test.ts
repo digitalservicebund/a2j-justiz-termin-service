@@ -2,7 +2,12 @@
 import ICAL from "ical.js";
 import { describe, expect, it } from "vitest";
 
-import { createTerminCalendar, createTerminEvents, wrapCalendar } from "./termin-calendar.ts";
+import {
+  createGuestCalendar,
+  createTerminCalendar,
+  createTerminEvents,
+  wrapCalendar,
+} from "./termin-calendar.ts";
 
 const terminUrl = "http://localhost:3000/overview/a1";
 const organizerEmail = "sender@example.com";
@@ -224,5 +229,60 @@ describe("createTerminEvents", () => {
       /^Bestätigter Termin für die Verhandlung A 1\.\n\n.*\n\nZuletzt synchronisiert: 15\. Januar 2026 um 12:00:00 MEZ$/,
     );
     expect(event!.getFirstPropertyValue("x-microsoft-cdo-busystatus")).toBe("BUSY");
+  });
+});
+
+describe("createGuestCalendar", () => {
+  const events = [
+    { uid: "guest-p1-w1", start: slots[0]!.start, end: slots[0]!.end },
+    { uid: "guest-p1-w2", start: slots[1]!.start, end: slots[1]!.end },
+  ];
+
+  it("blocks the guest's windows with tentative, busy events", () => {
+    const body = createGuestCalendar({
+      aktenzeichen: "574 C 65412/26",
+      court: "Court X",
+      kind: "blocker",
+      events,
+      now: new Date("2026-09-01T12:00:00Z"),
+    });
+
+    expect(uids(body)).toEqual(["guest-p1-w1", "guest-p1-w2"]);
+    for (const event of parse(body).getAllSubcomponents("vevent")) {
+      expect(event.getFirstPropertyValue("status")).toBe("TENTATIVE");
+      expect(event.getFirstPropertyValue("transp")).toBe("OPAQUE");
+      expect(event.getFirstPropertyValue("summary")).toBe(
+        "Terminblocker: Verhandlung 574 C 65412/26",
+      );
+      expect(event.getFirstPropertyValue("location")).toBe("Court X");
+      expect(event.getFirstPropertyValue("description")).toContain(
+        "Sie haben angegeben, in diesem Zeitraum für die Verhandlung 574 C 65412/26 verfügbar zu sein.",
+      );
+    }
+  });
+
+  it("confirms the Termin the court chose", () => {
+    const body = createGuestCalendar({
+      aktenzeichen: "574 C 65412/26",
+      kind: "termin",
+      events: [events[0]!],
+    });
+
+    const [event] = parse(body).getAllSubcomponents("vevent");
+    expect(event!.getFirstPropertyValue("status")).toBe("CONFIRMED");
+    expect(event!.getFirstPropertyValue("summary")).toBe("Termin: Verhandlung 574 C 65412/26");
+    expect(event!.getFirstPropertyValue("description")).toContain(
+      "Halten Sie sich den Termin unverbindlich bis zur Ladung frei.",
+    );
+    expect(event!.getFirstPropertyValue("location")).toBeNull();
+  });
+
+  it("has no link, no URL and no organizer, unlike the judge's events", () => {
+    for (const kind of ["blocker", "termin"] as const) {
+      const body = createGuestCalendar({ aktenzeichen: "574 C 65412/26", kind, events });
+      expect(body).not.toContain("http");
+      expect(body).not.toMatch(/^(URL|ORGANIZER)[:;]/m);
+      expect(body).not.toContain("Termin öffnen");
+    }
   });
 });

@@ -282,6 +282,43 @@ describe("OverviewDetail", () => {
     expect(screen.getByText("Amtsgericht Biberach an der Riß", { selector: "dd" })).toBeVisible();
   });
 
+  it.each([
+    ["an open appointment", open, "Terminblocker im Kalender speichern"],
+    ["a confirmed appointment", confirmed, "Termin im Kalender speichern"],
+  ])(
+    "folds the calendar teaser of %s away after the time windows",
+    async (_name, appointment, title) => {
+      vi.mocked(getAppointment).mockResolvedValue(appointment);
+
+      renderDetail();
+
+      const teaser = (await screen.findByRole("heading", { level: 2, name: title })).closest(
+        "details",
+      )!;
+      expect(teaser).not.toHaveAttribute("open");
+      const windows = screen.getByRole("heading", { level: 2, name: "Zeitfenster" });
+      expect(windows.compareDocumentPosition(teaser)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+      expect(
+        within(teaser).getByRole("link", { hidden: true, name: "Termindatei herunterladen" }),
+      ).toHaveAttribute("href", "/overview/a1/terminumfrage.ics");
+      expect(
+        within(teaser).getByRole("link", { hidden: true, name: "Kalender abonnieren" }),
+      ).toHaveAttribute("href", "/kalender-abonnieren");
+    },
+  );
+
+  it.each([
+    ["a past appointment", past],
+    ["a cancelled appointment", cancelled],
+  ])("offers no calendar file for %s", async (_name, appointment) => {
+    vi.mocked(getAppointment).mockResolvedValue(appointment);
+
+    renderDetail();
+
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("heading", { name: /im Kalender speichern/ })).toBeNull();
+  });
+
   it("names a cancelled appointment by its Aktenzeichen, not by a status badge", async () => {
     vi.mocked(getAppointment).mockResolvedValue(cancelled);
 
