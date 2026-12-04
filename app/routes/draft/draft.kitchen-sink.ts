@@ -65,16 +65,18 @@ const draft = {
   slots: draftSlotInputs.map((input, index) => slotRow(input, index)),
 };
 
-const empty = { user: judge, draft: null, court, groups: [], defaultCourt: "X" };
-const filled = { user: judge, draft, court, groups: [], defaultCourt: "X" };
-// A judge without a default court picks the court in a dropdown.
-const withoutCourt = {
+// The judge switched on the pilot feature "min-duration", as in the design.
+const empty = {
   user: judge,
+  minDurationEnabled: true,
   draft: null,
-  court: null,
-  groups: courtGroups,
-  defaultCourt: null,
+  court,
+  groups: [],
+  defaultCourt: "X",
 };
+const filled = { ...empty, draft };
+// A judge without a default court picks the court in a dropdown.
+const withoutCourt = { ...empty, court: null, groups: courtGroups, defaultCourt: null };
 
 export const draftEntry = kitchenSinkEntry<typeof route>({
   id: "terminumfrage-erstellen",
@@ -101,6 +103,16 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
           "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht mit Ändern-Button; Abschnitt „Rückmeldedatum“ fehlt; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Datum mit Wochentag",
       },
       loaderData: filled,
+    },
+    "ohne-mindestdauer": {
+      title: "Ohne Pilotfunktion Mindestdauer",
+      figma: figma("2632-76039"),
+      status: {
+        kind: "differs",
+        reason:
+          "Ohne Feld „Mindestdauer der Verhandlung in Minuten“: Die Mindestdauer ist eine Pilotfunktion, standardmäßig aus; Gericht mit Ändern-Button; Abschnitt „Rückmeldedatum“ fehlt; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Leertext „angegeben“ statt „hinzugefügt“",
+      },
+      loaderData: { ...empty, minDurationEnabled: false },
     },
     feiertag: {
       title: "Zeitfenster an einem Feiertag",

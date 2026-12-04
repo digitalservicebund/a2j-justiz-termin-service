@@ -29,7 +29,6 @@ test("a judge is warned about a time slot on a public holiday at the court", asy
 
   await page.goto(`${BASE_PATH}/overview/new`);
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 1/99");
-  await page.getByRole("textbox", { name: "Mindestdauer der Verhandlung in Minuten" }).fill("60");
 
   // A working day: no warning.
   await addSlot(page, "2099-01-05");

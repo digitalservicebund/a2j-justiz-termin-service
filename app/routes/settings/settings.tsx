@@ -75,6 +75,10 @@ const pilotFeatureTexts: Record<PilotFeature, { label: string; hint: string }> =
     label: "Datum und Uhrzeit mit der Auswahl Ihres Browsers eingeben",
     hint: "Statt Tag, Monat, Jahr, Stunde und Minute einzeln einzutippen, nutzen Sie die Datums- und Uhrzeitauswahl Ihres Browsers.",
   },
+  "min-duration": {
+    label: "Mindestdauer der Verhandlung angeben",
+    hint: "Beim Anlegen eines Termins geben Sie an, wie lang ein vorgeschlagenes Zeitfenster mindestens sein muss. Die Beteiligten können dann nur Zeitfenster dieser Länge auswählen.",
+  },
 };
 
 // Switches on exactly the checked features and records each one that changed.

@@ -34,7 +34,7 @@ const validate = (
   slots: SlotInput[],
   aktenzeichen = "574 C 65412/26",
   minDurationMinutes: number | null = 1,
-) => validateCreateTermin({ aktenzeichen, minDurationMinutes, courtCode: "B2402", slots }, now);
+) => validateCreateTermin({ aktenzeichen, minDurationMinutes, courtCode: "B2402", slots }, { now });
 
 function errorsOf(result: ReturnType<typeof validate>) {
   if (result.success) throw new Error("expected validation to fail");
@@ -52,7 +52,7 @@ describe("validateCreateTermin", () => {
     it("requires one", () => {
       const result = validateCreateTermin(
         { aktenzeichen: "A", minDurationMinutes: 1, courtCode: null, slots: validSlots() },
-        now,
+        { now },
       );
       expect(errorsOf(result)).toEqual({ rows: {}, court: "Wählen Sie ein Gericht aus." });
     });
@@ -63,6 +63,28 @@ describe("validateCreateTermin", () => {
       expect(errorsOf(validate(validSlots(), "A", null)).minDuration).toBe(
         "Geben Sie eine Mindestdauer an.",
       );
+    });
+
+    it("does not require a value when the judge is not asked for one", () => {
+      const values = { aktenzeichen: "A", minDurationMinutes: null, courtCode: "B2402" };
+      expect(
+        validateCreateTermin(
+          { ...values, slots: validSlots() },
+          { now, minDurationRequired: false },
+        ),
+      ).toEqual({ success: true });
+    });
+
+    it("still applies a stored value when the judge is not asked for one", () => {
+      const values = { aktenzeichen: "A", minDurationMinutes: 31, courtCode: "B2402" };
+      expect(
+        errorsOf(
+          validateCreateTermin(
+            { ...values, slots: validSlots() },
+            { now, minDurationRequired: false },
+          ),
+        ).rows[0],
+      ).toEqual({ range: "Das Zeitfenster muss mindestens 31 Minuten lang sein." });
     });
 
     it("accepts windows that are exactly as long", () => {
@@ -235,7 +257,7 @@ describe("validateCreateTermin", () => {
             courtCode: "B2402",
             slots: [yesterdayInBerlin, slotOn()],
           },
-          lateNow,
+          { now: lateNow },
         ),
       );
       expect(rows[0]?.date).toBe("Das Datum darf nicht in der Vergangenheit liegen.");
@@ -308,7 +330,7 @@ describe("validateCreateTermin", () => {
       expect(
         validateCreateTermin(
           { aktenzeichen: "A", minDurationMinutes: 30, courtCode: "B2402", slots },
-          afterMidnight,
+          { now: afterMidnight },
         ),
       ).toEqual({
         success: true,
@@ -322,7 +344,7 @@ describe("validateCreateTermin", () => {
               courtCode: "B2402",
               slots: [slotOn({ day: "21", month: "10" }), ...slots],
             },
-            afterMidnight,
+            { now: afterMidnight },
           ),
         ).rows[0],
       ).toEqual({ date: messages.pastDate });

@@ -14,6 +14,7 @@ import {
   listParticipants,
 } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
+import { isPilotFeatureEnabled } from "~/adapters/users/pilot-features.server";
 import { getDefaultCourt, setDefaultCourt } from "~/adapters/users/richter.server";
 import type { AuthUser } from "~/core/domain/user";
 
@@ -35,6 +36,7 @@ vi.mock("~/adapters/users/richter.server", () => ({
   getDefaultCourt: vi.fn(),
   setDefaultCourt: vi.fn(),
 }));
+vi.mock("~/adapters/users/pilot-features.server", () => ({ isPilotFeatureEnabled: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
 const judge: AuthUser = {
@@ -79,6 +81,7 @@ describe("create-termin route", () => {
       slots: [stored("5"), stored("6")],
     });
     vi.mocked(getDefaultCourt).mockResolvedValue(null);
+    vi.mocked(isPilotFeatureEnabled).mockResolvedValue(true);
   });
 
   describe("access control", () => {
@@ -524,6 +527,75 @@ describe("create-termin route", () => {
       });
 
       expect(response.location).toBe("/overview/d1/confirm");
+    });
+
+    it("tells the page whether the judge switched on the pilot feature", async () => {
+      const url = "http://localhost/overview/new";
+      await expect(loader({ request: new Request(url) })).resolves.toMatchObject({
+        minDurationEnabled: true,
+      });
+      expect(isPilotFeatureEnabled).toHaveBeenCalledWith({ db: true }, "1", "min-duration");
+
+      vi.mocked(isPilotFeatureEnabled).mockResolvedValue(false);
+      await expect(loader({ request: new Request(url) })).resolves.toMatchObject({
+        minDurationEnabled: false,
+      });
+    });
+
+    describe("without the pilot feature", () => {
+      beforeEach(() => {
+        vi.mocked(isPilotFeatureEnabled).mockResolvedValue(false);
+      });
+
+      it("ignores a submitted value and leaves the stored one as it is", async () => {
+        await action({
+          request: post({ intent: "add-slot", aktenzeichen: "A 1", minDuration: "abc" }),
+        });
+        await action({
+          request: post({
+            intent: "add-person",
+            aktenzeichen: "A 1",
+            minDuration: "45",
+            appointmentId: "d1",
+          }),
+        });
+
+        expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
+          aktenzeichen: "A 1",
+          minDurationMinutes: undefined,
+          courtCode: null,
+        });
+        const details = vi.mocked(updateDraftDetails).mock.calls[0]?.[3];
+        expect(details).toEqual({ aktenzeichen: "A 1", minDurationMinutes: undefined });
+      });
+
+      it("continues without a minimum duration", async () => {
+        const response = await callAction(action, {
+          request: post({ intent: "next", aktenzeichen: "A 1", appointmentId: "d1" }),
+        });
+
+        expect(response.location).toBe("/overview/d1/confirm");
+      });
+
+      it("still flags saved slots that are shorter than a stored minimum duration", async () => {
+        vi.mocked(getAppointment).mockResolvedValue({
+          id: "d1",
+          status: "draft",
+          aktenzeichen: "A 1",
+          minDurationMinutes: 61,
+          courtCode: "B2402",
+          slots: [stored("5"), stored("6")],
+        });
+
+        const response = await callAction(action, {
+          request: post({ intent: "next", aktenzeichen: "A 1", appointmentId: "d1" }),
+        });
+
+        expect(response.data).toHaveProperty("errors.rows", {
+          0: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein." },
+          1: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein." },
+        });
+      });
     });
   });
 

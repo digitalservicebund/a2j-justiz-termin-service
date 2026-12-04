@@ -65,7 +65,7 @@ test.beforeEach(async ({ page, users, db }) => {
   ).toBeVisible();
 });
 
-// No window of nextWeek is shorter than the 60 minutes the tests enter here.
+// Only asked for with the pilot feature "min-duration", which is off by default.
 const minDuration = (page: Page) =>
   page.getByRole("textbox", { name: "Mindestdauer der Verhandlung in Minuten" });
 
@@ -142,13 +142,11 @@ test("a richter creates a Terminumfrage with four time slots next week", async (
   await expect(personRows(page)).toHaveText(["Sie haben keine Verfahrensbeteiligten angegeben."]);
   await expect(slotRows(page)).toHaveText(["Sie haben keine Zeitfenster angegeben."]);
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await minDuration(page).fill("60");
 
   // Every slot has a page of its own, and what was typed survives the trips there and back.
   for (const window of nextWeek) {
     await addSlot(page, window);
     await expect(page.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("574 C 65412/26");
-    await expect(minDuration(page)).toHaveValue("60");
   }
   await expect(slotRows(page)).toHaveCount(4);
   await page.getByRole("button", { name: "Weiter" }).click();
@@ -163,7 +161,8 @@ test("a richter creates a Terminumfrage with four time slots next week", async (
     .executeTakeFirstOrThrow();
   expect(draft).toEqual({
     aktenzeichen: "574 C 65412/26",
-    min_duration_minutes: 60,
+    // Without the pilot feature the judge is not asked for a minimum duration.
+    min_duration_minutes: null,
     status: "draft",
     user_id: judgeId,
   });
@@ -236,7 +235,6 @@ test("going back from the review keeps what was entered and updates the same dra
   db,
 }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await minDuration(page).fill("60");
   await addSlot(page, nextWeek[0]!);
   await addSlot(page, nextWeek[1]!);
   await page.getByRole("button", { name: "Weiter" }).click();
@@ -270,7 +268,6 @@ test("going back from the review keeps what was entered and updates the same dra
 
 test("a draft is only visible to the richter who created it", async ({ page, users }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await minDuration(page).fill("60");
   await addSlot(page, nextWeek[0]!);
   await addSlot(page, nextWeek[1]!);
   const formPath = new URL(page.url()).pathname + new URL(page.url()).search;
@@ -293,95 +290,41 @@ test("the form shows what is missing and keeps what was typed", async ({ page })
   await page.getByRole("button", { name: "Weiter" }).click();
 
   await expect(page.getByText("Geben Sie ein Aktenzeichen an.")).toBeVisible();
-  await expect(page.getByText("Geben Sie eine Mindestdauer an.")).toBeVisible();
-  await expect(minDuration(page)).toHaveAttribute("aria-invalid", "true");
   await expect(page).toHaveURL(/\/overview\/new$/);
 
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await minDuration(page).fill("60");
   await page.getByRole("button", { name: "Weiter" }).click();
 
   await expect(page.getByText(TOO_FEW)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("574 C 65412/26");
   await expect(page.getByText("Geben Sie ein Aktenzeichen an.")).toBeHidden();
-  await expect(minDuration(page)).toHaveValue("60");
-  await expect(page.getByText("Geben Sie eine Mindestdauer an.")).toBeHidden();
 });
 
-test("a minimum duration that is not a whole number of minutes is refused and nothing is saved", async ({
+test("without the pilot feature the form does not ask for a minimum duration, but a stored one applies", async ({
   page,
   db,
 }) => {
-  await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 1/26");
-  await minDuration(page).fill("1,5");
+  await expect(minDuration(page)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
-
-  await expect(
-    page.getByText("Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30."),
-  ).toBeVisible();
-  await expect(page).toHaveURL(/\/overview\/new$/);
-  await expect(minDuration(page)).toHaveValue("1,5");
-  await expect(page.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("574 C 1/26");
-  const drafts = await db
-    .selectFrom("appointment")
-    .select("id")
-    .where("user_id", "=", judgeId)
+  const id = await seedDraft(db, "574 C 65412/26", 0);
+  await db
+    .updateTable("appointment")
+    .set({ min_duration_minutes: 90 })
+    .where("id", "=", id)
     .execute();
-  expect(drafts).toEqual([]);
-
-  await minDuration(page).fill("1440");
-  await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(
-    page.getByText("Die Mindestdauer darf höchstens 1439 Minuten betragen."),
-  ).toBeVisible();
-});
-
-test("no time slot can be shorter than the minimum duration", async ({ page, db }) => {
-  await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 1/26");
-  await minDuration(page).fill("90");
-  await addSlot(page, nextWeek[0]!);
-
-  // An hour is too short for a slot of its own page.
+  await page.goto(`${BASE_PATH}/overview/new?entwurf=${id}`);
   await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
   await expect(page.getByText("Mindestdauer der Verhandlung: 90 Minuten")).toBeVisible();
   await fillSlotPage(page, nextWeek[1]!);
   await page.getByRole("button", { name: "Speichern" }).click();
-
   await expect(
     page.getByText("Das Zeitfenster muss mindestens 90 Minuten lang sein."),
   ).toBeVisible();
-  await expect(page).toHaveURL(/\/zeitfenster\/neu$/);
-  await expect(field(page, "Ende")).toHaveValue("12:00");
-  await expect(field(page, "Ende")).toHaveAttribute("aria-invalid", "true");
-  const id = appointmentId(page);
-  expect(await slotCount(db, id)).toBe(1);
 
-  // Exactly the minimum is long enough.
-  await field(page, "Ende").fill("12:30");
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(slotRows(page)).toHaveCount(2);
-
-  // Raising the minimum afterwards flags the slots that are too short now, and does not continue.
-  await minDuration(page).fill("120");
-  await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(page).toHaveURL(/\/overview\/new/);
-  for (const index of [0, 1]) {
-    await expect(slotRows(page).nth(index)).toContainText(
-      "Das Zeitfenster muss mindestens 120 Minuten lang sein.",
-    );
-  }
-  await expect(minDuration(page)).toHaveValue("120");
-
-  // A hand-made request for the review is sent back too, and nothing is published.
-  await page.goto(`${BASE_PATH}/overview/${id}/confirm`);
-  await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));
-
-  await minDuration(page).fill("90");
-  await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(page).toHaveURL(/\/confirm$/);
-  const data = page.getByRole("group", { name: "Verhandlungsdaten", exact: true });
-  await expect(data.getByText("90 Minuten")).toBeVisible();
+  // Saving the form keeps the stored minimum duration.
+  await page.getByRole("link", { name: "Abbrechen" }).click();
+  await page.getByRole("button", { name: "Person hinzufügen" }).click();
+  await expect(page).toHaveURL(/\/verfahrensbeteiligte\/neu$/);
   const { min_duration_minutes } = await db
     .selectFrom("appointment")
     .select("min_duration_minutes")
@@ -390,9 +333,116 @@ test("no time slot can be shorter than the minimum duration", async ({ page, db 
   expect(min_duration_minutes).toBe(90);
 });
 
+test.describe("with the pilot feature for the minimum duration", () => {
+  test.beforeEach(async ({ page, db }) => {
+    await db
+      .insertInto("pilot_feature")
+      .values({ user_id: judgeId, feature: "min-duration", enabled: true })
+      .execute();
+    await page.reload();
+    await expect(minDuration(page)).toBeVisible();
+  });
+
+  test("the minimum duration is needed to continue and keeps what was typed", async ({ page }) => {
+    await page.getByRole("button", { name: "Weiter" }).click();
+
+    await expect(page.getByText("Geben Sie eine Mindestdauer an.")).toBeVisible();
+    await expect(minDuration(page)).toHaveAttribute("aria-invalid", "true");
+
+    await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
+    await minDuration(page).fill("60");
+    await page.getByRole("button", { name: "Weiter" }).click();
+
+    await expect(page.getByText(TOO_FEW)).toBeVisible();
+    await expect(minDuration(page)).toHaveValue("60");
+    await expect(page.getByText("Geben Sie eine Mindestdauer an.")).toBeHidden();
+  });
+
+  test("a minimum duration that is not a whole number of minutes is refused and nothing is saved", async ({
+    page,
+    db,
+  }) => {
+    await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 1/26");
+    await minDuration(page).fill("1,5");
+
+    await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+
+    await expect(
+      page.getByText("Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30."),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/overview\/new$/);
+    await expect(minDuration(page)).toHaveValue("1,5");
+    await expect(page.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("574 C 1/26");
+    const drafts = await db
+      .selectFrom("appointment")
+      .select("id")
+      .where("user_id", "=", judgeId)
+      .execute();
+    expect(drafts).toEqual([]);
+
+    await minDuration(page).fill("1440");
+    await page.getByRole("button", { name: "Weiter" }).click();
+    await expect(
+      page.getByText("Die Mindestdauer darf höchstens 1439 Minuten betragen."),
+    ).toBeVisible();
+  });
+
+  test("no time slot can be shorter than the minimum duration", async ({ page, db }) => {
+    await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 1/26");
+    await minDuration(page).fill("90");
+    await addSlot(page, nextWeek[0]!);
+
+    // An hour is too short for a slot of its own page.
+    await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+    await expect(page.getByText("Mindestdauer der Verhandlung: 90 Minuten")).toBeVisible();
+    await fillSlotPage(page, nextWeek[1]!);
+    await page.getByRole("button", { name: "Speichern" }).click();
+
+    await expect(
+      page.getByText("Das Zeitfenster muss mindestens 90 Minuten lang sein."),
+    ).toBeVisible();
+    await expect(page).toHaveURL(/\/zeitfenster\/neu$/);
+    await expect(field(page, "Ende")).toHaveValue("12:00");
+    await expect(field(page, "Ende")).toHaveAttribute("aria-invalid", "true");
+    const id = appointmentId(page);
+    expect(await slotCount(db, id)).toBe(1);
+
+    // Exactly the minimum is long enough.
+    await field(page, "Ende").fill("12:30");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(slotRows(page)).toHaveCount(2);
+
+    // Raising the minimum afterwards flags the slots that are too short now, and does not continue.
+    await minDuration(page).fill("120");
+    await page.getByRole("button", { name: "Weiter" }).click();
+    await expect(page).toHaveURL(/\/overview\/new/);
+    for (const index of [0, 1]) {
+      await expect(slotRows(page).nth(index)).toContainText(
+        "Das Zeitfenster muss mindestens 120 Minuten lang sein.",
+      );
+    }
+    await expect(minDuration(page)).toHaveValue("120");
+
+    // A hand-made request for the review is sent back too, and nothing is published.
+    await page.goto(`${BASE_PATH}/overview/${id}/confirm`);
+    await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));
+
+    await minDuration(page).fill("90");
+    await page.getByRole("button", { name: "Weiter" }).click();
+    await expect(page).toHaveURL(/\/confirm$/);
+    const data = page.getByRole("group", { name: "Verhandlungsdaten", exact: true });
+    await expect(data.getByText("90 Minuten")).toBeVisible();
+    const { min_duration_minutes } = await db
+      .selectFrom("appointment")
+      .select("min_duration_minutes")
+      .where("id", "=", id)
+      .executeTakeFirstOrThrow();
+    expect(min_duration_minutes).toBe(90);
+  });
+});
+
 test("one time slot is not enough", async ({ page }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await minDuration(page).fill("60");
   await addSlot(page, nextWeek[0]!);
 
   await page.getByRole("button", { name: "Weiter" }).click();
@@ -411,7 +461,6 @@ test("a time slot with a problem is flagged in place and nothing is saved", asyn
   db,
 }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await minDuration(page).fill("60");
   await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
   const url = page.url();
   await fillSlotPage(page, { ...nextWeek[1]!, end: "10:00" });
@@ -460,7 +509,6 @@ test("a time slot that overlaps another names it, and one that only touches is f
 
 test("a time slot can be edited, copied and deleted", async ({ page, db }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await minDuration(page).fill("60");
   await addSlot(page, nextWeek[0]!);
   await addSlot(page, nextWeek[1]!);
   const id = new URL(page.url()).searchParams.get("entwurf")!;
@@ -502,7 +550,6 @@ test("a time slot can be edited, copied and deleted", async ({ page, db }) => {
 
 test("a slot can be deleted below two, but then the form cannot continue", async ({ page }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await minDuration(page).fill("60");
   await addSlot(page, nextWeek[0]!);
   await addSlot(page, nextWeek[1]!);
 
@@ -518,7 +565,6 @@ test("a slot can be deleted below two, but then the form cannot continue", async
 
 test("Enter in the Aktenzeichen continues instead of editing the first slot", async ({ page }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await minDuration(page).fill("60");
   await addSlot(page, nextWeek[0]!);
   await addSlot(page, nextWeek[1]!);
 
@@ -599,7 +645,6 @@ test("giving up removes a draft that is still empty and keeps one with content",
   // With an Aktenzeichen, the draft stays, and the overview offers to continue it.
   await page.goto(`${BASE_PATH}/overview/new`);
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await minDuration(page).fill("60");
   await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
   const kept = appointmentId(page);
   await page.getByRole("link", { name: "Abbrechen" }).click();
@@ -643,7 +688,6 @@ test("an incomplete draft cannot be reviewed or published", async ({ page, db })
 
 test("people can be added, edited and deleted on pages of their own", async ({ page, db }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await minDuration(page).fill("60");
 
   await addPerson(page, { email: " Person.A@Example.com ", name: "Person A" });
   await expect(page.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("574 C 65412/26");
@@ -768,7 +812,6 @@ test("a person can have a SAFE-ID next to an e-mail address or instead of one", 
   db,
 }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await minDuration(page).fill("60");
   await addPerson(page, { email: "person.a@example.com", safeId: " DE.Example.A1 " });
   await addPerson(page, { safeId: "DE.Example.b2" });
   await expect(personRows(page)).toHaveCount(2);
@@ -852,7 +895,6 @@ test("the people are reviewed, published with personal links and never e-mailed"
 }) => {
   const personEmail = users.email();
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await minDuration(page).fill("60");
   await addPerson(page, { email: personEmail });
   await addPerson(page, { name: "Person B" });
   await addSlot(page, nextWeek[0]!);

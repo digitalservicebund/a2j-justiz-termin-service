@@ -12,6 +12,7 @@ import {
   listParticipants,
 } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
+import { isPilotFeatureEnabled } from "~/adapters/users/pilot-features.server";
 import { getDefaultCourt, setDefaultCourt } from "~/adapters/users/richter.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { CourtSelect } from "~/components/shared/CourtSelect";
@@ -82,8 +83,12 @@ function courtOfPage(draftCourt: string | null | undefined, defaultCourt: string
 export async function loader({ request }: { request: Request }) {
   const user = await requireRole(request, "richter");
   const defaultCourt = await getDefaultCourt(getDb(), user.id);
+  // Only judges who switched on the pilot feature are asked for a minimum duration.
+  const minDurationEnabled = await isPilotFeatureEnabled(getDb(), user.id, "min-duration");
   const draftId = new URL(request.url).searchParams.get("entwurf");
-  if (!draftId) return { user, draft: null, ...courtOfPage(undefined, defaultCourt) };
+  if (!draftId) {
+    return { user, minDurationEnabled, draft: null, ...courtOfPage(undefined, defaultCourt) };
+  }
 
   // The draft is the only place the entered data lives, so every visit reads it from there.
   const appointment = await getOwnAppointment(user.id, draftId, {
@@ -93,6 +98,7 @@ export async function loader({ request }: { request: Request }) {
   const page = courtOfPage(appointment.courtCode ?? null, defaultCourt);
   return {
     user,
+    minDurationEnabled,
     ...page,
     draft: {
       id: appointment.id,
@@ -128,6 +134,8 @@ type ActionResult = {
 
 // Every button of the form submits the Aktenzeichen and the minimum duration with it, so nothing
 // typed is lost on the way to another page. The intent says what the user asked for; the buttons of a row carry its id.
+// Without the pilot feature "min-duration" the form has no minimum duration, so the action ignores
+// the field and leaves the one stored with the draft as it is.
 export async function action({ request }: { request: Request }) {
   const user = await requireRole(request, "richter");
   const db = getDb();
@@ -146,8 +154,11 @@ export async function action({ request }: { request: Request }) {
   }
 
   const final = submitted.command === "next";
+  const minDurationEnabled = await isPilotFeatureEnabled(db, user.id, "min-duration");
   const problem = aktenzeichenProblem(aktenzeichen, { required: final });
-  const duration = parseMinDuration(minDuration, { required: final });
+  const duration = minDurationEnabled
+    ? parseMinDuration(minDuration, { required: final })
+    : { minutes: undefined, problem: undefined };
   // The dropdown is only part of the form while the draft has no court.
   const pickedCourt = formData.has(COURT_FIELD)
     ? parseCourtField(formData.get(COURT_FIELD), { required: final })
@@ -215,14 +226,20 @@ export async function action({ request }: { request: Request }) {
       return redirect(draftPath(id));
     case "next": {
       const appointment = id ? await getAppointment(db, user.id, id) : undefined;
-      const result = validateCreateTermin({
-        aktenzeichen,
-        minDurationMinutes: duration.minutes,
-        courtCode: appointment
-          ? (appointment.courtCode ?? null)
-          : (pickedCourt?.code ?? defaultCourt),
-        slots: appointment?.slots.map(rangeToSlot) ?? [],
-      });
+      const result = validateCreateTermin(
+        {
+          aktenzeichen,
+          minDurationMinutes:
+            duration.minutes === undefined
+              ? (appointment?.minDurationMinutes ?? null)
+              : duration.minutes,
+          courtCode: appointment
+            ? (appointment.courtCode ?? null)
+            : (pickedCourt?.code ?? defaultCourt),
+          slots: appointment?.slots.map(rangeToSlot) ?? [],
+        },
+        { minDurationRequired: minDurationEnabled },
+      );
       if (!result.success) {
         const { errors } = result;
         return data({ aktenzeichen, minDuration, courtCode, errors } satisfies ActionResult, {
@@ -235,7 +252,8 @@ export async function action({ request }: { request: Request }) {
 }
 
 export default function CreateTermin() {
-  const { user, draft, court, groups, defaultCourt } = useLoaderData<typeof loader>();
+  const { user, minDurationEnabled, draft, court, groups, defaultCourt } =
+    useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const pending = useNavigation().state !== "idle";
 
@@ -277,22 +295,24 @@ export default function CreateTermin() {
                 autoComplete="off"
               />
             </FieldColumn>
-            <FieldColumn size="medium">
-              <KernFormInput
-                id="minDuration"
-                label="Mindestdauer der Verhandlung in Minuten"
-                hint="Zum Beispiel 15, 30, 60, 90 oder 120. Kein Zeitfenster darf kürzer sein."
-                error={errors?.minDuration}
-                name="minDuration"
-                defaultValue={minDuration}
-                // Remounts when a rejected submit brings back what was typed.
-                key={minDuration}
-                width={4}
-                maxLength={4}
-                inputMode="numeric"
-                autoComplete="off"
-              />
-            </FieldColumn>
+            {minDurationEnabled && (
+              <FieldColumn size="medium">
+                <KernFormInput
+                  id="minDuration"
+                  label="Mindestdauer der Verhandlung in Minuten"
+                  hint="Zum Beispiel 15, 30, 60, 90 oder 120. Kein Zeitfenster darf kürzer sein."
+                  error={errors?.minDuration}
+                  name="minDuration"
+                  defaultValue={minDuration}
+                  // Remounts when a rejected submit brings back what was typed.
+                  key={minDuration}
+                  width={4}
+                  maxLength={4}
+                  inputMode="numeric"
+                  autoComplete="off"
+                />
+              </FieldColumn>
+            )}
             {court ? (
               <KernDescriptionList column className="create-termin__court">
                 <KernDescriptionListItem label="Gericht">

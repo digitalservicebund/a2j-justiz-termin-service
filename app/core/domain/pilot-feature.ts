@@ -7,6 +7,8 @@
 const DEFAULTS = {
   // Native date and time inputs instead of separate fields for day, month, year, hour and minute.
   "native-date-time": true,
+  // The judge enters the shortest a proposed time slot may be (Mindestdauer) with the Aktenzeichen.
+  "min-duration": false,
 } as const satisfies Record<string, boolean>;
 
 export type PilotFeature = keyof typeof DEFAULTS;
