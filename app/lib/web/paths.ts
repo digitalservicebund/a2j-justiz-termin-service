@@ -58,6 +58,12 @@ export const surveySummaryPath = (token: string, search: string) =>
 export const surveyResultPath = (token: string, participantId: string) =>
   `${surveyPath(token)}/naechste-schritte?teilnehmer=${segment(participantId)}`;
 
+// Calendar files to download: the judge's events of one Terminumfrage, and the windows a guest
+// said they are available in.
+export const appointmentCalendarPath = (id: string) => `${appointmentPath(id)}/terminumfrage.ics`;
+export const surveyCalendarPath = (token: string, participantId: string) =>
+  `${surveyPath(token)}/terminblocker.ics?teilnehmer=${segment(participantId)}`;
+
 // The judge's calendar: the events of the feed from today on, by day.
 export const CALENDAR_PATH = "/kalender";
 

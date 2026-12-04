@@ -42,7 +42,8 @@ export const notBuiltScreens: readonly NotBuiltScreen[] = [
   },
   {
     title: "Details: Rückmeldedatum erreicht",
-    description: "Warnung „Das Rückmeldedatum wurde erreicht.“ mit „Zeitfenster überprüfen“",
+    description:
+      "Warnung „Das Rückmeldedatum wurde erreicht.“ mit „Zeitfenster überprüfen“; mit Akkordeon „Terminblocker im Kalender speichern“ (CalendarTeaser, Figma 2829-131280)",
     figma: figma("2508-148669"),
   },
   {
@@ -52,7 +53,8 @@ export const notBuiltScreens: readonly NotBuiltScreen[] = [
   },
   {
     title: "Details: Alle haben geantwortet",
-    description: "Hinweis, dass alle Verfahrensbeteiligten ihre Verfügbarkeiten geteilt haben",
+    description:
+      "Hinweis, dass alle Verfahrensbeteiligten ihre Verfügbarkeiten geteilt haben; mit Akkordeon „Terminblocker im Kalender speichern“ (CalendarTeaser, Figma 2829-131281)",
     figma: figma("2637-204755"),
   },
   {
@@ -92,7 +94,8 @@ export const notBuiltScreens: readonly NotBuiltScreen[] = [
   },
   {
     title: "Gast: Termin steht fest",
-    description: "Seite für Gäste mit dem festgelegten Termin und Kalender-Download",
+    description:
+      "Seite für Gäste mit dem festgelegten Termin und „Termin im Kalender speichern“ (CalendarTeaser für Gäste mit Termin, Figma 2667-115484)",
     figma: figma("2330-76559"),
   },
   {

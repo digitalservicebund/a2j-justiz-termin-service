@@ -1,6 +1,7 @@
 import { useActionData, useLoaderData } from "react-router";
 
 import { AppShell } from "~/components/shared/AppShell";
+import { CalendarTeaser } from "~/components/shared/CalendarTeaser";
 import { KernBody } from "~/components/shared/kern/KernBody";
 import {
   KernDescriptionList,
@@ -10,7 +11,7 @@ import { KernStack } from "~/components/shared/kern/KernStack";
 import { NextSteps, Step, SuccessBanner } from "~/components/shared/NextSteps";
 import { SurveyLinkField } from "~/components/shared/SurveyLinkField";
 import { PUBLISHED, requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
-import { confirmDraftPath, createdPath, surveyUrl } from "~/lib/web/paths";
+import { appointmentCalendarPath, confirmDraftPath, createdPath, surveyUrl } from "~/lib/web/paths";
 import { notFound } from "~/lib/web/responses";
 import { Guests } from "~/routes/overview/guests";
 import { inviteGuest, loadGuestRows } from "~/routes/overview/invite.server";
@@ -36,6 +37,7 @@ export async function loader({ request, params }: { request: Request } & Params)
     user,
     days: groupSlotsByDay(appointment.slots.map(rangeToSlot)),
     surveyUrl: surveyUrl(origin, appointment.universalToken),
+    calendarPath: appointmentCalendarPath(id),
     guests: await loadGuestRows(user.id, id, new Date()),
     // Guests can only be invited while the survey is open.
     canInvite: appointment.status === "open",
@@ -47,7 +49,7 @@ export function action(args: { request: Request } & Params) {
 }
 
 export default function CreateTerminCreated() {
-  const { user, days, surveyUrl, guests, canInvite } = useLoaderData<typeof loader>();
+  const { user, days, surveyUrl, calendarPath, guests, canInvite } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   return (
     <AppShell user={user} breadcrumbs={createTerminBreadcrumbs}>
@@ -67,6 +69,12 @@ export default function CreateTerminCreated() {
                 </KernDescriptionListItem>
               ))}
             </KernDescriptionList>
+            <CalendarTeaser
+              audience="judge"
+              dateSelected={false}
+              downloadPath={calendarPath}
+              variant="prominent"
+            />
           </Step>
           <Step title="Laden Sie die Verfahrensbeteiligten zur Terminumfrage ein.">
             <KernBody>
