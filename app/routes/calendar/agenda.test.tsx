@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readFeedAppointments } from "~/adapters/appointments/calendar-feed.server";
 import { requireUser } from "~/adapters/session/session";
+import { listPilotFeatures } from "~/adapters/users/pilot-features.server";
 import type { AnsweredSlot, FeedAppointment } from "~/core/domain/availability";
 
 import Agenda, { loader } from "./agenda";
@@ -13,6 +14,7 @@ vi.mock("~/adapters/appointments/calendar-feed.server", () => ({
 }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 vi.mock("~/adapters/session/session", () => ({ requireUser: vi.fn() }));
+vi.mock("~/adapters/users/pilot-features.server", () => ({ listPilotFeatures: vi.fn() }));
 
 const judge = { id: "j1", name: "Judge A", email: "judge.a@example.com", roles: ["richter"] };
 
@@ -72,6 +74,7 @@ describe("Agenda", () => {
     vi.clearAllMocks();
     vi.mocked(requireUser).mockResolvedValue({ ...judge, roles: ["richter"] });
     vi.mocked(readFeedAppointments).mockResolvedValue([openAppointment, confirmedAppointment]);
+    vi.mocked(listPilotFeatures).mockResolvedValue(["native-date-time"]);
   });
 
   it("reads the events of the signed-in user", async () => {
@@ -79,6 +82,38 @@ describe("Agenda", () => {
 
     expect(readFeedAppointments).toHaveBeenCalledWith({ db: true }, "j1");
     expect(result.days.map(({ key }) => key)).toEqual(["2099-01-05", "2099-01-07"]);
+  });
+
+  it("sends no events for the calendar views without the pilot feature", async () => {
+    const result = await loader({ request: new Request("http://localhost/kalender") });
+
+    expect(listPilotFeatures).toHaveBeenCalledWith({ db: true }, "j1");
+    expect(result.calendarEvents).toBeNull();
+  });
+
+  it("sends the same events as instants for the calendar views with the pilot feature", async () => {
+    vi.mocked(listPilotFeatures).mockResolvedValue(["fullcalendar-views"]);
+
+    const result = await loader({ request: new Request("http://localhost/kalender") });
+
+    expect(result.days.flatMap(({ entries }) => entries)).toHaveLength(3);
+    expect(result.calendarEvents).toEqual([
+      expect.objectContaining({
+        id: "s1",
+        start: "2099-01-05T08:00:00.000Z",
+        path: "/overview/a1",
+      }),
+      expect.objectContaining({
+        id: "s3",
+        start: "2099-01-05T13:00:00.000Z",
+        path: "/overview/a2",
+      }),
+      expect.objectContaining({
+        id: "s2",
+        start: "2099-01-07T12:00:00.000Z",
+        path: "/overview/a1",
+      }),
+    ]);
   });
 
   it("requires a signed-in user", async () => {
@@ -177,6 +212,26 @@ describe("Agenda", () => {
       "aria-current",
       "page",
     );
+  });
+
+  it("shows the list of days and no calendar views without the pilot feature", async () => {
+    renderPage();
+
+    expect(await screen.findByRole("list", { name: "Montag, 5. Januar 2099" })).toBeVisible();
+    expect(screen.queryByRole("button", { name: "Woche" })).not.toBeInTheDocument();
+    expect(document.querySelector(".agenda-calendar")).not.toBeInTheDocument();
+  });
+
+  it("shows the calendar with the view switcher in place of the list with the pilot feature", async () => {
+    vi.mocked(listPilotFeatures).mockResolvedValue(["fullcalendar-views"]);
+    renderPage();
+
+    const views = await screen.findByRole("button", { name: "Woche" });
+    expect(views.closest(".agenda-calendar")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Liste" })).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByRole("button", { name: "Monat" })).toBeVisible();
+    expect(screen.getByRole("heading", { level: 1, name: "Kalender" })).toBeVisible();
+    expect(screen.queryByRole("list", { name: "Montag, 5. Januar 2099" })).not.toBeInTheDocument();
   });
 
   it("says when nothing is coming up", async () => {
