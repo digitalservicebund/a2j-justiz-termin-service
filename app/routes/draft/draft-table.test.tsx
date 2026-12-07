@@ -25,8 +25,13 @@ function renderTable({
           { intent: { command: "delete-person", id }, icon: "delete", label: `${name} löschen` },
         ]}
         add={{
-          intent: { command: "add-person" },
-          label: "Person hinzufügen",
+          buttons: [
+            { intent: { command: "add-person-safe-id" }, label: "Person mit SAFE-ID hinzufügen" },
+            {
+              intent: { command: "add-person-email" },
+              label: "Person mit E-Mail-Adresse hinzufügen",
+            },
+          ],
           limit,
           hint: "Höchstens zwei Personen.",
           hintId: "add-hint",
@@ -68,22 +73,29 @@ describe("DraftTable", () => {
     expect(remove).toHaveAttribute("type", "submit");
   });
 
-  it("offers the add button while the table has room", () => {
+  it("offers each add button while the table has room", () => {
     renderTable();
 
-    const add = screen.getByRole("button", { name: "Person hinzufügen" });
-    expect(add).toBeEnabled();
-    expect(add).toHaveAttribute("value", "add-person");
-    expect(add).not.toHaveAttribute("aria-describedby");
+    const safeId = screen.getByRole("button", { name: "Person mit SAFE-ID hinzufügen" });
+    expect(safeId).toBeEnabled();
+    expect(safeId).toHaveAttribute("name", "intent");
+    expect(safeId).toHaveAttribute("value", "add-person-safe-id");
+    expect(safeId).not.toHaveAttribute("aria-describedby");
+    expect(
+      screen.getByRole("button", { name: "Person mit E-Mail-Adresse hinzufügen" }),
+    ).toHaveAttribute("value", "add-person-email");
     expect(screen.queryByText("Höchstens zwei Personen.")).not.toBeInTheDocument();
   });
 
-  it("disables the add button and explains why when the table is full", () => {
+  it("disables every add button and explains why when the table is full", () => {
     renderTable({ limit: true });
 
-    const add = screen.getByRole("button", { name: "Person hinzufügen" });
-    expect(add).toBeDisabled();
-    expect(add).toHaveAccessibleDescription("Höchstens zwei Personen.");
+    for (const name of ["Person mit SAFE-ID hinzufügen", "Person mit E-Mail-Adresse hinzufügen"]) {
+      const add = screen.getByRole("button", { name });
+      expect(add).toBeDisabled();
+      expect(add).toHaveAccessibleDescription("Höchstens zwei Personen.");
+    }
+    expect(screen.getAllByText("Höchstens zwei Personen.")).toHaveLength(1);
   });
 
   it("shows a problem with the whole table under it and marks the group", () => {

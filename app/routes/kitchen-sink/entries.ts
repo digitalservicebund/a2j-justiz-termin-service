@@ -10,7 +10,10 @@ import { calendarSubscribeEntry } from "~/routes/calendar/subscribe.kitchen-sink
 import { confirmEntry } from "~/routes/draft/confirm.kitchen-sink";
 import { createdEntry } from "~/routes/draft/created.kitchen-sink";
 import { draftEntry } from "~/routes/draft/draft.kitchen-sink";
-import { participantEntry } from "~/routes/draft/participant.kitchen-sink";
+import {
+  participantEmailEntry,
+  participantSafeIdEntry,
+} from "~/routes/draft/participant.kitchen-sink";
 import { slotEntry } from "~/routes/draft/slot.kitchen-sink";
 import { overviewDetailEntry } from "~/routes/overview/detail.kitchen-sink";
 import { overviewEntry } from "~/routes/overview/overview.kitchen-sink";
@@ -33,7 +36,8 @@ export const kitchenSinkEntries: readonly KitchenSinkEntry[] = [
   overviewEntry,
   draftEntry,
   slotEntry,
-  participantEntry,
+  participantSafeIdEntry,
+  participantEmailEntry,
   confirmEntry,
   createdEntry,
   overviewDetailEntry,

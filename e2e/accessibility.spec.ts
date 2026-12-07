@@ -207,7 +207,14 @@ for (const colorScheme of ["light", "dark"] as const) {
         [`/overview/new?entwurf=${draft.id}`, "a draft Terminumfrage"],
         [`/overview/${draft.id}/zeitfenster/neu`, "a new time slot"],
         [`/overview/${draft.id}/zeitfenster/${draft.slotIds[0]}`, "a time slot"],
-        [`/overview/${draft.id}/verfahrensbeteiligte/neu`, "a new participant"],
+        [
+          `/overview/${draft.id}/verfahrensbeteiligte/neu?mit=safe-id`,
+          "a new participant by SAFE-ID",
+        ],
+        [
+          `/overview/${draft.id}/verfahrensbeteiligte/neu?mit=e-mail`,
+          "a new participant by e-mail",
+        ],
         [`/overview/${draft.id}/verfahrensbeteiligte/${draft.participantId}`, "a participant"],
         [`/overview/${draft.id}/confirm`, "the review of a draft"],
         [`/overview/${open.id}/created`, "the created page"],
@@ -230,6 +237,13 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Weiter" }).click();
       await expect(page.getByRole("alert").first()).toBeVisible();
       await expectAccessible(page, colorScheme, "a new Terminumfrage with errors");
+
+      for (const method of ["safe-id", "e-mail"]) {
+        await page.goto(`${BASE_PATH}/overview/${draft.id}/verfahrensbeteiligte/neu?mit=${method}`);
+        await page.getByRole("button", { name: "Speichern" }).click();
+        await expect(page.getByRole("alert").first()).toBeVisible();
+        await expectAccessible(page, colorScheme, `a new participant by ${method} with errors`);
+      }
 
       await page.goto(`${BASE_PATH}/einstellungen/sitzungstage/neu`);
       await page.getByRole("button", { name: "Speichern" }).click();

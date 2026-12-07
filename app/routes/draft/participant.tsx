@@ -4,6 +4,7 @@ import {
   addDraftParticipant,
   listParticipants,
   updateDraftParticipant,
+  type DraftParticipant,
 } from "~/adapters/appointments/participants.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { FlowPage } from "~/components/shared/FlowPage";
@@ -17,11 +18,19 @@ import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { getDb } from "~/database/database";
 import { requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
-import { draftPath, NEW_ITEM, OVERVIEW_PATH } from "~/lib/web/paths";
+import {
+  CONTACT_METHOD_PARAM,
+  CONTACT_METHODS,
+  draftPath,
+  NEW_ITEM,
+  OVERVIEW_PATH,
+  type ContactMethod,
+} from "~/lib/web/paths";
 import { notFound } from "~/lib/web/responses";
 
 import { createTerminBreadcrumbs } from "./breadcrumbs";
 import {
+  contactField,
   emptyParticipant,
   MAX_PARTICIPANTS,
   parseParticipantForm,
@@ -48,18 +57,38 @@ async function loadDraft(request: Request, { params }: Params) {
   };
 }
 
+const isContactMethod = (value: string | null): value is ContactMethod =>
+  (CONTACT_METHODS as ReadonlyArray<string | null>).includes(value);
+
+// The person the page is for and the way to reach them it asks for. A new person comes with the
+// way in the URL. An existing one is asked for the SAFE-ID if they have one, else for the address,
+// so a person added with both keeps the address and a person with only a name has to get one.
+// Throws 404 for a person who is not in the draft and for a new one without a known way.
+function personOf(
+  request: Request,
+  participants: readonly DraftParticipant[],
+  participantId: string | undefined,
+) {
+  if (participantId === NEW_ITEM) {
+    const method = new URL(request.url).searchParams.get(CONTACT_METHOD_PARAM);
+    if (!isContactMethod(method)) throw notFound();
+    return { person: undefined, method };
+  }
+  const person = participants.find((candidate) => candidate.id === participantId);
+  if (!person) throw notFound();
+  return { person, method: person.safeId ? "safe-id" : "e-mail" } as const;
+}
+
 export async function loader({ request, params }: { request: Request } & Params) {
   const { user, appointment, participants } = await loadDraft(request, { params });
-  const isNew = params.participantId === NEW_ITEM;
-  const person = participants.find((candidate) => candidate.id === params.participantId);
-  if (!isNew && !person) throw notFound();
+  const { person, method } = personOf(request, participants, params.participantId);
 
   return {
     user,
     cancelHref: draftPath(appointment.id),
+    method,
     values: {
-      email: person?.email ?? "",
-      safeId: person?.safeId ?? "",
+      contact: (method === "safe-id" ? person?.safeId : person?.email) ?? "",
       name: person?.name ?? "",
     } satisfies ParticipantFields,
   };
@@ -70,42 +99,49 @@ type ActionResult = { values: ParticipantFields; errors: ParticipantErrors };
 export async function action({ request, params }: { request: Request } & Params) {
   const { user, appointment, participants } = await loadDraft(request, { params });
   const db = getDb();
-  const isNew = params.participantId === NEW_ITEM;
-  const values = parseParticipantForm(await request.formData());
+  const { person, method } = personOf(request, participants, params.participantId);
+  const values = parseParticipantForm(await request.formData(), method);
   const reject = (errors: ParticipantErrors) =>
     data({ values, errors } satisfies ActionResult, { status: 400 });
 
-  if (!isNew && !participants.some((person) => person.id === params.participantId)) {
-    throw notFound();
-  }
-  if (isNew && participants.length >= MAX_PARTICIPANTS) {
-    return reject({ email: participantMessages.tooManyParticipants });
+  if (!person && participants.length >= MAX_PARTICIPANTS) {
+    return reject({ contact: participantMessages.tooManyParticipants });
   }
 
-  const result = validateParticipant(values);
+  const result = validateParticipant(method, values);
   if (!result.success) return reject(result.errors);
 
-  const saved = isNew
-    ? await addDraftParticipant(db, user.id, appointment.id, result.value)
-    : await updateDraftParticipant(
-        db,
-        user.id,
-        appointment.id,
-        params.participantId ?? "",
-        result.value,
-      );
+  const saved = person
+    ? await updateDraftParticipant(db, user.id, appointment.id, person.id, result.value)
+    : await addDraftParticipant(db, user.id, appointment.id, result.value);
   if (!saved) throw notFound();
   return redirect(draftPath(appointment.id));
 }
 
+// What the page says for each way to reach a person.
+const texts = {
+  "safe-id": {
+    question: "Wie lautet die SAFE-ID der Person?",
+    label: "SAFE-ID",
+    nameHint: "Ergänzen Sie den Namen, wenn Sie keine persönliche SAFE-ID der Person haben.",
+  },
+  "e-mail": {
+    question: "Wie lautet die E-Mail-Adresse der Person?",
+    label: "E-Mail-Adresse",
+    nameHint: "Ergänzen Sie den Namen, wenn Sie keine persönliche E-Mail-Adresse der Person haben.",
+  },
+} satisfies Record<ContactMethod, unknown>;
+
 export default function CreateTerminParticipant() {
-  const { user, cancelHref, values: saved } = useLoaderData<typeof loader>();
+  const { user, cancelHref, method, values: saved } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const pending = useNavigation().state !== "idle";
 
   // What the user just submitted wins over the saved person.
   const values = result?.values ?? saved ?? emptyParticipant;
   const errors = result?.errors ?? {};
+  const field = contactField(method);
+  const text = texts[method];
 
   return (
     <AppShell user={user} breadcrumbs={createTerminBreadcrumbs}>
@@ -116,43 +152,23 @@ export default function CreateTerminParticipant() {
               Verfahrensbeteiligte
             </KernBody>
             <KernHeading className="kern-m-none" size="large" level={1}>
-              Wie erreichen Sie die Person?
+              {text.question}
             </KernHeading>
           </KernStack>
 
           <KernStack gap="xl" className="create-termin__person-fields">
             <FieldColumn size="medium">
               <KernFormInput
-                id="email"
-                name="email"
-                type="email"
-                label={
-                  <>
-                    E-Mail-Adresse <span className="create-termin__optional">- Optional</span>
-                  </>
-                }
-                error={errors.email}
+                id={field}
+                name={field}
+                type={method === "e-mail" ? "email" : "text"}
+                label={text.label}
+                error={errors.contact}
                 autoComplete="off"
-                defaultValue={values.email}
+                spellCheck={method === "safe-id" ? false : undefined}
+                defaultValue={values.contact}
                 // Remounts when a rejected submit brings back what was typed.
-                key={`email-${values.email}`}
-              />
-            </FieldColumn>
-            <FieldColumn size="medium">
-              <KernFormInput
-                id="safeId"
-                name="safeId"
-                label={
-                  <>
-                    SAFE-ID <span className="create-termin__optional">- Optional</span>
-                  </>
-                }
-                hint="Ergänzen Sie die SAFE-ID, wenn die Person ein elektronisches Postfach hat, zum Beispiel beA."
-                error={errors.safeId}
-                autoComplete="off"
-                spellCheck={false}
-                defaultValue={values.safeId}
-                key={`safeId-${values.safeId}`}
+                key={`${field}-${values.contact}`}
               />
             </FieldColumn>
             <FieldColumn size="medium">
@@ -164,7 +180,7 @@ export default function CreateTerminParticipant() {
                     Name <span className="create-termin__optional">- Optional</span>
                   </>
                 }
-                hint="Ergänzen Sie den Namen, wenn Sie weder eine persönliche E-Mail-Adresse noch eine SAFE-ID der Person haben."
+                hint={text.nameHint}
                 error={errors.name}
                 autoComplete="off"
                 defaultValue={values.name}

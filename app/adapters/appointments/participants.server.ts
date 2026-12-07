@@ -11,10 +11,14 @@ import { ownDraft, touch } from "./drafts.server.ts";
 export const participantName =
   sql<string>`COALESCE(participant.name, participant.email, participant.safe_id)`.as("name");
 
-// A person has an e-mail address, a SAFE-ID, a name or several of them; the form needs one.
+// A person has an e-mail address, a SAFE-ID, a name or several of them. People added before each
+// form asked for one way to reach them can have both, or only a name.
 export type ParticipantInput = { email: string | null; safeId: string | null; name: string | null };
 
 export type DraftParticipant = ParticipantInput & { id: string };
+
+// What the page of a person saves: one way to reach them, and the name.
+export type ParticipantContact = { name: string | null } & ({ email: string } | { safeId: string });
 
 // The people of the user's own appointment in the order they were added. Several can share an
 // address or a name. Empty for an appointment that is not the user's.
@@ -45,8 +49,9 @@ export async function addDraftParticipant(
   db: Kysely<Database>,
   userId: string,
   id: string,
-  { email, safeId, name }: ParticipantInput,
+  contact: ParticipantContact,
 ): Promise<boolean> {
+  const { email, safeId, name } = { email: null, safeId: null, ...contact };
   return db.transaction().execute(async (trx) => {
     if (!(await ownDraft(trx, userId, id).executeTakeFirst())) return false;
     await trx
@@ -65,19 +70,22 @@ export async function addDraftParticipant(
   });
 }
 
+// Changes the given way to reach the person and the name. The other way stays as it is, so a person
+// added with both keeps the address when their SAFE-ID is changed.
 // Returns false when the user has no such draft or the draft has no such person.
 export async function updateDraftParticipant(
   db: Kysely<Database>,
   userId: string,
   id: string,
   participantId: string,
-  { email, safeId, name }: ParticipantInput,
+  contact: ParticipantContact,
 ): Promise<boolean> {
+  const way = "email" in contact ? { email: contact.email } : { safe_id: contact.safeId };
   return db.transaction().execute(async (trx) => {
     if (!(await ownDraft(trx, userId, id).executeTakeFirst())) return false;
     const updated = await trx
       .updateTable("participant")
-      .set({ email, safe_id: safeId, name, updated_at: new Date() })
+      .set({ ...way, name: contact.name, updated_at: new Date() })
       .where("id", "=", participantId)
       .where("appointment_id", "=", id)
       .returning("id")

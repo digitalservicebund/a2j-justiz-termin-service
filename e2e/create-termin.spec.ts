@@ -98,16 +98,30 @@ const slotRows = (page: Page) =>
 const personRows = (page: Page) =>
   page.getByRole("table", { name: "Verfahrensbeteiligte" }).locator("tbody tr");
 
-// Adds a person on the page of its own, the way a user does without JavaScript.
+const ADD_BY_SAFE_ID = "Person mit SAFE-ID hinzufügen";
+const ADD_BY_EMAIL = "Person mit E-Mail-Adresse hinzufügen";
+
+// Obviously fake SAFE-IDs of the shape the ERV accepts.
+const safeIdOf = (digit: string) =>
+  `DE.Example.00000000-0000-4000-8000-00000000000${digit}.000${digit}`;
+
+// Adds a person on the page of its own, the way a user does without JavaScript: by SAFE-ID or by
+// e-mail address, with an optional name.
 async function addPerson(
   page: Page,
-  { email = "", safeId = "", name = "" }: { email?: string; safeId?: string; name?: string },
+  person: ({ email: string } | { safeId: string }) & { name?: string },
 ) {
-  await page.getByRole("button", { name: "Person hinzufügen" }).click();
-  await expect(page).toHaveURL(/\/verfahrensbeteiligte\/neu$/);
-  if (email) await page.getByRole("textbox", { name: "E-Mail-Adresse" }).fill(email);
-  if (safeId) await page.getByRole("textbox", { name: /^SAFE-ID/ }).fill(safeId);
-  if (name) await page.getByRole("textbox", { name: /^Name/ }).fill(name);
+  const bySafeId = "safeId" in person;
+  await page.getByRole("button", { name: bySafeId ? ADD_BY_SAFE_ID : ADD_BY_EMAIL }).click();
+  await expect(page).toHaveURL(
+    bySafeId
+      ? /\/verfahrensbeteiligte\/neu\?mit=safe-id$/
+      : /\/verfahrensbeteiligte\/neu\?mit=e-mail$/,
+  );
+  await page
+    .getByRole("textbox", { name: bySafeId ? "SAFE-ID" : "E-Mail-Adresse" })
+    .fill(bySafeId ? person.safeId : person.email);
+  if (person.name) await page.getByRole("textbox", { name: /^Name/ }).fill(person.name);
   await page.getByRole("button", { name: "Speichern" }).click();
 }
 
@@ -329,8 +343,8 @@ test("without the pilot feature the form does not ask for a minimum duration, bu
 
   // Saving the form keeps the stored minimum duration.
   await page.getByRole("link", { name: "Abbrechen" }).click();
-  await page.getByRole("button", { name: "Person hinzufügen" }).click();
-  await expect(page).toHaveURL(/\/verfahrensbeteiligte\/neu$/);
+  await page.getByRole("button", { name: ADD_BY_EMAIL }).click();
+  await expect(page).toHaveURL(/\/verfahrensbeteiligte\/neu\?mit=e-mail$/);
   const { min_duration_minutes } = await db
     .selectFrom("appointment")
     .select("min_duration_minutes")
@@ -749,39 +763,42 @@ test("people can be added, edited and deleted on pages of their own", async ({ p
   ).toEqual([]);
 });
 
-test("a person without an e-mail address needs a name, and people may share both", async ({
-  page,
-  db,
-}) => {
-  await addPerson(page, { name: "Person B" });
-  await expect(personRows(page)).toHaveCount(1);
+test("people may share an address and a name", async ({ page, db }) => {
   await addPerson(page, { email: "office@example.com", name: "Person B" });
   await addPerson(page, { email: "office@example.com", name: "Person B" });
-  await expect(personRows(page)).toHaveCount(3);
+  await expect(personRows(page)).toHaveCount(2);
 
   const rows = await db
     .selectFrom("participant")
-    .select(["email", "name"])
+    .select(["email", "safe_id", "name"])
     .where("appointment_id", "=", appointmentId(page))
     .orderBy("created_at")
     .execute();
   expect(rows).toEqual([
-    { email: null, name: "Person B" },
-    { email: "office@example.com", name: "Person B" },
-    { email: "office@example.com", name: "Person B" },
+    { email: "office@example.com", safe_id: null, name: "Person B" },
+    { email: "office@example.com", safe_id: null, name: "Person B" },
   ]);
 });
 
-test("the page of a person flags what is wrong in place and saves nothing", async ({
+test("the page of a person by e-mail flags what is wrong in place and saves nothing", async ({
   page,
   db,
 }) => {
-  await page.getByRole("button", { name: "Person hinzufügen" }).click();
+  await page.getByRole("button", { name: ADD_BY_EMAIL }).click();
   const url = page.url();
+  // One way to reach the person, which is required, and an optional name.
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Wie lautet die E-Mail-Adresse der Person?",
+  );
+  await expect(page.getByRole("textbox")).toHaveCount(2);
+  await expect(page.getByRole("textbox", { name: "Name - Optional" })).toHaveAccessibleDescription(
+    "Ergänzen Sie den Namen, wenn Sie keine persönliche E-Mail-Adresse der Person haben.",
+  );
 
+  // A name alone is not enough.
+  await page.getByRole("textbox", { name: /^Name/ }).fill("Person A");
   await page.getByRole("button", { name: "Speichern" }).click();
-
-  await expect(page.getByText("Geben Sie eine E-Mail-Adresse oder eine SAFE-ID an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine E-Mail-Adresse an.")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "E-Mail-Adresse" })).toHaveAttribute(
     "aria-invalid",
     "true",
@@ -789,7 +806,6 @@ test("the page of a person flags what is wrong in place and saves nothing", asyn
   await expect(page).toHaveURL(url);
 
   await page.getByRole("textbox", { name: "E-Mail-Adresse" }).fill("person.a");
-  await page.getByRole("textbox", { name: /^Name/ }).fill("Person A");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Geben Sie eine gültige E-Mail-Adresse an.")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "E-Mail-Adresse" })).toHaveValue("person.a");
@@ -801,29 +817,59 @@ test("the page of a person flags what is wrong in place and saves nothing", asyn
       .where("appointment_id", "=", appointmentId(page))
       .execute(),
   ).toEqual([]);
-
-  // Each field is optional on its own, as long as one is filled in. SAFE-ID and name explain
-  // themselves.
-  await expect(page.getByRole("textbox", { name: "E-Mail-Adresse - Optional" })).toBeVisible();
-  await expect(
-    page.getByRole("textbox", { name: "SAFE-ID - Optional" }),
-  ).toHaveAccessibleDescription(/elektronisches Postfach/);
-  await expect(page.getByRole("textbox", { name: "Name - Optional" })).toHaveAccessibleDescription(
-    /weder eine persönliche E-Mail-Adresse noch eine SAFE-ID/,
-  );
 });
 
-test("a person can have a SAFE-ID next to an e-mail address or instead of one", async ({
+test("the page of a person by SAFE-ID flags what is wrong in place and saves nothing", async ({
   page,
   db,
 }) => {
+  await page.getByRole("button", { name: ADD_BY_SAFE_ID }).click();
+  const url = page.url();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Wie lautet die SAFE-ID der Person?",
+  );
+  await expect(page.getByRole("textbox")).toHaveCount(2);
+  await expect(page.getByRole("textbox", { name: "Name - Optional" })).toHaveAccessibleDescription(
+    "Ergänzen Sie den Namen, wenn Sie keine persönliche SAFE-ID der Person haben.",
+  );
+
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Geben Sie eine SAFE-ID an.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "SAFE-ID" })).toHaveAttribute(
+    "aria-invalid",
+    "true",
+  );
+  await expect(page).toHaveURL(url);
+
+  // The same check as before an invitation is sent through the ERV.
+  await page.getByRole("textbox", { name: "SAFE-ID" }).fill("DE.Example.a1");
+  await page.getByRole("textbox", { name: /^Name/ }).fill("Person A");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Geben Sie eine gültige SAFE-ID an.")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "SAFE-ID" })).toHaveValue("DE.Example.a1");
+  await expect(page.getByRole("textbox", { name: /^Name/ })).toHaveValue("Person A");
+
+  await page.getByRole("textbox", { name: "SAFE-ID" }).fill("a".repeat(256));
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Die SAFE-ID darf höchstens 255 Zeichen lang sein.")).toBeVisible();
+  expect(
+    await db
+      .selectFrom("participant")
+      .select("id")
+      .where("appointment_id", "=", appointmentId(page))
+      .execute(),
+  ).toEqual([]);
+});
+
+test("a person is added and edited by SAFE-ID", async ({ page, db }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await addPerson(page, { email: "person.a@example.com", safeId: " DE.Example.A1 " });
-  await addPerson(page, { safeId: "DE.Example.b2" });
+  const upper = "DE.Example.00000000-0000-4000-8000-00000000000A.000A";
+  await addPerson(page, { safeId: ` ${upper} `, name: "Person A" });
+  await addPerson(page, { safeId: safeIdOf("b") });
   await expect(personRows(page)).toHaveCount(2);
-  await expect(personRows(page).first()).toContainText("person.a@example.com");
-  await expect(personRows(page).first()).toContainText("DE.Example.A1");
-  await expect(personRows(page).nth(1)).toHaveText("DE.Example.b2");
+  await expect(personRows(page).first()).toContainText(upper);
+  await expect(personRows(page).first()).toContainText("Person A");
+  await expect(personRows(page).nth(1)).toHaveText(safeIdOf("b"));
   const id = appointmentId(page);
 
   // The SAFE-ID is stored as typed, apart from the spaces around it.
@@ -835,41 +881,105 @@ test("a person can have a SAFE-ID next to an e-mail address or instead of one", 
       .orderBy("created_at")
       .execute(),
   ).toEqual([
-    { email: "person.a@example.com", safe_id: "DE.Example.A1", name: null },
-    { email: null, safe_id: "DE.Example.b2", name: null },
+    { email: null, safe_id: upper, name: "Person A" },
+    { email: null, safe_id: safeIdOf("b"), name: null },
   ]);
 
-  // Edit: the page starts with the saved SAFE-ID, and saving replaces it.
+  // Edit: the page for the SAFE-ID opens with the saved values, and saving replaces them.
   await personRows(page)
     .first()
     .getByRole("button", { name: /bearbeiten$/ })
     .click();
-  await expect(page.getByRole("textbox", { name: /^SAFE-ID/ })).toHaveValue("DE.Example.A1");
-  await page.getByRole("textbox", { name: /^SAFE-ID/ }).fill("DE.Example.a3");
+  await expect(page).toHaveURL(new RegExp(`/overview/${id}/verfahrensbeteiligte/(?!neu)[^/?]+$`));
+  await expect(page.getByRole("textbox", { name: "SAFE-ID" })).toHaveValue(upper);
+  await expect(page.getByRole("textbox", { name: /E-Mail-Adresse/ })).toHaveCount(0);
+  await page.getByRole("textbox", { name: "SAFE-ID" }).fill(safeIdOf("c"));
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(personRows(page).first()).toContainText("DE.Example.a3");
-
-  // A SAFE-ID that is too long is flagged in place.
-  await personRows(page)
-    .nth(1)
-    .getByRole("button", { name: /bearbeiten$/ })
-    .click();
-  await page.getByRole("textbox", { name: /^SAFE-ID/ }).fill("a".repeat(256));
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Die SAFE-ID darf höchstens 255 Zeichen lang sein.")).toBeVisible();
-  await expect(page.getByRole("textbox", { name: /^SAFE-ID/ })).toHaveAttribute(
-    "aria-invalid",
-    "true",
-  );
-  await page.getByRole("link", { name: "Abbrechen" }).click();
+  await expect(personRows(page).first()).toContainText(safeIdOf("c"));
 
   await addSlot(page, nextWeek[0]!);
   await addSlot(page, nextWeek[1]!);
   await page.getByRole("button", { name: "Weiter" }).click();
   const people = page.getByRole("group", { name: "Verfahrensbeteiligte", exact: true });
   await expect(people.getByRole("listitem")).toHaveText([
-    "person.a@example.com, SAFE-ID: DE.Example.a3",
-    "SAFE-ID: DE.Example.b2",
+    `SAFE-ID: ${safeIdOf("c")}, Person A`,
+    `SAFE-ID: ${safeIdOf("b")}`,
+  ]);
+});
+
+test("a new person needs a known way in the URL", async ({ page }) => {
+  await page.getByRole("button", { name: ADD_BY_EMAIL }).click();
+  const path = new URL(page.url()).pathname;
+
+  for (const search of ["", "?mit=fax"]) {
+    expect((await page.goto(`${path}${search}`))?.status()).toBe(404);
+  }
+});
+
+test("people added with both ways or only a name keep working", async ({ page, db }) => {
+  const id = await seedDraft(db, "574 C 65412/26", 0);
+  await db
+    .insertInto("participant")
+    .values([
+      {
+        appointment_id: id,
+        email: "person.a@example.com",
+        safe_id: safeIdOf("a"),
+        name: "Person A",
+        type: "individual",
+        token: `token-${id}-both`,
+      },
+      {
+        appointment_id: id,
+        name: "Person B",
+        type: "individual",
+        token: `token-${id}-name`,
+      },
+    ])
+    .execute();
+  await page.goto(`${BASE_PATH}/overview/new?entwurf=${id}`);
+
+  // Both: the page for the SAFE-ID, which leaves the address as it is.
+  await personRows(page)
+    .first()
+    .getByRole("button", { name: /bearbeiten$/ })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Wie lautet die SAFE-ID der Person?",
+  );
+  await expect(page.getByRole("textbox", { name: "SAFE-ID" })).toHaveValue(safeIdOf("a"));
+  await page.getByRole("textbox", { name: "SAFE-ID" }).fill(safeIdOf("b"));
+  await page.getByRole("textbox", { name: /^Name/ }).fill("");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(personRows(page).first()).toContainText(safeIdOf("b"));
+  await expect(personRows(page).first()).toContainText("person.a@example.com");
+
+  // Only a name: the page for the address, which now needs one.
+  await personRows(page)
+    .nth(1)
+    .getByRole("button", { name: /bearbeiten$/ })
+    .click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Wie lautet die E-Mail-Adresse der Person?",
+  );
+  await expect(page.getByRole("textbox", { name: "E-Mail-Adresse" })).toHaveValue("");
+  await expect(page.getByRole("textbox", { name: /^Name/ })).toHaveValue("Person B");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Geben Sie eine E-Mail-Adresse an.")).toBeVisible();
+  await page.getByRole("textbox", { name: "E-Mail-Adresse" }).fill("person.b@example.com");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(personRows(page).nth(1)).toContainText("person.b@example.com");
+
+  expect(
+    await db
+      .selectFrom("participant")
+      .select(["email", "safe_id", "name"])
+      .where("appointment_id", "=", id)
+      .orderBy("token")
+      .execute(),
+  ).toEqual([
+    { email: "person.a@example.com", safe_id: safeIdOf("b"), name: null },
+    { email: "person.b@example.com", safe_id: null, name: "Person B" },
   ]);
 });
 
@@ -890,7 +1000,8 @@ test("the form stops offering people at twenty", async ({ page, db }) => {
   await page.goto(`${BASE_PATH}/overview/new?entwurf=${id}`);
 
   await expect(personRows(page)).toHaveCount(20);
-  await expect(page.getByRole("button", { name: "Person hinzufügen" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: ADD_BY_SAFE_ID })).toBeDisabled();
+  await expect(page.getByRole("button", { name: ADD_BY_EMAIL })).toBeDisabled();
   await expect(page.getByText("Sie können höchstens 20 Personen angeben.")).toBeVisible();
 });
 
@@ -902,14 +1013,17 @@ test("the people are reviewed, published with personal links and never e-mailed"
   const personEmail = users.email();
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
   await addPerson(page, { email: personEmail });
-  await addPerson(page, { name: "Person B" });
+  await addPerson(page, { safeId: safeIdOf("b"), name: "Person B" });
   await addSlot(page, nextWeek[0]!);
   await addSlot(page, nextWeek[1]!);
   const id = appointmentId(page);
 
   await page.getByRole("button", { name: "Weiter" }).click();
   const people = page.getByRole("group", { name: "Verfahrensbeteiligte", exact: true });
-  await expect(people.getByRole("listitem")).toHaveText([personEmail, "Person B"]);
+  await expect(people.getByRole("listitem")).toHaveText([
+    personEmail,
+    `SAFE-ID: ${safeIdOf("b")}, Person B`,
+  ]);
   await page.getByRole("button", { name: "Terminumfrage erstellen" }).click();
   await expect(page).toHaveURL(new RegExp(`/overview/${id}/created$`));
 
@@ -956,8 +1070,8 @@ test("only the richter who created the draft can open the page of a person", asy
   page,
   users,
 }) => {
-  await page.getByRole("button", { name: "Person hinzufügen" }).click();
-  const path = new URL(page.url()).pathname;
+  await page.getByRole("button", { name: ADD_BY_SAFE_ID }).click();
+  const path = `${new URL(page.url()).pathname}?mit=safe-id`;
 
   await page.context().clearCookies();
   await signIn(page, await users.create({ roles: ["richter"] }));

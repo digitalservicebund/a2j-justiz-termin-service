@@ -11,6 +11,7 @@ import {
   NEW_ITEM,
   newAppointmentUrl,
   participantPath,
+  newParticipantPath,
   adminDomainPath,
   adminUserPath,
   selectedPath,
@@ -41,6 +42,12 @@ describe("appointment paths", () => {
     expect(slotPath("a1", NEW_ITEM, "s/1")).toBe("/overview/a1/zeitfenster/neu?kopie=s%2F1");
     expect(participantPath("a1", NEW_ITEM)).toBe("/overview/a1/verfahrensbeteiligte/neu");
     expect(participantPath("a1", "p/1")).toBe("/overview/a1/verfahrensbeteiligte/p%2F1");
+    expect(newParticipantPath("a/1", "safe-id")).toBe(
+      "/overview/a%2F1/verfahrensbeteiligte/neu?mit=safe-id",
+    );
+    expect(newParticipantPath("a1", "e-mail")).toBe(
+      "/overview/a1/verfahrensbeteiligte/neu?mit=e-mail",
+    );
   });
 
   it("escapes the user and the domain of the administration pages", () => {
