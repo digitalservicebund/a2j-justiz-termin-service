@@ -33,7 +33,7 @@ jobs:
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
       - name: Setup Node
-        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version-file: .tool-versions
           cache: pnpm
@@ -166,7 +166,7 @@ jobs:
           docker push --all-tags ghcr.io/${{ env.IMAGE_NAME }}
 
       - name: Create SBOM
-        uses: digitalservicebund/create-sbom@fce902a46a923c71d9dd138e6030f5427a038a0f # main branch, latest full commit SHA
+        uses: digitalservicebund/create-sbom@ff3ec88bf7f33238cbc66c75d9fb852b439b7cef # main branch, latest full commit SHA
         with:
           image_name: ${{ env.IMAGE_NAME }}:${{ github.sha }}
 
@@ -248,7 +248,7 @@ jobs:
 #        uses: pnpm/action-setup@v4
 #
 #      - name: Setup Node
-#        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v6
+#        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
 #        with:
 #          node-version-file: .tool-versions
 #          cache: pnpm
