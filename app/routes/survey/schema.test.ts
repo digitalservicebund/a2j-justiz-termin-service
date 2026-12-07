@@ -6,6 +6,7 @@ import {
   addWindow,
   describeAnswers,
   groupWindows,
+  windowRows,
   MAX_NAME_LENGTH,
   messages,
   offerViews,
@@ -293,6 +294,23 @@ describe("groupWindows", () => {
       label: "18. September 2026",
       weekday: "Freitag",
     });
+  });
+});
+
+describe("windowRows", () => {
+  it("lists every window on its own row with the weekday, repeating a shared day", () => {
+    expect(windowRows(slots)).toEqual([
+      { key: "s1", date: "Donnerstag, 17. September 2026", time: "10:00 bis 14:00" },
+      { key: "s2", date: "Montag, 21. September 2026", time: "09:00 bis 11:00" },
+      { key: "s3", date: "Montag, 21. September 2026", time: "15:30 bis 17:00" },
+    ]);
+  });
+
+  it("dates a window shortly after midnight with the Berlin day, not the UTC day", () => {
+    const [row] = windowRows([
+      { id: "s4", start: new Date("2026-09-17T22:30:00Z"), end: new Date("2026-09-18T00:30:00Z") },
+    ]);
+    expect(row).toMatchObject({ date: "Freitag, 18. September 2026", time: "00:30 bis 02:30" });
   });
 });
 

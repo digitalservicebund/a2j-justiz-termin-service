@@ -114,7 +114,7 @@ describe("overview detail route", () => {
       aktenzeichen: "574 C 65412/26",
       surveyUrl: "http://localhost:3000/verhandlungstermin-finder/umfrage/tok1",
     });
-    expect("days" in result && result.days).toHaveLength(2);
+    expect(result.windows).toHaveLength(3);
   });
 
   describe("Rückmeldedatum", () => {
@@ -191,7 +191,7 @@ describe("overview detail route", () => {
       badge: { type: "custom-grey" },
       termin: expect.stringMatching(/^\p{L}+, 3\. August 2020 um 13:30$/u),
     });
-    expect("days" in result && result.days).toHaveLength(2);
+    expect(result.windows).toHaveLength(3);
   });
 
   it("answers 404 for a confirmed appointment without a confirmed slot", async () => {
@@ -247,7 +247,7 @@ describe("overview detail route", () => {
     expect(thrown).toMatchObject({ thrown: true, status: 302, location: "/overview/a1/confirm" });
   });
 
-  it("returns the Aktenzeichen and the windows per day for a cancelled appointment", async () => {
+  it("returns the Aktenzeichen and one row per window for a cancelled appointment", async () => {
     vi.mocked(getAppointment).mockResolvedValue({
       id: "a1",
       status: "cancelled",
@@ -258,13 +258,10 @@ describe("overview detail route", () => {
     const result = await loader({ request: request(), params });
 
     expect(result).toMatchObject({ state: "cancelled", aktenzeichen: "574 C 65412/26" });
-    expect("days" in result && result.days).toEqual([
-      { key: "2026-09-17", label: "Donnerstag, 17. September 2026", times: ["10:00 bis 14:00"] },
-      {
-        key: "2026-09-24",
-        label: "Donnerstag, 24. September 2026",
-        times: ["09:00 bis 11:00", "14:00 bis 17:00"],
-      },
+    expect(result.windows.map(({ date, time }) => [date, time])).toEqual([
+      ["Donnerstag, 17. September 2026", "10:00 bis 14:00"],
+      ["Donnerstag, 24. September 2026", "09:00 bis 11:00"],
+      ["Donnerstag, 24. September 2026", "14:00 bis 17:00"],
     ]);
   });
 });
@@ -348,11 +345,51 @@ describe("OverviewDetail", () => {
     expect(screen.getByText("Amtsgericht Biberach an der Riß", { selector: "dd" })).toBeVisible();
   });
 
+  it("names the confirmed Termin in a sentence, with „dem“ before the date", async () => {
+    vi.mocked(getAppointment).mockResolvedValue(confirmed);
+
+    renderDetail();
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Der Termin ist am Montag, dem 9. November 2099 um 15:30.",
+      }),
+    ).toBeVisible();
+  });
+
+  it("tells a cancelled appointment that no window suits everyone", async () => {
+    vi.mocked(getAppointment).mockResolvedValue(cancelled);
+
+    renderDetail();
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben.",
+      }),
+    ).toBeVisible();
+  });
+
+  it("lists the time windows in a table, one row per window", async () => {
+    vi.mocked(getAppointment).mockResolvedValue(open);
+
+    renderDetail();
+
+    const table = await screen.findByRole("table", { name: "Zeitfenster" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    expect(rows.map((row) => row.textContent)).toEqual([
+      "Donnerstag, 17. September 202610:00 bis 14:00",
+      "Donnerstag, 24. September 202609:00 bis 11:00",
+      "Donnerstag, 24. September 202614:00 bis 17:00",
+    ]);
+  });
+
   it.each([
     ["an open appointment", open, "Terminblocker im Kalender speichern"],
     ["a confirmed appointment", confirmed, "Termin im Kalender speichern"],
   ])(
-    "folds the calendar teaser of %s away after the time windows",
+    "shows the calendar teaser of %s open after the time windows, ready to fold away",
     async (_name, appointment, title) => {
       vi.mocked(getAppointment).mockResolvedValue(appointment);
 
@@ -361,15 +398,16 @@ describe("OverviewDetail", () => {
       const teaser = (await screen.findByRole("heading", { level: 2, name: title })).closest(
         "details",
       )!;
-      expect(teaser).not.toHaveAttribute("open");
+      expect(teaser).toHaveAttribute("open");
       const windows = screen.getByRole("heading", { level: 2, name: "Zeitfenster" });
       expect(windows.compareDocumentPosition(teaser)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       expect(
-        within(teaser).getByRole("link", { hidden: true, name: "Termindatei herunterladen" }),
+        within(teaser).getByRole("link", { name: "Termindatei herunterladen" }),
       ).toHaveAttribute("href", "/overview/a1/terminumfrage.ics");
-      expect(
-        within(teaser).getByRole("link", { hidden: true, name: "Kalender abonnieren" }),
-      ).toHaveAttribute("href", "/kalender-abonnieren");
+      expect(within(teaser).getByRole("link", { name: "Kalender abonnieren" })).toHaveAttribute(
+        "href",
+        "/kalender-abonnieren",
+      );
     },
   );
 

@@ -3,17 +3,3 @@
 .overview-detail {
   padding-block-end: var(--kern-metric-space-6x-large);
 }
-
-/* Date and times side by side without the date wrapping. */
-.overview-detail__windows .kern-description-list-item {
-  flex-wrap: wrap;
-}
-
-.overview-detail__windows .kern-description-list-item__key,
-.overview-detail__windows .kern-description-list-item__value {
-  flex: 1 1 12rem;
-}
-
-.overview-detail__windows .kern-description-list-item__key {
-  white-space: nowrap;
-}

@@ -225,7 +225,7 @@ test("a richter creates a Terminumfrage with four time slots next week", async (
   expect(calendar).toContain('ORGANIZER;CN="Verhandlungstermin-Finder":mailto:jts@example.com');
   expect(calendar.replace(/\r\n /g, "")).toContain(terminUrl);
 
-  await page.getByRole("link", { name: "Zu den Terminumfragen" }).click();
+  await page.getByRole("link", { name: "Zur Übersicht" }).click();
   await expect(page).toHaveURL(/\/overview$/);
   await expect(page.getByRole("heading", { name: "Übersicht" })).toBeAttached();
   const { status } = await db

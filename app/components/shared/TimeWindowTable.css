@@ -1,0 +1,6 @@
+/* The table takes the width of its column and scrolls sideways on a narrow screen instead of
+   widening the page. */
+.time-window-table {
+  overflow-x: auto;
+  width: 100%;
+}

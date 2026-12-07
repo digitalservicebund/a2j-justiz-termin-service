@@ -16,12 +16,13 @@ import { NextStepsSection, Step } from "~/components/shared/NextSteps";
 import { ResponseDeadlineItem } from "~/components/shared/ResponseDeadlineItem";
 import { ResultBanner } from "~/components/shared/ResultBanner";
 import { SidebarPage } from "~/components/shared/SidebarPage";
+import { TimeWindowTable, type TimeWindowRow } from "~/components/shared/TimeWindowTable";
 import { courtName } from "~/core/domain/court/court";
 import { getDb } from "~/database/database";
 import { requireSurvey } from "~/lib/auth/survey-guard.server";
 import { surveyCalendarPath, surveyPath } from "~/lib/web/paths";
 
-import { groupWindows, noMatchBreadcrumbs, surveyBreadcrumbs, type SurveyDay } from "./schema";
+import { noMatchBreadcrumbs, surveyBreadcrumbs, windowRows } from "./schema";
 
 import "./survey.css";
 
@@ -37,38 +38,38 @@ export async function loader({ request, params }: { request: Request } & Params)
     : undefined;
   if (!answer) throw redirect(surveyPath(token));
 
-  const days = groupWindows(answer.available);
+  const windows = windowRows(answer.available);
   return {
     // Guests are not signed in: only a signed-in user gets the sidebar. Never forces a login.
     user: await getSessionUser(request),
-    days,
+    windows,
     // The windows the guest gave, as a file for their own calendar.
     calendarPath: surveyCalendarPath(token, participantId),
     // Only the sorry page shows these: what was proposed, once nothing is left to choose from.
     aktenzeichen: survey.aktenzeichen,
     court: courtName(survey.courtCode) ?? null,
     responseDeadline: survey.responseDeadline,
-    proposedDays: days.length === 0 ? groupWindows(survey.proposedSlots) : [],
+    proposedWindows: windows.length === 0 ? windowRows(survey.proposedSlots) : [],
   };
 }
 
 export default function SurveyResult() {
-  const { user, days, calendarPath, aktenzeichen, court, responseDeadline, proposedDays } =
+  const { user, windows, calendarPath, aktenzeichen, court, responseDeadline, proposedWindows } =
     useLoaderData<typeof loader>();
-  if (days.length === 0) {
+  if (windows.length === 0) {
     return (
       <NoOption
         aktenzeichen={aktenzeichen}
         court={court}
         responseDeadline={responseDeadline}
-        days={proposedDays}
+        windows={proposedWindows}
       />
     );
   }
   const signedIn = Boolean(user);
   const content = (
     <KernStack className={classNames("next-steps__page", signedIn && "survey-result__main")}>
-      <Positive days={days} calendarPath={calendarPath} responseDeadline={responseDeadline} />
+      <Positive windows={windows} calendarPath={calendarPath} responseDeadline={responseDeadline} />
     </KernStack>
   );
   return (
@@ -85,11 +86,11 @@ export default function SurveyResult() {
 }
 
 function Positive({
-  days,
+  windows,
   calendarPath,
   responseDeadline,
 }: Readonly<{
-  days: ReturnType<typeof groupWindows>;
+  windows: TimeWindowRow[];
   calendarPath: string;
   responseDeadline: string | null;
 }>) {
@@ -98,18 +99,8 @@ function Positive({
       <ResultBanner inline type="info" title="Danke für das Angeben Ihrer Verfügbarkeiten." />
 
       <NextStepsSection>
-        <Step title="Halten Sie sich die angegebenen Zeitfenster frei, bis vom Gericht ein Termin festgelegt wurde.">
-          <KernDescriptionList>
-            {days.map(({ key, label, windows }) => (
-              <KernDescriptionListItem key={key} label={label}>
-                <ul className="next-steps__times">
-                  {windows.map(({ id, time }) => (
-                    <li key={id}>{time}</li>
-                  ))}
-                </ul>
-              </KernDescriptionListItem>
-            ))}
-          </KernDescriptionList>
+        <Step title="Halten Sie sich die angegebenen Zeitfenster frei.">
+          <TimeWindowTable windows={windows} />
           <CalendarTeaser
             audience="guest"
             dateSelected={false}
@@ -117,14 +108,14 @@ function Positive({
             variant="prominent"
           />
         </Step>
-        <Step title="Alle anderen Verfahrensbeteiligten geben Ihre Verfügbarkeiten an.">
+        <Step title="Weitere Verfahrensbeteiligte geben ihre Verfügbarkeiten an.">
           {responseDeadline && (
             <KernDescriptionList>
               <ResponseDeadlineItem day={responseDeadline} />
             </KernDescriptionList>
           )}
         </Step>
-        <Step title="Das Gericht legt einen passenden Termin fest." />
+        <Step title="Das Gericht wählt einen passenden Termin aus." />
         <Step title="Sie erhalten die Ladung." />
       </NextStepsSection>
     </>
@@ -136,12 +127,12 @@ export function NoOption({
   aktenzeichen,
   court,
   responseDeadline,
-  days,
+  windows,
 }: Readonly<{
   aktenzeichen: string;
   court: string | null;
   responseDeadline: string | null;
-  days: SurveyDay[];
+  windows: TimeWindowRow[];
 }>) {
   return (
     <AppShell breadcrumbs={noMatchBreadcrumbs}>
@@ -151,7 +142,7 @@ export function NoOption({
             <ResultBanner
               inline
               type="warning"
-              title="Es gibt leider kein Zeitfenster, dass allen Verfahrensbeteiligten passt."
+              title="Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben."
               message="Das Gericht wird wahrscheinlich eine neue Terminumfrage erstellen."
             />
             <KernStack as="section" gap="sm" aria-labelledby="no-match-verhandlungsdaten">
@@ -168,20 +159,12 @@ export function NoOption({
                 <ResponseDeadlineItem day={responseDeadline} />
               </KernDescriptionList>
             </KernStack>
-            {days.length > 0 && (
+            {windows.length > 0 && (
               <KernStack as="section" gap="sm" aria-labelledby="no-match-zeitfenster">
                 <KernHeading size="medium" level={2} id="no-match-zeitfenster">
                   Zeitfenster
                 </KernHeading>
-                <KernDescriptionList className="survey-no-match__windows">
-                  {days.map(({ key, label, windows }) => (
-                    <KernDescriptionListItem key={key} label={label}>
-                      {windows.map(({ id, time }) => (
-                        <div key={id}>{time}</div>
-                      ))}
-                    </KernDescriptionListItem>
-                  ))}
-                </KernDescriptionList>
+                <TimeWindowTable windows={windows} />
               </KernStack>
             )}
           </KernStack>

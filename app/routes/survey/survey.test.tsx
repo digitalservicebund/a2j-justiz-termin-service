@@ -267,7 +267,7 @@ describe("survey page", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Es gibt leider kein Zeitfenster, dass allen Verfahrensbeteiligten passt.",
+        name: "Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben.",
       }),
     ).toBeVisible();
     expect(
@@ -289,12 +289,17 @@ describe("survey page", () => {
     expect(within(facts).getByText("Rückmeldung spätestens am")).toBeVisible();
     expect(within(facts).getByText("Montag, 30. November 2026, 23:59 Uhr")).toBeVisible();
 
-    const windows = screen.getByRole("heading", { name: "Zeitfenster" }).closest("section")!;
-    expect(within(windows).getByText("17. September 2026")).toBeVisible();
-    expect(within(windows).getByText("10:00 bis 14:00")).toBeVisible();
-    expect(within(windows).getByText("21. September 2026")).toBeVisible();
-    expect(within(windows).getByText("09:00 bis 11:00")).toBeVisible();
-    expect(within(windows).getByText("15:30 bis 17:00")).toBeVisible();
+    const windows = screen.getByRole("table", { name: "Zeitfenster" });
+    expect(
+      within(windows)
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => row.textContent),
+    ).toEqual([
+      "Donnerstag, 17. September 202610:00 bis 14:00",
+      "Montag, 21. September 202609:00 bis 11:00",
+      "Montag, 21. September 202615:30 bis 17:00",
+    ]);
     expect(screen.getByRole("navigation", { name: "Brotkrumen" })).toHaveTextContent(
       "Verhandlungstermin-FinderTerminumfrage",
     );
@@ -311,13 +316,14 @@ describe("survey page", () => {
 
   it("offers the ruled-out windows to the page only once none is left", async () => {
     const open = await loader({ request: new Request(url), params });
-    expect(open.proposedDays).toEqual([]);
+    expect(open.proposedWindows).toEqual([]);
 
     vi.mocked(findSurvey).mockResolvedValue({ ...universal, slots: [] });
     const cancelled = await loader({ request: new Request(url), params });
-    expect(cancelled.proposedDays.map(({ label }) => label)).toEqual([
-      "17. September 2026",
-      "21. September 2026",
+    expect(cancelled.proposedWindows.map(({ date }) => date)).toEqual([
+      "Donnerstag, 17. September 2026",
+      "Montag, 21. September 2026",
+      "Montag, 21. September 2026",
     ]);
   });
 

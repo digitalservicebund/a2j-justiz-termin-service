@@ -1,4 +1,3 @@
-import { CALENDAR_TEASER_ID } from "~/components/shared/CalendarTeaser";
 import { formatInstant } from "~/core/domain/time/format";
 import {
   appointmentCalendarPath,
@@ -6,7 +5,7 @@ import {
   selectPath,
   surveyUrl,
 } from "~/lib/web/paths";
-import { groupSlotsByDay } from "~/routes/draft/slot-days";
+import { slotWindows } from "~/routes/draft/slot-days";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
 import { figma, judge, responseDeadline } from "~/routes/kitchen-sink/fixtures";
 
@@ -30,7 +29,7 @@ const slot = (day: string, startHour: string, endHour: string) => ({
   endMinute: "00",
 });
 
-const days = groupSlotsByDay([
+const windows = slotWindows([
   slot("09", "10", "14"),
   slot("11", "09", "11"),
   slot("11", "14", "17"),
@@ -79,14 +78,10 @@ const base = {
   aktenzeichen: "574 C 2/99",
   court: "Court X",
   responseDeadline,
-  days,
+  windows,
 };
 
 const calendarPath = appointmentCalendarPath(id);
-
-// The teaser is a <details> the page renders closed, while Figma shows it open.
-const accordionClosed =
-  "Akkordeon standardmäßig geschlossen; Figma zeigt es geöffnet (bewusste Abweichung bzw. möglicher Fehler im Figma-Entwurf)";
 
 const open = {
   ...base,
@@ -117,10 +112,10 @@ const confirmed = {
 };
 
 const openDiffers =
-  "Banner „Die Terminumfrage ist aktiv …“ statt „Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.“; Button „Termin auswählen“ statt „Zeitfenster überprüfen“; Umfrage-Link als Textfeld mit Kopier-Hinweis unter dem Banner statt Link und Button „Link zur Terminanfrage kopieren“ im Banner; Verhandlungsdaten untereinander statt zweispaltig; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung/Einladen und Einladen-Buttons statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb";
+  "Banner „Die Terminumfrage ist aktiv …“ statt „Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.“; Button „Termin auswählen“ statt „Zeitfenster überprüfen“; Umfrage-Link mit Button „Link zur Terminumfrage kopieren“ unter dem Banner statt im Banner (ohne JavaScript als Textfeld mit Kopier-Hinweis); Verhandlungsdaten untereinander statt zweispaltig; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung/Einladen und Einladen-Buttons statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb";
 
 const confirmedDiffers =
-  "Banner ohne „dem“ im Datum; Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb";
+  "Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb";
 
 const dateSelectedText =
   "Termin steht fest: Text nennt keine vorgeschlagenen Zeitfenster (bewusste Abweichung von Figma)";
@@ -135,14 +130,7 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
     offen: {
       title: "Offen für Rückmeldungen",
       figma: figma("2829-131274"),
-      status: { kind: "differs", reason: `${openDiffers}; ${accordionClosed}` },
-      loaderData: { ...open, guests: notInvited },
-    },
-    "offen-kalender-geoeffnet": {
-      title: "Offen: „Terminblocker im Kalender speichern“ aufgeklappt",
-      figma: figma("2829-131274"),
-      status: { kind: "differs", reason: `${openDiffers}; ${accordionClosed}` },
-      fragment: CALENDAR_TEASER_ID,
+      status: { kind: "differs", reason: openDiffers },
       loaderData: { ...open, guests: notInvited },
     },
     "rueckmeldedatum-erreicht": {
@@ -150,7 +138,8 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2508-148669"),
       status: {
         kind: "differs",
-        reason: `Warnung als Banner der Seite wie die anderen Zustände (Überschrift „Das Rückmeldedatum wurde erreicht.“ als Überschrift der Seite); Umfrage-Link als Textfeld unter dem Banner (Figma zeigt ihn nicht); „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); „Zeitfenster überprüfen“ führt zu „Termin auswählen“; Verhandlungsdaten untereinander statt zweispaltig; Verfahrensbeteiligte mit Spalten Person/Einladung/Einladen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; ${accordionClosed}`,
+        reason:
+          "Warnung als Banner der Seite wie die anderen Zustände (Überschrift „Das Rückmeldedatum wurde erreicht.“ als Überschrift der Seite); Umfrage-Link mit Kopier-Button unter dem Banner (Figma zeigt ihn nicht); „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); „Zeitfenster überprüfen“ führt zu „Termin auswählen“; Verhandlungsdaten untereinander statt zweispaltig; Verfahrensbeteiligte mit Spalten Person/Einladung/Einladen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design)",
       },
       loaderData: { ...open, deadlineReached: true, guests: invited },
     },
@@ -180,18 +169,8 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2829-131279"),
       status: {
         kind: "differs",
-        reason: `${confirmedDiffers}; ${accordionClosed}; ${dateSelectedText}`,
+        reason: `${confirmedDiffers}; ${dateSelectedText}`,
       },
-      loaderData: confirmed,
-    },
-    "termin-kalender-geoeffnet": {
-      title: "Termin bestätigt: „Termin im Kalender speichern“ aufgeklappt",
-      figma: figma("2829-131279"),
-      status: {
-        kind: "differs",
-        reason: `${confirmedDiffers}; ${accordionClosed}; ${dateSelectedText}`,
-      },
-      fragment: CALENDAR_TEASER_ID,
       loaderData: confirmed,
     },
     "termin-vergangen": {
@@ -200,7 +179,7 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb",
+          "Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb",
       },
       loaderData: {
         ...base,

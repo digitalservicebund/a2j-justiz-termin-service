@@ -3,9 +3,9 @@ import { figma, judge, responseDeadline } from "~/routes/kitchen-sink/fixtures";
 
 import type * as route from "./result";
 import SurveyResult from "./result";
-import { groupWindows } from "./schema";
+import { windowRows } from "./schema";
 
-const days = groupWindows([
+const windows = windowRows([
   { id: "w1", start: new Date("2099-11-09T09:00:00Z"), end: new Date("2099-11-09T13:00:00Z") },
   { id: "w2", start: new Date("2099-11-09T14:00:00Z"), end: new Date("2099-11-09T15:30:00Z") },
   { id: "w3", start: new Date("2099-11-11T08:00:00Z"), end: new Date("2099-11-11T10:00:00Z") },
@@ -13,13 +13,13 @@ const days = groupWindows([
 
 // The sorry page, also shown on the survey form once no window is left.
 export const noOptionDiffers =
-  "Zeitfenster als Beschreibungsliste statt Tabelle mit „Aktionen“; ohne „Terminblocker im Kalender speichern“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Hinweis „…eine neue Terminumfrage erstellen“ statt „…eine neue Zeitfenster vorschlagen“; Breadcrumb „Terminumfrage“ statt „Terminanfrage“";
+  "Überschrift „…kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben“ wie in 2305-191779 statt „…, dass allen Verfahrensbeteiligten passt“; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); ohne „Terminblocker im Kalender speichern“, das Figma hier zeigt: die Seite hat keine Zeitfenster, die sich jemand freihalten müsste, und auf dem Umfrageformular gibt es noch keine Datei; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Hinweis „…eine neue Terminumfrage erstellen“ statt „…eine neue Zeitfenster vorschlagen“; Breadcrumb „Terminumfrage“ statt „Terminanfrage“";
 
 const survey = {
   aktenzeichen: "574 C 2/99",
   court: "Court X",
   responseDeadline,
-  proposedDays: [],
+  proposedWindows: [],
   calendarPath: "/umfrage/kitchen-sink-token/terminblocker.ics?teilnehmer=kitchen-sink-guest",
 };
 
@@ -37,21 +37,21 @@ export const surveyResultEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zeitfenster als Beschreibungsliste statt Tabelle; Schritttexte noch nicht an Figma angepasst: Schritt 1 mit „…, bis vom Gericht ein Termin festgelegt wurde“, Schritte 2 und 3 anders formuliert; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ unter Schritt 2 (Figma zeigt es auf dieser Seite nicht); Breadcrumb „Terminumfrage“ statt „Terminanfrage“",
+          "Zeitfenster-Tabelle mit Wochentag im Datum; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ unter Schritt 2 (Figma zeigt es auf dieser Seite nicht); Breadcrumb „Terminumfrage“ statt „Terminanfrage“",
       },
-      loaderData: { ...survey, user: null, days },
+      loaderData: { ...survey, user: null, windows },
     },
     angemeldet: {
       title: "Angemeldet",
       // Figma shows the page without the sidebar only.
       status: { kind: "needs-design" },
-      loaderData: { ...survey, user: judge, days },
+      loaderData: { ...survey, user: judge, windows },
     },
     "kein-zeitfenster": {
       title: "Kein Zeitfenster passt",
       figma: figma("2330-76560"),
       status: { kind: "differs", reason: noOptionDiffers },
-      loaderData: { ...survey, user: null, days: [], proposedDays: days },
+      loaderData: { ...survey, user: null, windows: [], proposedWindows: windows },
     },
     "kein-zeitfenster-ohne-vorschlaege": {
       title: "Kein Zeitfenster passt, keine Vorschläge",
@@ -59,9 +59,9 @@ export const surveyResultEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zusätzlich „Verhandlungsdaten“; Hinweis „…kein Zeitfenster, dass allen Verfahrensbeteiligten passt“ statt „…an dem alle Verfahrensbeteiligten Zeit haben“; „…eine neue Terminumfrage erstellen“ statt „…neue Zeitfenster vorschlagen“; Breadcrumb „Terminumfrage“ statt „Beantworten der Terminanfrage“",
+          "Zusätzlich „Verhandlungsdaten“; „…eine neue Terminumfrage erstellen“ statt „…neue Zeitfenster vorschlagen“; Breadcrumb „Terminumfrage“ statt „Beantworten der Terminanfrage“",
       },
-      loaderData: { ...survey, user: null, days: [], proposedDays: [] },
+      loaderData: { ...survey, user: null, windows: [], proposedWindows: [] },
     },
   },
 });

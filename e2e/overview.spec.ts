@@ -198,7 +198,7 @@ test("a cancelled termin survey opens a detail page with its time windows", asyn
 
   await expect(page).toHaveURL(new RegExp(`/overview/${id}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Es gibt leider kein Zeitfenster, dass allen Verfahrensbeteiligten passt.",
+    "Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben.",
   );
   await expect(page.getByText("Starten Sie eine neue Terminumfrage.")).toBeVisible();
   const sidebar = page.getByRole("navigation", { name: "Bereiche" });
@@ -253,7 +253,7 @@ test("a confirmed termin survey opens a detail page announcing the date", async 
 
   await expect(page).toHaveURL(new RegExp(`/overview/${id}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    /^Der Termin ist am \p{L}+, 9\. November 2099 um 15:30\.$/u,
+    /^Der Termin ist am \p{L}+, dem 9\. November 2099 um 15:30\.$/u,
   );
   await expect(page.getByText(/^Termin ist \p{L}+, 9\. November 2099 um 15:30$/u)).toHaveCount(0);
   await expect(page.getByText("574 C 65412/26", { exact: true }).last()).toBeVisible();

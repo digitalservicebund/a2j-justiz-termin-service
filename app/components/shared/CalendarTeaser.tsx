@@ -1,5 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
-import { useLocation } from "react-router";
+import type { ReactNode } from "react";
 
 import { CALENDAR_SUBSCRIBE_PATH } from "~/lib/web/paths";
 
@@ -115,32 +114,22 @@ export function CalendarTeaser({
   );
 }
 
-// The id of the folded-away teaser. A link to it opens it: browsers open a <details> that holds the
-// target of the link, and once hydrated the page does it itself, also for links within the app.
-export const CALENDAR_TEASER_ID = "kalender-speichern";
-
-// Closed until opened: it is an extra, not part of the page's main task. Works without JavaScript.
+// Open, as the design shows it, and can be folded away: it is an extra, not part of the page's
+// main task. Works without JavaScript.
 function Accordion({
   heading,
   text,
   level,
   actions,
 }: Readonly<{ heading: string; text: string; level: 2 | 3 | 4; actions: ReactNode }>) {
-  const { hash } = useLocation();
-  const details = useRef<HTMLDetailsElement>(null);
-  useEffect(() => {
-    if (hash === `#${CALENDAR_TEASER_ID}` && details.current) details.current.open = true;
-  }, [hash]);
-
   return (
-    <details ref={details} className="kern-accordion calendar-teaser calendar-teaser--accordion">
+    <details open className="kern-accordion calendar-teaser calendar-teaser--accordion">
       <summary className="kern-accordion__header">
         <KernHeading size="title" level={level}>
           {heading}
         </KernHeading>
       </summary>
-      {/* The target is inside the hidden part: only then does the browser open the <details>. */}
-      <div className="kern-accordion__body" id={CALENDAR_TEASER_ID}>
+      <div className="kern-accordion__body">
         <KernStack gap="sm" align="start">
           <KernBody className="kern-m-none">{text}</KernBody>
           {actions}

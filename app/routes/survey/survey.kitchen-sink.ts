@@ -3,7 +3,7 @@ import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
 import { deadlineDiffers, figma, responseDeadline } from "~/routes/kitchen-sink/fixtures";
 
 import { noOptionDiffers } from "./result.kitchen-sink";
-import { groupWindows, messages, type SurveyValues } from "./schema";
+import { groupWindows, messages, windowRows, type SurveyValues } from "./schema";
 import type * as route from "./survey";
 import Survey from "./survey";
 
@@ -20,7 +20,8 @@ export const offeredWindows = [
   window("s4", "2099-01-21T14:30:00Z", "2099-01-21T16:00:00Z"),
 ];
 const [first, , third] = offeredWindows.map(windowKey);
-const days = groupWindows(offeredWindows.map((offer) => ({ id: windowKey(offer), ...offer })));
+const offers = offeredWindows.map((offer) => ({ id: windowKey(offer), ...offer }));
+const days = groupWindows(offers);
 
 // A guest available for the whole first and third window and for part of the second.
 export const filledValues = (name = ""): SurveyValues => ({
@@ -50,7 +51,7 @@ const personal = {
   needsName: false,
   days,
   cancelHref: "#",
-  proposedDays: [],
+  proposedWindows: [],
   values: empty,
 };
 const universal = { ...personal, needsName: true };
@@ -141,7 +142,7 @@ export const surveyEntry = kitchenSinkEntry<typeof route>({
       title: "Kein Zeitfenster mehr übrig",
       figma: figma("2330-76560"),
       status: { kind: "differs", reason: noOptionDiffers },
-      loaderData: { ...personal, days: [], proposedDays: days },
+      loaderData: { ...personal, days: [], proposedWindows: windowRows(offers) },
     },
   },
 });
