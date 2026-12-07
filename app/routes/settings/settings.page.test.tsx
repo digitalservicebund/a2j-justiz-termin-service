@@ -310,9 +310,11 @@ describe("Settings", () => {
       await userEvent.type(field, "61");
       await userEvent.click(saveButtonOf(field));
 
-      const again = await screen.findByRole("textbox", { name: WORKING_DAYS_LABEL });
-      await vi.waitFor(() => expect(again).toHaveValue("61"));
-      expect(screen.getByText("Bitte geben Sie eine Zahl zwischen 0 und 60 ein.")).toBeVisible();
+      expect(
+        await screen.findByText("Bitte geben Sie eine Zahl zwischen 0 und 60 ein."),
+      ).toBeVisible();
+      const again = screen.getByRole("textbox", { name: WORKING_DAYS_LABEL });
+      expect(again).toHaveValue("61");
       expect(again).toBeInvalid();
       expect(setResponseWorkingDays).not.toHaveBeenCalled();
       expect(screen.queryByText("Ihr Rückmeldedatum wurde gespeichert.")).not.toBeInTheDocument();
