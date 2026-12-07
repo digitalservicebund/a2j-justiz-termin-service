@@ -26,12 +26,13 @@ function inDays(days: number) {
 
 type Window = { daysFromToday: number; start: string; end: string };
 
-// Four different windows spread over next week.
+// Four different windows spread over a week in three weeks, after the proposed Rückmeldedatum
+// (five working days from today), so no window is flagged as coming before it.
 const nextWeek: Window[] = [
-  { daysFromToday: 7, start: "09:00", end: "10:30" },
-  { daysFromToday: 8, start: "11:00", end: "12:00" },
-  { daysFromToday: 9, start: "13:30", end: "15:00" },
-  { daysFromToday: 10, start: "16:00", end: "17:15" },
+  { daysFromToday: 21, start: "09:00", end: "10:30" },
+  { daysFromToday: 22, start: "11:00", end: "12:00" },
+  { daysFromToday: 23, start: "13:30", end: "15:00" },
+  { daysFromToday: 24, start: "16:00", end: "17:15" },
 ];
 
 let judgeId: string;
@@ -119,6 +120,7 @@ async function seedDraft(db: Kysely<Database>, aktenzeichen: string, slots: numb
       aktenzeichen,
       min_duration_minutes: 60,
       court_code: "B2402",
+      response_deadline: inDays(14),
       status: "draft",
     })
     .returning("id")

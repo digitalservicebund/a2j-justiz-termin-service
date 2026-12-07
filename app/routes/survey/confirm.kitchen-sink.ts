@@ -1,6 +1,6 @@
 import { parseWindowKey } from "~/core/domain/availability";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
-import { figma } from "~/routes/kitchen-sink/fixtures";
+import { figma, responseDeadline } from "~/routes/kitchen-sink/fixtures";
 
 import type * as route from "./confirm";
 import SurveyConfirm from "./confirm";
@@ -11,13 +11,14 @@ const values = filledValues("Guest C");
 const availability = values.available.map(parseWindowKey).filter((window) => window !== undefined);
 
 const differs =
-  "Ohne Abschnitt „Abwesenheiten“; „Gericht“ statt „Rückmeldung spätestens am“; Tage mit Wochentag; Button „Terminumfrage abschließen“ statt „Terminanfrage abschließen“; Breadcrumb „Terminumfrage“ statt „Terminanfrage“";
+  "Ohne Abschnitt „Abwesenheiten“; zusätzlich „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Tage mit Wochentag; Button „Terminumfrage abschließen“ statt „Terminanfrage abschließen“; Breadcrumb „Terminumfrage“ statt „Terminanfrage“";
 
 const review = {
   values,
   needsName: false,
   aktenzeichen: "574 C 2/99",
   court: "Court X",
+  responseDeadline,
   name: "Guest C",
   answers: describeAnswers(offeredWindows, availability),
   none: false,

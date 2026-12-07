@@ -1,6 +1,6 @@
 import { windowKey, type SlotWindow } from "~/core/domain/availability";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
-import { figma } from "~/routes/kitchen-sink/fixtures";
+import { deadlineDiffers, figma, responseDeadline } from "~/routes/kitchen-sink/fixtures";
 
 import { noOptionDiffers } from "./result.kitchen-sink";
 import { groupWindows, messages, type SurveyValues } from "./schema";
@@ -34,8 +34,7 @@ export const filledValues = (name = ""): SurveyValues => ({
 });
 
 // What every state of the form differs in from its frame.
-const base =
-  "Ohne „Rückmeldung spätestens am“; zusätzlicher Button „Abbrechen“; Breadcrumb „Terminumfrage“ statt „Terminanfrage“";
+const base = `${deadlineDiffers}; zusätzlicher Button „Abbrechen“; Breadcrumb „Terminumfrage“ statt „Terminanfrage“`;
 const personalHeading = "Überschrift ohne „Ihren Namen“ (Design hat kein Namensfeld)";
 const universalDiffers =
   "Überschrift ohne „Ihren Namen“; Feld „Ihr Name“ statt „Vor- und Nachname“";
@@ -47,6 +46,7 @@ const empty: SurveyValues = { name: "", available: [], none: false };
 const personal = {
   aktenzeichen: "574 C 2/99",
   court: "Court X",
+  responseDeadline,
   needsName: false,
   days,
   cancelHref: "#",

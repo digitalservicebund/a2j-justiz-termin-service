@@ -10,6 +10,8 @@ import {
   parseMinDuration,
   validateSlot,
   validateCreateTermin,
+  parseResponseDeadline,
+  toDateInput,
   type SlotInput,
 } from "./schema";
 
@@ -34,12 +36,28 @@ const validate = (
   slots: SlotInput[],
   aktenzeichen = "574 C 65412/26",
   minDurationMinutes: number | null = 1,
-) => validateCreateTermin({ aktenzeichen, minDurationMinutes, courtCode: "B2402", slots }, { now });
+) =>
+  validateCreateTermin(
+    { aktenzeichen, minDurationMinutes, courtCode: "B2402", responseDeadline: "2026-10-30", slots },
+    { now },
+  );
 
 function errorsOf(result: ReturnType<typeof validate>) {
   if (result.success) throw new Error("expected validation to fail");
   return result.errors;
 }
+
+const withDeadline = (responseDeadline: string | null, at = now) =>
+  validateCreateTermin(
+    {
+      aktenzeichen: "A",
+      minDurationMinutes: 1,
+      courtCode: "B2402",
+      responseDeadline,
+      slots: validSlots(),
+    },
+    { now: at },
+  );
 
 describe("validateCreateTermin", () => {
   it("accepts two valid windows and ignores empty rows", () => {
@@ -51,7 +69,13 @@ describe("validateCreateTermin", () => {
   describe("court", () => {
     it("requires one, which only the administration can assign", () => {
       const result = validateCreateTermin(
-        { aktenzeichen: "A", minDurationMinutes: 1, courtCode: null, slots: validSlots() },
+        {
+          aktenzeichen: "A",
+          minDurationMinutes: 1,
+          courtCode: null,
+          responseDeadline: "2026-10-30",
+          slots: validSlots(),
+        },
         { now },
       );
       expect(errorsOf(result)).toEqual({
@@ -59,6 +83,34 @@ describe("validateCreateTermin", () => {
         court:
           "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.",
       });
+    });
+  });
+
+  describe("Rückmeldedatum", () => {
+    it("requires a value", () => {
+      expect(errorsOf(withDeadline(null)).responseDeadline).toBe(
+        "Geben Sie ein Rückmeldedatum an.",
+      );
+    });
+
+    it("rejects a day in the past", () => {
+      expect(errorsOf(withDeadline("2026-10-20")).responseDeadline).toBe(
+        "Das Rückmeldedatum darf nicht in der Vergangenheit liegen.",
+      );
+    });
+
+    it("accepts today and later days", () => {
+      expect(withDeadline("2026-10-21")).toEqual({ success: true });
+      expect(withDeadline("2026-12-24")).toEqual({ success: true });
+    });
+
+    it("counts today in Berlin time, which is yesterday in UTC shortly after midnight", () => {
+      // 00:30 on 22 October in Berlin is still 21 October in UTC.
+      const afterMidnight = new Date("2026-10-21T22:30:00Z");
+      expect(withDeadline("2026-10-22", afterMidnight)).toEqual({ success: true });
+      expect(errorsOf(withDeadline("2026-10-21", afterMidnight)).responseDeadline).toBe(
+        messages.responseDeadlinePast,
+      );
     });
   });
 
@@ -70,7 +122,12 @@ describe("validateCreateTermin", () => {
     });
 
     it("does not require a value when the judge is not asked for one", () => {
-      const values = { aktenzeichen: "A", minDurationMinutes: null, courtCode: "B2402" };
+      const values = {
+        aktenzeichen: "A",
+        minDurationMinutes: null,
+        courtCode: "B2402",
+        responseDeadline: "2026-10-30",
+      };
       expect(
         validateCreateTermin(
           { ...values, slots: validSlots() },
@@ -80,7 +137,12 @@ describe("validateCreateTermin", () => {
     });
 
     it("still applies a stored value when the judge is not asked for one", () => {
-      const values = { aktenzeichen: "A", minDurationMinutes: 31, courtCode: "B2402" };
+      const values = {
+        aktenzeichen: "A",
+        minDurationMinutes: 31,
+        courtCode: "B2402",
+        responseDeadline: "2026-10-30",
+      };
       expect(
         errorsOf(
           validateCreateTermin(
@@ -259,6 +321,7 @@ describe("validateCreateTermin", () => {
             aktenzeichen: "A",
             minDurationMinutes: 30,
             courtCode: "B2402",
+            responseDeadline: "2026-10-30",
             slots: [yesterdayInBerlin, slotOn()],
           },
           { now: lateNow },
@@ -333,7 +396,13 @@ describe("validateCreateTermin", () => {
       const slots = [slotOn({ day: "22", month: "10" }), slotOn({ day: "23", month: "10" })];
       expect(
         validateCreateTermin(
-          { aktenzeichen: "A", minDurationMinutes: 30, courtCode: "B2402", slots },
+          {
+            aktenzeichen: "A",
+            minDurationMinutes: 30,
+            courtCode: "B2402",
+            responseDeadline: "2026-10-30",
+            slots,
+          },
           { now: afterMidnight },
         ),
       ).toEqual({
@@ -346,6 +415,7 @@ describe("validateCreateTermin", () => {
               aktenzeichen: "A",
               minDurationMinutes: 30,
               courtCode: "B2402",
+              responseDeadline: "2026-10-30",
               slots: [slotOn({ day: "21", month: "10" }), ...slots],
             },
             { now: afterMidnight },
@@ -592,5 +662,31 @@ describe("validateSlot", () => {
     const earlier = slotOn({ day: "1", month: "1", year: "2020" });
     expect(check(earlier, [earlier])).toMatchObject({ success: false });
     expect(check(slotOn(), [earlier])).toEqual({ success: true });
+  });
+});
+
+describe("parseResponseDeadline", () => {
+  it("reads a valid date as a day", () => {
+    expect(parseResponseDeadline({ day: "5", month: "11", year: "2026" })).toEqual({
+      day: "2026-11-05",
+    });
+  });
+
+  it("treats an empty field as no date", () => {
+    expect(parseResponseDeadline({ day: "", month: " ", year: "" })).toEqual({ day: null });
+  });
+
+  it.each([
+    { day: "31", month: "2", year: "2026" },
+    { day: "1", month: "", year: "2026" },
+    { day: "a", month: "1", year: "2026" },
+  ])("reports an invalid date (%j)", (input) => {
+    expect(parseResponseDeadline(input)).toEqual({ problem: messages.date });
+  });
+});
+
+describe("toDateInput", () => {
+  it("splits a day into its parts", () => {
+    expect(toDateInput("2026-11-05")).toEqual({ day: "05", month: "11", year: "2026" });
   });
 });

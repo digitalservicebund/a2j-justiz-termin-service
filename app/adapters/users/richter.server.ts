@@ -4,6 +4,7 @@ import {
   notificationSettings,
   type NotificationSettings,
 } from "../../core/domain/notification-settings.ts";
+import { responseWorkingDays } from "../../core/domain/response-deadline.ts";
 import type { Database } from "../../database/types.ts";
 
 // The court of the user, as a code of GDS.Gerichte. Null when no administrator has assigned one.
@@ -49,7 +50,7 @@ export async function getNotificationSettings(
 ): Promise<NotificationSettings> {
   const row = await db
     .selectFrom("richter")
-    .select(["notify_on_finished", "notify_on_each_answer"])
+    .select(["notify_on_finished", "notify_on_each_answer", "notify_on_deadline_reached"])
     .where("user_id", "=", userId)
     .executeTakeFirst();
   return notificationSettings(row);
@@ -64,16 +65,22 @@ export async function getJudgeNotificationSettings(
   const row = await db
     .selectFrom("appointment")
     .leftJoin("richter", "richter.user_id", "appointment.user_id")
-    .select(["richter.notify_on_finished", "richter.notify_on_each_answer"])
+    .select([
+      "richter.notify_on_finished",
+      "richter.notify_on_each_answer",
+      "richter.notify_on_deadline_reached",
+    ])
     .where("appointment.id", "=", appointmentId)
     .executeTakeFirst();
   if (!row) return undefined;
-  const { notify_on_finished, notify_on_each_answer } = row;
-  // Without a richter row the left join leaves both columns empty.
+  const { notify_on_finished, notify_on_each_answer, notify_on_deadline_reached } = row;
+  // Without a richter row the left join leaves the columns empty.
   return notificationSettings(
-    notify_on_finished === null || notify_on_each_answer === null
+    notify_on_finished === null ||
+      notify_on_each_answer === null ||
+      notify_on_deadline_reached === null
       ? undefined
-      : { notify_on_finished, notify_on_each_answer },
+      : { notify_on_finished, notify_on_each_answer, notify_on_deadline_reached },
   );
 }
 
@@ -82,12 +89,46 @@ export async function getJudgeNotificationSettings(
 export async function setNotificationSettings(
   db: Kysely<Database>,
   userId: string,
-  { onFinished, onEachAnswer }: NotificationSettings,
+  { onFinished, onEachAnswer, onDeadlineReached }: NotificationSettings,
 ): Promise<void> {
-  const settings = { notify_on_finished: onFinished, notify_on_each_answer: onEachAnswer };
+  const settings = {
+    notify_on_finished: onFinished,
+    notify_on_each_answer: onEachAnswer,
+    notify_on_deadline_reached: onDeadlineReached,
+  };
   await db
     .insertInto("richter")
     .values({ user_id: userId, ...settings })
     .onConflict((oc) => oc.column("user_id").doUpdateSet({ ...settings, updated_at: new Date() }))
+    .execute();
+}
+
+// How many working days after today the draft page proposes as the Rückmeldedatum: what the user
+// chose, else the default.
+export async function getResponseWorkingDays(
+  db: Kysely<Database>,
+  userId: string,
+): Promise<number> {
+  const row = await db
+    .selectFrom("richter")
+    .select("response_working_days")
+    .where("user_id", "=", userId)
+    .executeTakeFirst();
+  return responseWorkingDays(row);
+}
+
+// Stores the number of working days. Creates the richter row if there is none and leaves the rest
+// alone.
+export async function setResponseWorkingDays(
+  db: Kysely<Database>,
+  userId: string,
+  days: number,
+): Promise<void> {
+  await db
+    .insertInto("richter")
+    .values({ user_id: userId, response_working_days: days })
+    .onConflict((oc) =>
+      oc.column("user_id").doUpdateSet({ response_working_days: days, updated_at: new Date() }),
+    )
     .execute();
 }

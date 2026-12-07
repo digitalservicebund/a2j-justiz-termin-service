@@ -12,11 +12,13 @@ import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { classNames, clusterClassName } from "~/components/shared/kern/layout";
+import { ResponseDeadlineItem } from "~/components/shared/ResponseDeadlineItem";
 import { ResultBanner } from "~/components/shared/ResultBanner";
 import { SidebarPage } from "~/components/shared/SidebarPage";
 import { SurveyLinkField } from "~/components/shared/SurveyLinkField";
 import { courtName } from "~/core/domain/court/court";
 import { formatInstant } from "~/core/domain/time/format";
+import { isResponseDeadlineReached } from "~/core/domain/time/response-deadline";
 import { PUBLISHED, requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import {
   appointmentCalendarPath,
@@ -47,8 +49,10 @@ export async function loader({ request, params }: { request: Request } & Params)
   });
   const { aktenzeichen, confirmedSlot } = appointment;
   const court = courtName(appointment.courtCode) ?? null;
+  const responseDeadline = appointment.responseDeadline ?? null;
   const days = groupSlotsByDay(appointment.slots.map(rangeToSlot));
-  const guests = await loadGuestRows(user.id, id, new Date());
+  const now = new Date();
+  const guests = await loadGuestRows(user.id, id, now);
 
   if (appointment.status === "confirmed") {
     // A confirmed appointment always has its slot; without it there is nothing to show.
@@ -57,9 +61,10 @@ export async function loader({ request, params }: { request: Request } & Params)
       user,
       aktenzeichen,
       court,
+      responseDeadline,
       state: "confirmed" as const,
       // Once the Termin is over, the page looks back at it and lists the proposed windows.
-      past: confirmedSlot.end < new Date(),
+      past: confirmedSlot.end < now,
       badge: describeStatus({ status: appointment.status, confirmedSlot }),
       termin: formatInstant(confirmedSlot.start),
       calendarPath: appointmentCalendarPath(id),
@@ -75,7 +80,11 @@ export async function loader({ request, params }: { request: Request } & Params)
       user,
       aktenzeichen,
       court,
+      responseDeadline,
       state: "open" as const,
+      // Guests are unlikely to answer any more, so the page asks the judge to look at the windows.
+      deadlineReached:
+        responseDeadline !== null && isResponseDeadlineReached(responseDeadline, now),
       selectUrl: selectPath(id),
       calendarPath: appointmentCalendarPath(id),
       days,
@@ -84,7 +93,15 @@ export async function loader({ request, params }: { request: Request } & Params)
     };
   }
 
-  return { user, aktenzeichen, court, state: "cancelled" as const, days, guests };
+  return {
+    user,
+    aktenzeichen,
+    court,
+    responseDeadline,
+    state: "cancelled" as const,
+    days,
+    guests,
+  };
 }
 
 export function action(args: { request: Request } & Params) {
@@ -114,7 +131,8 @@ function BackLink({ children = "Zurück zu den Terminumfragen" }: Readonly<{ chi
 function Verhandlungsdaten({
   aktenzeichen,
   court,
-}: Readonly<{ aktenzeichen: string; court: string | null }>) {
+  responseDeadline,
+}: Readonly<{ aktenzeichen: string; court: string | null; responseDeadline: string | null }>) {
   return (
     <KernStack
       as="section"
@@ -128,6 +146,7 @@ function Verhandlungsdaten({
       <KernDescriptionList column>
         <KernDescriptionListItem label="Aktenzeichen">{aktenzeichen}</KernDescriptionListItem>
         {court && <KernDescriptionListItem label="Gericht">{court}</KernDescriptionListItem>}
+        <ResponseDeadlineItem day={responseDeadline} />
       </KernDescriptionList>
     </KernStack>
   );
@@ -155,7 +174,7 @@ function Zeitfenster({ days }: Readonly<{ days: DayWindows[] }>) {
 export default function OverviewDetail() {
   const detail = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
-  const { user, aktenzeichen, court, guests } = detail;
+  const { user, aktenzeichen, court, responseDeadline, guests } = detail;
   return (
     <AppShell
       user={user}
@@ -171,7 +190,11 @@ export default function OverviewDetail() {
                 title={`Der Termin war am ${withDem(detail.termin)}.`}
               />
               <BackLink>Zur Übersicht</BackLink>
-              <Verhandlungsdaten aktenzeichen={aktenzeichen} court={court} />
+              <Verhandlungsdaten
+                aktenzeichen={aktenzeichen}
+                court={court}
+                responseDeadline={responseDeadline}
+              />
               <Guests guests={guests} canInvite={false} />
               <Zeitfenster days={detail.days} />
             </>
@@ -179,7 +202,11 @@ export default function OverviewDetail() {
             <>
               <ResultBanner inline type="success" title={`Der Termin ist am ${detail.termin}.`} />
               <BackLink>Zur Übersicht</BackLink>
-              <Verhandlungsdaten aktenzeichen={aktenzeichen} court={court} />
+              <Verhandlungsdaten
+                aktenzeichen={aktenzeichen}
+                court={court}
+                responseDeadline={responseDeadline}
+              />
               <Guests guests={guests} canInvite={false} />
               <Zeitfenster days={detail.days} />
               <CalendarTeaser
@@ -193,6 +220,8 @@ export default function OverviewDetail() {
             <OpenForReplies
               aktenzeichen={aktenzeichen}
               court={court}
+              responseDeadline={responseDeadline}
+              deadlineReached={detail.deadlineReached}
               guests={guests}
               days={detail.days}
               selectUrl={detail.selectUrl}
@@ -204,6 +233,7 @@ export default function OverviewDetail() {
             <NoOptionWorks
               aktenzeichen={aktenzeichen}
               court={court}
+              responseDeadline={responseDeadline}
               guests={guests}
               days={detail.days}
             />
@@ -217,6 +247,8 @@ export default function OverviewDetail() {
 function OpenForReplies({
   aktenzeichen,
   court,
+  responseDeadline,
+  deadlineReached,
   guests,
   days,
   selectUrl,
@@ -226,6 +258,8 @@ function OpenForReplies({
 }: Readonly<{
   aktenzeichen: string;
   court: string | null;
+  responseDeadline: string | null;
+  deadlineReached: boolean;
   guests: GuestRow[];
   days: DayWindows[];
   selectUrl: string;
@@ -235,24 +269,44 @@ function OpenForReplies({
 }>) {
   return (
     <>
-      <ResultBanner
-        inline
-        type="info"
-        title="Die Terminumfrage ist aktiv und die Verfahrensbeteiligten können ihre Verfügbarkeiten teilen."
-        actions={
-          <>
+      {deadlineReached ? (
+        <ResultBanner
+          inline
+          type="warning"
+          title="Das Rückmeldedatum wurde erreicht."
+          message="Es ist unwahrscheinlich, dass Verfahrensbeteiligte jetzt noch ihre Verfügbarkeiten angeben."
+          actions={
+            // The windows that are left are reviewed where the Termin is chosen from them.
             <KernLinkButton to={selectUrl}>
-              <KernIcon name="check" />
-              <KernLabel>Termin auswählen</KernLabel>
+              <KernIcon name="calendar-today" />
+              <KernLabel>Zeitfenster überprüfen</KernLabel>
             </KernLinkButton>
-          </>
-        }
-      />
+          }
+        />
+      ) : (
+        <ResultBanner
+          inline
+          type="info"
+          title="Die Terminumfrage ist aktiv und die Verfahrensbeteiligten können ihre Verfügbarkeiten teilen."
+          actions={
+            <>
+              <KernLinkButton to={selectUrl}>
+                <KernIcon name="check" />
+                <KernLabel>Termin auswählen</KernLabel>
+              </KernLinkButton>
+            </>
+          }
+        />
+      )}
       <BackLink>Zur Übersicht</BackLink>
 
       <SurveyLinkField id="survey-link" url={surveyUrl} />
 
-      <Verhandlungsdaten aktenzeichen={aktenzeichen} court={court} />
+      <Verhandlungsdaten
+        aktenzeichen={aktenzeichen}
+        court={court}
+        responseDeadline={responseDeadline}
+      />
       <Guests guests={guests} canInvite notSent={notSent} />
       <Zeitfenster days={days} />
       <CalendarTeaser
@@ -268,11 +322,13 @@ function OpenForReplies({
 function NoOptionWorks({
   aktenzeichen,
   court,
+  responseDeadline,
   guests,
   days,
 }: Readonly<{
   aktenzeichen: string;
   court: string | null;
+  responseDeadline: string | null;
   guests: GuestRow[];
   days: DayWindows[];
 }>) {
@@ -292,7 +348,11 @@ function NoOptionWorks({
       />
       <BackLink>Zur Übersicht</BackLink>
 
-      <Verhandlungsdaten aktenzeichen={aktenzeichen} court={court} />
+      <Verhandlungsdaten
+        aktenzeichen={aktenzeichen}
+        court={court}
+        responseDeadline={responseDeadline}
+      />
       <Guests guests={guests} canInvite={false} />
       <Zeitfenster days={days} />
     </>

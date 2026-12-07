@@ -1,5 +1,5 @@
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
-import { figma, judge } from "~/routes/kitchen-sink/fixtures";
+import { figma, judge, responseDeadline } from "~/routes/kitchen-sink/fixtures";
 
 import type * as route from "./confirm";
 import CreateTerminConfirm from "./confirm";
@@ -10,6 +10,7 @@ const values = {
   minDurationMinutes: 30,
   courtCode: "X",
   slots: draftSlotInputs,
+  responseDeadline,
 };
 const page = {
   user: judge,
@@ -20,7 +21,7 @@ const page = {
 };
 
 const common =
-  "Ohne „Alle einblenden“ und „Alle ausblenden“; „Mindestdauer“ und „Gericht“ statt „Rückmeldung spätestens am“; Verfahrensbeteiligte als Aufzählung mit SAFE-ID und Name, nicht fett; Datum mit Wochentag; Button „Terminumfrage erstellen“ statt „Terminanfrage erstellen“";
+  "Ohne „Alle einblenden“ und „Alle ausblenden“; zusätzlich „Mindestdauer“ und „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte als Aufzählung mit SAFE-ID und Name, nicht fett; Datum mit Wochentag; Button „Terminumfrage erstellen“ statt „Terminanfrage erstellen“";
 
 export const confirmEntry = kitchenSinkEntry<typeof route>({
   id: "terminumfrage-pruefen",
@@ -50,6 +51,15 @@ export const confirmEntry = kitchenSinkEntry<typeof route>({
         },
         holidays: { "2099-01-01": { name: "Neujahr", certain: true } },
       },
+    },
+    "rueckmeldedatum-vor-zeitfenstern": {
+      title: "Zeitfenster vor dem Ende des Rückmeldedatums",
+      status: {
+        kind: "needs-design",
+        reason:
+          "Warnung über den Zeitfenstern im Stil der Feiertagswarnung und Hinweis an jedem Tag, an dem Zeitfenster vor dem Ende des Rückmeldedatums beginnen",
+      },
+      loaderData: { ...page, values: { ...values, responseDeadline: "2099-01-19" } },
     },
   },
 });

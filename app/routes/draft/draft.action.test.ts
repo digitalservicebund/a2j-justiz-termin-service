@@ -1,5 +1,5 @@
 // @vitest-environment node
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { callAction } from "~tests/route";
 
 import {
@@ -15,7 +15,7 @@ import {
 } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
 import { isPilotFeatureEnabled } from "~/adapters/users/pilot-features.server";
-import { getCourt } from "~/adapters/users/richter.server";
+import { getCourt, getResponseWorkingDays } from "~/adapters/users/richter.server";
 import type { AuthUser } from "~/core/domain/user";
 
 import { action, loader } from "./draft";
@@ -32,7 +32,10 @@ vi.mock("~/adapters/appointments/participants.server", () => ({
   deleteDraftParticipant: vi.fn(),
   listParticipants: vi.fn(),
 }));
-vi.mock("~/adapters/users/richter.server", () => ({ getCourt: vi.fn() }));
+vi.mock("~/adapters/users/richter.server", () => ({
+  getCourt: vi.fn(),
+  getResponseWorkingDays: vi.fn(),
+}));
 vi.mock("~/adapters/users/pilot-features.server", () => ({ isPilotFeatureEnabled: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
@@ -51,12 +54,43 @@ const stored = (day: string) => ({
   end: new Date(`2099-01-${day.padStart(2, "0")}T09:00:00Z`),
 });
 
+// The Rückmeldedatum is far in the future, so the "no past dates" rule never trips these tests.
+const deadlineFields = {
+  responseDeadlineDay: "1",
+  responseDeadlineMonth: "1",
+  responseDeadlineYear: "2099",
+};
+
 function post(fields: Record<string, string>) {
   return new Request("http://localhost/overview/new", {
     method: "POST",
-    body: new URLSearchParams(fields),
+    body: new URLSearchParams({ ...deadlineFields, ...fields }),
   });
 }
+
+const loadPage = (url = "http://localhost/overview/new") => loader({ request: new Request(url) });
+const loadDraft = () => loadPage("http://localhost/overview/new?entwurf=d1");
+const draftWith = (responseDeadline: string | null, courtCode = "B2402") =>
+  vi.mocked(getAppointment).mockResolvedValue({
+    id: "d1",
+    status: "draft",
+    aktenzeichen: "A 1",
+    courtCode,
+    responseDeadline,
+    slots: [stored("5"), stored("6")],
+  });
+const submitNext = (day: string, month: string, year: string) =>
+  callAction(action, {
+    request: post({
+      intent: "next",
+      aktenzeichen: "A 1",
+      minDuration: "60",
+      appointmentId: "d1",
+      responseDeadlineDay: day,
+      responseDeadlineMonth: month,
+      responseDeadlineYear: year,
+    }),
+  });
 
 describe("create-termin route", () => {
   beforeEach(() => {
@@ -78,6 +112,7 @@ describe("create-termin route", () => {
       slots: [stored("5"), stored("6")],
     });
     vi.mocked(getCourt).mockResolvedValue("B2402");
+    vi.mocked(getResponseWorkingDays).mockResolvedValue(5);
     vi.mocked(isPilotFeatureEnabled).mockResolvedValue(true);
   });
 
@@ -164,6 +199,7 @@ describe("create-termin route", () => {
         aktenzeichen: "A 1",
         minDurationMinutes: null,
         courtCode: "B2402",
+        responseDeadline: "2099-01-01",
       });
       expect(response.location).toBe("/overview/new-id/zeitfenster/neu");
     });
@@ -177,6 +213,7 @@ describe("create-termin route", () => {
         aktenzeichen: "",
         minDurationMinutes: null,
         courtCode: "B2402",
+        responseDeadline: "2099-01-01",
       });
       expect(response.location).toBe("/overview/new-id/zeitfenster/neu");
     });
@@ -190,6 +227,7 @@ describe("create-termin route", () => {
         aktenzeichen: "A 2",
         minDurationMinutes: null,
         courtCode: "B2402",
+        responseDeadline: "2099-01-01",
       });
       expect(createDraftAppointment).not.toHaveBeenCalled();
       expect(response.location).toBe("/overview/d1/zeitfenster/neu");
@@ -241,6 +279,7 @@ describe("create-termin route", () => {
         aktenzeichen: "A 2",
         minDurationMinutes: null,
         courtCode: "B2402",
+        responseDeadline: "2099-01-01",
       });
       expect(response.location).toBe(expected);
     });
@@ -254,6 +293,7 @@ describe("create-termin route", () => {
         aktenzeichen: "A 1",
         minDurationMinutes: null,
         courtCode: "B2402",
+        responseDeadline: "2099-01-01",
       });
       expect(response.location).toBe("/overview/new-id/verfahrensbeteiligte/neu");
     });
@@ -329,6 +369,7 @@ describe("create-termin route", () => {
         aktenzeichen: "A 1",
         minDurationMinutes: 60,
         courtCode: "B2402",
+        responseDeadline: "2099-01-01",
       });
       expect(response.location).toBe("/overview/d1/confirm");
     });
@@ -437,11 +478,13 @@ describe("create-termin route", () => {
         aktenzeichen: "A 1",
         minDurationMinutes: 90,
         courtCode: "B2402",
+        responseDeadline: "2099-01-01",
       });
       expect(updateDraftDetails).toHaveBeenCalledWith({ db: true }, "1", "d1", {
         aktenzeichen: "A 1",
         minDurationMinutes: 45,
         courtCode: "B2402",
+        responseDeadline: "2099-01-01",
       });
     });
 
@@ -564,12 +607,14 @@ describe("create-termin route", () => {
           aktenzeichen: "A 1",
           minDurationMinutes: undefined,
           courtCode: "B2402",
+          responseDeadline: "2099-01-01",
         });
         const details = vi.mocked(updateDraftDetails).mock.calls[0]?.[3];
         expect(details).toEqual({
           aktenzeichen: "A 1",
           minDurationMinutes: undefined,
           courtCode: "B2402",
+          responseDeadline: "2099-01-01",
         });
       });
 
@@ -598,6 +643,301 @@ describe("create-termin route", () => {
         expect(response.data).toHaveProperty("errors.rows", {
           0: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein." },
           1: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein." },
+        });
+      });
+    });
+  });
+
+  describe("Rückmeldedatum", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    describe("proposal", () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        // Monday.
+        vi.setSystemTime(new Date("2026-12-07T10:00:00+01:00"));
+      });
+
+      it("proposes the judge's working days after today for a new Terminumfrage", async () => {
+        const result = await loadPage();
+
+        expect(getResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "1");
+        expect(result.responseDeadline).toEqual({ day: "14", month: "12", year: "2026" });
+        expect(result.note).toBeNull();
+      });
+
+      it("uses the number the judge chose", async () => {
+        vi.mocked(getResponseWorkingDays).mockResolvedValue(10);
+
+        expect((await loadPage()).responseDeadline).toEqual({
+          day: "21",
+          month: "12",
+          year: "2026",
+        });
+      });
+
+      it("proposes today for 0 working days", async () => {
+        vi.mocked(getResponseWorkingDays).mockResolvedValue(0);
+
+        expect((await loadPage()).responseDeadline).toEqual({
+          day: "07",
+          month: "12",
+          year: "2026",
+        });
+      });
+
+      it("skips the holidays at the court of the judge", async () => {
+        vi.setSystemTime(new Date("2027-01-05T10:00:00+01:00"));
+        vi.mocked(getResponseWorkingDays).mockResolvedValue(1);
+
+        // Heilige Drei Könige holds in Bayern, not in Berlin.
+        vi.mocked(getCourt).mockResolvedValue("D2000");
+        expect((await loadPage()).responseDeadline).toEqual({
+          day: "07",
+          month: "01",
+          year: "2027",
+        });
+        vi.mocked(getCourt).mockResolvedValue("F1101");
+        expect((await loadPage()).responseDeadline).toEqual({
+          day: "06",
+          month: "01",
+          year: "2027",
+        });
+      });
+
+      it("proposes the same for a draft without a Rückmeldedatum", async () => {
+        draftWith(null);
+
+        expect((await loadDraft()).responseDeadline).toEqual({
+          day: "14",
+          month: "12",
+          year: "2026",
+        });
+      });
+
+      it("prefers the stored Rückmeldedatum of a draft and does not ask for the number", async () => {
+        draftWith("2026-12-30");
+
+        expect((await loadDraft()).responseDeadline).toEqual({
+          day: "30",
+          month: "12",
+          year: "2026",
+        });
+        expect(getResponseWorkingDays).not.toHaveBeenCalled();
+      });
+
+      it("points out a stored Rückmeldedatum that is a weekend", async () => {
+        draftWith("2026-12-19");
+
+        expect((await loadDraft()).note).toEqual({ weekend: "Samstag" });
+      });
+
+      it("points out a stored Rückmeldedatum that is a holiday at the court of the draft", async () => {
+        draftWith("2027-01-06", "D2000");
+
+        expect((await loadDraft()).note).toEqual({
+          holiday: { name: "Heilige Drei Könige", certain: true },
+        });
+      });
+
+      it.each([
+        ["2099-01-05", true],
+        ["2099-01-04", false],
+      ])("marks slots before the deadline ends (deadline %s: %s)", async (deadline, before) => {
+        draftWith(deadline);
+
+        const result = await loadDraft();
+
+        expect(result.draft?.slots.map((slot) => slot.beforeDeadline)).toEqual([before, false]);
+      });
+    });
+
+    describe("saving", () => {
+      it("saves the typed day with the draft details", async () => {
+        await callAction(action, {
+          request: post({
+            intent: "add-slot",
+            aktenzeichen: "A 1",
+            appointmentId: "d1",
+            responseDeadlineDay: "24",
+            responseDeadlineMonth: "12",
+            responseDeadlineYear: "2099",
+          }),
+        });
+
+        expect(updateDraftDetails).toHaveBeenCalledWith({ db: true }, "1", "d1", {
+          aktenzeichen: "A 1",
+          minDurationMinutes: null,
+          courtCode: "B2402",
+          responseDeadline: "2099-12-24",
+        });
+      });
+
+      it("keeps an empty Rückmeldedatum empty when only saving the draft", async () => {
+        const response = await callAction(action, {
+          request: post({
+            intent: "add-slot",
+            aktenzeichen: "A 1",
+            responseDeadlineDay: "",
+            responseDeadlineMonth: "",
+            responseDeadlineYear: "",
+          }),
+        });
+
+        expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
+          aktenzeichen: "A 1",
+          minDurationMinutes: null,
+          courtCode: "B2402",
+          responseDeadline: null,
+        });
+        expect(response.location).toBe("/overview/new-id/zeitfenster/neu");
+      });
+
+      it.each([
+        { responseDeadlineDay: "31", responseDeadlineMonth: "2", responseDeadlineYear: "2099" },
+        { responseDeadlineDay: "abc", responseDeadlineMonth: "1", responseDeadlineYear: "2099" },
+        { responseDeadlineDay: "5", responseDeadlineMonth: "", responseDeadlineYear: "2099" },
+      ])("refuses an invalid date without saving: %j", async (typed) => {
+        const response = await callAction(action, {
+          request: post({ intent: "add-slot", aktenzeichen: "A 1", appointmentId: "d1", ...typed }),
+        });
+
+        expect(response).toMatchObject({
+          status: 400,
+          data: {
+            responseDeadline: {
+              day: typed.responseDeadlineDay,
+              month: typed.responseDeadlineMonth,
+              year: typed.responseDeadlineYear,
+            },
+            errors: { responseDeadline: "Geben Sie ein gültiges Datum an." },
+          },
+        });
+        expect(updateDraftDetails).not.toHaveBeenCalled();
+        expect(createDraftAppointment).not.toHaveBeenCalled();
+      });
+
+      it("names a missing Rückmeldedatum together with the other problems on Weiter", async () => {
+        const response = await callAction(action, {
+          request: post({
+            intent: "next",
+            aktenzeichen: "",
+            minDuration: "",
+            appointmentId: "d1",
+            responseDeadlineDay: "",
+            responseDeadlineMonth: "",
+            responseDeadlineYear: "",
+          }),
+        });
+
+        expect(response).toMatchObject({
+          status: 400,
+          data: {
+            errors: {
+              aktenzeichen: "Geben Sie ein Aktenzeichen an.",
+              minDuration: "Geben Sie eine Mindestdauer an.",
+              responseDeadline: "Geben Sie ein Rückmeldedatum an.",
+            },
+          },
+        });
+        expect(updateDraftDetails).not.toHaveBeenCalled();
+      });
+
+      it("does not require a Rückmeldedatum when only saving the draft with a problem elsewhere", async () => {
+        const response = await callAction(action, {
+          request: post({
+            intent: "add-slot",
+            aktenzeichen: "A".repeat(51),
+            responseDeadlineDay: "",
+            responseDeadlineMonth: "",
+            responseDeadlineYear: "",
+          }),
+        });
+
+        expect(response).toMatchObject({ status: 400 });
+        expect(response.data).toHaveProperty("errors.responseDeadline", undefined);
+      });
+
+      it("refuses an invalid date also when going on with Weiter", async () => {
+        const response = await callAction(action, {
+          request: post({
+            intent: "next",
+            aktenzeichen: "A 1",
+            minDuration: "60",
+            appointmentId: "d1",
+            responseDeadlineDay: "32",
+            responseDeadlineMonth: "1",
+            responseDeadlineYear: "2099",
+          }),
+        });
+
+        expect(response).toMatchObject({
+          status: 400,
+          data: { errors: { responseDeadline: expect.any(String) } },
+        });
+        expect(updateDraftDetails).not.toHaveBeenCalled();
+      });
+    });
+
+    describe("continuing to the review", () => {
+      beforeEach(() => {
+        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.setSystemTime(new Date("2026-12-07T10:00:00+01:00"));
+      });
+
+      it("needs a Rückmeldedatum, and keeps the empty field", async () => {
+        const response = await submitNext("", "", "");
+
+        expect(response).toMatchObject({
+          status: 400,
+          data: {
+            responseDeadline: { day: "", month: "", year: "" },
+            errors: { responseDeadline: "Geben Sie ein Rückmeldedatum an." },
+          },
+        });
+      });
+
+      it("refuses a day in the past", async () => {
+        const response = await submitNext("6", "12", "2026");
+
+        expect(response).toMatchObject({
+          status: 400,
+          data: {
+            responseDeadline: { day: "6", month: "12", year: "2026" },
+            errors: {
+              responseDeadline: "Das Rückmeldedatum darf nicht in der Vergangenheit liegen.",
+            },
+          },
+        });
+      });
+
+      it("accepts today", async () => {
+        const response = await submitNext("7", "12", "2026");
+
+        expect(response.location).toBe("/overview/d1/confirm");
+        expect(updateDraftDetails).toHaveBeenCalledWith(
+          { db: true },
+          "1",
+          "d1",
+          expect.objectContaining({ responseDeadline: "2026-12-07" }),
+        );
+      });
+
+      it("goes by the Berlin day shortly after midnight", async () => {
+        // 00:30 on 8 December in Berlin is still 7 December in UTC.
+        vi.setSystemTime(new Date("2026-12-07T23:30:00Z"));
+
+        const response = await submitNext("7", "12", "2026");
+
+        expect(response).toMatchObject({
+          status: 400,
+          data: {
+            errors: {
+              responseDeadline: "Das Rückmeldedatum darf nicht in der Vergangenheit liegen.",
+            },
+          },
         });
       });
     });

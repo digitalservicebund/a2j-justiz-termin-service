@@ -16,6 +16,7 @@ import { KernGrid, KernGridCol } from "~/components/shared/kern/KernGrid";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { classNames, resetClassName } from "~/components/shared/kern/layout";
+import { ResponseDeadlineItem } from "~/components/shared/ResponseDeadlineItem";
 import { remainingOf } from "~/core/domain/availability";
 import { windowKey } from "~/core/domain/availability";
 import { courtName } from "~/core/domain/court/court";
@@ -54,6 +55,7 @@ export async function loader({ request, params }: { request: Request } & Params)
     user,
     aktenzeichen: appointment.aktenzeichen,
     court: courtName(appointment.courtCode) ?? null,
+    responseDeadline: appointment.responseDeadline ?? null,
     windows: remaining.map((window) => ({
       key: windowKey(window),
       label: formatRangeLong(window),
@@ -73,7 +75,14 @@ export async function action({ request, params }: { request: Request } & Params)
 }
 
 export default function OverviewSelect() {
-  const { user, aktenzeichen, court, windows, values: saved } = useLoaderData<typeof loader>();
+  const {
+    user,
+    aktenzeichen,
+    court,
+    responseDeadline,
+    windows,
+    values: saved,
+  } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const pending = useNavigation().state !== "idle";
   // What the user just submitted wins over the earlier choice.
@@ -89,6 +98,7 @@ export default function OverviewSelect() {
             <KernDescriptionList column>
               <KernDescriptionListItem label="Aktenzeichen">{aktenzeichen}</KernDescriptionListItem>
               {court && <KernDescriptionListItem label="Gericht">{court}</KernDescriptionListItem>}
+              <ResponseDeadlineItem day={responseDeadline} />
             </KernDescriptionList>
           </KernGridCol>
 

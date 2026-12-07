@@ -20,6 +20,8 @@ const invitation: ErvInvitationPdf = {
   aktenzeichen: "574 C 7/26",
   court: "Court X",
   name: "Person A",
+  // A Thursday.
+  responseDeadline: "2026-09-10",
   slots: [
     { id: "s1", start: new Date("2026-09-17T07:00:00Z"), end: new Date("2026-09-17T08:30:00Z") },
   ],
@@ -45,6 +47,7 @@ describe("renderErvInvitationPdf", () => {
       "Für: Person A",
       "Aktenzeichen: 574 C 7/26",
       "Gericht: Court X",
+      "Rückmeldung spätestens am Donnerstag, 10. September 2026, 23:59 Uhr",
       "Vorgeschlagene Zeitfenster:",
       "Donnerstag, 17.09.2026, 09:00 bis 10:30 Uhr",
       DESCRIPTION,
@@ -53,6 +56,11 @@ describe("renderErvInvitationPdf", () => {
     ]) {
       expect(text).toContain(expected);
     }
+  });
+
+  it("leaves the Rückmeldedatum out without one", async () => {
+    const { text } = await render({ responseDeadline: null });
+    expect(text).not.toContain("Rückmeldung spätestens");
   });
 
   it("leaves the court out without one", async () => {

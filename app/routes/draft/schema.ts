@@ -45,6 +45,8 @@ export const messages = {
     `Dieses Zeitfenster überschneidet sich mit dem Zeitfenster ${when}.`,
   tooFewSlots: "Geben Sie mindestens zwei Zeitfenster an.",
   tooManySlots: `Geben Sie höchstens ${MAX_SLOTS} Zeitfenster an.`,
+  responseDeadlineRequired: "Geben Sie ein Rückmeldedatum an.",
+  responseDeadlinePast: "Das Rückmeldedatum darf nicht in der Vergangenheit liegen.",
 };
 
 const slotFields = [
@@ -92,7 +94,7 @@ function toNumber(value: string, pattern: RegExp): number | null {
   return pattern.test(value) ? Number(value) : null;
 }
 
-function parseDate(slot: SlotInput): string | null {
+function parseDate(slot: Pick<SlotInput, "day" | "month" | "year">): string | null {
   const year = toNumber(slot.year, /^\d{4}$/);
   const month = toNumber(slot.month, /^\d{1,2}$/);
   const day = toNumber(slot.day, /^\d{1,2}$/);
@@ -185,10 +187,22 @@ function createTerminSchema(now: Date, minDurationRequired: boolean) {
       // Which codes may be picked is checked where the code is entered.
       courtCode: z.string().min(1, messages.courtRequired).nullable(),
       slots: z.array(SlotInputSchema),
+      responseDeadline: z.string().nullable(),
     })
-    .superRefine(({ minDurationMinutes, courtCode, slots }, ctx) => {
+    .superRefine(({ minDurationMinutes, courtCode, slots, responseDeadline }, ctx) => {
       if (courtCode === null) {
         ctx.addIssue({ code: "custom", path: ["courtCode"], message: messages.courtRequired });
+      }
+
+      // Today is allowed: the guests can still answer until 23:59.
+      const deadlineProblem =
+        responseDeadline === null
+          ? messages.responseDeadlineRequired
+          : responseDeadline < berlinDay(now)
+            ? messages.responseDeadlinePast
+            : undefined;
+      if (deadlineProblem) {
+        ctx.addIssue({ code: "custom", path: ["responseDeadline"], message: deadlineProblem });
       }
 
       if (minDurationRequired && minDurationMinutes === null) {
@@ -241,6 +255,40 @@ export function aktenzeichenProblem(value: string, { required }: { required: boo
   return undefined;
 }
 
+// The Tag, Monat and Jahr of the Rückmeldedatum as typed.
+export type DateInput = { day: string; month: string; year: string };
+
+export const emptyDate: DateInput = { day: "", month: "", year: "" };
+
+// The names of the date field of the Rückmeldedatum, as separate parts or a native input.
+export const responseDeadlineFieldNames = {
+  name: "responseDeadline",
+  day: "responseDeadlineDay",
+  month: "responseDeadlineMonth",
+  year: "responseDeadlineYear",
+} as const satisfies DateFieldNames;
+
+// Reads the Rückmeldedatum as typed into the form: a day "YYYY-MM-DD", or null when the field is
+// empty. Whether it is required and not in the past is checked with the rest of the draft.
+export function parseResponseDeadline(
+  input: DateInput,
+): { day: string | null; problem?: undefined } | { problem: string } {
+  const trimmed = {
+    day: input.day.trim(),
+    month: input.month.trim(),
+    year: input.year.trim(),
+  };
+  if (trimmed.day === "" && trimmed.month === "" && trimmed.year === "") return { day: null };
+  const day = parseDate(trimmed);
+  return day === null ? { problem: messages.date } : { day };
+}
+
+// A stored Rückmeldedatum "YYYY-MM-DD" as the form shows it.
+export function toDateInput(day: string): DateInput {
+  const [year = "", month = "", date = ""] = day.split("-");
+  return { day: date, month, year };
+}
+
 // Reads the minimum duration as typed into the form. Saving a draft accepts an empty field;
 // "Weiter" needs it to be filled in.
 export function parseMinDuration(
@@ -265,12 +313,15 @@ export type CreateTerminValues = {
   // The code of the court in GDS.Gerichte.
   courtCode: string | null;
   slots: SlotInput[];
+  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD".
+  responseDeadline: string | null;
 };
 
 export type CreateTerminErrors = {
   aktenzeichen?: string;
   minDuration?: string;
   court?: string;
+  responseDeadline?: string;
   slots?: string;
   // Keyed by row index, then by the part of the row the message belongs to.
   rows: Record<number, Partial<Record<SlotErrorGroup, string>>>;
@@ -317,6 +368,7 @@ export function validateCreateTermin(
     if (first === "aktenzeichen") errors.aktenzeichen ??= issue.message;
     else if (first === "minDurationMinutes") errors.minDuration ??= issue.message;
     else if (first === "courtCode") errors.court ??= issue.message;
+    else if (first === "responseDeadline") errors.responseDeadline ??= issue.message;
     else if (first === "slots" && index === undefined) errors.slots ??= issue.message;
     else if (first === "slots" && typeof index === "number") {
       (errors.rows[index] ??= {})[group as SlotErrorGroup] ??= issue.message;

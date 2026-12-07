@@ -1,11 +1,13 @@
-import { Form, redirect, useLoaderData, useNavigation } from "react-router";
+import { data, Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 
 import { requireRole } from "~/adapters/session/session";
 import { listPilotFeatures, setPilotFeatures } from "~/adapters/users/pilot-features.server";
 import {
   getCourt,
   getNotificationSettings,
+  getResponseWorkingDays,
   setNotificationSettings,
+  setResponseWorkingDays,
 } from "~/adapters/users/richter.server";
 import { deleteSitzungstag, listSitzungstage } from "~/adapters/users/sitzungstage.server";
 import { AppShell } from "~/components/shared/AppShell";
@@ -14,6 +16,7 @@ import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernButton } from "~/components/shared/kern/KernButton";
 import { KernCluster } from "~/components/shared/kern/KernCluster";
 import { KernFormCheck } from "~/components/shared/kern/KernFormCheck";
+import { KernFormInput } from "~/components/shared/kern/KernFormInput";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernIcon } from "~/components/shared/kern/KernIcon";
 import { KernLabel } from "~/components/shared/kern/KernLabel";
@@ -35,6 +38,7 @@ import {
   type NotificationSettings,
 } from "~/core/domain/notification-settings";
 import { isPilotFeature, PILOT_FEATURES, type PilotFeature } from "~/core/domain/pilot-feature";
+import { parseResponseWorkingDays } from "~/core/domain/response-deadline";
 import { formatIsoWeekday, formatTimeOfDay } from "~/core/domain/time/format";
 import { getDb } from "~/database/database";
 import { logAudit } from "~/lib/infra/logging";
@@ -58,6 +62,8 @@ export async function loader({ request }: { request: Request }) {
     pilotSaved: search.has(PILOT_SAVED),
     notifications: await getNotificationSettings(getDb(), user.id),
     notificationsSaved: search.has(NOTIFICATIONS_SAVED),
+    responseWorkingDays: await getResponseWorkingDays(getDb(), user.id),
+    responseWorkingDaysSaved: search.has(RESPONSE_SAVED),
     rows: sitzungstage.map(({ id, weekday, start, end }) => ({
       id,
       weekday: formatIsoWeekday(weekday),
@@ -66,12 +72,18 @@ export async function loader({ request }: { request: Request }) {
   };
 }
 
-// The delete buttons of the rows submit "delete:<id>", the button of the pilot features "pilot" and
-// the one of the e-mail notifications "notifications". It works without JavaScript.
+// The delete buttons of the rows submit "delete:<id>", the button of the pilot features "pilot",
+// the one of the e-mail notifications "notifications" and the one of the Rückmeldedatum
+// "rueckmeldung". It works without JavaScript.
 const INTENT = "intent";
 const DELETE = "delete:";
 const PILOT = "pilot";
 const NOTIFICATIONS = "notifications";
+const RESPONSE = "rueckmeldung";
+// The field of the number of working days until the Rückmeldedatum.
+const RESPONSE_FIELD = "werktage";
+// Set after the number of working days was saved, so the page can say so.
+const RESPONSE_SAVED = "rueckmeldung-gespeichert";
 // The checkboxes of the e-mail notifications, one value per notification that is switched on.
 const NOTIFICATION_FIELD = "benachrichtigung";
 // Set after the e-mail notifications were saved, so the page can say so.
@@ -81,6 +93,7 @@ const NOTIFICATIONS_SAVED = "benachrichtigungen-gespeichert";
 const notificationValues: Record<NotificationSetting, string> = {
   onFinished: "abgeschlossen",
   onEachAnswer: "jede-antwort",
+  onDeadlineReached: "rueckmeldedatum-erreicht",
 };
 
 // offHint: shown while the saved setting is off.
@@ -94,12 +107,14 @@ const notificationTexts: Record<
     offHint: "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.",
   },
   onEachAnswer: { label: "E-Mail bei jeder Antwort einer beteiligten Person" },
+  onDeadlineReached: { label: "Benachrichtigung, wenn das Rückmeldedatum erreicht wurde" },
 };
 
 // The name of each notification in the audit log.
 const auditNames: Record<NotificationSetting, string> = {
   onFinished: "on-finished",
   onEachAnswer: "on-each-answer",
+  onDeadlineReached: "on-deadline-reached",
 };
 
 // The checkboxes of the pilot features, one value per feature that is switched on.
@@ -164,6 +179,26 @@ async function saveNotifications(userId: string, formData: FormData) {
   }
 }
 
+// Stores the number of working days until the Rückmeldedatum, or says what is wrong with it.
+async function saveResponseWorkingDays(userId: string, formData: FormData) {
+  const value = formData.get(RESPONSE_FIELD);
+  const parsed = parseResponseWorkingDays(typeof value === "string" ? value : "");
+  if (parsed.problem !== undefined) {
+    return { value: typeof value === "string" ? value : "", problem: parsed.problem };
+  }
+  const db = getDb();
+  const before = await getResponseWorkingDays(db, userId);
+  await setResponseWorkingDays(db, userId, parsed.days);
+  if (parsed.days !== before) {
+    logAudit("response-working-days.changed", {
+      actorId: userId,
+      previous: before,
+      days: parsed.days,
+    });
+  }
+  return undefined;
+}
+
 export async function action({ request }: { request: Request }) {
   const user = await requireRole(request, "richter");
   const formData = await request.formData();
@@ -176,6 +211,11 @@ export async function action({ request }: { request: Request }) {
     await saveNotifications(user.id, formData);
     return redirect(`${SETTINGS_PATH}?${NOTIFICATIONS_SAVED}`);
   }
+  if (value === RESPONSE) {
+    const rejected = await saveResponseWorkingDays(user.id, formData);
+    if (rejected) return data({ responseWorkingDays: rejected }, { status: 400 });
+    return redirect(`${SETTINGS_PATH}?${RESPONSE_SAVED}`);
+  }
   if (typeof value !== "string" || !value.startsWith(DELETE) || value === DELETE) {
     throw badRequest();
   }
@@ -185,9 +225,21 @@ export async function action({ request }: { request: Request }) {
 }
 
 export default function Settings() {
-  const { user, rows, court, pilotFeatures, pilotSaved, notifications, notificationsSaved } =
-    useLoaderData<typeof loader>();
+  const {
+    user,
+    rows,
+    court,
+    pilotFeatures,
+    pilotSaved,
+    notifications,
+    notificationsSaved,
+    responseWorkingDays,
+    responseWorkingDaysSaved,
+  } = useLoaderData<typeof loader>();
+  const result = useActionData<typeof action>();
   const pending = useNavigation().state !== "idle";
+  // What the judge just typed wins over the saved number.
+  const rejected = result?.responseWorkingDays;
   return (
     <AppShell user={user} breadcrumbs={settingsBreadcrumbs}>
       <SidebarPage current="settings" user={user} spacing="roomy">
@@ -268,6 +320,37 @@ export default function Settings() {
             <KernIcon name="add" />
             <KernLabel>Sitzungstag hinzufügen</KernLabel>
           </KernLinkButton>
+          <Form method="post" className="kern-w-full">
+            <KernStack gap="md" align="start">
+              <KernHeading size="medium" level={2} id="rueckmeldedatum">
+                Rückmeldedatum
+              </KernHeading>
+              {responseWorkingDaysSaved && !rejected && (
+                <KernAlert type="success" title="Ihr Rückmeldedatum wurde gespeichert." />
+              )}
+              <KernBody className="kern-m-none">
+                Wenn Sie eine Terminumfrage erstellen, schlagen wir als Rückmeldedatum den Tag vor,
+                der so viele Werktage nach dem heutigen Tag liegt. Wochenenden und Feiertage am
+                Gericht zählen nicht mit. Sie können das Datum in jeder Terminumfrage ändern.
+              </KernBody>
+              <KernFormInput
+                id={RESPONSE_FIELD}
+                name={RESPONSE_FIELD}
+                label="Gewünschte Rückmeldung in Werktagen"
+                error={rejected?.problem}
+                defaultValue={rejected?.value ?? String(responseWorkingDays)}
+                // Remounts when a rejected submit brings back what was typed.
+                key={rejected?.value ?? String(responseWorkingDays)}
+                width={4}
+                maxLength={3}
+                inputMode="numeric"
+                autoComplete="off"
+              />
+              <KernButton type="submit" name={INTENT} value={RESPONSE} disabled={pending}>
+                Speichern
+              </KernButton>
+            </KernStack>
+          </Form>
           <Form method="post" className="kern-w-full">
             <KernStack gap="md" align="start">
               <KernHeading size="medium" level={2} id="benachrichtigungen">

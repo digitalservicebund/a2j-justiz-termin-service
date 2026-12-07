@@ -76,6 +76,13 @@ export const formatInstant = (instant: Date) =>
 export const formatCalendarDate = (year: number, month: number, day: number) =>
   calendarDate.format(new Date(Date.UTC(year, month - 1, day)));
 
+// "Montag, 30. November 2026, 23:59 Uhr" for a Rückmeldedatum "2026-11-30". The deadline ends with
+// the day, and the time says so, so nobody reads it as the start of the day.
+export function formatResponseDeadline(day: string): string {
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  return `${formatCalendarDate(year, month, date)}, 23:59 Uhr`;
+}
+
 // "17. September 2026 um 09:00:00 MESZ"
 export const formatSynchronizedAt = (instant: Date) => synchronizedAt.format(instant);
 

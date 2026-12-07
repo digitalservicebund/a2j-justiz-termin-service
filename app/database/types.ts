@@ -32,6 +32,14 @@ type AppointmentsTable = {
   // When the Terminumfrage was found finished: every invited guest answered, or no window is left.
   // Set once, so the judge is told at most once.
   finished_notified_at: Date | string | null;
+  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD" (the pool reads date columns as text). The
+  // deadline ends at 23:59 Berlin time on that day. Terminumfragen from before it existed, and
+  // drafts the judge has not gone on from, have none.
+  response_deadline: string | null;
+  // For the nightly job about the Rückmeldedatum (not built yet): when the guests were reminded on
+  // the deadline day, and when the judge was told that the deadline was reached. Set once each.
+  reminder_sent_at: Date | string | null;
+  deadline_notified_at: Date | string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 };
@@ -117,6 +125,10 @@ type RichterTable = {
   // knows the defaults for judges without a row.
   notify_on_finished: Generated<boolean>;
   notify_on_each_answer: Generated<boolean>;
+  notify_on_deadline_reached: Generated<boolean>;
+  // How many working days after today the draft page proposes as the Rückmeldedatum, 0 to 60.
+  // Read it with responseWorkingDays(), which knows the default for judges without a row.
+  response_working_days: Generated<number>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 };

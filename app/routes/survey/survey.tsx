@@ -27,6 +27,7 @@ import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { classNames, resetClassName, stackClassName } from "~/components/shared/kern/layout";
+import { ResponseDeadlineItem } from "~/components/shared/ResponseDeadlineItem";
 import { courtName } from "~/core/domain/court/court";
 import { requireSurvey } from "~/lib/auth/survey-guard.server";
 import { surveyPath, surveyResultPath, surveySummaryPath } from "~/lib/web/paths";
@@ -59,6 +60,7 @@ export async function loader({ request, params }: { request: Request } & Params)
   return {
     aktenzeichen: survey.aktenzeichen,
     court: courtName(survey.courtCode) ?? null,
+    responseDeadline: survey.responseDeadline,
     needsName: !survey.participant,
     days: groupWindows(survey.slots),
     // Cancelling throws the draft away: the survey starts afresh.
@@ -100,6 +102,7 @@ export default function Survey() {
   const {
     aktenzeichen,
     court,
+    responseDeadline,
     needsName,
     days,
     proposedDays,
@@ -120,7 +123,14 @@ export default function Survey() {
 
   // Without any window left there is nothing to answer, so the guest hears that right away.
   if (days.length === 0) {
-    return <NoOption aktenzeichen={aktenzeichen} court={court} days={proposedDays} />;
+    return (
+      <NoOption
+        aktenzeichen={aktenzeichen}
+        court={court}
+        responseDeadline={responseDeadline}
+        days={proposedDays}
+      />
+    );
   }
 
   return (
@@ -132,6 +142,7 @@ export default function Survey() {
             <KernDescriptionList column>
               <KernDescriptionListItem label="Aktenzeichen">{aktenzeichen}</KernDescriptionListItem>
               {court && <KernDescriptionListItem label="Gericht">{court}</KernDescriptionListItem>}
+              <ResponseDeadlineItem day={responseDeadline} />
             </KernDescriptionList>
           </KernGridCol>
 

@@ -43,6 +43,8 @@ const open = {
   status: "open" as const,
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
+  // A Monday.
+  responseDeadline: "2026-11-02" as string | null,
   slots: [
     { id: "s1", start: new Date("2026-11-09T14:30:00Z"), end: new Date("2026-11-09T17:00:00Z") },
   ],
@@ -146,6 +148,17 @@ describe("overview select confirm route", () => {
       aktenzeichen: "574 C 65412/26",
       values: { slot: K0, hour: "16", minute: "30" },
       termin: expect.stringMatching(/^\p{L}+, 9\. November 2026 um 16:30$/u),
+    });
+  });
+
+  it("returns the Rückmeldedatum for review, or none for an older Terminumfrage", async () => {
+    expect(await loader({ request: new Request(url + query), params })).toMatchObject({
+      responseDeadline: "2026-11-02",
+    });
+
+    vi.mocked(getAppointment).mockResolvedValue({ ...open, responseDeadline: null });
+    expect(await loader({ request: new Request(url + query), params })).toMatchObject({
+      responseDeadline: null,
     });
   });
 
@@ -315,6 +328,10 @@ describe("OverviewSelectConfirm", () => {
     expect(screen.getByRole("heading", { name: "Verhandlungsdaten" })).toBeVisible();
     expect(screen.getByText("574 C 65412/26", { selector: "dd" })).toBeVisible();
     expect(screen.getByText("Amtsgericht Biberach an der Riß", { selector: "dd" })).toBeVisible();
+    expect(screen.getByText("Rückmeldung spätestens am", { selector: "dt" })).toBeVisible();
+    expect(
+      screen.getByText("Montag, 2. November 2026, 23:59 Uhr", { selector: "dd" }),
+    ).toBeVisible();
     expect(screen.getByRole("heading", { name: "Ausgewählter Termin" })).toBeVisible();
     expect(screen.getByText(/^\p{L}+, 9\. November 2026 um 16:30$/u)).toBeVisible();
     // Only the Termin can be edited, the Verhandlungsdaten belong to the survey.

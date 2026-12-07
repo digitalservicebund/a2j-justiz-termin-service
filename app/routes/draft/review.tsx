@@ -3,9 +3,12 @@ import {
   KernDescriptionList,
   KernDescriptionListItem,
 } from "~/components/shared/kern/KernDescriptionList";
+import { ResponseDeadlineItem } from "~/components/shared/ResponseDeadlineItem";
 import { ReviewPage } from "~/components/shared/ReviewPage";
 import type { Holiday } from "~/core/domain/court/holidays.server";
+import { dayBeforeDeadlineEnds } from "~/core/domain/time/response-deadline";
 
+import { BeforeDeadlineAlert, BeforeDeadlineNote } from "./deadline-note";
 import { HolidayAlert, HolidayNote } from "./holiday-note";
 import { formatMinutes, type CreateTerminValues } from "./schema";
 import { dayKey, groupSlotsByDay } from "./slot-days";
@@ -37,6 +40,10 @@ export function CreateTerminReview({
   holidays: Record<string, Holiday>;
 }>) {
   const days = groupSlotsByDay(values.slots);
+  // Every slot on a day up to the Rückmeldedatum starts before the deadline ends.
+  const { responseDeadline } = values;
+  const beforeDeadline = (day: string) =>
+    responseDeadline !== null && dayBeforeDeadlineEnds(day, responseDeadline);
   return (
     <ReviewPage
       sections={[
@@ -54,6 +61,7 @@ export function CreateTerminReview({
                   {formatMinutes(values.minDurationMinutes)}
                 </KernDescriptionListItem>
               )}
+              <ResponseDeadlineItem day={values.responseDeadline} />
             </KernDescriptionList>
           ),
         },
@@ -77,6 +85,9 @@ export function CreateTerminReview({
           children: (
             <>
               <HolidayAlert holidays={values.slots.map((slot) => holidays[dayKey(slot)] ?? null)} />
+              <BeforeDeadlineAlert
+                count={values.slots.filter((slot) => beforeDeadline(dayKey(slot))).length}
+              />
               <KernDescriptionList>
                 {days.map(({ key, label, times }) => (
                   <KernDescriptionListItem key={key} label={label}>
@@ -86,6 +97,7 @@ export function CreateTerminReview({
                       ))}
                     </ul>
                     {holidays[key] && <HolidayNote holiday={holidays[key]} />}
+                    {beforeDeadline(key) && <BeforeDeadlineNote />}
                   </KernDescriptionListItem>
                 ))}
               </KernDescriptionList>

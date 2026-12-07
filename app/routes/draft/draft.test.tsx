@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { wallClockToInstant } from "~/core/domain/time/berlin.server";
 
@@ -21,6 +21,7 @@ type Draft = {
   aktenzeichen: string;
   minDurationMinutes: number | null;
   courtCode: string | null;
+  responseDeadline: string | null;
   slots: Slot[];
   participants: Person[];
 };
@@ -28,11 +29,12 @@ type Details = {
   aktenzeichen: string;
   minDurationMinutes?: number | null;
   courtCode?: string | null;
+  responseDeadline?: string | null;
 };
 
 const drafts = vi.hoisted(() => new Map<string, Draft>());
 // The judge's court, as the fake of the richter adapter keeps it. Only administrators change it.
-const richter = vi.hoisted(() => ({ court: "B2402" as string | null }));
+const richter = vi.hoisted(() => ({ court: "B2402" as string | null, workingDays: 5 }));
 // Whether the judge switched on the pilot feature "min-duration".
 const pilot = vi.hoisted(() => ({ minDuration: true }));
 
@@ -47,6 +49,7 @@ vi.mock("~/adapters/appointments/appointments.server", () => {
         ...details,
         minDurationMinutes: details.minDurationMinutes ?? null,
         courtCode: courtCode ?? null,
+        responseDeadline: details.responseDeadline ?? null,
         slots: [],
         participants: [],
       });
@@ -127,6 +130,7 @@ vi.mock("~/adapters/appointments/participants.server", () => {
 });
 vi.mock("~/adapters/users/richter.server", () => ({
   getCourt: vi.fn(async () => richter.court),
+  getResponseWorkingDays: vi.fn(async () => richter.workingDays),
 }));
 vi.mock("~/adapters/users/pilot-features.server", () => ({
   isPilotFeatureEnabled: vi.fn(async () => pilot.minDuration),
@@ -161,6 +165,8 @@ function seedDraft(
   // No seeded slot is shorter than an hour.
   minDurationMinutes: number | null = 60,
   courtCode: string | null = "B2402",
+  // Before the seeded slots, so that none of them comes before the Rückmeldedatum ends.
+  responseDeadline: string | null = "2098-12-30",
 ) {
   // Copies, so that a test that edits a person cannot change the fixture for the next one.
   const copies = participants.map((person) => ({ ...person }));
@@ -170,6 +176,7 @@ function seedDraft(
     aktenzeichen,
     minDurationMinutes,
     courtCode,
+    responseDeadline,
     slots: [],
     participants: copies,
   });
@@ -179,6 +186,7 @@ function seedDraft(
 beforeEach(() => {
   drafts.clear();
   richter.court = "B2402";
+  richter.workingDays = 5;
   pilot.minDuration = true;
   vi.clearAllMocks();
 });
@@ -653,4 +661,208 @@ describe("CreateTermin review step", () => {
       expect(rows()).toHaveLength(2);
     },
   );
+});
+
+const deadlineGroup = () => screen.getByRole("group", { name: "Rückmeldedatum" });
+
+const part = (label: string) => within(deadlineGroup()).getByRole("textbox", { name: label });
+
+const typeDeadline = async (day: string, month: string, year: string) => {
+  const typist = user();
+  for (const [label, value] of [
+    ["Tag", day],
+    ["Monat", month],
+    ["Jahr", year],
+  ] as const) {
+    await typist.clear(part(label));
+    if (value) await typist.type(part(label), value);
+  }
+};
+
+describe("CreateTermin Rückmeldedatum", () => {
+  const BEFORE_ALERT = "Ein Zeitfenster liegt vor dem Ende des Rückmeldedatums.";
+  const BEFORE_NOTE =
+    "Dieses Zeitfenster liegt vor dem Ende des Rückmeldedatums. Verfahrensbeteiligte haben möglicherweise noch nicht geantwortet.";
+  // Seeded slots on 7 and 8 January 2099.
+  const slotsOn7And8: Array<[number, number, number]> = [
+    [7, 9, 10],
+    [8, 9, 10],
+  ];
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("proposes the working days of the judge after today and says it ends at 23:59", async () => {
+    // A Monday; five working days later is the Monday after.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-07T10:00:00+01:00"));
+    renderPage();
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Rückmeldedatum" })).toBeVisible();
+    expect(part("Tag")).toHaveValue("14");
+    expect(part("Monat")).toHaveValue("12");
+    expect(part("Jahr")).toHaveValue("2026");
+    expect(deadlineGroup()).toHaveAccessibleDescription(
+      expect.stringContaining("Verfahrensbeteiligte können bis 23:59 Uhr an diesem Tag antworten."),
+    );
+    expect(screen.queryByText(/Das Rückmeldedatum ist/)).not.toBeInTheDocument();
+  });
+
+  it("proposes the number of working days the judge chose", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-07T10:00:00+01:00"));
+    richter.workingDays = 1;
+    renderPage();
+
+    await screen.findByRole("group", { name: "Rückmeldedatum" });
+    expect(part("Tag")).toHaveValue("08");
+  });
+
+  it("shows the Rückmeldedatum saved with the draft instead of a proposal", async () => {
+    seedDraft("A 1", [], [], 60, "B2402", "2098-12-29");
+    renderPage("/overview/new?entwurf=abc");
+
+    await screen.findByRole("group", { name: "Rückmeldedatum" });
+    expect(part("Tag")).toHaveValue("29");
+    expect(part("Monat")).toHaveValue("12");
+    expect(part("Jahr")).toHaveValue("2098");
+  });
+
+  it("points out a weekend, which is still allowed", async () => {
+    seedDraft("A 1", [], [], 60, "B2402", "2098-12-27");
+    renderPage("/overview/new?entwurf=abc");
+
+    expect(await screen.findByText("Das Rückmeldedatum ist ein Samstag.")).toBeVisible();
+    expect(deadlineGroup()).toHaveAccessibleDescription(
+      expect.stringContaining("Das Rückmeldedatum ist ein Samstag."),
+    );
+    expect(screen.getByRole("button", { name: "Weiter" })).toBeEnabled();
+  });
+
+  it("names a holiday at the court", async () => {
+    // Heilige Drei Könige is a holiday in Baden-Württemberg, where court B2402 is.
+    seedDraft("A 1", [], [], 60, "B2402", "2099-01-06");
+    renderPage("/overview/new?entwurf=abc");
+
+    expect(
+      await screen.findByText("Das Rückmeldedatum ist ein Feiertag: Heilige Drei Könige."),
+    ).toBeVisible();
+  });
+
+  it("does not call the day a holiday in a Bundesland where it is a working day", async () => {
+    richter.court = "F1101";
+    seedDraft("A 1", [], [], 60, "F1101", "2099-01-06");
+    renderPage("/overview/new?entwurf=abc");
+
+    await screen.findByRole("group", { name: "Rückmeldedatum" });
+    expect(screen.queryByText(/Das Rückmeldedatum ist/)).not.toBeInTheDocument();
+  });
+
+  it("saves what was typed with the draft", async () => {
+    renderPage();
+
+    await screen.findByRole("group", { name: "Rückmeldedatum" });
+    await typeDeadline("24", "12", "2099");
+    await user().click(screen.getByRole("button", { name: "Person hinzufügen" }));
+    await screen.findByRole("heading", { name: "Wie erreichen Sie die Person?" });
+
+    expect(drafts.get("abc")?.responseDeadline).toBe("2099-12-24");
+  });
+
+  it("asks for a Rückmeldedatum before going on, and keeps the empty field", async () => {
+    seedDraft("A 1", slotsOn7And8);
+    renderPage("/overview/new?entwurf=abc");
+
+    await screen.findByRole("group", { name: "Rückmeldedatum" });
+    await typeDeadline("", "", "");
+    await user().click(screen.getByRole("button", { name: "Weiter" }));
+
+    expect(await screen.findByText("Geben Sie ein Rückmeldedatum an.")).toBeVisible();
+    expect(part("Tag")).toHaveValue("");
+    expect(deadlineGroup()).toHaveAccessibleDescription(
+      expect.stringContaining("Geben Sie ein Rückmeldedatum an."),
+    );
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Geben Sie die Verhandlungsdaten an",
+    );
+  });
+
+  it("refuses a day in the past and shows it again", async () => {
+    seedDraft("A 1", slotsOn7And8);
+    renderPage("/overview/new?entwurf=abc");
+
+    await screen.findByRole("group", { name: "Rückmeldedatum" });
+    await typeDeadline("1", "1", "2020");
+    await user().click(screen.getByRole("button", { name: "Weiter" }));
+
+    expect(
+      await screen.findByText("Das Rückmeldedatum darf nicht in der Vergangenheit liegen."),
+    ).toBeVisible();
+    expect(part("Jahr")).toHaveValue("2020");
+  });
+
+  it("refuses a date that does not exist, also when only saving the draft", async () => {
+    seedDraft("A 1");
+    renderPage("/overview/new?entwurf=abc");
+
+    await screen.findByRole("group", { name: "Rückmeldedatum" });
+    await typeDeadline("31", "2", "2099");
+    await user().click(screen.getByRole("button", { name: "Zeitfenster hinzufügen" }));
+
+    expect(await screen.findByText("Geben Sie ein gültiges Datum an.")).toBeVisible();
+    expect(part("Tag")).toHaveValue("31");
+    // Nothing was saved, and the page of the slot was not opened.
+    expect(drafts.get("abc")?.responseDeadline).toBe("2098-12-30");
+  });
+
+  it("warns about time slots that start before the Rückmeldedatum ends", async () => {
+    seedDraft("A 1", slotsOn7And8, [], 60, "B2402", "2099-01-07");
+    renderPage("/overview/new?entwurf=abc");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(BEFORE_ALERT);
+    const [before, after] = rows();
+    expect(before).toHaveTextContent(BEFORE_NOTE);
+    expect(after).not.toHaveTextContent("Rückmeldedatum");
+    // It is a warning: the draft can be continued.
+    expect(screen.getByRole("button", { name: "Weiter" })).toBeEnabled();
+  });
+
+  it("counts the time slots before the Rückmeldedatum ends", async () => {
+    seedDraft("A 1", slotsOn7And8, [], 60, "B2402", "2099-01-08");
+    renderPage("/overview/new?entwurf=abc");
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "2 Zeitfenster liegen vor dem Ende des Rückmeldedatums.",
+    );
+  });
+
+  it("has no warning when every slot comes after the Rückmeldedatum", async () => {
+    seedDraft("A 1", slotsOn7And8);
+    renderPage("/overview/new?entwurf=abc");
+
+    await screen.findByRole("table", { name: "Zeitfenster" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(BEFORE_NOTE)).not.toBeInTheDocument();
+  });
+
+  it("shows the Rückmeldedatum in the review", async () => {
+    await reviewStep();
+
+    const section = screen.getByRole("group", { name: "Verhandlungsdaten" });
+    expect(within(section).getByText("Rückmeldung spätestens am")).toBeVisible();
+    expect(within(section).getByText("Dienstag, 30. Dezember 2098, 23:59 Uhr")).toBeVisible();
+    expect(screen.queryByText(BEFORE_NOTE)).not.toBeInTheDocument();
+  });
+
+  it("warns in the review about slots before the Rückmeldedatum ends", async () => {
+    seedDraft("A 1", slotsOn7And8, [], 60, "B2402", "2099-01-07");
+    renderPage("/overview/new?entwurf=abc");
+    await user().click(await screen.findByRole("button", { name: "Weiter" }));
+
+    await screen.findByRole("heading", { name: "Bitte überprüfen Sie Ihre Angaben" });
+    expect(screen.getByRole("alert")).toHaveTextContent(BEFORE_ALERT);
+    expect(screen.getAllByText(BEFORE_NOTE)).toHaveLength(1);
+    expect(screen.getByRole("button", { name: "Terminumfrage erstellen" })).toBeEnabled();
+  });
 });

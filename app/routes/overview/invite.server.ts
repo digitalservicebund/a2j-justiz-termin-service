@@ -66,6 +66,7 @@ export async function inviteGuest({ request, params }: InviteArgs, back: (id: st
       token: invitee.token,
       aktenzeichen: invitee.aktenzeichen,
       court: courtName(invitee.courtCode) ?? null,
+      responseDeadline: invitee.responseDeadline,
       slots: invitee.slots,
     });
     if (!sent) return data({ notSent: invitee.name }, { status: 502 });
@@ -85,6 +86,7 @@ export async function inviteGuest({ request, params }: InviteArgs, back: (id: st
       name: givenName(invitee),
       aktenzeichen: invitee.aktenzeichen,
       court: courtName(invitee.courtCode) ?? null,
+      responseDeadline: invitee.responseDeadline,
       slots: invitee.slots,
       token: invitee.token,
       correlationId,

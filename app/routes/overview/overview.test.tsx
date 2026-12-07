@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listAppointments } from "~/adapters/appointments/appointments.server";
 
@@ -29,6 +29,23 @@ function renderPage(url = "/overview") {
 
 const slot = { start: new Date("2099-11-09T14:30:00Z"), end: new Date("2099-11-09T15:30:00Z") };
 
+const summary = (
+  id: string,
+  status: "open" | "confirmed" | "draft",
+  responseDeadline: string | null,
+) => ({
+  id,
+  aktenzeichen: `574 C ${id}/26`,
+  courtCode: null,
+  responseDeadline,
+  status,
+  confirmedSlot: status === "confirmed" ? slot : null,
+});
+const statusOf = async (aktenzeichen: string) => {
+  const row = (await screen.findByRole("cell", { name: aktenzeichen })).closest("tr")!;
+  return within(row).getAllByRole("cell")[1]!.textContent;
+};
+
 describe("Overview", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -40,14 +57,23 @@ describe("Overview", () => {
         id: "a",
         aktenzeichen: "574 C 1/26",
         courtCode: null,
+        responseDeadline: null,
         status: "draft",
         confirmedSlot: null,
       },
-      { id: "b", aktenzeichen: "574 C 2/26", courtCode: null, status: "open", confirmedSlot: null },
+      {
+        id: "b",
+        aktenzeichen: "574 C 2/26",
+        courtCode: null,
+        responseDeadline: null,
+        status: "open",
+        confirmedSlot: null,
+      },
       {
         id: "c",
         aktenzeichen: "574 C 3/26",
         courtCode: null,
+        responseDeadline: null,
         status: "confirmed",
         confirmedSlot: slot,
       },
@@ -55,6 +81,7 @@ describe("Overview", () => {
         id: "d",
         aktenzeichen: "574 C 4/26",
         courtCode: null,
+        responseDeadline: null,
         status: "cancelled",
         confirmedSlot: null,
       },
@@ -84,14 +111,23 @@ describe("Overview", () => {
         id: "a",
         aktenzeichen: "574 C 1/26",
         courtCode: null,
+        responseDeadline: null,
         status: "draft",
         confirmedSlot: null,
       },
-      { id: "b", aktenzeichen: "574 C 2/26", courtCode: null, status: "open", confirmedSlot: null },
+      {
+        id: "b",
+        aktenzeichen: "574 C 2/26",
+        courtCode: null,
+        responseDeadline: null,
+        status: "open",
+        confirmedSlot: null,
+      },
       {
         id: "c",
         aktenzeichen: "574 C 3/26",
         courtCode: null,
+        responseDeadline: null,
         status: "cancelled",
         confirmedSlot: null,
       },
@@ -99,6 +135,7 @@ describe("Overview", () => {
         id: "d",
         aktenzeichen: "574 C 4/26",
         courtCode: null,
+        responseDeadline: null,
         status: "confirmed",
         confirmedSlot: slot,
       },
@@ -124,10 +161,18 @@ describe("Overview", () => {
         id: "a",
         aktenzeichen: "574 C 1/26",
         courtCode: "B2402",
+        responseDeadline: null,
         status: "open",
         confirmedSlot: null,
       },
-      { id: "b", aktenzeichen: "574 C 2/26", courtCode: null, status: "open", confirmedSlot: null },
+      {
+        id: "b",
+        aktenzeichen: "574 C 2/26",
+        courtCode: null,
+        responseDeadline: null,
+        status: "open",
+        confirmedSlot: null,
+      },
     ]);
 
     renderPage();
@@ -140,7 +185,14 @@ describe("Overview", () => {
 
   it("renders a striped table with an action column and one open button per row", async () => {
     vi.mocked(listAppointments).mockResolvedValue([
-      { id: "a", aktenzeichen: "574 C 1/26", courtCode: null, status: "open", confirmedSlot: null },
+      {
+        id: "a",
+        aktenzeichen: "574 C 1/26",
+        courtCode: null,
+        responseDeadline: null,
+        status: "open",
+        confirmedSlot: null,
+      },
     ]);
 
     renderPage();
@@ -174,7 +226,14 @@ describe("Overview", () => {
 
   it("shows a different message when the filter matches nothing", async () => {
     vi.mocked(listAppointments).mockResolvedValue([
-      { id: "a", aktenzeichen: "574 C 1/26", courtCode: null, status: "open", confirmedSlot: null },
+      {
+        id: "a",
+        aktenzeichen: "574 C 1/26",
+        courtCode: null,
+        responseDeadline: null,
+        status: "open",
+        confirmedSlot: null,
+      },
     ]);
 
     renderPage("/overview?filter=draft");
@@ -191,6 +250,7 @@ describe("Overview", () => {
         id: "a",
         aktenzeichen: "574 C 9/26",
         courtCode: null,
+        responseDeadline: null,
         status: "cancelled",
         confirmedSlot: null,
       },
@@ -198,6 +258,7 @@ describe("Overview", () => {
         id: "b",
         aktenzeichen: "574 C 2/26",
         courtCode: null,
+        responseDeadline: null,
         status: "draft",
         confirmedSlot: null,
       },
@@ -215,14 +276,23 @@ describe("Overview", () => {
         id: "a",
         aktenzeichen: "574 C 10/26",
         courtCode: null,
+        responseDeadline: null,
         status: "open",
         confirmedSlot: null,
       },
-      { id: "b", aktenzeichen: "574 C 2/26", courtCode: null, status: "open", confirmedSlot: null },
+      {
+        id: "b",
+        aktenzeichen: "574 C 2/26",
+        courtCode: null,
+        responseDeadline: null,
+        status: "open",
+        confirmedSlot: null,
+      },
       {
         id: "c",
         aktenzeichen: "574 C 1/26",
         courtCode: null,
+        responseDeadline: null,
         status: "draft",
         confirmedSlot: null,
       },
@@ -238,7 +308,14 @@ describe("Overview", () => {
 
   it("ignores unknown sort and filter values", async () => {
     vi.mocked(listAppointments).mockResolvedValue([
-      { id: "a", aktenzeichen: "574 C 1/26", courtCode: null, status: "open", confirmedSlot: null },
+      {
+        id: "a",
+        aktenzeichen: "574 C 1/26",
+        courtCode: null,
+        responseDeadline: null,
+        status: "open",
+        confirmedSlot: null,
+      },
     ]);
 
     renderPage("/overview?sort=bogus&filter=bogus");
@@ -250,11 +327,19 @@ describe("Overview", () => {
 
   it("applies a changed select right away", async () => {
     vi.mocked(listAppointments).mockResolvedValue([
-      { id: "a", aktenzeichen: "574 C 1/26", courtCode: null, status: "open", confirmedSlot: null },
+      {
+        id: "a",
+        aktenzeichen: "574 C 1/26",
+        courtCode: null,
+        responseDeadline: null,
+        status: "open",
+        confirmedSlot: null,
+      },
       {
         id: "b",
         aktenzeichen: "574 C 2/26",
         courtCode: null,
+        responseDeadline: null,
         status: "draft",
         confirmedSlot: null,
       },
@@ -296,5 +381,51 @@ describe("Overview", () => {
     );
     expect(button.closest(".kern-grid-col")).toHaveClass("kern-col-xl-10");
     expect(container.querySelector(".overview__content")).not.toContainElement(button);
+  });
+  describe("Rückmeldedatum", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("marks an open Terminumfrage whose Rückmeldedatum is over", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      // 00:00 on 1 December in Berlin.
+      vi.setSystemTime(new Date("2026-11-30T23:00:00Z"));
+      vi.mocked(listAppointments).mockResolvedValue([
+        summary("1", "open", "2026-11-30"),
+        summary("2", "open", "2026-12-01"),
+        summary("3", "open", null),
+      ]);
+
+      renderPage();
+
+      expect(await statusOf("574 C 1/26")).toBe("Rückmeldedatum erreicht");
+      expect(await statusOf("574 C 2/26")).toBe("Offen für Rückmeldungen");
+      expect(await statusOf("574 C 3/26")).toBe("Offen für Rückmeldungen");
+    });
+
+    it("keeps an open Terminumfrage open until 23:59 on the Rückmeldedatum", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-30T22:59:00Z"));
+      vi.mocked(listAppointments).mockResolvedValue([summary("1", "open", "2026-11-30")]);
+
+      renderPage();
+
+      expect(await statusOf("574 C 1/26")).toBe("Offen für Rückmeldungen");
+    });
+
+    it("does not change the status of drafts and confirmed Termine", async () => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2099-01-01T12:00:00Z"));
+      vi.mocked(listAppointments).mockResolvedValue([
+        summary("1", "draft", "2026-11-30"),
+        summary("2", "confirmed", "2026-11-30"),
+      ]);
+
+      renderPage();
+
+      expect(await statusOf("574 C 1/26")).toBe("Entwurf");
+      expect(await statusOf("574 C 2/26")).toMatch(/^Termin ist /);
+    });
   });
 });

@@ -8,8 +8,9 @@ import {
 
 describe("notificationSettings", () => {
   it("has the finished e-mail on and the e-mail for every answer off for a judge without a row", () => {
-    expect(notificationSettings(undefined)).toEqual({ onFinished: true, onEachAnswer: false });
-    expect(DEFAULT_NOTIFICATION_SETTINGS).toEqual({ onFinished: true, onEachAnswer: false });
+    const defaults = { onFinished: true, onEachAnswer: false, onDeadlineReached: true };
+    expect(notificationSettings(undefined)).toEqual(defaults);
+    expect(DEFAULT_NOTIFICATION_SETTINGS).toEqual(defaults);
   });
 
   it("does not hand out the defaults for changing", () => {
@@ -20,15 +21,27 @@ describe("notificationSettings", () => {
 
   it("takes what the judge chose from the row", () => {
     expect(
-      notificationSettings({ notify_on_finished: false, notify_on_each_answer: true }),
-    ).toEqual({ onFinished: false, onEachAnswer: true });
+      notificationSettings({
+        notify_on_finished: false,
+        notify_on_each_answer: true,
+        notify_on_deadline_reached: false,
+      }),
+    ).toEqual({ onFinished: false, onEachAnswer: true, onDeadlineReached: false });
     expect(
-      notificationSettings({ notify_on_finished: false, notify_on_each_answer: false }),
-    ).toEqual({ onFinished: false, onEachAnswer: false });
+      notificationSettings({
+        notify_on_finished: false,
+        notify_on_each_answer: false,
+        notify_on_deadline_reached: true,
+      }),
+    ).toEqual({ onFinished: false, onEachAnswer: false, onDeadlineReached: true });
   });
 });
 
-const settings = (onFinished: boolean, onEachAnswer: boolean) => ({ onFinished, onEachAnswer });
+const settings = (onFinished: boolean, onEachAnswer: boolean) => ({
+  onFinished,
+  onEachAnswer,
+  onDeadlineReached: true,
+});
 
 describe("judgeEmailFor", () => {
   it.each([

@@ -38,6 +38,7 @@ const published = {
   status: "open" as const,
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
+  responseDeadline: "2026-09-10",
   slots: [
     { id: "s1", start: new Date("2026-09-17T07:00:00Z"), end: new Date("2026-09-17T08:30:00Z") },
   ],
@@ -51,6 +52,8 @@ const completeDraft = {
   aktenzeichen: "574 C 65412/26",
   minDurationMinutes: 90,
   courtCode: "B2402" as string | null,
+  // Far in the future as well, but before the slots.
+  responseDeadline: "2099-01-02" as string | null,
   slots: [
     { id: "s1", start: new Date("2099-01-05T08:00:00Z"), end: new Date("2099-01-05T09:30:00Z") },
     { id: "s2", start: new Date("2099-01-06T08:00:00Z"), end: new Date("2099-01-06T09:30:00Z") },
@@ -107,6 +110,7 @@ describe("create-termin confirm route", () => {
         aktenzeichen: "574 C 65412/26",
         minDurationMinutes: 90,
         courtCode: "B2402",
+        responseDeadline: "2099-01-02",
         slots: [
           {
             day: "05",
@@ -134,6 +138,8 @@ describe("create-termin confirm route", () => {
       ["has no Aktenzeichen yet", { aktenzeichen: " " }],
       ["has no minimum duration yet", { minDurationMinutes: null }],
       ["has no court", { courtCode: null }],
+      ["has no Rückmeldedatum", { responseDeadline: null }],
+      ["has a Rückmeldedatum in the past", { responseDeadline: "2020-01-02" }],
       ["has a time slot that is shorter than the minimum duration", { minDurationMinutes: 91 }],
       ["has only one time slot", { slots: completeDraft.slots.slice(0, 1) }],
       ["has no time slot", { slots: [] }],
@@ -229,6 +235,17 @@ describe("create-termin confirm route", () => {
       expect(response.location).toBe("/overview/new?entwurf=d1");
       expect(publishAppointment).not.toHaveBeenCalled();
       expect(sendTerminCreatedEmail).not.toHaveBeenCalled();
+    });
+
+    it("does not publish a draft whose Rückmeldedatum is missing or over, but sends it back", async () => {
+      for (const responseDeadline of [null, "2020-01-02"]) {
+        vi.mocked(getAppointment).mockResolvedValue({ ...completeDraft, responseDeadline });
+
+        const response = await callAction(action, { request: postRequest("create"), params });
+
+        expect(response.location).toBe("/overview/new?entwurf=d1");
+      }
+      expect(publishAppointment).not.toHaveBeenCalled();
     });
 
     it("publishes a draft without a minimum duration when the judge has not switched it on", async () => {

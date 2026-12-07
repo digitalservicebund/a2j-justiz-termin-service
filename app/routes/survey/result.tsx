@@ -13,6 +13,7 @@ import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { classNames } from "~/components/shared/kern/layout";
 import { NextStepsSection, Step } from "~/components/shared/NextSteps";
+import { ResponseDeadlineItem } from "~/components/shared/ResponseDeadlineItem";
 import { ResultBanner } from "~/components/shared/ResultBanner";
 import { SidebarPage } from "~/components/shared/SidebarPage";
 import { courtName } from "~/core/domain/court/court";
@@ -46,20 +47,28 @@ export async function loader({ request, params }: { request: Request } & Params)
     // Only the sorry page shows these: what was proposed, once nothing is left to choose from.
     aktenzeichen: survey.aktenzeichen,
     court: courtName(survey.courtCode) ?? null,
+    responseDeadline: survey.responseDeadline,
     proposedDays: days.length === 0 ? groupWindows(survey.proposedSlots) : [],
   };
 }
 
 export default function SurveyResult() {
-  const { user, days, calendarPath, aktenzeichen, court, proposedDays } =
+  const { user, days, calendarPath, aktenzeichen, court, responseDeadline, proposedDays } =
     useLoaderData<typeof loader>();
   if (days.length === 0) {
-    return <NoOption aktenzeichen={aktenzeichen} court={court} days={proposedDays} />;
+    return (
+      <NoOption
+        aktenzeichen={aktenzeichen}
+        court={court}
+        responseDeadline={responseDeadline}
+        days={proposedDays}
+      />
+    );
   }
   const signedIn = Boolean(user);
   const content = (
     <KernStack className={classNames("next-steps__page", signedIn && "survey-result__main")}>
-      <Positive days={days} calendarPath={calendarPath} />
+      <Positive days={days} calendarPath={calendarPath} responseDeadline={responseDeadline} />
     </KernStack>
   );
   return (
@@ -78,7 +87,12 @@ export default function SurveyResult() {
 function Positive({
   days,
   calendarPath,
-}: Readonly<{ days: ReturnType<typeof groupWindows>; calendarPath: string }>) {
+  responseDeadline,
+}: Readonly<{
+  days: ReturnType<typeof groupWindows>;
+  calendarPath: string;
+  responseDeadline: string | null;
+}>) {
   return (
     <>
       <ResultBanner inline type="info" title="Danke für das Angeben Ihrer Verfügbarkeiten." />
@@ -103,7 +117,13 @@ function Positive({
             variant="prominent"
           />
         </Step>
-        <Step title="Alle anderen Verfahrensbeteiligten geben Ihre Verfügbarkeiten an." />
+        <Step title="Alle anderen Verfahrensbeteiligten geben Ihre Verfügbarkeiten an.">
+          {responseDeadline && (
+            <KernDescriptionList>
+              <ResponseDeadlineItem day={responseDeadline} />
+            </KernDescriptionList>
+          )}
+        </Step>
         <Step title="Das Gericht legt einen passenden Termin fest." />
         <Step title="Sie erhalten die Ladung." />
       </NextStepsSection>
@@ -115,8 +135,14 @@ function Positive({
 export function NoOption({
   aktenzeichen,
   court,
+  responseDeadline,
   days,
-}: Readonly<{ aktenzeichen: string; court: string | null; days: SurveyDay[] }>) {
+}: Readonly<{
+  aktenzeichen: string;
+  court: string | null;
+  responseDeadline: string | null;
+  days: SurveyDay[];
+}>) {
   return (
     <AppShell breadcrumbs={noMatchBreadcrumbs}>
       <div className="survey-result survey-result--no-match">
@@ -139,6 +165,7 @@ export function NoOption({
                 {court && (
                   <KernDescriptionListItem label="Gericht">{court}</KernDescriptionListItem>
                 )}
+                <ResponseDeadlineItem day={responseDeadline} />
               </KernDescriptionList>
             </KernStack>
             {days.length > 0 && (

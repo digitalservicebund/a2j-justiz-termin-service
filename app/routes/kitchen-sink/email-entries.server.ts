@@ -1,4 +1,5 @@
 import { answerReceivedEmailEntry } from "~/lib/email/answer-received-email.kitchen-sink.server";
+import { invitationEmailEntry } from "~/lib/email/invitation-email.kitchen-sink.server";
 import { surveyFinishedEmailEntry } from "~/lib/email/survey-finished-email.kitchen-sink.server";
 
 import type { KitchenSinkEmailEntry, KitchenSinkEmailState } from "./email-entry";
@@ -8,6 +9,7 @@ import type { KitchenSinkEmailEntry, KitchenSinkEmailState } from "./email-entry
 export const kitchenSinkEmailEntries: readonly KitchenSinkEmailEntry[] = [
   surveyFinishedEmailEntry,
   answerReceivedEmailEntry,
+  invitationEmailEntry,
 ];
 
 export function findKitchenSinkEmail(

@@ -38,6 +38,8 @@ const survey: Survey = {
   appointmentId: "a1",
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
+  // A Monday.
+  responseDeadline: "2026-11-30",
   minDurationMinutes: 60,
   answered: false,
   slots: [offer],
@@ -87,6 +89,7 @@ describe("survey window route", () => {
     expect(result).toEqual({
       aktenzeichen: "574 C 65412/26",
       court: "Amtsgericht Biberach an der Riß",
+      responseDeadline: "2026-11-30",
       offer: "Donnerstag, 24. September 2026 von 14:00 bis 17:00",
       fields: times("14:00", "17:00"),
       cancelHref: `/umfrage/t1?${draft}#zeitfenster-${offerKey}`,
@@ -283,6 +286,15 @@ describe("survey window page", () => {
       "href",
       `/umfrage/t1#zeitfenster-${offerKey}`,
     );
+  });
+
+  it("shows the Rückmeldedatum with the facts", async () => {
+    renderPage(`angebot=${offerKey}`);
+
+    expect(await screen.findByText("Rückmeldung spätestens am", { selector: "dt" })).toBeVisible();
+    expect(
+      screen.getByText("Montag, 30. November 2026, 23:59 Uhr", { selector: "dd" }),
+    ).toBeVisible();
   });
 
   it("shows native time inputs, prefilled, with the pilot feature, which guests get by default", async () => {

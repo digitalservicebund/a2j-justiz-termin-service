@@ -25,6 +25,8 @@ export type Survey = {
   aktenzeichen: string;
   // The code of the court in GDS.Gerichte. Older Terminumfragen have none.
   courtCode: string | null;
+  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminumfragen have none.
+  responseDeadline: string | null;
   // The shortest an availability window may be.
   minDurationMinutes: number | null;
   // The guest behind a personal link. Behind the universal link guests give their name themselves.
@@ -53,7 +55,7 @@ export async function findSurvey(db: Executor, token: string): Promise<Survey | 
 
   const appointment = await db
     .selectFrom("appointment")
-    .select(["id", "aktenzeichen", "court_code", "min_duration_minutes"])
+    .select(["id", "aktenzeichen", "court_code", "response_deadline", "min_duration_minutes"])
     .$call((qb) =>
       personal
         ? qb.where("id", "=", personal.appointment_id)
@@ -79,6 +81,7 @@ export async function findSurvey(db: Executor, token: string): Promise<Survey | 
     appointmentId: appointment.id,
     aktenzeichen: appointment.aktenzeichen,
     courtCode: appointment.court_code,
+    responseDeadline: appointment.response_deadline,
     minDurationMinutes: appointment.min_duration_minutes,
     participant: personal ? { id: personal.id, name: personal.name } : undefined,
     answered,

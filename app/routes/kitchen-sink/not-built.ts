@@ -30,23 +30,6 @@ export const notBuiltScreens: readonly NotBuiltScreen[] = [
     figma: figma("2637-214056"),
   },
   {
-    title: "Rückmeldedatum",
-    description:
-      "Feld beim Erstellen und Anzeige „Rückmeldung spätestens am“ auf allen Seiten der Terminumfrage",
-    figma: figma("2486-249177"),
-  },
-  {
-    title: "Übersicht: Rückmeldedatum erreicht",
-    description: "Status „Rückmeldedatum erreicht“ in der Übersicht",
-    figma: figma("2637-189191"),
-  },
-  {
-    title: "Details: Rückmeldedatum erreicht",
-    description:
-      "Warnung „Das Rückmeldedatum wurde erreicht.“ mit „Zeitfenster überprüfen“; mit Akkordeon „Terminblocker im Kalender speichern“ (CalendarTeaser, Figma 2829-131280)",
-    figma: figma("2508-148669"),
-  },
-  {
     title: "Übersicht: Alle haben geantwortet",
     description: "Status „Alle haben ihre Verfügbarkeiten angegeben“ in der Übersicht",
     figma: figma("2637-189192"),

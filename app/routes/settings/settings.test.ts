@@ -7,7 +7,9 @@ import { listPilotFeatures, setPilotFeatures } from "~/adapters/users/pilot-feat
 import {
   getCourt,
   getNotificationSettings,
+  getResponseWorkingDays,
   setNotificationSettings,
+  setResponseWorkingDays,
 } from "~/adapters/users/richter.server";
 import { deleteSitzungstag, listSitzungstage } from "~/adapters/users/sitzungstage.server";
 import type { AuthUser } from "~/core/domain/user";
@@ -20,6 +22,8 @@ vi.mock("~/adapters/users/richter.server", () => ({
   getCourt: vi.fn(),
   getNotificationSettings: vi.fn(),
   setNotificationSettings: vi.fn(),
+  getResponseWorkingDays: vi.fn(),
+  setResponseWorkingDays: vi.fn(),
 }));
 vi.mock("~/adapters/users/sitzungstage.server", () => ({
   listSitzungstage: vi.fn(),
@@ -56,6 +60,9 @@ const save = (...checked: string[]) =>
     ]),
   );
 
+const saveDays = (werktage: string) =>
+  callAction(action, post({ intent: "rueckmeldung", werktage }));
+
 describe("settings route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -67,7 +74,9 @@ describe("settings route", () => {
     vi.mocked(getNotificationSettings).mockResolvedValue({
       onFinished: true,
       onEachAnswer: false,
+      onDeadlineReached: true,
     });
+    vi.mocked(getResponseWorkingDays).mockResolvedValue(5);
   });
 
   it("requires the richter role to load and to submit", async () => {
@@ -238,13 +247,14 @@ describe("settings route", () => {
       vi.mocked(getNotificationSettings).mockResolvedValue({
         onFinished: false,
         onEachAnswer: true,
+        onDeadlineReached: false,
       });
 
       const outcome = await callLoader(loader, get());
 
       expect(outcome).toMatchObject({
         data: {
-          notifications: { onFinished: false, onEachAnswer: true },
+          notifications: { onFinished: false, onEachAnswer: true, onDeadlineReached: false },
           notificationsSaved: false,
         },
       });
@@ -252,7 +262,7 @@ describe("settings route", () => {
     });
 
     it("stores the checked e-mails, records each change and says so on the page", async () => {
-      const outcome = await save("jede-antwort");
+      const outcome = await save("jede-antwort", "rueckmeldedatum-erreicht");
 
       expect(outcome).toMatchObject({
         status: 302,
@@ -261,6 +271,7 @@ describe("settings route", () => {
       expect(setNotificationSettings).toHaveBeenCalledWith({ db: true }, "j1", {
         onFinished: false,
         onEachAnswer: true,
+        onDeadlineReached: true,
       });
       expect(logAudit).toHaveBeenCalledTimes(2);
       expect(logAudit).toHaveBeenCalledWith("notification-setting.changed", {
@@ -281,28 +292,59 @@ describe("settings route", () => {
       expect(after).toMatchObject({ data: { notificationsSaved: true } });
     });
 
-    it("lets the judge switch both off", async () => {
+    it("lets the judge switch all off", async () => {
       await save();
 
       expect(setNotificationSettings).toHaveBeenCalledWith({ db: true }, "j1", {
         onFinished: false,
         onEachAnswer: false,
+        onDeadlineReached: false,
       });
-      expect(logAudit).toHaveBeenCalledOnce();
+      expect(logAudit).toHaveBeenCalledTimes(2);
       expect(logAudit).toHaveBeenCalledWith("notification-setting.changed", {
         actorId: "j1",
         setting: "on-finished",
         previous: true,
         enabled: false,
       });
+      expect(logAudit).toHaveBeenCalledWith("notification-setting.changed", {
+        actorId: "j1",
+        setting: "on-deadline-reached",
+        previous: true,
+        enabled: false,
+      });
+    });
+
+    it("stores the e-mail for the reached Rückmeldedatum on its own value", async () => {
+      vi.mocked(getNotificationSettings).mockResolvedValue({
+        onFinished: false,
+        onEachAnswer: false,
+        onDeadlineReached: false,
+      });
+
+      await save("rueckmeldedatum-erreicht");
+
+      expect(setNotificationSettings).toHaveBeenCalledWith({ db: true }, "j1", {
+        onFinished: false,
+        onEachAnswer: false,
+        onDeadlineReached: true,
+      });
+      expect(logAudit).toHaveBeenCalledOnce();
+      expect(logAudit).toHaveBeenCalledWith("notification-setting.changed", {
+        actorId: "j1",
+        setting: "on-deadline-reached",
+        previous: false,
+        enabled: true,
+      });
     });
 
     it("records nothing when no setting changed", async () => {
-      await save("abgeschlossen");
+      await save("abgeschlossen", "rueckmeldedatum-erreicht");
 
       expect(setNotificationSettings).toHaveBeenCalledWith({ db: true }, "j1", {
         onFinished: true,
         onEachAnswer: false,
+        onDeadlineReached: true,
       });
       expect(logAudit).not.toHaveBeenCalled();
     });
@@ -321,6 +363,82 @@ describe("settings route", () => {
 
       expect(await save("abgeschlossen")).toMatchObject({ thrown: true, status: 403 });
       expect(setNotificationSettings).not.toHaveBeenCalled();
+    });
+  });
+  describe("working days until the Rückmeldedatum", () => {
+    it("loads the number the judge chose", async () => {
+      vi.mocked(getResponseWorkingDays).mockResolvedValue(8);
+
+      expect(await callLoader(loader, get())).toMatchObject({
+        data: { responseWorkingDays: 8, responseWorkingDaysSaved: false },
+      });
+      expect(getResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "j1");
+    });
+
+    it("says on the page that it was saved", async () => {
+      const after = await callLoader(loader, {
+        request: new Request("http://localhost/einstellungen?rueckmeldung-gespeichert"),
+      });
+      expect(after).toMatchObject({ data: { responseWorkingDaysSaved: true } });
+    });
+
+    it("stores the number, records the change and redirects", async () => {
+      const outcome = await saveDays("7");
+
+      expect(outcome).toMatchObject({
+        status: 302,
+        location: "/einstellungen?rueckmeldung-gespeichert",
+      });
+      expect(setResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "j1", 7);
+      expect(logAudit).toHaveBeenCalledWith("response-working-days.changed", {
+        actorId: "j1",
+        previous: 5,
+        days: 7,
+      });
+    });
+
+    it.each(["0", "60", " 12 "])("accepts %j", async (value) => {
+      expect(await saveDays(value)).toMatchObject({ status: 302 });
+      expect(setResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "j1", Number(value));
+    });
+
+    it("records nothing when the number did not change", async () => {
+      await saveDays("5");
+
+      expect(setResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "j1", 5);
+      expect(logAudit).not.toHaveBeenCalled();
+    });
+
+    it.each(["-1", "61", "5.5", "", "abc", "1000"])(
+      "answers 400 with the input and the problem for %j",
+      async (value) => {
+        expect(await saveDays(value)).toMatchObject({
+          status: 400,
+          data: {
+            responseWorkingDays: {
+              value,
+              problem: "Bitte geben Sie eine Zahl zwischen 0 und 60 ein.",
+            },
+          },
+        });
+        expect(setResponseWorkingDays).not.toHaveBeenCalled();
+        expect(logAudit).not.toHaveBeenCalled();
+      },
+    );
+
+    it("answers 400 when the field is missing", async () => {
+      expect(await callAction(action, post({ intent: "rueckmeldung" }))).toMatchObject({
+        status: 400,
+        data: { responseWorkingDays: { value: "" } },
+      });
+      expect(setResponseWorkingDays).not.toHaveBeenCalled();
+    });
+
+    it("requires the richter role", async () => {
+      vi.mocked(requireRole).mockRejectedValue(new Response("Forbidden", { status: 403 }));
+
+      expect(await saveDays("5")).toMatchObject({ thrown: true, status: 403 });
+      expect(setResponseWorkingDays).not.toHaveBeenCalled();
     });
   });
 });

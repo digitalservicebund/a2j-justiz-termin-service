@@ -35,6 +35,8 @@ const survey: Survey = {
   appointmentId: "a1",
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
+  // A Monday.
+  responseDeadline: "2026-11-30",
   minDurationMinutes: null,
   answered: false,
   slots: [],
@@ -172,6 +174,28 @@ describe("survey result page", () => {
     expect(within(steps[0]!).queryByText(/–/)).toBeNull();
   });
 
+  it("names the Rückmeldedatum under the step that waits for the other guests", async () => {
+    renderResult();
+
+    await screen.findByRole("heading", { level: 1 });
+    const step = screen
+      .getByRole("heading", {
+        level: 3,
+        name: "Alle anderen Verfahrensbeteiligten geben Ihre Verfügbarkeiten an.",
+      })
+      .closest("li")!;
+    expect(within(step).getByText("Rückmeldung spätestens am")).toBeVisible();
+    expect(within(step).getByText("Montag, 30. November 2026, 23:59 Uhr")).toBeVisible();
+  });
+
+  it("names no Rückmeldedatum for a Terminumfrage that has none", async () => {
+    vi.mocked(findSurvey).mockResolvedValue({ ...survey, responseDeadline: null });
+    renderResult();
+
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText("Rückmeldung spätestens am")).toBeNull();
+  });
+
   it("offers the guest a calendar file of their windows in the first step, without a subscription", async () => {
     renderResult();
 
@@ -246,6 +270,8 @@ describe("survey result page", () => {
     expect(screen.getByText("574 C 65412/26")).toBeVisible();
     expect(screen.getByText("10:00 bis 14:00")).toBeVisible();
     expect(screen.getByText("09:00 bis 11:00")).toBeVisible();
+    expect(screen.getByText("Rückmeldung spätestens am")).toBeVisible();
+    expect(screen.getByText("Montag, 30. November 2026, 23:59 Uhr")).toBeVisible();
     expect(
       screen.getByText("Das Gericht wird wahrscheinlich eine neue Terminumfrage erstellen."),
     ).toBeVisible();

@@ -9,6 +9,8 @@ const surveyUrl = "http://localhost:3000/verhandlungstermin-finder/umfrage/tok-1
 const email = {
   aktenzeichen: "574 C 65412/26",
   court: "Court X",
+  // A Thursday.
+  responseDeadline: "2026-09-10",
   surveyUrl,
   // 09:00 bis 10:30 Berlin time in summer.
   slots: [
@@ -44,6 +46,20 @@ describe("renderInvitationEmail", () => {
     const without = renderInvitationEmail({ ...email, court: null });
     expect(without.html).not.toContain("Gericht:");
     expect(without.text).not.toContain("Gericht:");
+  });
+
+  it("names the Rückmeldedatum with the weekday and the end of the day", () => {
+    const { html, text } = renderInvitationEmail(email);
+    expect(html).toContain("Rückmeldung spätestens am Donnerstag, 10. September 2026, 23:59 Uhr");
+    expect(text).toContain(
+      "Gericht: Court X\nRückmeldung spätestens am Donnerstag, 10. September 2026, 23:59 Uhr\n",
+    );
+  });
+
+  it("names no Rückmeldedatum for a Terminumfrage that has none", () => {
+    const without = renderInvitationEmail({ ...email, responseDeadline: null });
+    expect(without.html).not.toContain("Rückmeldung spätestens");
+    expect(without.text).not.toContain("Rückmeldung spätestens");
   });
 
   it("escapes the court in the HTML version", () => {

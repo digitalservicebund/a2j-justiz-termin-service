@@ -47,6 +47,8 @@ const universal: Survey = {
   appointmentId: "a1",
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
+  // A Monday.
+  responseDeadline: "2026-11-30",
   answered: false,
   minDurationMinutes: null,
   slots: [w1, w2, w3],
@@ -78,7 +80,9 @@ const finish: Array<[string, string]> = [
 ];
 
 const settings = (onFinished: boolean, onEachAnswer: boolean) =>
-  vi.mocked(getJudgeNotificationSettings).mockResolvedValue({ onFinished, onEachAnswer });
+  vi
+    .mocked(getJudgeNotificationSettings)
+    .mockResolvedValue({ onFinished, onEachAnswer, onDeadlineReached: true });
 const finishWith = (finished: "all-answered" | "no-window" | null) =>
   vi.mocked(saveAnswer).mockResolvedValue({ saved: true, participantId: "p9", finished });
 
@@ -92,6 +96,7 @@ describe("survey confirm route", () => {
     vi.mocked(getJudgeNotificationSettings).mockResolvedValue({
       onFinished: true,
       onEachAnswer: true,
+      onDeadlineReached: true,
     });
   });
 
@@ -399,6 +404,8 @@ describe("survey confirm page", () => {
     expect(screen.getByRole("heading", { name: "Verhandlungsdaten" })).toBeVisible();
     expect(screen.getByText("574 C 65412/26")).toBeVisible();
     expect(screen.getByText("Amtsgericht Biberach an der Riß")).toBeVisible();
+    expect(screen.getByText("Rückmeldung spätestens am")).toBeVisible();
+    expect(screen.getByText("Montag, 30. November 2026, 23:59 Uhr")).toBeVisible();
     expect(screen.getByRole("heading", { name: "Ihre Daten" })).toBeVisible();
     expect(screen.getByText("Name")).toBeVisible();
     expect(screen.getByText("Guest C")).toBeVisible();

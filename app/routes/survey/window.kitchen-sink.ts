@@ -1,7 +1,7 @@
 import { formatRangeLong } from "~/core/domain/time/format";
 import { messages } from "~/routes/draft/schema";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
-import { figma } from "~/routes/kitchen-sink/fixtures";
+import { deadlineDiffers, figma, responseDeadline } from "~/routes/kitchen-sink/fixtures";
 
 import { offeredWindows } from "./survey.kitchen-sink";
 import type * as route from "./window";
@@ -14,6 +14,7 @@ const whole = { startHour: "10", startMinute: "00", endHour: "14", endMinute: "0
 const page = {
   aktenzeichen: "574 C 2/99",
   court: "Court X",
+  responseDeadline,
   offer: formatRangeLong(offer),
   fields: whole,
   cancelHref: "#",
@@ -31,8 +32,7 @@ export const surveyWindowEntry = kitchenSinkEntry<typeof route>({
       title: "Neues Zeitfenster",
       status: {
         kind: "differs",
-        reason:
-          "Uhrzeit je in einem Feld statt Stunde und Minute getrennt; zusätzlich Legende „Kleineres Zeitfenster“ und Labels „Beginn“, „Ende“; Überzeile „Verfügbarkeit“ statt „Verfügbarkeiten“; ohne „Rückmeldung spätestens am“; Breadcrumb „Terminumfrage“ statt „Terminanfrage“",
+        reason: `Uhrzeit je in einem Feld statt Stunde und Minute getrennt; zusätzlich Legende „Kleineres Zeitfenster“ und Labels „Beginn“, „Ende“; Überzeile „Verfügbarkeit“ statt „Verfügbarkeiten“; ${deadlineDiffers}; Breadcrumb „Terminumfrage“ statt „Terminanfrage“`,
       },
       loaderData: page,
     },

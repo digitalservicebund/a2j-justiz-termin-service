@@ -1,0 +1,43 @@
+import { holidayAt } from "~/core/domain/court/holidays.server";
+import { formatIsoWeekday } from "~/core/domain/time/format";
+import {
+  addWorkingDays,
+  isoWeekdayOf,
+  isWeekend,
+  startsBeforeDeadlineEnds,
+} from "~/core/domain/time/response-deadline";
+import { berlinDay } from "~/core/domain/time/time-zone";
+
+import type { DeadlineDay } from "./deadline-note";
+
+// Working days skip weekends and the public holidays at the court. Without a court only the
+// nationwide holidays count. A holiday that only possibly holds at the court counts as one: a
+// deadline a day later is better than one on a day the court may be closed.
+const isHolidayAt = (courtCode: string | null | undefined) => (day: string) =>
+  holidayAt(courtCode, day) !== undefined;
+
+// The Rückmeldedatum the draft page proposes: `workingDays` working days after today.
+export function proposeResponseDeadline(
+  courtCode: string | null | undefined,
+  workingDays: number,
+  now: Date,
+): string {
+  return addWorkingDays(berlinDay(now), workingDays, isHolidayAt(courtCode));
+}
+
+// Why the Rückmeldedatum is not a working day at the court, if it is not. Such a day is allowed;
+// the page only points it out.
+export function deadlineDayOf(
+  courtCode: string | null | undefined,
+  day: string,
+): DeadlineDay | null {
+  const holiday = holidayAt(courtCode, day);
+  if (holiday) return { holiday };
+  if (isWeekend(day)) return { weekend: formatIsoWeekday(isoWeekdayOf(day)) };
+  return null;
+}
+
+// Whether the slot starts before the Rückmeldedatum ends, so it may come before every guest
+// answered.
+export const beforeDeadline = (start: Date, deadline: string | null) =>
+  deadline !== null && startsBeforeDeadlineEnds(start, deadline);

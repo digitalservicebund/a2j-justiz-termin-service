@@ -16,6 +16,7 @@ const invitation = {
   token: "tok/1",
   aktenzeichen: "574 C 65412/26",
   court: null,
+  responseDeadline: "2026-09-10",
   slots: [
     {
       id: "slot-1",
@@ -45,6 +46,14 @@ describe("sendInvitationEmail", () => {
       "http://localhost:3000/verhandlungstermin-finder/umfrage/tok%2F1",
     );
     expect(close).toHaveBeenCalledOnce();
+  });
+
+  it("tells the guest the Rückmeldedatum", async () => {
+    await sendInvitationEmail(invitation);
+
+    expect(sendMail.mock.calls[0]![0].text).toContain(
+      "Rückmeldung spätestens am Donnerstag, 10. September 2026, 23:59 Uhr",
+    );
   });
 
   it("reports a delivery failure instead of throwing", async () => {
