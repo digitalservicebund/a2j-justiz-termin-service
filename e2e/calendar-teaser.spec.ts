@@ -58,7 +58,11 @@ test("a judge saves the proposed time windows and later the Termin in the calend
   await expect(
     page.getByRole("heading", { name: "Terminblocker im Kalender speichern - Optional" }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Kalender abonnieren" })).toHaveAttribute(
+  // The side navigation links the subscription page as well; this is the link in the step.
+  const teaser = page.locator("section", {
+    has: page.getByRole("heading", { name: "Terminblocker im Kalender speichern - Optional" }),
+  });
+  await expect(teaser.getByRole("link", { name: "Kalender abonnieren" })).toHaveAttribute(
     "href",
     `${BASE_PATH}/kalender-abonnieren`,
   );

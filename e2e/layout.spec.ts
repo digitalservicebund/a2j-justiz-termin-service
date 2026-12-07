@@ -201,6 +201,6 @@ test("the steps of the front page stay a list for assistive technology", async (
   const steps = page.locator("ol.welcome__steps");
   await expect(steps).toHaveAttribute("role", "list");
   await expect(
-    page.getByRole("list").filter({ has: page.locator("li.welcome__step") }),
+    page.getByRole("list").filter({ has: page.locator("li.next-steps__step") }),
   ).toHaveCount(1);
 });
