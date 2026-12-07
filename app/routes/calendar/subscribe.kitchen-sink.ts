@@ -8,8 +8,7 @@ const feedUrl = "https://example.com/verhandlungstermin-finder/api/calendars/tok
 const page = { user: judge, feedUrl, webcalUrl: feedUrl.replace(/^https:/, "webcal:") };
 
 // What both states show differently from their frames.
-const common =
-  "Seitenleiste mit zusätzlichem Punkt „Kalender“; Footer „Umsetzung und Betrieb“ statt „Umsetzung und Betrieb durch“";
+const common = "Seitenleiste mit zusätzlichem Punkt „Kalender“";
 
 // The frame with the guides open (2649-211566) has no state here: the guides are <details> that the
 // page always renders closed.
@@ -24,7 +23,7 @@ export const calendarSubscribeEntry = kitchenSinkEntry<typeof route>({
       title: "Anleitungen zugeklappt",
       status: {
         kind: "differs",
-        reason: `Drei Anleitungen (Outlook, Apple, Google) statt vier: kein „Klassisches Outlook-Programm“ und „Neues Outlook-Programm oder Outlook im Browser“, nur „Outlook“; Vorteil „automatisch hinzugefügt“ statt „hinzugefügt“; ${common}`,
+        reason: `Drei Anleitungen (Outlook, Apple, Google) statt vier: kein „Klassisches Outlook-Programm“ und „Neues Outlook-Programm oder Outlook im Browser“, nur „Outlook“; ${common}`,
       },
       loaderData: { ...page, openedInBrowser: false },
     },

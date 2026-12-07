@@ -35,6 +35,7 @@ import { surveyPath, surveyResultPath, surveySummaryPath } from "~/lib/web/paths
 import { NoOption } from "./result";
 import {
   groupWindows,
+  windowRows,
   MAX_NAME_LENGTH,
   offerViews,
   readValues,
@@ -66,7 +67,7 @@ export async function loader({ request, params }: { request: Request } & Params)
     // Cancelling throws the draft away: the survey starts afresh.
     cancelHref: surveyPath(token),
     // Only listed once every window is ruled out, on the sorry page.
-    proposedDays: survey.slots.length === 0 ? groupWindows(survey.proposedSlots) : [],
+    proposedWindows: survey.slots.length === 0 ? windowRows(survey.proposedSlots) : [],
     // Going back from the review brings the earlier answer along.
     values: readValues(new URL(request.url).searchParams),
   };
@@ -105,7 +106,7 @@ export default function Survey() {
     responseDeadline,
     needsName,
     days,
-    proposedDays,
+    proposedWindows,
     cancelHref,
     values: saved,
   } = useLoaderData<typeof loader>();
@@ -128,7 +129,7 @@ export default function Survey() {
         aktenzeichen={aktenzeichen}
         court={court}
         responseDeadline={responseDeadline}
-        days={proposedDays}
+        windows={proposedWindows}
       />
     );
   }

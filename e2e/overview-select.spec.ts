@@ -103,7 +103,7 @@ test("a judge chooses a shorter window, reviews it and confirms the Termin", asy
   ).toBeVisible();
   await page.getByRole("link", { name: "574 C 65412/26" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    /^Der Termin ist am \p{L}+, 9\. November 2099 um 16:45\.$/u,
+    /^Der Termin ist am \p{L}+, dem 9\. November 2099 um 16:45\.$/u,
   );
 
   // Once confirmed, the choice is closed.

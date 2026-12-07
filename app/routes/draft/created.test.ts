@@ -49,12 +49,13 @@ describe("create-termin created route", () => {
     expect(getAppointment).not.toHaveBeenCalled();
   });
 
-  it("lists the proposed windows per day and the survey link of a published appointment", async () => {
+  it("lists the proposed windows in order, the Rückmeldedatum and the survey link of a published appointment", async () => {
     vi.mocked(getAppointment).mockResolvedValue({
       id: "a1",
       status: "open",
       universalToken: "tok1",
       aktenzeichen: "574 C 65412/26",
+      responseDeadline: "2026-09-10",
       // 10:00 and 14:00 Berlin time in summer are 08:00 and 12:00 UTC.
       slots: [
         {
@@ -73,10 +74,11 @@ describe("create-termin created route", () => {
     const result = await loader({ request: request(), params });
 
     expect(getAppointment).toHaveBeenCalledWith({ db: true }, "1", "a1");
-    expect(result.days).toEqual([
-      { key: "2026-09-17", label: "Donnerstag, 17. September 2026", times: ["10:00 bis 11:00"] },
-      { key: "2026-09-24", label: "Donnerstag, 24. September 2026", times: ["14:00 bis 15:00"] },
+    expect(result.windows.map(({ date, time }) => [date, time])).toEqual([
+      ["Donnerstag, 17. September 2026", "10:00 bis 11:00"],
+      ["Donnerstag, 24. September 2026", "14:00 bis 15:00"],
     ]);
+    expect(result.responseDeadline).toBe("2026-09-10");
     expect(result.surveyUrl).toBe("http://localhost:3000/verhandlungstermin-finder/umfrage/tok1");
   });
 

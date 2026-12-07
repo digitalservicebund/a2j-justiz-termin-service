@@ -121,8 +121,7 @@ export default function CalendarSubscribe() {
               </KernHeading>
               <ul className="kern-body kern-body--large calendar-subscribe__benefits">
                 <li>
-                  Ihre blockierten Zeitfenster und Termine werden automatisch hinzugefügt und
-                  aktualisiert
+                  Ihre blockierten Zeitfenster und Termine werden hinzugefügt und aktualisiert
                 </li>
                 <li>Nicht mehr relevante Zeitfenster werden entfernt</li>
                 <li>Sie vermeiden Doppelbuchungen</li>

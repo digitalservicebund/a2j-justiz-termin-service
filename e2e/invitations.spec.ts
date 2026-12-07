@@ -170,14 +170,14 @@ test("the judge invites the guests right after creating the Terminumfrage", asyn
   await signIn(page, judge);
   await page.goto(`${BASE_PATH}/overview/${id}/created`);
 
+  // The guest list comes before the next steps; sharing the link is the first step.
   const step = page.getByRole("listitem").filter({
-    has: page.getByRole("heading", {
-      name: "Laden Sie die Verfahrensbeteiligten zur Terminumfrage ein.",
-    }),
+    has: page.getByRole("heading", { name: /^Optional: Teilen Sie den Link zur Terminumfrage/ }),
   });
   await expect(step.getByRole("textbox", { name: "Link zur Terminumfrage" })).toBeVisible();
 
-  await step
+  const guests = page.getByRole("region", { name: "Verfahrensbeteiligte" });
+  await guests
     .getByRole("group", { name: "Person A einladen" })
     .getByRole("button", { name: "Per E-Mail" })
     .click();

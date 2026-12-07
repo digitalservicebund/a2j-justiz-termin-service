@@ -1,4 +1,5 @@
 import type { BreadcrumbItem } from "~/components/shared/Breadcrumb";
+import type { TimeWindowRow } from "~/components/shared/TimeWindowTable";
 import {
   answersByOffer,
   checkAvailability,
@@ -175,6 +176,16 @@ export function groupWindows(slots: Array<TimeRange & { id: string }>): SurveyDa
     }
   }
   return days;
+}
+
+// One row per window, in the order given, for the table of windows: "Donnerstag, 17. September
+// 2026" and "10:00 bis 14:00".
+export function windowRows(slots: Array<TimeRange & { id: string }>): TimeWindowRow[] {
+  return slots.map((slot) => ({
+    key: slot.id,
+    date: formatDayWithWeekday(slot.start),
+    time: formatTimes(slot),
+  }));
 }
 
 export type DayAnswer = { key: string; label: string; lines: string[] };

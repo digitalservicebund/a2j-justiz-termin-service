@@ -27,7 +27,7 @@ test("front page shows the login, the language links and the process steps", asy
   const steps = page.getByRole("heading", { name: "Der Ablauf" }).locator("xpath=..");
   await expect(steps.getByRole("listitem")).toHaveText([
     "Das Gericht erstellt die Terminumfrage",
-    "Verfahrensbeteiligte teilen ihre Verfügbarkeit",
+    "Verfahrensbeteiligte teilen ihre Verfügbarkeiten",
     "Das Gericht wählt einen passenden Termin aus",
     "Die Servicestelle verschickt die Ladung",
   ]);
@@ -103,11 +103,7 @@ test("a signed-in user sees a button to the overview instead of the login", asyn
   await expect(page.getByRole("button", { name: "Anmelden" })).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Der Ablauf" })).toBeVisible();
 
-  await page
-    .getByRole("main")
-    .getByRole("link", { name: "Verhandlungstermin-Finder" })
-    .first()
-    .click();
+  await page.getByRole("main").getByRole("link", { name: "Zum Verhandlungstermin-Finder" }).click();
   await expect(page).toHaveURL(`${baseURL}/overview`);
 });
 

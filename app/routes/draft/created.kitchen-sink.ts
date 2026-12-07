@@ -1,15 +1,16 @@
 import { formatInstant } from "~/core/domain/time/format";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
-import { figma, judge } from "~/routes/kitchen-sink/fixtures";
+import { figma, judge, responseDeadline } from "~/routes/kitchen-sink/fixtures";
 
 import type * as route from "./created";
 import CreateTerminCreated from "./created";
 import { draftSlotInputs } from "./draft.kitchen-sink";
-import { groupSlotsByDay } from "./slot-days";
+import { slotWindows } from "./slot-days";
 
 const page = {
   user: judge,
-  days: groupSlotsByDay(draftSlotInputs),
+  windows: slotWindows(draftSlotInputs),
+  responseDeadline,
   surveyUrl:
     "http://localhost:3000/verhandlungstermin-finder/umfrage/kitchen-sink-token-0000000000000",
   calendarPath: "/overview/kitchen-sink-appointment/terminumfrage.ics",
@@ -56,8 +57,14 @@ const guests = [
   { id: "p4", email: null, safeId: null, name: "Guest D", ervPdf: null, invitations: [] },
 ];
 
+// What both designed states have in common.
 const common =
-  "Erfolgsmeldung grün statt blau, über die ganze Breite, mit Buttons „Nächste Schritte“ und „Zu den Terminumfragen“ statt Link „Zur Übersicht“; ohne Seitenleiste; Schritte in anderer Reihenfolge und mit anderen Texten (6 statt 4 Schritte); Zeitfenster als Liste je Tag statt Tabelle, ohne Rückmeldedatum; Gästeliste mit Einladen-Buttons statt Hinweis auf E-Mail-Einladung; Link als Eingabefeld statt Link mit Kopier-Button; Schritttexte noch nicht an Figma angepasst, daher steht „Terminblocker im Kalender speichern“ im Schritt „Halten Sie sich die vorgeschlagenen Zeitfenster frei“ (hier Schritt 1, in Figma Schritt 2)";
+  "„Terminumfrage“ statt „Terminanfrage“; Seitenleiste mit zusätzlichem Punkt „Kalender“; Rückmeldedatum im Schritt 2 mit Wochentag, Jahr und „, 23:59 Uhr“ statt „am 30. November“; Zeitfenster-Tabelle mit Wochentag im Datum; Kopier-Button mit Kopier- statt Link-Symbol (ohne JavaScript Textfeld mit Kopier-Hinweis statt Link und Button); Schritt 3 ohne „oder das Rückmeldedatum erreicht wurde“, weil die App diese Benachrichtigung noch nicht verschickt";
+
+// The app does not invite anyone by itself, so the banner cannot say that guests were invited by
+// e-mail. The judge invites them from the list instead.
+const withGuests =
+  "Banner „Sie haben die Terminumfrage erstellt.“ ohne „… und drei Verfahrensbeteiligte wurden per E-Mail eingeladen“, weil die App nicht von selbst einlädt; dafür zusätzlich Abschnitt „Verfahrensbeteiligte“ mit Einladen-Buttons zwischen „Zur Übersicht“ und „Nächste Schritte“";
 
 export const createdEntry = kitchenSinkEntry<typeof route>({
   id: "terminumfrage-erstellt",
@@ -69,7 +76,7 @@ export const createdEntry = kitchenSinkEntry<typeof route>({
     "mit-beteiligten": {
       title: "Mit Verfahrensbeteiligten",
       figma: figma("2829-131252"),
-      status: { kind: "differs", reason: common },
+      status: { kind: "differs", reason: `${withGuests}; ${common}` },
       loaderData: { ...page, guests },
     },
     "ohne-beteiligte": {

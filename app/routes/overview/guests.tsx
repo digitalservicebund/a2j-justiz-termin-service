@@ -95,16 +95,19 @@ export const GUESTS_ANCHOR = "verfahrensbeteiligte";
 // The people the judge listed, whether and how each was invited, and, while the survey is open,
 // buttons to invite them. E-mail needs an address and the ERV a SAFE-ID, so a guest only gets the
 // buttons that can reach them; marking an invitation sent outside the app is always possible.
-// Inside a page section that has its own heading, the list goes without one.
+// Inside a page section that has its own heading, the list goes without one. An intro explains the
+// list below the heading.
 export function Guests({
   guests,
   canInvite,
   heading = true,
+  intro,
   notSent,
 }: Readonly<{
   guests: GuestRow[];
   canInvite: boolean;
   heading?: boolean;
+  intro?: React.ReactNode;
   // The name of a guest whose e-mail could not be sent.
   notSent?: string;
 }>) {
@@ -124,6 +127,7 @@ export function Guests({
           Verfahrensbeteiligte
         </KernHeading>
       )}
+      {intro}
       {notSent && (
         <KernAlert
           type="error"

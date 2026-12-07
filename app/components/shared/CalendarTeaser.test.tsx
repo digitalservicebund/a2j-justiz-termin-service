@@ -2,7 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 import { describe, expect, it } from "vitest";
 
-import { CALENDAR_TEASER_ID, CalendarTeaser } from "./CalendarTeaser";
+import { CalendarTeaser } from "./CalendarTeaser";
 
 type Props = Parameters<typeof CalendarTeaser>[0];
 
@@ -78,7 +78,7 @@ describe("CalendarTeaser", () => {
     expect(await screen.findByRole("heading", { level: 3 })).toBeVisible();
   });
 
-  it("folds away on a detail page, closed and without „Optional“", async () => {
+  it("on a detail page is an accordion, open and without „Optional“", async () => {
     renderTeaser({ audience: "judge", dateSelected: false, variant: "accordion" });
 
     const heading = await screen.findByRole("heading", {
@@ -86,24 +86,8 @@ describe("CalendarTeaser", () => {
       name: "Terminblocker im Kalender speichern",
     });
     const details = heading.closest("details")!;
-    expect(details).not.toHaveAttribute("open");
-    expect(within(details).getByText(JUDGE_OPEN)).not.toBeVisible();
-    expect(
-      within(details).getByRole("link", { hidden: true, name: "Kalender abonnieren" }),
-    ).not.toBeVisible();
-  });
-
-  it("opens when the address points to it", async () => {
-    renderTeaser(
-      { audience: "judge", dateSelected: true, variant: "accordion" },
-      `/seite#${CALENDAR_TEASER_ID}`,
-    );
-
-    const heading = await screen.findByRole("heading", {
-      level: 2,
-      name: "Termin im Kalender speichern",
-    });
-    expect(heading.closest("details")).toHaveAttribute("open");
-    expect(screen.getByText(JUDGE_SELECTED)).toBeVisible();
+    expect(details).toHaveAttribute("open");
+    expect(within(details).getByText(JUDGE_OPEN)).toBeVisible();
+    expect(within(details).getByRole("link", { name: "Kalender abonnieren" })).toBeVisible();
   });
 });

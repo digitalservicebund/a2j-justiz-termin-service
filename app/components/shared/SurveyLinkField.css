@@ -4,3 +4,8 @@
   font-family: var(--kern-typography-font-family-monospace, monospace);
   overflow-wrap: anywhere;
 }
+
+/* The link contains a full UUID: it may break anywhere instead of widening the page. */
+.survey-link-field__link {
+  overflow-wrap: anywhere;
+}

@@ -1,0 +1,5 @@
+/* The space between the steps and the report-problem button is beyond the largest spacing helper,
+   as on the detail page. */
+.created {
+  padding-block-end: var(--kern-metric-space-6x-large);
+}

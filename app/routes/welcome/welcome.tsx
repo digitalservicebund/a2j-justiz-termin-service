@@ -1,22 +1,19 @@
-import type { ReactNode } from "react";
-import { data, redirect, useActionData, useLoaderData } from "react-router";
+import { data, Link, redirect, useActionData, useLoaderData } from "react-router";
 import { z } from "zod";
 
 import { getSessionUser } from "~/adapters/session/session";
 import { canSignIn } from "~/adapters/users/users.server";
-import { A2JIcon } from "~/components/shared/a2j/A2JIcon";
 import { A2JInlineNotice } from "~/components/shared/a2j/A2JInlineNotice";
 import { AppShell } from "~/components/shared/AppShell";
 import { PageSection } from "~/components/shared/DefaultPage";
 import { KernAlert } from "~/components/shared/kern/KernAlert";
 import { KernBody } from "~/components/shared/kern/KernBody";
-import { KernCluster } from "~/components/shared/kern/KernCluster";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernIcon } from "~/components/shared/kern/KernIcon";
-import { KernLabel } from "~/components/shared/kern/KernLabel";
-import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
+import { KernLink } from "~/components/shared/kern/KernLink";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { LoginForm } from "~/components/shared/LoginForm";
+import { Step } from "~/components/shared/NextSteps";
 import { getDb } from "~/database/database";
 import { getAuth } from "~/lib/auth/auth.server";
 import { log } from "~/lib/infra/logging";
@@ -77,23 +74,11 @@ export async function action({ request }: { request: Request }) {
   return data({ sent: true, email: submitted });
 }
 
-const steps: Array<{ icon: ReactNode; label: string }> = [
-  {
-    icon: <A2JIcon name="add-box" size="x-large" />,
-    label: "Das Gericht erstellt die Terminumfrage",
-  },
-  {
-    icon: <A2JIcon name="checklist-rtl" size="x-large" />,
-    label: "Verfahrensbeteiligte teilen ihre Verfügbarkeit",
-  },
-  {
-    icon: <A2JIcon name="event" size="x-large" />,
-    label: "Das Gericht wählt einen passenden Termin aus",
-  },
-  {
-    icon: <KernIcon name="mail" size="x-large" />,
-    label: "Die Servicestelle verschickt die Ladung",
-  },
+const steps = [
+  "Das Gericht erstellt die Terminumfrage",
+  "Verfahrensbeteiligte teilen ihre Verfügbarkeiten",
+  "Das Gericht wählt einen passenden Termin aus",
+  "Die Servicestelle verschickt die Ladung",
 ];
 
 const CONTACT_EMAIL = "a2j-jts@digitalservice.bund.de";
@@ -117,10 +102,10 @@ export default function Welcome() {
             </KernStack>
             {user ? (
               <div>
-                <KernLinkButton to={OVERVIEW_PATH}>
-                  <KernLabel>Verhandlungstermin-Finder</KernLabel>
+                <KernLink as={Link} to={OVERVIEW_PATH}>
                   <KernIcon name="arrow-forward" />
-                </KernLinkButton>
+                  Zum Verhandlungstermin-Finder
+                </KernLink>
               </div>
             ) : (
               <>
@@ -135,6 +120,7 @@ export default function Welcome() {
                   <KernAlert type="error" title="Anmeldung nicht möglich" message={result.error} />
                 )}
                 <LoginForm
+                  submitLabel={invalidLink ? "Anmelde-Link anfordern" : undefined}
                   email={result?.email}
                   sent={result !== undefined && "sent" in result}
                   error={
@@ -180,19 +166,9 @@ export default function Welcome() {
           <KernHeading size="large" level={2} id="welcome-ablauf">
             Der Ablauf
           </KernHeading>
-          <KernStack as="ol" className="welcome__steps">
-            {steps.map(({ icon, label }) => (
-              <KernCluster
-                as="li"
-                key={label}
-                wrap={false}
-                gap="md"
-                align="center"
-                className="welcome__step"
-              >
-                {icon}
-                <span className="kern-title">{label}</span>
-              </KernCluster>
+          <KernStack as="ol" className="next-steps__list welcome__steps">
+            {steps.map((label) => (
+              <Step key={label} title={label} />
             ))}
           </KernStack>
         </PageSection>

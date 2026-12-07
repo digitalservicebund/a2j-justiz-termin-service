@@ -36,7 +36,7 @@ type DraftTableProps<Row extends { id: string }> = {
 };
 
 // A table of what the draft holds so far (participants or slots), with the buttons to change each
-// row and a button below to add one. Every button submits the page's form with its intent.
+// row and a button above to add one. Every button submits the page's form with its intent.
 export function DraftTable<Row extends { id: string }>({
   caption,
   columns,
@@ -53,6 +53,7 @@ export function DraftTable<Row extends { id: string }>({
       align="start"
       className={classNames("create-termin__windows", error && "kern-fieldset--error")}
     >
+      <AddButton {...add} />
       <KernTable
         caption={caption}
         hideCaption
@@ -86,7 +87,6 @@ export function DraftTable<Row extends { id: string }>({
           )}
         </KernTableBody>
       </KernTable>
-      <AddButton {...add} />
       {error && <ErrorMessage id={error.id}>{error.message}</ErrorMessage>}
     </KernStack>
   );
@@ -134,7 +134,6 @@ function AddButton({ intent: value, label, limit, hint, hintId }: Readonly<AddBu
         name={INTENT}
         value={intent(value)}
         style="secondary"
-        className="kern-mt-md"
         disabled={limit}
         aria-describedby={limit ? hintId : undefined}
       >

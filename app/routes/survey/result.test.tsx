@@ -82,27 +82,27 @@ describe("survey result route", () => {
     expect(getSavedAnswer).not.toHaveBeenCalled();
   });
 
-  it("groups the windows the participant said yes to", async () => {
+  it("lists the windows the participant said yes to, one row each", async () => {
     const result = await loader({ request: new Request(`${url}?teilnehmer=p1`), params });
 
     expect(getSavedAnswer).toHaveBeenCalledWith({ db: true }, "a1", "p1");
-    expect(result.days.map(({ label, windows }) => [label, windows.map((w) => w.start)])).toEqual([
-      ["17. September 2026", ["10:00"]],
-      ["24. September 2026", ["14:00"]],
+    expect(result.windows.map(({ date, time }) => [date, time])).toEqual([
+      ["Donnerstag, 17. September 2026", "10:00 bis 14:00"],
+      ["Donnerstag, 24. September 2026", "14:00 bis 17:00"],
     ]);
     expect(result.calendarPath).toBe("/umfrage/t1/terminblocker.ics?teilnehmer=p1");
   });
 
   it("lists the proposed windows only when the participant has no window left", async () => {
     const withAnswer = await loader({ request: new Request(`${url}?teilnehmer=p1`), params });
-    expect(withAnswer.proposedDays).toEqual([]);
+    expect(withAnswer.proposedWindows).toEqual([]);
 
     vi.mocked(getSavedAnswer).mockResolvedValue({ name: "Guest C", available: [] });
     const none = await loader({ request: new Request(`${url}?teilnehmer=p1`), params });
     expect(none).toMatchObject({ aktenzeichen: "574 C 65412/26" });
-    expect(none.proposedDays.map(({ label }) => label)).toEqual([
-      "17. September 2026",
-      "21. September 2026",
+    expect(none.proposedWindows.map(({ date }) => date)).toEqual([
+      "Donnerstag, 17. September 2026",
+      "Montag, 21. September 2026",
     ]);
   });
 
@@ -162,16 +162,21 @@ describe("survey result page", () => {
     expect(
       steps.map((step) => within(step).getByRole("heading", { level: 3 }).textContent),
     ).toEqual([
-      "Halten Sie sich die angegebenen Zeitfenster frei, bis vom Gericht ein Termin festgelegt wurde.",
-      "Alle anderen Verfahrensbeteiligten geben Ihre Verfügbarkeiten an.",
-      "Das Gericht legt einen passenden Termin fest.",
+      "Halten Sie sich die angegebenen Zeitfenster frei.",
+      "Weitere Verfahrensbeteiligte geben ihre Verfügbarkeiten an.",
+      "Das Gericht wählt einen passenden Termin aus.",
       "Sie erhalten die Ladung.",
     ]);
-    expect(within(steps[0]!).getByText("17. September 2026")).toBeVisible();
-    expect(within(steps[0]!).getByText("10:00 bis 14:00")).toBeVisible();
-    expect(within(steps[0]!).getByText("24. September 2026")).toBeVisible();
-    expect(within(steps[0]!).getByText("14:00 bis 17:00")).toBeVisible();
-    expect(within(steps[0]!).queryByText(/–/)).toBeNull();
+    const table = within(steps[0]!).getByRole("table", { name: "Zeitfenster" });
+    expect(
+      within(table)
+        .getAllByRole("row")
+        .slice(1)
+        .map((row) => row.textContent),
+    ).toEqual([
+      "Donnerstag, 17. September 202610:00 bis 14:00",
+      "Donnerstag, 24. September 202614:00 bis 17:00",
+    ]);
   });
 
   it("names the Rückmeldedatum under the step that waits for the other guests", async () => {
@@ -181,7 +186,7 @@ describe("survey result page", () => {
     const step = screen
       .getByRole("heading", {
         level: 3,
-        name: "Alle anderen Verfahrensbeteiligten geben Ihre Verfügbarkeiten an.",
+        name: "Weitere Verfahrensbeteiligte geben ihre Verfügbarkeiten an.",
       })
       .closest("li")!;
     expect(within(step).getByText("Rückmeldung spätestens am")).toBeVisible();
@@ -264,7 +269,7 @@ describe("survey result page", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Es gibt leider kein Zeitfenster, dass allen Verfahrensbeteiligten passt.",
+        name: "Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben.",
       }),
     ).toBeVisible();
     expect(screen.getByText("574 C 65412/26")).toBeVisible();

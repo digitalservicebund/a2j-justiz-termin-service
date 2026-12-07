@@ -1,25 +1,82 @@
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { renderToString } from "react-dom/server";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SurveyLinkField } from "~/components/shared/SurveyLinkField";
 
 const url = "https://example.com/umfrage/0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
+function renderStatic() {
+  const container = document.createElement("div");
+  container.innerHTML = renderToString(<SurveyLinkField id="link" url={url} />);
+  return container;
+}
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
+
 describe("SurveyLinkField", () => {
-  it("shows the whole link in a labelled, read-only field with a copy hint", () => {
-    render(<SurveyLinkField id="link" url={url} />);
+  it("without JavaScript shows the whole link in a labelled, read-only field with a copy hint", () => {
+    const html = renderToString(<SurveyLinkField id="link" url={url} />);
+    expect(html).not.toContain("<button");
+
+    document.body.append(renderStatic());
     const field = screen.getByRole("textbox", { name: "Link zur Terminumfrage" });
     expect(field).toHaveValue(url);
     expect(field).toHaveAttribute("readonly");
     expect(field).toHaveAccessibleDescription(/Strg\+C/);
+    document.body.replaceChildren();
   });
 
-  it("offers the copy button only with JavaScript", () => {
-    expect(renderToString(<SurveyLinkField id="link" url={url} />)).not.toContain("<button");
+  it("with JavaScript shows the link and a copy button instead of the field", () => {
     render(<SurveyLinkField id="link" url={url} />);
+
+    expect(screen.getByRole("link", { name: /öffnet in neuem Tab/ })).toHaveAttribute("href", url);
     expect(
       screen.getByRole("button", { name: "Link zur Terminumfrage kopieren" }),
     ).toBeInTheDocument();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("");
+  });
+
+  it("copies the link and announces it", async () => {
+    const user = userEvent.setup();
+    const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    render(<SurveyLinkField id="link" url={url} />);
+
+    await user.click(screen.getByRole("button", { name: "Link zur Terminumfrage kopieren" }));
+
+    expect(writeText).toHaveBeenCalledWith(url);
+    expect(screen.getByRole("status")).toHaveTextContent("Link kopiert");
+  });
+
+  it("falls back to the field with the link selected when copying fails", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
+    render(<SurveyLinkField id="link" url={url} />);
+
+    await user.click(screen.getByRole("button", { name: "Link zur Terminumfrage kopieren" }));
+
+    const field = screen.getByRole("textbox", { name: "Link zur Terminumfrage" });
+    expect(field).toHaveValue(url);
+    expect(field).toHaveFocus();
+    expect((field as HTMLTextAreaElement).selectionStart).toBe(0);
+    expect((field as HTMLTextAreaElement).selectionEnd).toBe(url.length);
+    expect(screen.getByRole("status")).toHaveTextContent(
+      "Der Link konnte nicht kopiert werden. Kopieren Sie ihn aus dem Feld.",
+    );
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+
+  it("falls back to the field when the browser has no Clipboard API", async () => {
+    const user = userEvent.setup();
+    render(<SurveyLinkField id="link" url={url} />);
+    vi.spyOn(navigator, "clipboard", "get").mockReturnValue(undefined as unknown as Clipboard);
+
+    await user.click(screen.getByRole("button", { name: "Link zur Terminumfrage kopieren" }));
+
+    expect(screen.getByRole("textbox", { name: "Link zur Terminumfrage" })).toHaveFocus();
   });
 });

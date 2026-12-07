@@ -257,14 +257,19 @@ describe("CreateTermin form", () => {
       "Zum Beispiel 15, 30, 60, 90 oder 120. Kein Zeitfenster darf kürzer sein.",
     );
     expect(
-      screen.getByRole("heading", { name: "Geben Sie alle Verfahrensbeteiligten an" }),
+      screen.getByRole("heading", { name: "Optional: Verfahrensbeteiligte" }),
     ).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        "Alternativ zur SAFE-ID oder E-Mail-Adresse können Sie den Link zur Terminumfrage später selbst versenden.",
+      ),
+    ).toBeVisible();
     expect(screen.getByRole("heading", { level: 2, name: "Zeitfenster" })).toBeInTheDocument();
     expect(personRows().map((row) => row.textContent)).toEqual([
-      "Sie haben keine Verfahrensbeteiligten angegeben.",
+      "Sie haben keine Verfahrensbeteiligten hinzugefügt.",
     ]);
     expect(rows().map((row) => row.textContent)).toEqual([
-      "Sie haben keine Zeitfenster angegeben.",
+      "Sie haben keine Zeitfenster hinzugefügt.",
     ]);
     for (const name of ["Verfahrensbeteiligte", "Zeitfenster"]) {
       const table = screen.getByRole("table", { name });
@@ -391,7 +396,7 @@ describe("CreateTermin participants", () => {
   const personB = { id: "b", email: null, safeId: null, name: "Person B" };
   const personC = { id: "c", email: null, safeId: "DE.Example.c1", name: null };
 
-  it("lists the people with their address, SAFE-ID and name, and edit and delete actions", async () => {
+  it("lists the people with their SAFE-ID or address and name, and edit and delete actions", async () => {
     seedDraft("A 1", [], [personA, personB, personC]);
     renderPage("/overview/new?entwurf=abc");
 
@@ -400,7 +405,7 @@ describe("CreateTermin participants", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((header) => header.textContent),
-    ).toEqual(["E-Mail-Adresse", "SAFE-ID", "Name", "Aktionen"]);
+    ).toEqual(["SAFE-ID / E-Mail-Adresse", "Name", "Aktionen"]);
     expect(personRows().map((row) => row.textContent)).toEqual([
       expect.stringContaining("person.a@example.com"),
       expect.stringContaining("Person B"),

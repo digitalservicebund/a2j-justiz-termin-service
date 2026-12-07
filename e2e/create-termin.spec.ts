@@ -145,8 +145,8 @@ async function seedDraft(db: Kysely<Database>, aktenzeichen: string, slots: numb
 
 test("a richter creates a Terminumfrage with four time slots next week", async ({ page, db }) => {
   // Both tables start empty and say so.
-  await expect(personRows(page)).toHaveText(["Sie haben keine Verfahrensbeteiligten angegeben."]);
-  await expect(slotRows(page)).toHaveText(["Sie haben keine Zeitfenster angegeben."]);
+  await expect(personRows(page)).toHaveText(["Sie haben keine Verfahrensbeteiligten hinzugefügt."]);
+  await expect(slotRows(page)).toHaveText(["Sie haben keine Zeitfenster hinzugefügt."]);
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
 
   // Every slot has a page of its own, and what was typed survives the trips there and back.
@@ -225,7 +225,7 @@ test("a richter creates a Terminumfrage with four time slots next week", async (
   expect(calendar).toContain('ORGANIZER;CN="Verhandlungstermin-Finder":mailto:jts@example.com');
   expect(calendar.replace(/\r\n /g, "")).toContain(terminUrl);
 
-  await page.getByRole("link", { name: "Zu den Terminumfragen" }).click();
+  await page.getByRole("link", { name: "Zur Übersicht" }).click();
   await expect(page).toHaveURL(/\/overview$/);
   await expect(page.getByRole("heading", { name: "Übersicht" })).toBeAttached();
   const { status } = await db
@@ -743,7 +743,7 @@ test("people can be added, edited and deleted on pages of their own", async ({ p
     .getByRole("button", { name: /löschen$/ })
     .click();
   await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));
-  await expect(personRows(page)).toHaveText(["Sie haben keine Verfahrensbeteiligten angegeben."]);
+  await expect(personRows(page)).toHaveText(["Sie haben keine Verfahrensbeteiligten hinzugefügt."]);
   expect(
     await db.selectFrom("participant").select("id").where("appointment_id", "=", id).execute(),
   ).toEqual([]);

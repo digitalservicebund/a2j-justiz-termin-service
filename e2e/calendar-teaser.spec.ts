@@ -58,7 +58,11 @@ test("a judge saves the proposed time windows and later the Termin in the calend
   await expect(
     page.getByRole("heading", { name: "Terminblocker im Kalender speichern - Optional" }),
   ).toBeVisible();
-  await expect(page.getByRole("link", { name: "Kalender abonnieren" })).toHaveAttribute(
+  // The side navigation links the subscription page as well; this is the link in the step.
+  const teaser = page.locator("section", {
+    has: page.getByRole("heading", { name: "Terminblocker im Kalender speichern - Optional" }),
+  });
+  await expect(teaser.getByRole("link", { name: "Kalender abonnieren" })).toHaveAttribute(
     "href",
     `${BASE_PATH}/kalender-abonnieren`,
   );
@@ -70,12 +74,12 @@ test("a judge saves the proposed time windows and later the Termin in the calend
     { status: "TENTATIVE", start: "2099-11-13T08:00:00.000Z" },
   ]);
 
-  // On the detail page it is folded away until the judge opens it.
+  // On the detail page it is open, and the judge can fold it away.
   await page.goto(`${BASE_PATH}/overview/${id}`);
   const summary = page.getByRole("heading", { name: "Terminblocker im Kalender speichern" });
-  await expect(page.getByRole("link", { name: "Termindatei herunterladen" })).toBeHidden();
-  await summary.click();
   await expect(page.getByRole("link", { name: "Termindatei herunterladen" })).toBeVisible();
+  await summary.click();
+  await expect(page.getByRole("link", { name: "Termindatei herunterladen" })).toBeHidden();
 
   // After choosing the Termin, the file holds only the Termin.
   await page.goto(`${BASE_PATH}/overview/${id}/select`);

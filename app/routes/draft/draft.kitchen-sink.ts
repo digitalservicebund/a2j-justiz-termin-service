@@ -90,7 +90,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Leertext „angegeben“ statt „hinzugefügt“",
+          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; ein Button „Person hinzufügen“ statt der zwei Buttons „Person mit SAFE-ID hinzufügen“ und „Person mit E-Mail-Adresse hinzufügen“ (TODO, wird getrennt verfolgt)",
       },
       loaderData: empty,
     },
@@ -99,7 +99,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Datum mit Wochentag",
+          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; ein Button „Person hinzufügen“ statt der zwei Buttons „Person mit SAFE-ID hinzufügen“ und „Person mit E-Mail-Adresse hinzufügen“ (TODO, wird getrennt verfolgt); Datum mit Wochentag",
       },
       loaderData: filled,
     },
@@ -109,7 +109,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Ohne Feld „Mindestdauer der Verhandlung in Minuten“: Die Mindestdauer ist eine Pilotfunktion, standardmäßig aus; Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Leertext „angegeben“ statt „hinzugefügt“",
+          "Ohne Feld „Mindestdauer der Verhandlung in Minuten“: Die Mindestdauer ist eine Pilotfunktion, standardmäßig aus; Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; ein Button „Person hinzufügen“ statt der zwei Buttons „Person mit SAFE-ID hinzufügen“ und „Person mit E-Mail-Adresse hinzufügen“ (TODO, wird getrennt verfolgt)",
       },
       loaderData: { ...empty, minDurationEnabled: false },
     },
@@ -216,7 +216,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zusätzliches Feld „Mindestdauer“ und Gericht; Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Fehler zu fehlenden Zeitfenstern erscheint erst, wenn das Aktenzeichen ausgefüllt ist, und dann unter der Tabelle mit „mindestens zwei Zeitfenster“ statt „mindestens ein Zeitfenster“; Buttons zum Hinzufügen unter statt über der Tabelle",
+          "Zusätzliches Feld „Mindestdauer“ und Gericht; Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Fehler zu fehlenden Zeitfenstern erscheint erst, wenn das Aktenzeichen ausgefüllt ist, und dann unter der Tabelle mit „mindestens zwei Zeitfenster“ statt „mindestens ein Zeitfenster“",
       },
       loaderData: empty,
       actionData: {

@@ -37,7 +37,7 @@ const filled = {
 };
 
 const reason =
-  "Überschrift „Verhandlungszeiten und Sitzungstage“ und Einleitungstext fehlen; zusätzliche Abschnitte „Gericht“ (nur Anzeige), „Rückmeldedatum“, „E-Mail-Benachrichtigungen“ und „Pilotfunktionen“ mit eigenem „Speichern“; keine allgemeinen Verhandlungszeiten (Stunde/Minute) über der Tabelle; Spalte „Reguläre Verhandlungszeiten“ statt „Abweichende Verhandlungszeiten“; Button „Sitzungstag hinzufügen“ unter statt über der Tabelle; Überschrift „Sitzungstage und reguläre Verhandlungszeiten“ statt „Sitzungstage - Optional“";
+  "Überschrift „Verhandlungszeiten und Sitzungstage“ und Einleitungstext fehlen; zusätzliche Abschnitte „Gericht“ (nur Anzeige), „Rückmeldedatum“, „E-Mail-Benachrichtigungen“ und „Pilotfunktionen“ mit eigenem „Speichern“; keine allgemeinen Verhandlungszeiten (Stunde/Minute) über der Tabelle; Spalte „Reguläre Verhandlungszeiten“ statt „Abweichende Verhandlungszeiten“; Überschrift „Sitzungstage und reguläre Verhandlungszeiten“ statt „Sitzungstage - Optional“";
 
 export const settingsEntry = kitchenSinkEntry<typeof route>({
   id: "einstellungen",
