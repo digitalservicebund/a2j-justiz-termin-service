@@ -6,17 +6,41 @@ import { requireSecret } from "./secrets.ts";
 const TIMEOUT_MS = 5000;
 
 // Opens a connection to the RabbitMQ broker. The caller closes it.
+//
+// Production still connects over TLS with a separate host, port and vhost. Every other
+// environment gets one connection URI (protocol, host, port and vhost), which the Basisdienst:
+// ERV Versand provides next to the username and password. Secrets are read on every call, so a
+// reconnect picks up rotated credentials.
 export function connectRabbitMq() {
-  return connect(
-    {
-      // Only the local broker lacks TLS, deployed environments leave this unset.
-      protocol: process.env.RABBITMQ_TLS === "false" ? "amqp" : "amqps",
-      hostname: requireEnv("RABBITMQ_HOST"),
-      port: Number.parseInt(requireEnv("RABBITMQ_PORT"), 10),
-      vhost: requireEnv("RABBITMQ_VHOST"),
-      username: requireSecret("rabbitmq", "RABBITMQ_USER"),
-      password: requireSecret("rabbitmq", "RABBITMQ_PASSWORD"),
-    },
-    { timeout: TIMEOUT_MS },
-  );
+  const username = requireSecret("rabbitmq", "RABBITMQ_USER");
+  const password = requireSecret("rabbitmq", "RABBITMQ_PASSWORD");
+
+  if (process.env.DEPLOYMENT_ENVIRONMENT === "production") {
+    return connect(
+      {
+        protocol: "amqps",
+        hostname: requireEnv("RABBITMQ_HOST"),
+        port: Number.parseInt(requireEnv("RABBITMQ_PORT"), 10),
+        vhost: requireEnv("RABBITMQ_VHOST"),
+        username,
+        password,
+      },
+      { timeout: TIMEOUT_MS },
+    );
+  }
+
+  const url = parseUri(requireSecret("rabbitmq", "RABBITMQ_URI"));
+  // The separate credentials win over any in the URI. The URL setters percent-encode them.
+  url.username = username;
+  url.password = password;
+  return connect(url.toString(), { timeout: TIMEOUT_MS });
+}
+
+function parseUri(value: string): URL {
+  try {
+    return new URL(value);
+  } catch {
+    // Without the cause: Node's error carries the input, which can hold credentials, into the log.
+    throw new Error("RABBITMQ_URI is not a valid URL");
+  }
 }
