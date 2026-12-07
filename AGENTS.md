@@ -125,5 +125,5 @@ Use the Figma MCP server when asked to build or change a page from a Figma link.
 9. **Open a draft PR** from an up-to-date `main`. Put the Figma link of the implemented node in the description (`https://www.figma.com/design/<fileKey>/...?node-id=...`), also when you only changed a node. Mention anything that differs from the design on purpose or has no behaviour yet.
 10. **Attach the screenshots.** The `gh` CLI can attach images directly (`gh pr create --attach`, `gh pr comment --attach`). This is the preferred way to put screenshots in a PR. Attach the Figma reference and the implementation.
     - Group the screenshots under a heading per page or state, e.g. `### Overview, empty`.
-    - Give every screenshot a one-line caption: what it shows (`Figma`, `Implementation, 1280 px`) and where to see it live.
+    - Give every screenshot a one-line caption: what it shows (`Figma`, `Implementation, 1280 px`) and a link to its source. For a Figma screenshot that is the URL of its node; for an implementation screenshot it is where to see it live.
     - For a kitchen-sink state, the live link is `https://a2j-justiz-termin-service.dev.tech.digitalservice.dev/verhandlungstermin-finder/kitchen-sink/<entryId>/<stateId>`. It shows the change only once the PR is merged to `main` and deployed to dev, so say so next to the link.
