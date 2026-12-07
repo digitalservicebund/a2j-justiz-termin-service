@@ -76,7 +76,7 @@ PORT=$app_port
 BASE_URL=http://localhost:$app_port
 DATABASE_PORT=$((5433 + slot))
 SMTP_PORT=$((2525 + slot))
-RABBITMQ_PORT=$((5673 + slot))
+RABBITMQ_URI=amqp://localhost:$((5673 + slot))
 EOF
 
 # Personal overrides (for example credentials injected locally) are shared, not copied.

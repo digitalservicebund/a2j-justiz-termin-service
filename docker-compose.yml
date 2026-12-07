@@ -79,12 +79,9 @@ services:
     environment:
       HTTP_PORT: "8080"
       SECRETS_FILE_PATH: ""
-      RABBITMQ_HOST: rabbitmq
-      RABBITMQ_PORT: "5672"
-      RABBITMQ_VHOST: /
+      RABBITMQ_URI: amqp://rabbitmq:5672
       RABBITMQ_USER: jts
       RABBITMQ_PASSWORD: jts
-      RABBITMQ_TLS: "false"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
       interval: 2s
