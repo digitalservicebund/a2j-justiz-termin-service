@@ -213,7 +213,7 @@ export function AppShell({
 
           <KernStack gap="sm" className={footerCell.operator}>
             <KernHeading className="kern-m-none" size="title-small" level={2}>
-              Umsetzung und Betrieb
+              Umsetzung und Betrieb durch
             </KernHeading>
             <ExternalLinkList links={operatorLinks} />
           </KernStack>

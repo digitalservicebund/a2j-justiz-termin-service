@@ -30,6 +30,7 @@
 }
 
 .welcome__flow {
+  background-color: var(--kern-color-layout-background-default);
   padding-block: calc(var(--kern-metric-space-2x-large) + var(--kern-metric-space-large));
 }
 
@@ -43,17 +44,5 @@
 /* Doubled class: the list is a KernStack, whose `kern-m-none` reset has one class. Two classes win
    over it whichever stylesheet comes last. */
 .welcome__steps.welcome__steps {
-  gap: var(--kern-metric-space-3x-large);
   margin-top: var(--kern-metric-space-default);
-}
-
-.welcome__step .kern-title {
-  padding-block: 0;
-}
-
-.welcome__step .kern-icon {
-  width: 2.5rem;
-  min-width: 2.5rem;
-  height: 2.5rem;
-  min-height: 2.5rem;
 }

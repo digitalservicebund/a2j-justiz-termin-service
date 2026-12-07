@@ -18,12 +18,19 @@ type LoginFormProps = {
   error?: ReactNode;
   // The login link was sent to the submitted address.
   sent?: boolean;
+  // Text of the submit button. Defaults to "Anmelden".
+  submitLabel?: string;
 };
 
 const formLayout = clusterClassName({ gap: "xxs", align: "end" });
 const sentLayout = clusterClassName({ wrap: false, gap: "sm", align: "start" });
 
-export function LoginForm({ email, error, sent = false }: Readonly<LoginFormProps>) {
+export function LoginForm({
+  email,
+  error,
+  sent = false,
+  submitLabel = "Anmelden",
+}: Readonly<LoginFormProps>) {
   const navigation = useNavigation();
   const pending = navigation.state !== "idle";
   const sentRef = useRef<HTMLOutputElement>(null);
@@ -51,7 +58,7 @@ export function LoginForm({ email, error, sent = false }: Readonly<LoginFormProp
         required
       />
       <KernButton type="submit" disabled={pending}>
-        <KernLabel>{pending ? "Wird gesendet…" : "Anmelden"}</KernLabel>
+        <KernLabel>{pending ? "Wird gesendet…" : submitLabel}</KernLabel>
         <KernIcon name="arrow-forward" />
       </KernButton>
       {error && (

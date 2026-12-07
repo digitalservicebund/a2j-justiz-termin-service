@@ -19,6 +19,12 @@ describe("LoginForm", () => {
     expect(container.querySelector(".login-form--error")).toBeNull();
   });
 
+  it("labels the submit button with the given text", () => {
+    renderForm({ submitLabel: "Anmelde-Link anfordern" });
+    expect(screen.getByRole("button", { name: "Anmelde-Link anfordern" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Anmelden" })).not.toBeInTheDocument();
+  });
+
   it("shows the submitted address again", () => {
     renderForm({ email: "person.a@example.com" });
     expect(screen.getByRole("textbox", { name: "E‑Mail-Adresse" })).toHaveValue(

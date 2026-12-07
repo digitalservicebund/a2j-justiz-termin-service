@@ -53,6 +53,11 @@ describe("CalendarSubscribe", () => {
 
     const benefits = await screen.findByRole("region", { name: "Vorteile" });
     expect(within(benefits).getAllByRole("listitem")).toHaveLength(4);
+    expect(
+      within(benefits).getByText(
+        "Ihre blockierten Zeitfenster und Termine werden hinzugefügt und aktualisiert",
+      ),
+    ).toBeInTheDocument();
   });
 
   it("explains how to subscribe in Outlook, Apple and Google, collapsed", async () => {

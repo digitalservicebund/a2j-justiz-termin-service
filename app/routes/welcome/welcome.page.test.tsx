@@ -55,7 +55,7 @@ describe("Welcome", () => {
     const steps = within(section).getAllByRole("listitem");
     expect(steps.map((step) => step.textContent)).toEqual([
       "Das Gericht erstellt die Terminumfrage",
-      "Verfahrensbeteiligte teilen ihre Verfügbarkeit",
+      "Verfahrensbeteiligte teilen ihre Verfügbarkeiten",
       "Das Gericht wählt einen passenden Termin aus",
       "Die Servicestelle verschickt die Ladung",
     ]);
@@ -91,6 +91,12 @@ describe("Welcome", () => {
     ).toBeInTheDocument();
   });
 
+  it("offers to request a new sign-in link after an invalid link", async () => {
+    await renderPage("/?error=INVALID_TOKEN");
+    expect(screen.getByRole("button", { name: "Anmelde-Link anfordern" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Anmelden" })).not.toBeInTheDocument();
+  });
+
   it("shows no sign-in link alert without an error", async () => {
     await renderPage();
     expect(screen.queryByText("Ihr Anmelde-Link ist abgelaufen.")).not.toBeInTheDocument();
@@ -101,15 +107,13 @@ describe("Welcome", () => {
       vi.mocked(getSessionUser).mockResolvedValue(user as never);
     });
 
-    it("shows a button to the overview instead of the login form", async () => {
+    it("shows a link to the overview instead of the login form", async () => {
       await renderPage();
       const main = screen.getByRole("main");
       const breadcrumb = within(main).getByRole("navigation", { name: "Brotkrumen" });
-      const button = within(main)
-        .getAllByRole("link", { name: "Verhandlungstermin-Finder" })
-        .find((link) => !breadcrumb.contains(link));
-      expect(button).toHaveClass("kern-btn", "kern-btn--primary");
-      expect(button).toHaveAttribute("href", "/overview");
+      const link = within(main).getByRole("link", { name: "Zum Verhandlungstermin-Finder" });
+      expect(breadcrumb.contains(link)).toBe(false);
+      expect(link).toHaveAttribute("href", "/overview");
       expect(screen.queryByLabelText("E‑Mail-Adresse")).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Anmelden" })).not.toBeInTheDocument();
     });

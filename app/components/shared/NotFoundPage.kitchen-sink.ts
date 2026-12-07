@@ -15,8 +15,7 @@ export const notFoundEntry = kitchenSinkEntry<{ default: typeof NotFoundPage }>(
       title: "Nicht gefunden",
       status: {
         kind: "differs",
-        reason:
-          "„Terminumfrage“ statt „Terminanfrage“ in Überschrift und Text; Footer „Umsetzung und Betrieb“ statt „Umsetzung und Betrieb durch“",
+        reason: "„Terminumfrage“ statt „Terminanfrage“ in Überschrift und Text",
       },
       loaderData: undefined as never,
     },
