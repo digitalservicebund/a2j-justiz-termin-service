@@ -12,7 +12,9 @@ import { BASE_PATH, expect, signIn, test } from "./fixtures.ts";
 const inDays = (days: number) => berlinDay(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
 
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
-const deadlineField = (page: Page) => field(page, "Rückmeldedatum");
+// The native date input, not the section it sits in, which has the same name.
+const deadlineField = (page: Page) =>
+  page.getByLabel("Rückmeldedatum", { exact: true }).and(page.locator("input"));
 
 const BEFORE_DEADLINE =
   "Dieses Zeitfenster liegt vor dem Ende des Rückmeldedatums. Verfahrensbeteiligte haben möglicherweise noch nicht geantwortet.";
@@ -158,10 +160,17 @@ test("a judge sees when the Rückmeldedatum of an open Terminumfrage is reached"
   await expect(page.getByText("Das Rückmeldedatum wurde erreicht.")).toHaveCount(0);
 
   // Once the Termin is chosen, the deadline does not matter any more.
+  const slot = await db
+    .selectFrom("time_slot")
+    .select("id")
+    .where("appointment_id", "=", reached)
+    .orderBy("start_time")
+    .executeTakeFirstOrThrow();
   await db
     .updateTable("appointment")
     .set({
       status: "confirmed",
+      confirmed_slot_id: slot.id,
       confirmed_start_time: "2099-11-09T14:30:00Z",
       confirmed_end_time: "2099-11-09T17:00:00Z",
     })
