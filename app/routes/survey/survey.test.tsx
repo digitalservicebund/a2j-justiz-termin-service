@@ -31,6 +31,8 @@ const universal: Survey = {
   appointmentId: "a1",
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
+  // A Monday.
+  responseDeadline: "2026-11-30",
   answered: false,
   minDurationMinutes: null,
   slots: [w1, w2, w3],
@@ -219,6 +221,23 @@ describe("survey page", () => {
     expect(screen.getByRole("button", { name: "Weiter" })).toBeVisible();
   });
 
+  it("tells the guest by when to answer", async () => {
+    renderSurvey();
+
+    expect(await screen.findByText("Rückmeldung spätestens am", { selector: "dt" })).toBeVisible();
+    expect(
+      screen.getByText("Montag, 30. November 2026, 23:59 Uhr", { selector: "dd" }),
+    ).toBeVisible();
+  });
+
+  it("names no Rückmeldedatum for a Terminumfrage that has none", async () => {
+    vi.mocked(findSurvey).mockResolvedValue({ ...universal, responseDeadline: null });
+    renderSurvey();
+
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText("Rückmeldung spätestens am")).not.toBeInTheDocument();
+  });
+
   it("asks for a name only behind the universal link", async () => {
     renderSurvey();
     expect(await screen.findByRole("textbox", { name: "Ihr Name" })).toBeVisible();
@@ -266,6 +285,9 @@ describe("survey page", () => {
     expect(within(facts).getByText("574 C 65412/26")).toBeVisible();
     expect(within(facts).getByText("Gericht")).toBeVisible();
     expect(within(facts).getByText("Amtsgericht Biberach an der Riß")).toBeVisible();
+
+    expect(within(facts).getByText("Rückmeldung spätestens am")).toBeVisible();
+    expect(within(facts).getByText("Montag, 30. November 2026, 23:59 Uhr")).toBeVisible();
 
     const windows = screen.getByRole("heading", { name: "Zeitfenster" }).closest("section")!;
     expect(within(windows).getByText("17. September 2026")).toBeVisible();

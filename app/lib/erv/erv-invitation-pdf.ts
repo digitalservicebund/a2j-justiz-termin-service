@@ -4,7 +4,7 @@ import SVGtoPDF from "svg-to-pdfkit";
 
 import logoSvg from "../../components/shared/bmjv-logo-light.svg?raw";
 import type { Slot } from "../../core/domain/availability.ts";
-import { formatRange } from "../../core/domain/time/format.ts";
+import { formatRange, formatResponseDeadline } from "../../core/domain/time/format.ts";
 import { PRODUCT_NAME } from "../web/page-meta.ts";
 // KERN's Fira Sans as TrueType: PDF cannot embed the WOFF2 files KERN ships (see fonts/OFL.txt).
 // Vite inlines them into the bundle as data URLs, so rendering does not read files at runtime.
@@ -28,6 +28,8 @@ export type ErvInvitationPdf = {
   court: string | null;
   // The guest's name, if the judge gave one. Never the SAFE-ID or e-mail address.
   name: string | null;
+  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminumfragen have none.
+  responseDeadline: string | null;
   slots: Slot[];
   surveyUrl: string;
 };
@@ -82,6 +84,7 @@ export function renderErvInvitationPdf({
   aktenzeichen,
   court,
   name,
+  responseDeadline,
   slots,
   surveyUrl,
 }: ErvInvitationPdf): Promise<Buffer> {
@@ -136,6 +139,12 @@ export function renderErvInvitationPdf({
   if (name) add("P", () => text(`Für: ${name}`, "regular", 12));
   add("P", () => text(`Aktenzeichen: ${aktenzeichen}`, "regular", 12));
   if (court) add("P", () => text(`Gericht: ${court}`, "regular", 12));
+  if (responseDeadline) {
+    doc.moveDown(0.4);
+    add("P", () =>
+      text(`Rückmeldung spätestens am ${formatResponseDeadline(responseDeadline)}`, "bold", 12),
+    );
+  }
   doc.moveDown(0.8);
   add("P", () => text("Vorgeschlagene Zeitfenster:", "bold", 12));
   const list = doc.struct("L");

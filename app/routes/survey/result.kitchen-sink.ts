@@ -1,5 +1,5 @@
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
-import { figma, judge } from "~/routes/kitchen-sink/fixtures";
+import { figma, judge, responseDeadline } from "~/routes/kitchen-sink/fixtures";
 
 import type * as route from "./result";
 import SurveyResult from "./result";
@@ -13,11 +13,12 @@ const days = groupWindows([
 
 // The sorry page, also shown on the survey form once no window is left.
 export const noOptionDiffers =
-  "Zeitfenster als Beschreibungsliste statt Tabelle mit „Aktionen“; ohne „Terminblocker im Kalender speichern“; ohne „Rückmeldung spätestens am“; Hinweis „…eine neue Terminumfrage erstellen“ statt „…eine neue Zeitfenster vorschlagen“; Breadcrumb „Terminumfrage“ statt „Terminanfrage“";
+  "Zeitfenster als Beschreibungsliste statt Tabelle mit „Aktionen“; ohne „Terminblocker im Kalender speichern“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Hinweis „…eine neue Terminumfrage erstellen“ statt „…eine neue Zeitfenster vorschlagen“; Breadcrumb „Terminumfrage“ statt „Terminanfrage“";
 
 const survey = {
   aktenzeichen: "574 C 2/99",
   court: "Court X",
+  responseDeadline,
   proposedDays: [],
   calendarPath: "/umfrage/kitchen-sink-token/terminblocker.ics?teilnehmer=kitchen-sink-guest",
 };
@@ -36,7 +37,7 @@ export const surveyResultEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zeitfenster als Beschreibungsliste statt Tabelle; Schritttexte noch nicht an Figma angepasst: Schritt 1 mit „…, bis vom Gericht ein Termin festgelegt wurde“, Schritte 2 und 3 anders formuliert; Breadcrumb „Terminumfrage“ statt „Terminanfrage“",
+          "Zeitfenster als Beschreibungsliste statt Tabelle; Schritttexte noch nicht an Figma angepasst: Schritt 1 mit „…, bis vom Gericht ein Termin festgelegt wurde“, Schritte 2 und 3 anders formuliert; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ unter Schritt 2 (Figma zeigt es auf dieser Seite nicht); Breadcrumb „Terminumfrage“ statt „Terminanfrage“",
       },
       loaderData: { ...survey, user: null, days },
     },

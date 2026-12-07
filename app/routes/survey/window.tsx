@@ -18,6 +18,7 @@ import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { KernStack } from "~/components/shared/kern/KernStack";
+import { ResponseDeadlineItem } from "~/components/shared/ResponseDeadlineItem";
 import { contains, parseWindowKey, type SlotWindow } from "~/core/domain/availability";
 import { courtName } from "~/core/domain/court/court";
 import { formatRangeLong, formatTime } from "~/core/domain/time/format";
@@ -81,6 +82,7 @@ export async function loader({ request, params }: { request: Request } & Params)
   return {
     aktenzeichen: survey.aktenzeichen,
     court: courtName(survey.courtCode) ?? null,
+    responseDeadline: survey.responseDeadline,
     offer: formatRangeLong(offer),
     // A new window starts as the whole offered one, which the guest narrows down.
     fields: toFields(changing ?? offer),
@@ -114,6 +116,7 @@ export default function SurveyWindow() {
   const {
     aktenzeichen,
     court,
+    responseDeadline,
     offer,
     fields: saved,
     cancelHref,
@@ -149,6 +152,7 @@ export default function SurveyWindow() {
             <KernDescriptionList column>
               <KernDescriptionListItem label="Aktenzeichen">{aktenzeichen}</KernDescriptionListItem>
               {court && <KernDescriptionListItem label="Gericht">{court}</KernDescriptionListItem>}
+              <ResponseDeadlineItem day={responseDeadline} />
             </KernDescriptionList>
           </KernGridCol>
 

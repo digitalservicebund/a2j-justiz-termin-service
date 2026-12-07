@@ -48,19 +48,20 @@ export async function loader({ request }: { request: Request }) {
   const user = await requireUser(request);
   const query = parseOverviewQuery(new URL(request.url).searchParams);
   const appointments = await listAppointments(getDb(), user.id);
+  const now = new Date();
   return {
     user,
     query,
     // Tells "no appointments at all" from "none match the filter".
     hasAppointments: appointments.length > 0,
     entries: applyOverviewQuery(appointments, query).map(
-      ({ id, aktenzeichen, courtCode, status, confirmedSlot }) => ({
+      ({ id, aktenzeichen, courtCode, status, confirmedSlot, responseDeadline }) => ({
         id,
         // A draft can be saved before an Aktenzeichen is entered.
         aktenzeichen: aktenzeichen.trim() === "" ? NO_AKTENZEICHEN : aktenzeichen,
         court: courtName(courtCode) ?? null,
         href: detailHref(id, status),
-        badge: describeStatus({ status, confirmedSlot }),
+        badge: describeStatus({ status, confirmedSlot, responseDeadline }, now),
       }),
     ),
   };

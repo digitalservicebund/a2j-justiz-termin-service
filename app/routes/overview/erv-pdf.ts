@@ -51,6 +51,7 @@ export async function loader({
     aktenzeichen: invitee.aktenzeichen,
     court: courtName(invitee.courtCode) ?? null,
     name,
+    responseDeadline: invitee.responseDeadline,
     slots: invitee.slots,
     surveyUrl: surveyUrl(requireEnv("BASE_URL"), invitee.token),
   });

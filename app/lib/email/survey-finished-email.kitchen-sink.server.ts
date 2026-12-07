@@ -14,7 +14,7 @@ export const surveyFinishedEmailEntry: KitchenSinkEmailEntry = {
       status: {
         kind: "differs",
         reason:
-          "Kein „Rückmeldung spätestens am“ (die App kennt kein Rückmeldedatum); zusätzliche Zeile zum Kalenderanhang; Inhalt bündig mit dem Kopf statt eingerückt; Kalenderdatei (.ics) im Anhang",
+          "Kein „Rückmeldung spätestens am“ (diese E-Mail nennt das Rückmeldedatum noch nicht); zusätzliche Zeile zum Kalenderanhang; Inhalt bündig mit dem Kopf statt eingerückt; Kalenderdatei (.ics) im Anhang",
       },
       render: () =>
         renderSurveyFinishedEmail({

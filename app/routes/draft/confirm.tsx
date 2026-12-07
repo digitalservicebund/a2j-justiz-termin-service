@@ -35,6 +35,7 @@ const draftValues = (appointment: Appointment): CreateTerminValues => ({
   minDurationMinutes: appointment.minDurationMinutes ?? null,
   courtCode: appointment.courtCode ?? null,
   slots: appointment.slots.map(rangeToSlot),
+  responseDeadline: appointment.responseDeadline ?? null,
 });
 
 // Complete as the draft page asks for it: with a minimum duration only for judges who switched on

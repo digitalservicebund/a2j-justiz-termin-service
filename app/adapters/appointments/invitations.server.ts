@@ -31,6 +31,8 @@ export type Invitee = {
   aktenzeichen: string;
   // The code of the court in GDS.Gerichte. Older Terminumfragen have none.
   courtCode: string | null;
+  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminumfragen have none.
+  responseDeadline: string | null;
   slots: Slot[];
 };
 
@@ -97,6 +99,7 @@ export async function findInvitee(
       "participant.token",
       "appointment.aktenzeichen",
       "appointment.court_code as courtCode",
+      "appointment.response_deadline as responseDeadline",
     ])
     .where("participant.id", "=", participantId)
     .where("appointment.id", "=", appointmentId)

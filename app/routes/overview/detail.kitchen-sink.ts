@@ -8,7 +8,7 @@ import {
 } from "~/lib/web/paths";
 import { groupSlotsByDay } from "~/routes/draft/slot-days";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
-import { figma, judge } from "~/routes/kitchen-sink/fixtures";
+import { figma, judge, responseDeadline } from "~/routes/kitchen-sink/fixtures";
 
 import type * as route from "./detail";
 import OverviewDetail from "./detail";
@@ -78,6 +78,7 @@ const base = {
   user: judge,
   aktenzeichen: "574 C 2/99",
   court: "Court X",
+  responseDeadline,
   days,
 };
 
@@ -90,6 +91,7 @@ const accordionClosed =
 const open = {
   ...base,
   state: "open" as const,
+  deadlineReached: false,
   calendarPath,
   selectUrl: selectPath(id),
   surveyUrl: surveyUrl("https://example.com", "kitchen-sink-token"),
@@ -115,10 +117,10 @@ const confirmed = {
 };
 
 const openDiffers =
-  "Banner „Die Terminumfrage ist aktiv …“ statt „Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.“; Button „Termin auswählen“ statt „Zeitfenster überprüfen“; Umfrage-Link als Textfeld mit Kopier-Hinweis unter dem Banner statt Link und Button „Link zur Terminanfrage kopieren“ im Banner; Verhandlungsdaten untereinander statt zweispaltig, ohne „Rückmeldung spätestens am“; Verfahrensbeteiligte mit Spalten Person/Einladung/Einladen und Einladen-Buttons statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb";
+  "Banner „Die Terminumfrage ist aktiv …“ statt „Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.“; Button „Termin auswählen“ statt „Zeitfenster überprüfen“; Umfrage-Link als Textfeld mit Kopier-Hinweis unter dem Banner statt Link und Button „Link zur Terminanfrage kopieren“ im Banner; Verhandlungsdaten untereinander statt zweispaltig; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung/Einladen und Einladen-Buttons statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb";
 
 const confirmedDiffers =
-  "Banner ohne „dem“ im Datum; Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“ und „Rückmeldung spätestens am“; Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb";
+  "Banner ohne „dem“ im Datum; Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb";
 
 const dateSelectedText =
   "Termin steht fest: Text nennt keine vorgeschlagenen Zeitfenster (bewusste Abweichung von Figma)";
@@ -142,6 +144,20 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
       status: { kind: "differs", reason: `${openDiffers}; ${accordionClosed}` },
       fragment: CALENDAR_TEASER_ID,
       loaderData: { ...open, guests: notInvited },
+    },
+    "rueckmeldedatum-erreicht": {
+      title: "Rückmeldedatum erreicht",
+      figma: figma("2508-148669"),
+      status: {
+        kind: "differs",
+        reason: `Warnung als Banner der Seite wie die anderen Zustände (Überschrift „Das Rückmeldedatum wurde erreicht.“ als Überschrift der Seite); Umfrage-Link als Textfeld unter dem Banner (Figma zeigt ihn nicht); „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); „Zeitfenster überprüfen“ führt zu „Termin auswählen“; Verhandlungsdaten untereinander statt zweispaltig; Verfahrensbeteiligte mit Spalten Person/Einladung/Einladen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; ${accordionClosed}`,
+      },
+      loaderData: { ...open, deadlineReached: true, guests: invited },
+    },
+    "offen-ohne-rueckmeldedatum": {
+      title: "Offen, ohne Rückmeldedatum (Terminumfrage von vor dem Rückmeldedatum)",
+      status: { kind: "needs-design" },
+      loaderData: { ...open, responseDeadline: null, guests: notInvited },
     },
     "offen-eingeladen": {
       title: "Offen, Verfahrensbeteiligte eingeladen",
@@ -184,7 +200,7 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“ und „Rückmeldung spätestens am“; Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb",
+          "Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster nach Tag gruppiert statt Tabelle mit Aktionen; Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminumfrage“ statt „Terminanfrage“ im Breadcrumb",
       },
       loaderData: {
         ...base,

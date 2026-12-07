@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { callAction, callLoader } from "~tests/route";
 
 import { getAppointment } from "~/adapters/appointments/appointments.server";
@@ -57,6 +57,15 @@ beforeEach(() => {
   vi.mocked(listGuests).mockResolvedValue([]);
 });
 
+const openAppointment = (responseDeadline?: string | null) => ({
+  id: "a1",
+  status: "open" as const,
+  universalToken: "tok1",
+  aktenzeichen: "574 C 65412/26",
+  responseDeadline,
+  slots,
+});
+
 describe("overview detail route", () => {
   it("requires the richter role", async () => {
     const forbidden = new Response("Forbidden", { status: 403 });
@@ -106,6 +115,59 @@ describe("overview detail route", () => {
       surveyUrl: "http://localhost:3000/verhandlungstermin-finder/umfrage/tok1",
     });
     expect("days" in result && result.days).toHaveLength(2);
+  });
+
+  describe("Rückmeldedatum", () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it.each([
+      ["the day before the deadline", "2026-11-29T12:00:00+01:00", false],
+      ["23:59 Berlin time on the deadline day", "2026-11-30T23:59:59+01:00", false],
+      ["00:00 Berlin time on the day after", "2026-12-01T00:00:00+01:00", true],
+      ["a week after", "2026-12-07T12:00:00+01:00", true],
+      // 23:30 UTC on 30 November is 00:30 on 1 December in Berlin.
+      [
+        "shortly after midnight in Berlin, still the deadline day in UTC",
+        "2026-11-30T23:30:00Z",
+        true,
+      ],
+    ])("says whether it is reached at %s", async (_name, at, reached) => {
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date(at));
+      vi.mocked(getAppointment).mockResolvedValue(openAppointment("2026-11-30"));
+
+      expect(await loader({ request: request(), params })).toMatchObject({
+        state: "open",
+        responseDeadline: "2026-11-30",
+        deadlineReached: reached,
+      });
+    });
+
+    it.each([null, undefined])("is never reached without one (%s)", async (none) => {
+      vi.mocked(getAppointment).mockResolvedValue(openAppointment(none));
+
+      expect(await loader({ request: request(), params })).toMatchObject({
+        responseDeadline: null,
+        deadlineReached: false,
+      });
+    });
+
+    it("returns the Rückmeldedatum of confirmed and cancelled appointments without a reached flag", async () => {
+      vi.mocked(getAppointment).mockResolvedValue({
+        id: "a1",
+        status: "cancelled",
+        aktenzeichen: "A 1",
+        responseDeadline: "2026-11-30",
+        slots,
+      });
+
+      const result = await loader({ request: request(), params });
+
+      expect(result).toMatchObject({ state: "cancelled", responseDeadline: "2026-11-30" });
+      expect(result).not.toHaveProperty("deadlineReached");
+    });
   });
 
   it("marks a confirmed appointment as past once its slot is over and returns the windows", async () => {
@@ -207,11 +269,15 @@ describe("overview detail route", () => {
   });
 });
 
-function renderDetail() {
+function renderDetailWithUnmount() {
   const Stub = createRoutesStub([
     { path: "/overview/:appointmentId", Component: OverviewDetail, loader },
   ]);
-  render(<Stub initialEntries={["/overview/a1"]} />);
+  return render(<Stub initialEntries={["/overview/a1"]} />);
+}
+
+function renderDetail() {
+  renderDetailWithUnmount();
 }
 
 // What the page shows per state. E2E (overview.spec.ts) covers the headings, the time windows, the
@@ -319,6 +385,93 @@ describe("OverviewDetail", () => {
     expect(screen.queryByRole("heading", { name: /im Kalender speichern/ })).toBeNull();
   });
 
+  describe("Rückmeldedatum", () => {
+    const REACHED = "Das Rückmeldedatum wurde erreicht.";
+    const ACTIVE =
+      "Die Terminumfrage ist aktiv und die Verfahrensbeteiligten können ihre Verfügbarkeiten teilen.";
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it("shows when the guests are asked to answer by", async () => {
+      vi.mocked(getAppointment).mockResolvedValue({ ...open, responseDeadline: "2026-11-30" });
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-20T12:00:00+01:00"));
+
+      renderDetail();
+
+      expect(
+        await screen.findByText("Rückmeldung spätestens am", { selector: "dt" }),
+      ).toBeVisible();
+      expect(
+        screen.getByText("Montag, 30. November 2026, 23:59 Uhr", { selector: "dd" }),
+      ).toBeVisible();
+    });
+
+    it("warns once the Rückmeldedatum is reached and links to the check of the time slots", async () => {
+      vi.mocked(getAppointment).mockResolvedValue({ ...open, responseDeadline: "2026-11-30" });
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-12-01T09:00:00+01:00"));
+
+      renderDetail();
+
+      const heading = await screen.findByRole("heading", { level: 1, name: REACHED });
+      expect(document.querySelector(".kern-alert--warning")).toContainElement(heading);
+      expect(
+        screen.getByText(
+          "Es ist unwahrscheinlich, dass Verfahrensbeteiligte jetzt noch ihre Verfügbarkeiten angeben.",
+        ),
+      ).toBeVisible();
+      expect(screen.getByRole("link", { name: "Zeitfenster überprüfen" })).toHaveAttribute(
+        "href",
+        "/overview/a1/select",
+      );
+      expect(screen.queryByRole("heading", { name: ACTIVE })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Termin auswählen" })).not.toBeInTheDocument();
+    });
+
+    it("shows the usual banner until the Rückmeldedatum is over", async () => {
+      vi.mocked(getAppointment).mockResolvedValue({ ...open, responseDeadline: "2026-11-30" });
+      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.setSystemTime(new Date("2026-11-30T23:59:00+01:00"));
+
+      renderDetail();
+
+      expect(await screen.findByRole("heading", { level: 1, name: ACTIVE })).toBeVisible();
+      expect(screen.getByRole("link", { name: "Termin auswählen" })).toBeVisible();
+      expect(screen.queryByRole("heading", { name: REACHED })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole("link", { name: "Zeitfenster überprüfen" }),
+      ).not.toBeInTheDocument();
+    });
+
+    it("shows neither a date nor a warning for a Terminumfrage without one", async () => {
+      vi.mocked(getAppointment).mockResolvedValue(open);
+
+      renderDetail();
+
+      expect(await screen.findByRole("heading", { level: 1, name: ACTIVE })).toBeVisible();
+      expect(screen.queryByText("Rückmeldung spätestens am")).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: REACHED })).not.toBeInTheDocument();
+    });
+
+    it("shows the date of a confirmed and a cancelled appointment", async () => {
+      for (const appointment of [confirmed, cancelled]) {
+        vi.mocked(getAppointment).mockResolvedValue({
+          ...appointment,
+          responseDeadline: "2026-11-30",
+        });
+        const { unmount } = renderDetailWithUnmount();
+
+        expect(
+          await screen.findByText("Montag, 30. November 2026, 23:59 Uhr", { selector: "dd" }),
+        ).toBeVisible();
+        unmount();
+      }
+    });
+  });
+
   it("names a cancelled appointment by its Aktenzeichen, not by a status badge", async () => {
     vi.mocked(getAppointment).mockResolvedValue(cancelled);
 
@@ -364,6 +517,7 @@ const invitee: Invitee = {
   token: "tok-p1",
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
+  responseDeadline: "2026-09-10",
   slots,
 };
 
@@ -457,6 +611,7 @@ describe("guest invitations", () => {
       token: "tok-p1",
       aktenzeichen: "574 C 65412/26",
       court: "Amtsgericht Biberach an der Riß",
+      responseDeadline: "2026-09-10",
       slots,
     });
     expect(recordInvitation).toHaveBeenCalledWith({ db: true }, "1", "a1", "p1", {
@@ -501,6 +656,7 @@ describe("guest invitations", () => {
       name: "Person A",
       aktenzeichen: "574 C 65412/26",
       court: "Amtsgericht Biberach an der Riß",
+      responseDeadline: "2026-09-10",
       slots,
       token: "tok-p1",
       correlationId: (recorded as { correlationId: string }).correlationId,

@@ -6,15 +6,25 @@ export type NotificationSettings = {
   onFinished: boolean;
   // An e-mail for every answer, except the one that finished the Terminumfrage.
   onEachAnswer: boolean;
+  // An e-mail on the day after the Rückmeldedatum. Stored only: the nightly job that sends it is
+  // not built yet.
+  onDeadlineReached: boolean;
 };
 
 export type NotificationSetting = keyof NotificationSettings;
 
 // The settings of a judge who has not chosen. The columns of the richter table have the same
-// defaults (migration 0021).
+// defaults (migrations 0021 and 0022).
 export const DEFAULT_NOTIFICATION_SETTINGS: Readonly<NotificationSettings> = {
   onFinished: true,
   onEachAnswer: false,
+  onDeadlineReached: true,
+};
+
+export type NotificationRow = {
+  notify_on_finished: boolean;
+  notify_on_each_answer: boolean;
+  notify_on_deadline_reached: boolean;
 };
 
 export const NOTIFICATION_SETTINGS = Object.keys(
@@ -22,11 +32,13 @@ export const NOTIFICATION_SETTINGS = Object.keys(
 ) as NotificationSetting[];
 
 // The settings stored in a richter row, or the defaults without one.
-export function notificationSettings(
-  row: { notify_on_finished: boolean; notify_on_each_answer: boolean } | undefined,
-): NotificationSettings {
+export function notificationSettings(row: NotificationRow | undefined): NotificationSettings {
   if (!row) return { ...DEFAULT_NOTIFICATION_SETTINGS };
-  return { onFinished: row.notify_on_finished, onEachAnswer: row.notify_on_each_answer };
+  return {
+    onFinished: row.notify_on_finished,
+    onEachAnswer: row.notify_on_each_answer,
+    onDeadlineReached: row.notify_on_deadline_reached,
+  };
 }
 
 // Why a Terminumfrage is finished: every invited guest answered, or no window is left for all.

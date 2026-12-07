@@ -16,6 +16,9 @@ export type Appointment = {
   minDurationMinutes?: number | null;
   // The code of the court in GDS.Gerichte. Drafts may not have it yet, nor may older Terminumfragen.
   courtCode?: string | null;
+  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Drafts may not have it yet, nor may
+  // Terminumfragen from before it existed.
+  responseDeadline?: string | null;
   slots: Slot[];
   status: AppointmentStatus;
   // The secret of the universal survey link. Drafts have none; it is set when they are published.
@@ -26,11 +29,12 @@ export type Appointment = {
 
 // What the judge enters about the proceeding itself, on the first page, and the court of the judge,
 // which the draft takes over. Without a court code the court of the draft stays as it is, and so
-// does its minimum duration without one.
+// do its minimum duration and its Rückmeldedatum without one.
 export type DraftDetails = {
   aktenzeichen: string;
   minDurationMinutes?: number | null;
   courtCode?: string | null;
+  responseDeadline?: string | null;
 };
 
 // A draft starts with just the details of the proceeding. Its time slots are added one at a time,
@@ -38,7 +42,7 @@ export type DraftDetails = {
 export async function createDraftAppointment(
   db: Kysely<Database>,
   userId: string,
-  { aktenzeichen, minDurationMinutes, courtCode }: DraftDetails,
+  { aktenzeichen, minDurationMinutes, courtCode, responseDeadline }: DraftDetails,
 ): Promise<string> {
   const { id } = await db
     .insertInto("appointment")
@@ -47,6 +51,7 @@ export async function createDraftAppointment(
       aktenzeichen,
       min_duration_minutes: minDurationMinutes ?? null,
       court_code: courtCode ?? null,
+      response_deadline: responseDeadline ?? null,
       status: "draft",
     })
     .returning("id")
@@ -60,7 +65,7 @@ export async function updateDraftDetails(
   db: Kysely<Database>,
   userId: string,
   id: string,
-  { aktenzeichen, minDurationMinutes, courtCode }: DraftDetails,
+  { aktenzeichen, minDurationMinutes, courtCode, responseDeadline }: DraftDetails,
 ): Promise<boolean> {
   const updated = await db
     .updateTable("appointment")
@@ -68,6 +73,7 @@ export async function updateDraftDetails(
       aktenzeichen,
       ...(minDurationMinutes === undefined ? {} : { min_duration_minutes: minDurationMinutes }),
       ...(courtCode === undefined ? {} : { court_code: courtCode }),
+      ...(responseDeadline === undefined ? {} : { response_deadline: responseDeadline }),
       updated_at: new Date(),
     })
     .where("id", "=", id)
@@ -141,8 +147,9 @@ export async function deleteDraftSlot(
 }
 
 // Removes a draft that nothing was entered into, so that giving up leaves no empty entry in the
-// overview. A draft with an Aktenzeichen, a minimum duration, a time slot or a person is kept. Returns whether a draft
-// was removed.
+// overview. A draft with an Aktenzeichen, a minimum duration, a time slot or a person is kept. The
+// Rückmeldedatum does not count: the page proposes one, so the judge did not enter it. Returns
+// whether a draft was removed.
 export async function deleteDraftIfEmpty(
   db: Kysely<Database>,
   userId: string,
@@ -191,6 +198,7 @@ export async function getAppointment(
       "status",
       "min_duration_minutes",
       "court_code",
+      "response_deadline",
       "universal_token",
       "confirmed_start_time",
       "confirmed_end_time",
@@ -213,6 +221,7 @@ export async function getAppointment(
     status: appointment.status,
     minDurationMinutes: appointment.min_duration_minutes,
     courtCode: appointment.court_code,
+    responseDeadline: appointment.response_deadline,
     universalToken: appointment.universal_token,
     slots: slots.map((slot) => ({ id: slot.id, ...rowToRange(slot) })),
     confirmedSlot: confirmedWindow(appointment),
@@ -309,6 +318,8 @@ export type AppointmentSummary = {
   id: string;
   aktenzeichen: string;
   courtCode: string | null;
+  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD", if it has one.
+  responseDeadline: string | null;
   status: AppointmentStatus;
   // The chosen window, once the appointment is confirmed.
   confirmedSlot: TimeRange | null;
@@ -325,6 +336,7 @@ export async function listAppointments(
       "appointment.id",
       "appointment.aktenzeichen",
       "appointment.court_code",
+      "appointment.response_deadline",
       "appointment.status",
       "appointment.confirmed_start_time",
       "appointment.confirmed_end_time",
@@ -334,9 +346,18 @@ export async function listAppointments(
     .orderBy("appointment.id")
     .execute();
 
-  return rows.map(({ confirmed_start_time, confirmed_end_time, court_code, ...appointment }) => ({
-    ...appointment,
-    courtCode: court_code,
-    confirmedSlot: confirmedWindow({ confirmed_start_time, confirmed_end_time }),
-  }));
+  return rows.map(
+    ({
+      confirmed_start_time,
+      confirmed_end_time,
+      court_code,
+      response_deadline,
+      ...appointment
+    }) => ({
+      ...appointment,
+      courtCode: court_code,
+      responseDeadline: response_deadline,
+      confirmedSlot: confirmedWindow({ confirmed_start_time, confirmed_end_time }),
+    }),
+  );
 }

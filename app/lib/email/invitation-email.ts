@@ -1,7 +1,7 @@
 import html from "html-template-tag";
 
 import type { Slot } from "../../core/domain/availability.ts";
-import { formatRange } from "../../core/domain/time/format.ts";
+import { formatRange, formatResponseDeadline } from "../../core/domain/time/format.ts";
 import {
   Button,
   COLOR,
@@ -26,17 +26,26 @@ export type InvitationEmail = {
   aktenzeichen: string;
   // The name of the court. Older Terminumfragen have none.
   court: string | null;
+  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminumfragen have none.
+  responseDeadline: string | null;
   slots: Slot[];
   surveyUrl: string;
 };
 
-function Content({ aktenzeichen, court, surveyUrl }: InvitationEmail, slots: string[]) {
+// "Rückmeldung spätestens am Montag, 30. November 2026, 23:59 Uhr"
+const deadlineLine = (day: string) => `Rückmeldung spätestens am ${formatResponseDeadline(day)}`;
+
+function Content(
+  { aktenzeichen, court, responseDeadline, surveyUrl }: InvitationEmail,
+  slots: string[],
+) {
   return html`<tr>
     <td>
       <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
         $${TextRow({ children: html`${HEADING}`, padding: "0 0 16px 0", size: 21, color: COLOR.text, bold: true })}
         $${TextRow({ children: html`Aktenzeichen: ${aktenzeichen}`, padding: "0 0 8px 0", size: 18, color: COLOR.text })}
         $${court ? TextRow({ children: html`Gericht: ${court}`, padding: "0 0 8px 0", size: 18, color: COLOR.text }) : ""}
+        $${responseDeadline ? TextRow({ children: html`${deadlineLine(responseDeadline)}`, padding: "0 0 16px 0", size: 18, color: COLOR.text, bold: true }) : ""}
         $${TextRow({ children: html`Vorgeschlagene Zeitfenster:`, padding: "0 0 4px 0", size: 18, color: COLOR.text, bold: true })}
         $${Slots(slots)} $${Button(BUTTON, surveyUrl)}
         $${TextRow({ children: html`${LINK_HINT}`, padding: "0 0 32px 0", size: 18, color: COLOR.muted })}
@@ -46,7 +55,10 @@ function Content({ aktenzeichen, court, surveyUrl }: InvitationEmail, slots: str
   </tr>`;
 }
 
-function renderText({ aktenzeichen, court, surveyUrl }: InvitationEmail, slots: string[]) {
+function renderText(
+  { aktenzeichen, court, responseDeadline, surveyUrl }: InvitationEmail,
+  slots: string[],
+) {
   return [
     ...renderHeaderText(),
     "",
@@ -54,6 +66,8 @@ function renderText({ aktenzeichen, court, surveyUrl }: InvitationEmail, slots: 
     "",
     `Aktenzeichen: ${aktenzeichen}`,
     ...(court ? [`Gericht: ${court}`] : []),
+    ...(responseDeadline ? [deadlineLine(responseDeadline)] : []),
+    "",
     "Vorgeschlagene Zeitfenster:",
     ...slots.map((slot) => `- ${slot}`),
     "",

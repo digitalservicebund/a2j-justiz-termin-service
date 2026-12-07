@@ -8,7 +8,9 @@ import { listPilotFeatures, setPilotFeatures } from "~/adapters/users/pilot-feat
 import {
   getCourt,
   getNotificationSettings,
+  getResponseWorkingDays,
   setNotificationSettings,
+  setResponseWorkingDays,
 } from "~/adapters/users/richter.server";
 import { deleteSitzungstag, listSitzungstage } from "~/adapters/users/sitzungstage.server";
 
@@ -19,6 +21,8 @@ vi.mock("~/adapters/users/richter.server", () => ({
   getCourt: vi.fn(),
   getNotificationSettings: vi.fn(),
   setNotificationSettings: vi.fn(),
+  getResponseWorkingDays: vi.fn(),
+  setResponseWorkingDays: vi.fn(),
 }));
 vi.mock("~/adapters/users/sitzungstage.server", () => ({
   listSitzungstage: vi.fn(),
@@ -50,7 +54,12 @@ const FINISHED_LABEL = "E-Mail, wenn eine Terminumfrage abgeschlossen ist";
 const EACH_ANSWER_LABEL = "E-Mail bei jeder Antwort einer beteiligten Person";
 const FINISHED_HINT =
   "Alle Beteiligten haben geantwortet oder es gibt kein gemeinsames Zeitfenster mehr.";
+const DEADLINE_LABEL = "Benachrichtigung, wenn das Rückmeldedatum erreicht wurde";
+const WORKING_DAYS_LABEL = "Gewünschte Rückmeldung in Werktagen";
 const OFF_HINT = "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.";
+
+const saveButtonOf = (field: HTMLElement) =>
+  within(formOf(field)).getByRole("button", { name: "Speichern" });
 
 describe("Settings", () => {
   beforeEach(() => {
@@ -71,7 +80,9 @@ describe("Settings", () => {
     vi.mocked(getNotificationSettings).mockResolvedValue({
       onFinished: true,
       onEachAnswer: false,
+      onDeadlineReached: true,
     });
+    vi.mocked(getResponseWorkingDays).mockResolvedValue(5);
   });
 
   it("shows the Sitzungstage in a table with their times", async () => {
@@ -221,6 +232,7 @@ describe("Settings", () => {
       expect(finished).toBeChecked();
       expect(finished).toHaveAccessibleDescription(FINISHED_HINT);
       expect(screen.getByRole("checkbox", { name: EACH_ANSWER_LABEL })).not.toBeChecked();
+      expect(screen.getByRole("checkbox", { name: DEADLINE_LABEL })).toBeChecked();
       expect(screen.queryByText(OFF_HINT)).not.toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
@@ -229,6 +241,7 @@ describe("Settings", () => {
       vi.mocked(getNotificationSettings).mockResolvedValue({
         onFinished: false,
         onEachAnswer: false,
+        onDeadlineReached: false,
       });
       renderPage();
 
@@ -236,6 +249,7 @@ describe("Settings", () => {
       expect(finished).not.toBeChecked();
       expect(finished).toHaveAccessibleDescription(`${FINISHED_HINT} ${OFF_HINT}`);
       expect(screen.getByRole("checkbox", { name: EACH_ANSWER_LABEL })).not.toBeChecked();
+      expect(screen.getByRole("checkbox", { name: DEADLINE_LABEL })).not.toBeChecked();
     });
 
     it("saves the checked e-mails with their own button and says so", async () => {
@@ -252,11 +266,58 @@ describe("Settings", () => {
         expect(setNotificationSettings).toHaveBeenCalledWith({ db: true }, "j1", {
           onFinished: false,
           onEachAnswer: true,
+          onDeadlineReached: true,
         }),
       );
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "Ihre E-Mail-Benachrichtigungen wurden gespeichert.",
       );
+    });
+  });
+  describe("Rückmeldedatum", () => {
+    it("shows the number of working days the judge chose", async () => {
+      vi.mocked(getResponseWorkingDays).mockResolvedValue(8);
+      renderPage();
+
+      expect(
+        await screen.findByRole("heading", { level: 2, name: "Rückmeldedatum" }),
+      ).toBeVisible();
+      expect(screen.getByRole("textbox", { name: WORKING_DAYS_LABEL })).toHaveValue("8");
+      expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    });
+
+    it("saves the number with its own button and says so", async () => {
+      renderPage();
+
+      const field = await screen.findByRole("textbox", { name: WORKING_DAYS_LABEL });
+      await userEvent.clear(field);
+      await userEvent.type(field, "10");
+      await userEvent.click(saveButtonOf(field));
+
+      await vi.waitFor(() =>
+        expect(setResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "j1", 10),
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Ihr Rückmeldedatum wurde gespeichert.",
+      );
+    });
+
+    it("shows what was typed and the problem when the number is out of range", async () => {
+      renderPage();
+
+      const field = await screen.findByRole("textbox", { name: WORKING_DAYS_LABEL });
+      await userEvent.clear(field);
+      await userEvent.type(field, "61");
+      await userEvent.click(saveButtonOf(field));
+
+      expect(
+        await screen.findByText("Bitte geben Sie eine Zahl zwischen 0 und 60 ein."),
+      ).toBeVisible();
+      const again = screen.getByRole("textbox", { name: WORKING_DAYS_LABEL });
+      expect(again).toHaveValue("61");
+      expect(again).toBeInvalid();
+      expect(setResponseWorkingDays).not.toHaveBeenCalled();
+      expect(screen.queryByText("Ihr Rückmeldedatum wurde gespeichert.")).not.toBeInTheDocument();
     });
   });
 });

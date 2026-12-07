@@ -179,6 +179,7 @@ describe("create-termin created route", () => {
       token: "tok-p1",
       aktenzeichen: "574 C 65412/26",
       courtCode: null,
+      responseDeadline: null,
       slots: [],
     });
     vi.mocked(recordInvitation).mockResolvedValue(true);

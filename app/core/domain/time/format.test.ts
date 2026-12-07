@@ -8,6 +8,7 @@ import {
   formatIsoWeekday,
   formatTimeOfDay,
   formatRange,
+  formatResponseDeadline,
   formatRangeLong,
   formatSynchronizedAt,
   formatTime,
@@ -97,5 +98,17 @@ describe("formatRangeLong and formatRange", () => {
       end: new Date("2026-12-31T22:59:00Z"),
     };
     expect(formatRangeLong(lateEvening)).toBe("Donnerstag, 31. Dezember 2026 von 22:00 bis 23:59");
+  });
+});
+
+describe("formatResponseDeadline", () => {
+  it("names the weekday and ends the day at 23:59", () => {
+    expect(formatResponseDeadline("2026-11-30")).toBe("Montag, 30. November 2026, 23:59 Uhr");
+    expect(formatResponseDeadline("2027-01-01")).toBe("Freitag, 1. Januar 2027, 23:59 Uhr");
+  });
+
+  it("does not move the day across the clock change", () => {
+    expect(formatResponseDeadline("2026-03-29")).toBe("Sonntag, 29. März 2026, 23:59 Uhr");
+    expect(formatResponseDeadline("2026-10-25")).toBe("Sonntag, 25. Oktober 2026, 23:59 Uhr");
   });
 });

@@ -1,4 +1,4 @@
-import { Pool } from "pg";
+import { Pool, types } from "pg";
 
 import { log } from "../lib/infra/logging.ts";
 import { getDBConfig } from "./config.ts";
@@ -10,6 +10,10 @@ const dbPoolConfig = {
   maxUses: 7500,
   statement_timeout: 10000,
 } as const;
+
+// pg would turn a `date` into a JS Date at local midnight, which shifts the day in other
+// time zones. Keep it as the "YYYY-MM-DD" text Postgres sends.
+types.setTypeParser(types.builtins.DATE, (value) => value);
 
 let poolInstance: Pool | undefined;
 

@@ -18,6 +18,8 @@ type ErvInvitation = {
   aktenzeichen: string;
   // The name of the court, for the PDF. The XJustiz message names no court.
   court: string | null;
+  // The Rückmeldedatum, for the PDF. The XJustiz message has no field for it.
+  responseDeadline: string | null;
   slots: Slot[];
   // The guest's personal survey token.
   token: string;
@@ -41,6 +43,7 @@ export async function sendErvInvitation({
   name,
   aktenzeichen,
   court,
+  responseDeadline,
   slots,
   token,
   correlationId,
@@ -67,6 +70,7 @@ export async function sendErvInvitation({
       aktenzeichen,
       court,
       name,
+      responseDeadline,
       slots,
       surveyUrl: surveyUrl(requireEnv("BASE_URL"), token),
     });

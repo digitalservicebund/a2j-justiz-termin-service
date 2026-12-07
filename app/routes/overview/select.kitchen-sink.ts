@@ -2,7 +2,7 @@ import { windowKey, type SlotWindow } from "~/core/domain/availability";
 import { formatRangeLong, formatTime } from "~/core/domain/time/format";
 import { formatMinutes } from "~/routes/draft/schema";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
-import { figma, judge } from "~/routes/kitchen-sink/fixtures";
+import { figma, judge, responseDeadline } from "~/routes/kitchen-sink/fixtures";
 
 import type * as route from "./select";
 import OverviewSelect from "./select";
@@ -21,7 +21,13 @@ const windows = remaining.map((window) => ({
 const [first] = remaining as [SlotWindow, ...SlotWindow[]];
 const firstKey = windowKey(first);
 
-const base = { user: judge, aktenzeichen: "574 C 2/99", court: "Court X", windows };
+const base = {
+  user: judge,
+  aktenzeichen: "574 C 2/99",
+  court: "Court X",
+  responseDeadline,
+  windows,
+};
 
 export const overviewSelectEntry = kitchenSinkEntry<typeof route>({
   id: "termin-auswaehlen",
@@ -35,7 +41,7 @@ export const overviewSelectEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Ein Feld „Uhrzeit“ statt „Stunde“ und „Minute“; ohne „Rückmeldung spätestens am“; Breadcrumb mit „Übersicht“",
+          "Ein Feld „Uhrzeit“ statt „Stunde“ und „Minute“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Breadcrumb mit „Übersicht“",
       },
       loaderData: { ...base, values: emptyValues },
     },
@@ -45,7 +51,7 @@ export const overviewSelectEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Nur Fehler am Zeitfenster, Startzeit ohne Fehler (die Prüfung hält beim ersten Fehler an); Ein Feld „Uhrzeit“ statt „Stunde“ und „Minute“; ohne „Rückmeldung spätestens am“; Breadcrumb mit „Übersicht“",
+          "Nur Fehler am Zeitfenster, Startzeit ohne Fehler (die Prüfung hält beim ersten Fehler an); Ein Feld „Uhrzeit“ statt „Stunde“ und „Minute“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Breadcrumb mit „Übersicht“",
       },
       loaderData: { ...base, values: emptyValues },
       actionData: { values: emptyValues, errors: { slot: messages.slot } },
@@ -65,7 +71,7 @@ export const overviewSelectEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Fehlertext „Die Startzeit muss zwischen 10:00 und 14:00 liegen.“ statt „Wählen Sie eine Startzeit innerhalb des oben gewählten Zeitfensters.“; Ein Feld „Uhrzeit“ statt „Stunde“ und „Minute“; ohne „Rückmeldung spätestens am“; Breadcrumb mit „Übersicht“",
+          "Fehlertext „Die Startzeit muss zwischen 10:00 und 14:00 liegen.“ statt „Wählen Sie eine Startzeit innerhalb des oben gewählten Zeitfensters.“; Ein Feld „Uhrzeit“ statt „Stunde“ und „Minute“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Breadcrumb mit „Übersicht“",
       },
       loaderData: { ...base, values: emptyValues },
       actionData: {

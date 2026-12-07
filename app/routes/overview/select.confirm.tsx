@@ -10,6 +10,7 @@ import {
   KernDescriptionList,
   KernDescriptionListItem,
 } from "~/components/shared/kern/KernDescriptionList";
+import { ResponseDeadlineItem } from "~/components/shared/ResponseDeadlineItem";
 import { ReviewPage } from "~/components/shared/ReviewPage";
 import { remainingOf } from "~/core/domain/availability";
 import { courtName } from "~/core/domain/court/court";
@@ -55,6 +56,7 @@ export async function loader({ request, params }: { request: Request } & Params)
     values,
     aktenzeichen: appointment.aktenzeichen,
     court: courtName(appointment.courtCode) ?? null,
+    responseDeadline: appointment.responseDeadline ?? null,
     termin: formatInstant(result.window.start),
   };
 }
@@ -115,7 +117,8 @@ async function notifyGuests(
 }
 
 export default function OverviewSelectConfirm() {
-  const { user, values, aktenzeichen, court, termin } = useLoaderData<typeof loader>();
+  const { user, values, aktenzeichen, court, responseDeadline, termin } =
+    useLoaderData<typeof loader>();
   return (
     <AppShell user={user} breadcrumbs={selectBreadcrumbs}>
       <ReviewPage
@@ -133,6 +136,7 @@ export default function OverviewSelectConfirm() {
                 {court && (
                   <KernDescriptionListItem label="Gericht">{court}</KernDescriptionListItem>
                 )}
+                <ResponseDeadlineItem day={responseDeadline} />
               </KernDescriptionList>
             ),
           },

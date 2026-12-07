@@ -1,7 +1,7 @@
 import { windowKey } from "~/core/domain/availability";
 import { formatInstant } from "~/core/domain/time/format";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
-import { figma, judge } from "~/routes/kitchen-sink/fixtures";
+import { figma, judge, responseDeadline } from "~/routes/kitchen-sink/fixtures";
 
 import type * as route from "./select.confirm";
 import OverviewSelectConfirm from "./select.confirm";
@@ -25,13 +25,14 @@ export const overviewSelectConfirmEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Ohne Buttons „Alle einblenden“/„Alle ausblenden“; ohne Abschnitt „Verfahrensbeteiligte“; Verhandlungsdaten mit „Gericht“ statt „Rückmeldung spätestens am“",
+          "Ohne Buttons „Alle einblenden“/„Alle ausblenden“; ohne Abschnitt „Verfahrensbeteiligte“; Verhandlungsdaten zusätzlich mit „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich)",
       },
       loaderData: {
         user: judge,
         values: { slot: windowKey(window), hour: "11", minute: "30" },
         aktenzeichen: "574 C 2/99",
         court: "Court X",
+        responseDeadline,
         termin: formatInstant(start),
       },
     },

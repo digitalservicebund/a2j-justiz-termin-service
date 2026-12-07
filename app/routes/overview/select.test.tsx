@@ -34,6 +34,8 @@ const open = {
   status: "open" as const,
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
+  // A Thursday.
+  responseDeadline: "2026-09-10" as string | null,
   slots: [
     { id: "s1", start: new Date("2026-09-17T13:30:00Z"), end: new Date("2026-09-17T16:00:00Z") },
     { id: "s2", start: new Date("2026-09-21T07:00:00Z"), end: new Date("2026-09-21T11:00:00Z") },
@@ -146,6 +148,17 @@ describe("overview select route", () => {
     expect(fits.status).toBe(302);
   });
 
+  it("returns the Rückmeldedatum, or none for an older Terminumfrage", async () => {
+    expect(await loader({ request: new Request(url), params })).toMatchObject({
+      responseDeadline: "2026-09-10",
+    });
+
+    vi.mocked(getAppointment).mockResolvedValue({ ...open, responseDeadline: null });
+    expect(await loader({ request: new Request(url), params })).toMatchObject({
+      responseDeadline: null,
+    });
+  });
+
   it("lists the windows and brings an earlier choice along", async () => {
     const result = await loader({
       request: new Request(`${url}?fenster=${K1}&stunde=10&minute=15`),
@@ -221,6 +234,15 @@ describe("OverviewSelect", () => {
     expect(screen.getByRole("textbox", { name: "Stunde" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "Minute" })).toHaveValue("");
     expect(screen.getByRole("link", { name: "Abbrechen" })).toHaveAttribute("href", "/overview");
+  });
+
+  it("shows when the guests were asked to answer by", async () => {
+    renderPage();
+
+    expect(await screen.findByText("Rückmeldung spätestens am", { selector: "dt" })).toBeVisible();
+    expect(
+      screen.getByText("Donnerstag, 10. September 2026, 23:59 Uhr", { selector: "dd" }),
+    ).toBeVisible();
   });
 
   it("restores an earlier choice", async () => {

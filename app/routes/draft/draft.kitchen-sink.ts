@@ -5,7 +5,7 @@ import { figma, judge } from "~/routes/kitchen-sink/fixtures";
 
 import type * as route from "./draft";
 import CreateTermin from "./draft";
-import { messages, type SlotInput } from "./schema";
+import { messages, toDateInput, type SlotInput } from "./schema";
 
 // Sample values shared by the entries of the pages that create a Terminumfrage.
 
@@ -36,12 +36,21 @@ export const draftSlotInputs: SlotInput[] = [
   slotInput("2099-01-21", "15:30", "17:00"),
 ];
 
+// The Rückmeldedatum of the sample draft: a Monday before the first slot.
+export const draftResponseDeadline = "2099-01-12";
+
 // A row of the table of time slots, as the loader describes it.
-const slotRow = (input: SlotInput, index: number, holiday: Holiday | null = null) => ({
+const slotRow = (
+  input: SlotInput,
+  index: number,
+  holiday: Holiday | null = null,
+  beforeDeadline = false,
+) => ({
   id: `s${index + 1}`,
   date: formatCalendarDate(Number(input.year), Number(input.month), Number(input.day)),
   time: `${input.startHour}:${input.startMinute} bis ${input.endHour}:${input.endMinute}`,
   holiday,
+  beforeDeadline,
   input,
 });
 
@@ -56,7 +65,14 @@ const draft = {
 };
 
 // The judge switched on the pilot feature "min-duration", as in the design.
-const empty = { user: judge, minDurationEnabled: true, draft: null, court };
+const empty = {
+  user: judge,
+  minDurationEnabled: true,
+  draft: null,
+  court,
+  responseDeadline: toDateInput(draftResponseDeadline),
+  note: null,
+};
 const filled = { ...empty, draft };
 // Only administrators assign courts; a judge without one cannot go on.
 const withoutCourt = { ...empty, court: null };
@@ -74,7 +90,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Abschnitt „Rückmeldedatum“ fehlt; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Leertext „angegeben“ statt „hinzugefügt“",
+          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Leertext „angegeben“ statt „hinzugefügt“",
       },
       loaderData: empty,
     },
@@ -83,7 +99,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Abschnitt „Rückmeldedatum“ fehlt; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Datum mit Wochentag",
+          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Datum mit Wochentag",
       },
       loaderData: filled,
     },
@@ -93,7 +109,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Ohne Feld „Mindestdauer der Verhandlung in Minuten“: Die Mindestdauer ist eine Pilotfunktion, standardmäßig aus; Gericht als Text (von der Administration zugeordnet); Abschnitt „Rückmeldedatum“ fehlt; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Leertext „angegeben“ statt „hinzugefügt“",
+          "Ohne Feld „Mindestdauer der Verhandlung in Minuten“: Die Mindestdauer ist eine Pilotfunktion, standardmäßig aus; Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Überschrift „Geben Sie alle Verfahrensbeteiligten an“ statt „Optional: Verfahrensbeteiligte“ mit anderem Hinweistext; Spalte „SAFE-ID“ zusätzlich; Buttons „Person hinzufügen“ und „Zeitfenster hinzufügen“ unter statt über der Tabelle; Leertext „angegeben“ statt „hinzugefügt“",
       },
       loaderData: { ...empty, minDurationEnabled: false },
     },
@@ -114,6 +130,81 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
         },
       },
     },
+    "rueckmeldedatum-vor-zeitfenstern": {
+      title: "Zeitfenster vor dem Ende des Rückmeldedatums",
+      status: {
+        kind: "needs-design",
+        reason:
+          "Warnung über den Zeitfenstern im Stil der Feiertagswarnung und Hinweis unter dem Datum jedes Zeitfensters, das vor dem Ende des Rückmeldedatums beginnt",
+      },
+      loaderData: {
+        ...filled,
+        responseDeadline: toDateInput("2099-01-19"),
+        draft: {
+          ...draft,
+          slots: draftSlotInputs.map((input, index) =>
+            slotRow(input, index, null, input.day <= "19"),
+          ),
+        },
+      },
+    },
+    "rueckmeldedatum-wochenende": {
+      title: "Rückmeldedatum an einem Wochenende",
+      status: {
+        kind: "needs-design",
+        reason: "Hinweis unter dem Feld im Stil des Feiertagshinweises",
+      },
+      loaderData: {
+        ...filled,
+        responseDeadline: toDateInput("2099-01-10"),
+        note: { weekend: "Samstag" },
+      },
+    },
+    "rueckmeldedatum-feiertag": {
+      title: "Rückmeldedatum an einem Feiertag",
+      status: {
+        kind: "needs-design",
+        reason: "Hinweis unter dem Feld im Stil des Feiertagshinweises",
+      },
+      loaderData: {
+        ...filled,
+        responseDeadline: toDateInput("2099-01-01"),
+        note: { holiday: { name: "Neujahr", certain: true } },
+      },
+    },
+    "rueckmeldedatum-vergangenheit": {
+      title: "Fehler: Rückmeldedatum in der Vergangenheit",
+      status: { kind: "needs-design" },
+      loaderData: filled,
+      actionData: {
+        aktenzeichen: "574 C 2/99",
+        minDuration: "30",
+        responseDeadline: toDateInput("2020-01-13"),
+        errors: { responseDeadline: messages.responseDeadlinePast, rows: {} },
+      },
+    },
+    "rueckmeldedatum-ungueltig": {
+      title: "Fehler: Rückmeldedatum ungültig",
+      status: { kind: "needs-design" },
+      loaderData: filled,
+      actionData: {
+        aktenzeichen: "574 C 2/99",
+        minDuration: "30",
+        responseDeadline: { day: "31", month: "2", year: "2099" },
+        errors: { responseDeadline: messages.date, rows: {} },
+      },
+    },
+    "rueckmeldedatum-fehlt": {
+      title: "Fehler: Rückmeldedatum fehlt",
+      status: { kind: "needs-design" },
+      loaderData: filled,
+      actionData: {
+        aktenzeichen: "574 C 2/99",
+        minDuration: "30",
+        responseDeadline: { day: "", month: "", year: "" },
+        errors: { responseDeadline: messages.responseDeadlineRequired, rows: {} },
+      },
+    },
     "ohne-gericht": {
       title: "Kein Gericht zugeordnet",
       status: { kind: "needs-design" },
@@ -125,12 +216,13 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zusätzliches Feld „Mindestdauer“ und Gericht; Abschnitt „Rückmeldedatum“ fehlt; Fehler zu fehlenden Zeitfenstern erscheint erst, wenn das Aktenzeichen ausgefüllt ist, und dann unter der Tabelle mit „mindestens zwei Zeitfenster“ statt „mindestens ein Zeitfenster“; Buttons zum Hinzufügen unter statt über der Tabelle",
+          "Zusätzliches Feld „Mindestdauer“ und Gericht; Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Fehler zu fehlenden Zeitfenstern erscheint erst, wenn das Aktenzeichen ausgefüllt ist, und dann unter der Tabelle mit „mindestens zwei Zeitfenster“ statt „mindestens ein Zeitfenster“; Buttons zum Hinzufügen unter statt über der Tabelle",
       },
       loaderData: empty,
       actionData: {
         aktenzeichen: "",
         minDuration: "30",
+        responseDeadline: toDateInput(draftResponseDeadline),
         errors: { aktenzeichen: messages.aktenzeichenRequired, rows: {} },
       },
     },
@@ -141,6 +233,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       actionData: {
         aktenzeichen: "574 C 2/99",
         minDuration: "",
+        responseDeadline: toDateInput(draftResponseDeadline),
         errors: {
           minDuration: messages.minDurationRequired,
           court: messages.courtRequired,
@@ -155,6 +248,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       actionData: {
         aktenzeichen: "574 C 2/99",
         minDuration: "30",
+        responseDeadline: toDateInput(draftResponseDeadline),
         errors: { slots: messages.tooFewSlots, rows: {} },
       },
     },
@@ -176,6 +270,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       actionData: {
         aktenzeichen: "574 C 2/99",
         minDuration: "180",
+        responseDeadline: toDateInput(draftResponseDeadline),
         errors: {
           rows: {
             1: { overlap: messages.overlap(1) },
