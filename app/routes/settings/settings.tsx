@@ -258,9 +258,15 @@ export default function Settings() {
             </KernBody>
           </KernStack>
           <Form method="post" className="kern-w-full">
-            <KernHeading size="medium" level={2}>
-              Sitzungstage und reguläre Verhandlungszeiten
-            </KernHeading>
+            <KernStack gap="md" align="start" className="kern-mb-md">
+              <KernHeading size="medium" level={2}>
+                Sitzungstage und reguläre Verhandlungszeiten
+              </KernHeading>
+              <KernLinkButton style="secondary" to={sitzungstagPath(NEW_ITEM)}>
+                <KernIcon name="add" />
+                <KernLabel>Sitzungstag hinzufügen</KernLabel>
+              </KernLinkButton>
+            </KernStack>
             <KernTable
               caption="Sitzungstage und reguläre Verhandlungszeiten"
               hideCaption
@@ -316,10 +322,6 @@ export default function Settings() {
               </KernTableBody>
             </KernTable>
           </Form>
-          <KernLinkButton style="secondary" to={sitzungstagPath(NEW_ITEM)}>
-            <KernIcon name="add" />
-            <KernLabel>Sitzungstag hinzufügen</KernLabel>
-          </KernLinkButton>
           <Form method="post" className="kern-w-full">
             <KernStack gap="md" align="start">
               <KernHeading size="medium" level={2} id="rueckmeldedatum">

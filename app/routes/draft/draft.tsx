@@ -358,22 +358,24 @@ export default function CreateTermin() {
                 level={2}
                 id="verfahrensbeteiligte"
               >
-                Geben Sie alle Verfahrensbeteiligten an
+                Optional: Verfahrensbeteiligte
               </KernHeading>
               <KernBody className="kern-m-none">
-                Personen ohne E-Mail-Adresse können Sie später mit einem Link zur Terminumfrage
-                einladen.
+                Alternativ zur SAFE-ID oder E-Mail-Adresse können Sie den Link zur Terminumfrage
+                später selbst versenden.
               </KernBody>
             </KernStack>
             <DraftTable
               caption="Verfahrensbeteiligte"
-              columns={["E-Mail-Adresse", "SAFE-ID", "Name"]}
+              columns={["SAFE-ID / E-Mail-Adresse", "Name"]}
               rows={participants}
-              empty="Sie haben keine Verfahrensbeteiligten angegeben."
+              empty="Sie haben keine Verfahrensbeteiligten hinzugefügt."
               renderCells={({ email, safeId, name }) => (
                 <>
-                  <KernCell>{email}</KernCell>
-                  <KernCell className="create-termin__safe-id">{safeId}</KernCell>
+                  <KernCell className="create-termin__safe-id">
+                    {safeId && <div>{safeId}</div>}
+                    {email && <div>{email}</div>}
+                  </KernCell>
                   <KernCell>{name}</KernCell>
                 </>
               )}
@@ -414,7 +416,7 @@ export default function CreateTermin() {
               caption="Zeitfenster"
               columns={["Datum", "Uhrzeit"]}
               rows={slots}
-              empty="Sie haben keine Zeitfenster angegeben."
+              empty="Sie haben keine Zeitfenster hinzugefügt."
               renderCells={({ id, date, time, holiday, beforeDeadline }, index) => (
                 <>
                   <KernCell>
