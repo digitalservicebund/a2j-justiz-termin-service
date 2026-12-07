@@ -6,6 +6,8 @@ import Welcome from "./welcome";
 
 const signedOut = { user: null, invalidLink: false };
 
+const ablauf = "„Der Ablauf“ mit „Terminumfrage“ statt „Terminanfrage“";
+
 export const welcomeEntry = kitchenSinkEntry<typeof route>({
   id: "startseite",
   title: "Startseite",
@@ -15,27 +17,27 @@ export const welcomeEntry = kitchenSinkEntry<typeof route>({
   states: {
     abgemeldet: {
       title: "Abgemeldet",
-      status: { kind: "differs", reason: "Pilot-Hinweis zugeklappt statt aufgeklappt" },
+      status: { kind: "differs", reason: `Pilot-Hinweis zugeklappt statt aufgeklappt; ${ablauf}` },
       loaderData: signedOut,
     },
     "link-gesendet": {
       title: "Anmelde-Link gesendet",
       figma: figma("2632-74731"),
-      status: { kind: "designed" },
+      status: { kind: "differs", reason: ablauf },
       loaderData: signedOut,
       actionData: { sent: true, email: guestEmail },
     },
     "ungueltige-adresse": {
       title: "Ungültige E-Mail-Adresse",
       figma: figma("2635-155459"),
-      status: { kind: "designed" },
+      status: { kind: "differs", reason: ablauf },
       loaderData: signedOut,
       actionData: { invalidEmail: true, email: "guest.c@" },
     },
     "nicht-freigegeben": {
       title: "Adresse nicht freigegeben",
       figma: figma("2635-156981"),
-      status: { kind: "designed" },
+      status: { kind: "differs", reason: ablauf },
       loaderData: signedOut,
       actionData: { notAllowed: true, email: guestEmail },
     },
@@ -51,7 +53,7 @@ export const welcomeEntry = kitchenSinkEntry<typeof route>({
     "link-abgelaufen": {
       title: "Anmelde-Link abgelaufen",
       figma: figma("2635-157595"),
-      status: { kind: "differs", reason: "E-Mail-Feld leer statt vorausgefüllt" },
+      status: { kind: "differs", reason: `E-Mail-Feld leer statt vorausgefüllt; ${ablauf}` },
       loaderData: { user: null, invalidLink: true },
     },
     angemeldet: {
@@ -59,7 +61,7 @@ export const welcomeEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2635-142579"),
       status: {
         kind: "differs",
-        reason: "Kopfzeile einzeilig statt Anmeldung unter den Sprach-Links",
+        reason: `Kopfzeile einzeilig statt Anmeldung unter den Sprach-Links; ${ablauf}`,
       },
       loaderData: { user: judge, invalidLink: false },
     },

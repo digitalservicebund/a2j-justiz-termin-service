@@ -101,7 +101,7 @@ describe("Settings", () => {
       within(table)
         .getAllByRole("columnheader")
         .map((cell) => cell.textContent),
-    ).toEqual(["Wochentag", "Reguläre Verhandlungszeiten", "Aktionen"]);
+    ).toEqual(["Sitzungstag", "Reguläre Verhandlungszeiten", "Aktionen"]);
     const rows = within(table).getAllByRole("row").slice(1);
     expect(
       rows.map((row) =>

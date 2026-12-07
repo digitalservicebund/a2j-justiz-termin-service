@@ -275,7 +275,7 @@ export default function Settings() {
             >
               <KernTableHead>
                 <KernRow>
-                  <KernColumn>Wochentag</KernColumn>
+                  <KernColumn>Sitzungstag</KernColumn>
                   <KernColumn>Reguläre Verhandlungszeiten</KernColumn>
                   <KernColumn variant="action">Aktionen</KernColumn>
                 </KernRow>
