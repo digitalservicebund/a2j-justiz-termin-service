@@ -1,6 +1,7 @@
 import { Link, useActionData, useLoaderData } from "react-router";
 
 import { AppShell } from "~/components/shared/AppShell";
+import { CalendarTeaser } from "~/components/shared/CalendarTeaser";
 import {
   KernDescriptionList,
   KernDescriptionListItem,
@@ -18,6 +19,7 @@ import { courtName } from "~/core/domain/court/court";
 import { formatInstant } from "~/core/domain/time/format";
 import { PUBLISHED, requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import {
+  appointmentCalendarPath,
   appointmentPath,
   confirmDraftPath,
   NEW_APPOINTMENT_PATH,
@@ -60,6 +62,7 @@ export async function loader({ request, params }: { request: Request } & Params)
       past: confirmedSlot.end < new Date(),
       badge: describeStatus({ status: appointment.status, confirmedSlot }),
       termin: formatInstant(confirmedSlot.start),
+      calendarPath: appointmentCalendarPath(id),
       days,
       guests,
     };
@@ -74,6 +77,7 @@ export async function loader({ request, params }: { request: Request } & Params)
       court,
       state: "open" as const,
       selectUrl: selectPath(id),
+      calendarPath: appointmentCalendarPath(id),
       days,
       guests,
       surveyUrl: surveyUrl(origin, appointment.universalToken),
@@ -178,6 +182,12 @@ export default function OverviewDetail() {
               <Verhandlungsdaten aktenzeichen={aktenzeichen} court={court} />
               <Guests guests={guests} canInvite={false} />
               <Zeitfenster days={detail.days} />
+              <CalendarTeaser
+                audience="judge"
+                dateSelected
+                downloadPath={detail.calendarPath}
+                variant="accordion"
+              />
             </>
           ) : detail.state === "open" ? (
             <OpenForReplies
@@ -186,6 +196,7 @@ export default function OverviewDetail() {
               guests={guests}
               days={detail.days}
               selectUrl={detail.selectUrl}
+              calendarPath={detail.calendarPath}
               surveyUrl={detail.surveyUrl}
               notSent={result?.notSent}
             />
@@ -209,6 +220,7 @@ function OpenForReplies({
   guests,
   days,
   selectUrl,
+  calendarPath,
   surveyUrl,
   notSent,
 }: Readonly<{
@@ -217,6 +229,7 @@ function OpenForReplies({
   guests: GuestRow[];
   days: DayWindows[];
   selectUrl: string;
+  calendarPath: string;
   surveyUrl: string;
   notSent?: string;
 }>) {
@@ -242,6 +255,12 @@ function OpenForReplies({
       <Verhandlungsdaten aktenzeichen={aktenzeichen} court={court} />
       <Guests guests={guests} canInvite notSent={notSent} />
       <Zeitfenster days={days} />
+      <CalendarTeaser
+        audience="judge"
+        dateSelected={false}
+        downloadPath={calendarPath}
+        variant="accordion"
+      />
     </>
   );
 }

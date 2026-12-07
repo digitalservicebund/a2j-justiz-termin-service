@@ -580,7 +580,19 @@ revoking a leaked address means changing the token in the database.
 Responses use `Content-Type: text/calendar; charset=utf-8; method=PUBLISH` and
 `Cache-Control: no-store`. Drafts and cancelled appointments are not part of the feed.
 `appointment.calendar_sequence` is raised for every calendar file sent by e-mail; the feed reads
-it without raising it. Calendar apps replace an event only when its `SEQUENCE` is higher than
+it without raising it.
+
+Besides the feed, the pages offer calendar files to download once ("Termindatei herunterladen"):
+
+- `/overview/:id/terminumfrage.ics` for the judge's own Terminumfrage: the events of the feed for it
+  (tentative slots while open, the Termin once confirmed). Other judges get `404`.
+- `/umfrage/:token/terminblocker.ics?teilnehmer=<id>` for a guest after answering: only the windows
+  the guest is available in, authorised like the page after answering. Guest files never contain
+  the judge's link, a survey link or an organizer.
+
+When the judge confirms the Termin, every guest the app invited by e-mail gets a mail with the
+Termin as `termin.ics`. Guests invited through the ERV or outside the app, and guests of the
+universal link, get none. Calendar apps replace an event only when its `SEQUENCE` is higher than
 the copy they hold.
 
 ## Courts

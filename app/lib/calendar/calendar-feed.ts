@@ -17,22 +17,8 @@ export function createCalendarFeed(
   baseUrl: string,
   now: Date = new Date(),
 ): string {
-  const events = appointments.flatMap(
-    ({ id, aktenzeichen, courtCode, calendarSequence, confirmed, slots }) =>
-      createTerminEvents({
-        aktenzeichen,
-        court: courtName(courtCode),
-        terminUrl: appointmentUrl(baseUrl, id),
-        // Read, not raised: only mails take a new number.
-        sequence: calendarSequence,
-        now,
-        synchronizedAt: now,
-        slots: slots.map((slot) =>
-          confirmed
-            ? { id: slot.id, start: confirmed.start, end: confirmed.end, confirmed: true }
-            : toCalendarSlot(slot),
-        ),
-      }),
+  const events = appointments.flatMap((appointment) =>
+    appointmentEvents(appointment, baseUrl, now, now),
   );
 
   return wrapCalendar(events, [
@@ -41,4 +27,37 @@ export function createCalendarFeed(
     "REFRESH-INTERVAL;VALUE=DURATION:PT5M",
     "X-PUBLISHED-TTL:PT5M",
   ]);
+}
+
+function appointmentEvents(
+  { id, aktenzeichen, courtCode, calendarSequence, confirmed, slots }: FeedAppointment,
+  baseUrl: string,
+  now: Date,
+  synchronizedAt?: Date,
+): string[] {
+  return createTerminEvents({
+    aktenzeichen,
+    court: courtName(courtCode),
+    terminUrl: appointmentUrl(baseUrl, id),
+    // Read, not raised: only mails take a new number.
+    sequence: calendarSequence,
+    now,
+    synchronizedAt,
+    slots: slots.map((slot) =>
+      confirmed
+        ? { id: slot.id, start: confirmed.start, end: confirmed.end, confirmed: true }
+        : toCalendarSlot(slot),
+    ),
+  });
+}
+
+// The file the judge downloads for one Terminumfrage: the events the feed holds for it, without a
+// time of synchronization, since the file is not updated. The UIDs are those of the feed and the
+// mails, so opening it updates the events a calendar already holds.
+export function createAppointmentCalendar(
+  appointment: FeedAppointment,
+  baseUrl: string,
+  now: Date = new Date(),
+): string {
+  return wrapCalendar(appointmentEvents(appointment, baseUrl, now));
 }

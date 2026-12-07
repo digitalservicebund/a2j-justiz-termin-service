@@ -18,3 +18,19 @@ export function invitationState(
   if (status === "pending" && now.getTime() - at.getTime() > ERV_REPLY_TIMEOUT_MS) return "failed";
   return status;
 }
+
+type InvitedGuest = {
+  email: string | null;
+  invitations: ReadonlyArray<{ channel: string; status: InvitationStatus }>;
+};
+
+// The address to tell a guest about the Termin by e-mail: only a guest the app invited by e-mail.
+// Guests invited through the ERV or outside the app, and guests of the universal link, are not
+// mailed.
+export function emailOfInvitedGuest({ email, invitations }: InvitedGuest): string | undefined {
+  if (!email) return undefined;
+  const mailed = invitations.some(
+    ({ channel, status }) => channel === "email" && status === "sent",
+  );
+  return mailed ? email : undefined;
+}

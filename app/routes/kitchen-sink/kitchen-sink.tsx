@@ -136,7 +136,9 @@ export default function KitchenSink() {
                 rows={Object.entries(entry.states).map(([stateId, state]) => ({
                   id: stateId,
                   title: state.title,
-                  link: { to: kitchenSinkStatePath(entry.id, stateId) },
+                  link: {
+                    to: `${kitchenSinkStatePath(entry.id, stateId)}${state.fragment ? `#${state.fragment}` : ""}`,
+                  },
                   status: state.status,
                   figma: figmaNode(entry, stateId),
                 }))}

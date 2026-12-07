@@ -6,10 +6,13 @@ import { callAction, callLoader } from "~tests/route";
 
 import { confirmAppointment, getAppointment } from "~/adapters/appointments/appointments.server";
 import { readAvailability } from "~/adapters/appointments/availability.server";
+import { listGuests, type Guest } from "~/adapters/appointments/invitations.server";
 import { requireRole } from "~/adapters/session/session";
 import { toAnsweredSlot } from "~/core/domain/availability";
 import { windowKey } from "~/core/domain/availability";
 import type { AuthUser } from "~/core/domain/user";
+import { sendTerminSelectedEmail } from "~/lib/email/send-termin-selected-email";
+import { log } from "~/lib/infra/logging";
 
 import OverviewSelectConfirm, { action, loader } from "./select.confirm";
 
@@ -19,6 +22,9 @@ vi.mock("~/adapters/appointments/appointments.server", () => ({
   confirmAppointment: vi.fn(),
 }));
 vi.mock("~/adapters/appointments/availability.server", () => ({ readAvailability: vi.fn() }));
+vi.mock("~/adapters/appointments/invitations.server", () => ({ listGuests: vi.fn() }));
+vi.mock("~/lib/email/send-termin-selected-email", () => ({ sendTerminSelectedEmail: vi.fn() }));
+vi.mock("~/lib/infra/logging", async () => (await import("~tests/logging")).loggingMock());
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
 const judge: AuthUser = {
@@ -58,6 +64,46 @@ function postRequest(fields: Record<string, string>) {
 
 const choice = { fenster: K0, stunde: "16", minute: "30" };
 
+const at = new Date("2026-11-01T09:00:00Z");
+const sent = (channel: "email" | "erv" | "manual") => ({ channel, at, status: "sent" as const });
+
+// Who the judge listed and how each was invited.
+const guests: Guest[] = [
+  {
+    id: "p1",
+    email: "person.a@example.com",
+    safeId: null,
+    name: "Person A",
+    invitations: [sent("email")],
+  },
+  // Listed with an address, but invited through the ERV only.
+  {
+    id: "p2",
+    email: "person.b@example.com",
+    safeId: "DE.Example.1",
+    name: "Person B",
+    invitations: [sent("erv")],
+  },
+  { id: "p3", email: null, safeId: "DE.Example.2", name: "Person C", invitations: [sent("erv")] },
+  // Invited outside the app and recorded as such.
+  {
+    id: "p4",
+    email: "guest.d@example.com",
+    safeId: null,
+    name: null,
+    invitations: [sent("manual")],
+  },
+  // Never invited.
+  { id: "p5", email: "guest.e@example.com", safeId: null, name: null, invitations: [] },
+  {
+    id: "p6",
+    email: "guest.f@example.com",
+    safeId: null,
+    name: null,
+    invitations: [sent("email")],
+  },
+];
+
 describe("overview select confirm route", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -65,6 +111,8 @@ describe("overview select confirm route", () => {
     vi.mocked(getAppointment).mockResolvedValue(open);
     vi.mocked(readAvailability).mockResolvedValue(availability);
     vi.mocked(confirmAppointment).mockResolvedValue(true);
+    vi.mocked(listGuests).mockResolvedValue(guests);
+    vi.mocked(sendTerminSelectedEmail).mockResolvedValue(true);
   });
 
   it("requires the richter role to load and to submit", async () => {
@@ -142,6 +190,71 @@ describe("overview select confirm route", () => {
       end: new Date("2026-11-09T17:00:00Z"),
     });
     expect(response.location).toBe("/overview/a1/selected");
+  });
+
+  it("mails the chosen Termin to every guest the app invited by e-mail, and to no one else", async () => {
+    await callAction(action, { request: postRequest({ intent: "confirm", ...choice }), params });
+
+    expect(listGuests).toHaveBeenCalledWith({ db: true }, "1", "a1");
+    const termin = {
+      start: new Date("2026-11-09T15:30:00Z"),
+      end: new Date("2026-11-09T17:00:00Z"),
+    };
+    expect(vi.mocked(sendTerminSelectedEmail).mock.calls.map(([mail]) => mail)).toEqual([
+      {
+        to: "person.a@example.com",
+        aktenzeichen: "574 C 65412/26",
+        court: "Amtsgericht Biberach an der Riß",
+        termin,
+        appointmentId: "a1",
+        participantId: "p1",
+      },
+      {
+        to: "guest.f@example.com",
+        aktenzeichen: "574 C 65412/26",
+        court: "Amtsgericht Biberach an der Riß",
+        termin,
+        appointmentId: "a1",
+        participantId: "p6",
+      },
+    ]);
+  });
+
+  it("mails no one when the Termin was not confirmed", async () => {
+    vi.mocked(confirmAppointment).mockResolvedValue(false);
+
+    await callAction(action, { request: postRequest({ intent: "confirm", ...choice }), params });
+
+    expect(listGuests).not.toHaveBeenCalled();
+    expect(sendTerminSelectedEmail).not.toHaveBeenCalled();
+  });
+
+  it("still shows the confirmation when a mail could not be sent", async () => {
+    vi.mocked(sendTerminSelectedEmail).mockResolvedValue(false);
+
+    const response = await callAction(action, {
+      request: postRequest({ intent: "confirm", ...choice }),
+      params,
+    });
+
+    expect(sendTerminSelectedEmail).toHaveBeenCalledTimes(2);
+    expect(response.location).toBe("/overview/a1/selected");
+  });
+
+  it("still shows the confirmation when the guests cannot be read, and logs ids only", async () => {
+    const failure = new Error("database down");
+    vi.mocked(listGuests).mockRejectedValue(failure);
+
+    const response = await callAction(action, {
+      request: postRequest({ intent: "confirm", ...choice }),
+      params,
+    });
+
+    expect(response.location).toBe("/overview/a1/selected");
+    expect(log.error).toHaveBeenCalledWith(
+      { err: failure, appointmentId: "a1" },
+      "Failed to notify guests of the chosen Termin",
+    );
   });
 
   it("does not confirm a start outside the window", async () => {
