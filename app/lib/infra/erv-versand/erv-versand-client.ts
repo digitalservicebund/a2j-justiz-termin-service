@@ -247,7 +247,9 @@ export const MESSAGE_TYPES = {
 } as const;
 
 const REQUEST_EXCHANGE = "requests";
-const REQUEST_ROUTING_KEY = "requests";
+// Requests have no routing key: the Basisdienst binds its request queue to the `requests` exchange
+// with an empty binding key. A non-empty key is returned as unroutable (312 NO_ROUTE).
+const REQUEST_ROUTING_KEY = "";
 
 /** The queue the Basisdienst routes the replies to this AMQP user's requests to. */
 export const replyQueueName = (userId: string) => `replies.${userId}`;

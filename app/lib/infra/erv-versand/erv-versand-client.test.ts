@@ -23,7 +23,7 @@ const NO_ROUTE = {
   replyCode: 312,
   replyText: "NO_ROUTE",
   exchange: "requests",
-  routingKey: "requests",
+  routingKey: "",
 };
 
 // An in-memory AMQP confirm channel: records what the client publishes and lets a test deliver
@@ -128,7 +128,7 @@ describe("createErvVersandClient", () => {
 
     const [exchange, routingKey, content, properties] = channel.publish.mock.lastCall!;
     expect(exchange).toBe("requests");
-    expect(routingKey).toBe("requests");
+    expect(routingKey).toBe("");
     expect(JSON.parse(content.toString("utf8"))).toEqual(egvpMessage);
     expect(properties).toEqual({
       correlationId: "c1",
@@ -138,6 +138,14 @@ describe("createErvVersandClient", () => {
       persistent: true,
       mandatory: true,
     });
+  });
+
+  it("publishes to the requests exchange with an empty routing key, which the broker routes", async () => {
+    const { client, channel } = await setUp();
+
+    await client.sendEgvpExampleMessage(egvpMessage, "c1");
+
+    expect(channel.publish.mock.lastCall!.slice(0, 2)).toEqual(["requests", ""]);
   });
 
   it("logs the request before publishing it, without its content", async () => {
@@ -151,7 +159,7 @@ describe("createErvVersandClient", () => {
         correlationId: "c1",
         messageType: MESSAGE_TYPES.sendEgvpMessage,
         exchange: "requests",
-        routingKey: "requests",
+        routingKey: "",
         bytes: content.byteLength,
       },
       "ERV Versand request publishing",
@@ -185,7 +193,7 @@ describe("createErvVersandClient", () => {
         replyCode: 312,
         replyText: "NO_ROUTE",
         exchange: "requests",
-        routingKey: "requests",
+        routingKey: "",
       },
       "ERV Versand request returned as unroutable",
     );
