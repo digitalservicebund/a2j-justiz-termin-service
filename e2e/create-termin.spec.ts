@@ -1,11 +1,13 @@
+import { randomUUID } from "node:crypto";
+
 import type { Locator, Page } from "@playwright/test";
 import type { Kysely } from "kysely";
 
 import type { Database } from "../app/database/types.ts";
 import {
   BASE_PATH,
+  readErvMessage,
   expect,
-  messages,
   notifyOnEachAnswer,
   readMail,
   signIn,
@@ -901,15 +903,18 @@ test("the form stops offering people at twenty", async ({ page, db }) => {
   await expect(page.getByText("Sie können höchstens 20 Personen angeben.")).toBeVisible();
 });
 
-test("the people are reviewed, published with personal links and never e-mailed", async ({
+test("the people are reviewed, published with personal links and invited right away", async ({
   page,
   db,
   users,
 }) => {
   const personEmail = users.email();
+  // A SAFE-ID of its own, so the fake ERV Versand's messages to it are this test's.
+  const safeId = `DE.Example.${randomUUID()}.0001`;
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
   await addPerson(page, { email: personEmail });
-  await addPerson(page, { safeId: safeIdOf("b"), name: "Person B" });
+  await addPerson(page, { safeId, name: "Person B" });
+  await addPerson(page, { email: users.email(), name: "Person C" });
   await addSlot(page, nextWeek[0]!);
   await addSlot(page, nextWeek[1]!);
   const id = appointmentId(page);
@@ -918,10 +923,18 @@ test("the people are reviewed, published with personal links and never e-mailed"
   const people = page.getByRole("group", { name: "Verfahrensbeteiligte", exact: true });
   await expect(people.getByRole("listitem")).toHaveText([
     personEmail,
-    `SAFE-ID: ${safeIdOf("b")}, Person B`,
+    `SAFE-ID: ${safeId}, Person B`,
+    /Person C/,
   ]);
   await page.getByRole("button", { name: "Terminanfrage erstellen" }).click();
   await expect(page).toHaveURL(new RegExp(`/overview/${id}/created$`));
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Sie haben die Terminanfrage erstellt und zwei Verfahrensbeteiligte wurden per E-Mail und eine über das ERV eingeladen.",
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 
   const stored = await db
     .selectFrom("participant")
@@ -932,12 +945,19 @@ test("the people are reviewed, published with personal links and never e-mailed"
   expect(stored.map(({ email, type }) => ({ email, type }))).toEqual([
     { email: personEmail, type: "individual" },
     { email: null, type: "individual" },
+    { email: expect.any(String), type: "individual" },
   ]);
-  expect(new Set(stored.map(({ token }) => token)).size).toBe(2);
+  expect(new Set(stored.map(({ token }) => token)).size).toBe(3);
 
-  // Only the judge is told; the people get no e-mail (the invitations are not sent yet).
+  // The judge is told, and each person gets their personal link: by e-mail or through the ERV.
   await readMail(page.request, judgeEmail, "Terminanfrage erstellt: Wir warten auf Rückmeldungen");
-  expect(await messages(page.request, personEmail)).toEqual([]);
+  const invitation = await readMail(page.request, personEmail, "Einladung zur Terminanfrage");
+  expect(invitation.text).toContain(`/anfrage/${stored[0]!.token}`);
+  const erv = await readErvMessage(page.request, safeId);
+  expect(erv.reply).toBe("de.justiz.basisdienst.erv.egvp-message-sent.v1");
+  expect(erv.attachments["Nachrichtentext.pdf"]!.toString("latin1")).toContain(
+    `/anfrage/${stored[1]!.token}`,
+  );
 
   // The personal link of a person who only has an address knows them, so the judge is told by
   // that address.

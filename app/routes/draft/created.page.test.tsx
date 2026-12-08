@@ -10,11 +10,7 @@ import CreateTerminCreated, { loader } from "./created";
 
 vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
 vi.mock("~/adapters/appointments/appointments.server", () => ({ getAppointment: vi.fn() }));
-vi.mock("~/adapters/appointments/invitations.server", () => ({
-  listGuests: vi.fn(),
-  findInvitee: vi.fn(),
-  recordInvitation: vi.fn(),
-}));
+vi.mock("~/adapters/appointments/invitations.server", () => ({ listGuests: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
 const renderPage = () => {
@@ -46,15 +42,7 @@ describe("CreateTerminCreated", () => {
       roles: ["richter"],
     });
     vi.mocked(getAppointment).mockResolvedValue(appointment);
-    vi.mocked(listGuests).mockResolvedValue([
-      {
-        id: "p1",
-        email: "person.a@example.com",
-        safeId: "DE.Example.1",
-        name: "Person A",
-        invitations: [],
-      },
-    ]);
+    vi.mocked(listGuests).mockResolvedValue([]);
   });
 
   it("confirms the Terminanfrage in an info banner, with the sidebar and a link to the overview", async () => {
@@ -84,17 +72,17 @@ describe("CreateTerminCreated", () => {
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent),
     ).toEqual([
-      "Optional: Teilen Sie den Link zur Terminanfrage mit Verfahrensbeteiligten ohne E-Mail-Adresse.",
       "Halten Sie sich die vorgeschlagenen Zeitfenster bis zum Rückmeldedatum am Montag, 30. November 2026, 23:59 Uhr frei.",
-      "Sie erhalten eine Benachrichtigung, sobald alle Verfahrensbeteiligten geantwortet haben.",
-      "Wählen Sie einen passenden Termin und informieren Sie alle Verfahrensbeteiligten ohne E-Mail-Adresse und Ihre Servicestelle.",
+      "Optional: Teilen Sie den Link zur Terminanfrage mit Verfahrensbeteiligten ohne E-Mail-Adresse.",
+      "Sie erhalten eine Benachrichtigung, sobald alle Ihre Anfrage beantwortet haben.",
+      "Wählen Sie einen passenden Termin und informieren Sie alle Verfahrensbeteiligten und Ihre Servicestelle.",
     ]);
     expect(
       within(list).getByText("Der Verhandlungstermin-Finder enthält keine formelle Ladung."),
     ).toBeVisible();
   });
 
-  it("offers the link to share with a copy button in the first step", async () => {
+  it("offers the link to share with a copy button in the second step", async () => {
     renderPage();
 
     const step = (
@@ -154,66 +142,84 @@ describe("CreateTerminCreated", () => {
     ).toBeVisible();
   });
 
-  it("lets the judge invite the guests before the next steps", async () => {
-    renderPage();
-
-    const list = await screen.findByRole("region", { name: "Verfahrensbeteiligte" });
-    expect(within(list).getByRole("heading", { level: 2 })).toHaveTextContent(
-      "Verfahrensbeteiligte",
-    );
-    expect(
-      within(list).getByText(/^Senden Sie jeder Person ihren persönlichen Link/),
-    ).toBeVisible();
-    const actions = within(list).getByRole("group", { name: "Person A einladen" });
-    expect(within(actions).getByRole("button", { name: "Per E-Mail" })).toHaveAttribute(
-      "value",
-      "invite-email:p1",
-    );
-    expect(within(actions).getByRole("button", { name: "Per ERV" })).toBeVisible();
-    const pdf = within(actions).getByRole("link", { name: "PDF für ERV" });
-    expect(pdf).toHaveAttribute("href", "/overview/a1/verfahrensbeteiligte/p1/erv.pdf");
-    expect(pdf).toHaveAttribute("download");
-    expect(within(actions).getByRole("button", { name: "Als eingeladen markieren" })).toBeVisible();
-    expect(within(list).getByText("Nicht eingeladen")).toBeVisible();
-
-    const steps = screen.getByRole("heading", { level: 2, name: "Nächste Schritte" });
-    expect(list.compareDocumentPosition(steps) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("leaves out the guest section when no guests were listed", async () => {
-    vi.mocked(listGuests).mockResolvedValue([]);
-
-    renderPage();
-
-    await screen.findByRole("heading", { level: 2, name: "Nächste Schritte" });
-    expect(screen.queryByRole("heading", { name: "Verfahrensbeteiligte" })).toBeNull();
-  });
-
-  it("shows the guests of a closed survey without invite buttons", async () => {
-    vi.mocked(getAppointment).mockResolvedValue({
-      id: "a1",
-      status: "confirmed",
-      universalToken: "tok1",
-      aktenzeichen: "574 C 65412/26",
-      slots: [],
-    });
-
-    renderPage();
-
-    expect(await screen.findByText("Nicht eingeladen")).toBeVisible();
-    expect(screen.queryByRole("button", { name: "Als eingeladen markieren" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "PDF für ERV" })).toBeNull();
-  });
-
-  it("offers the ERV PDF only for a guest with a SAFE-ID", async () => {
+  it("says how many guests were invited by e-mail and through the ERV", async () => {
+    const at = new Date();
     vi.mocked(listGuests).mockResolvedValue([
-      { id: "p1", email: "person.a@example.com", safeId: null, name: "Person A", invitations: [] },
+      {
+        id: "p1",
+        email: "person.a@example.com",
+        safeId: null,
+        name: "Person A",
+        invitations: [{ channel: "email", at, status: "sent" }],
+      },
+      {
+        id: "p2",
+        email: "person.b@example.com",
+        safeId: "DE.Example.1",
+        name: "Person B",
+        invitations: [
+          { channel: "erv", at, status: "pending" },
+          { channel: "email", at, status: "sent" },
+        ],
+      },
     ]);
 
     renderPage();
 
-    const actions = await screen.findByRole("group", { name: "Person A einladen" });
-    expect(within(actions).getByRole("button", { name: "Per E-Mail" })).toBeVisible();
-    expect(within(actions).queryByRole("link", { name: "PDF für ERV" })).toBeNull();
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Sie haben die Terminanfrage erstellt und zwei Verfahrensbeteiligte wurden per E-Mail und eine über das ERV eingeladen.",
+      }),
+    ).toBeVisible();
+    expect(screen.queryByRole("alert")).toBeNull();
+    // The app invites by itself: there is nothing left to invite on this page.
+    expect(screen.queryByRole("button", { name: /einladen|eingeladen markieren/i })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Verfahrensbeteiligte" })).toBeNull();
+  });
+
+  it("names the guests whose invitation failed and leads to where to send it again", async () => {
+    const at = new Date();
+    vi.mocked(listGuests).mockResolvedValue([
+      {
+        id: "p1",
+        email: "person.a@example.com",
+        safeId: null,
+        name: "Person A",
+        invitations: [{ channel: "email", at, status: "failed" }],
+      },
+    ]);
+
+    renderPage();
+
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveClass("kern-alert--warning");
+    expect(alert).toHaveTextContent("Die Einladung an Person A konnte nicht gesendet werden.");
+    expect(within(alert).getByRole("link", { name: "Zur Terminanfrage" })).toHaveAttribute(
+      "href",
+      "/overview/a1#verfahrensbeteiligte",
+    );
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Sie haben die Terminanfrage erstellt." }),
+    ).toBeVisible();
+  });
+
+  it("names several guests whose invitations failed in one alert", async () => {
+    const at = new Date();
+    vi.mocked(listGuests).mockResolvedValue(
+      ["Person A", "Person B"].map((name, index) => ({
+        id: `p${index}`,
+        email: null,
+        safeId: "DE.Example.1",
+        name,
+        invitations: [{ channel: "erv", at, status: "failed" as const }],
+      })),
+    );
+
+    renderPage();
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Die Einladungen an Person A, Person B konnten nicht gesendet werden.",
+    );
   });
 });

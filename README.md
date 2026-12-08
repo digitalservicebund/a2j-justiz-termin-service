@@ -157,6 +157,8 @@ Tests in [`e2e/`](e2e/) cover:
   domain and court management in the admin UI and the `domain:add` CLI.
 - Courts assigned by administrators: drafts take the judge's court and move with it, sent
   Terminanfragen keep theirs, and judges without a court cannot send a Terminanfrage.
+- Invitations sent when the Terminanfrage is created: by e-mail to every address and through the
+  ERV to every SAFE-ID; invitations that fail are named and can be sent again from the detail page.
 - E-mails to the judge about answers: one when a Terminanfrage is finished (every invited guest
   answered, or no window is left), sent once, and one per answer when the judge switches it on in
   the settings.

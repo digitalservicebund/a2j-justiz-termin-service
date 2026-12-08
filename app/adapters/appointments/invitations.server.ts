@@ -81,6 +81,16 @@ export async function listGuests(
   }));
 }
 
+// The guests of the user's own open appointment, who can be invited, in the order they were added.
+// Empty for an appointment that is not open or not the user's.
+export function listInvitees(
+  db: Kysely<Database>,
+  userId: string,
+  appointmentId: string,
+): Promise<Invitee[]> {
+  return invitees(db, userId, appointmentId);
+}
+
 // A guest of the user's own open appointment, who can be invited. Returns undefined otherwise.
 export async function findInvitee(
   db: Kysely<Database>,
@@ -88,7 +98,17 @@ export async function findInvitee(
   appointmentId: string,
   participantId: string,
 ): Promise<Invitee | undefined> {
-  const row = await db
+  const [invitee] = await invitees(db, userId, appointmentId, participantId);
+  return invitee;
+}
+
+async function invitees(
+  db: Kysely<Database>,
+  userId: string,
+  appointmentId: string,
+  participantId?: string,
+): Promise<Invitee[]> {
+  let query = db
     .selectFrom("participant")
     .innerJoin("appointment", "appointment.id", "participant.appointment_id")
     .select([
@@ -101,13 +121,15 @@ export async function findInvitee(
       "appointment.court_code as courtCode",
       "appointment.response_deadline as responseDeadline",
     ])
-    .where("participant.id", "=", participantId)
     .where("appointment.id", "=", appointmentId)
     .where("appointment.user_id", "=", userId)
     .where("appointment.status", "=", "open")
     .where("participant.type", "=", "individual")
-    .executeTakeFirst();
-  if (!row?.token) return undefined;
+    .orderBy("participant.created_at")
+    .orderBy("participant.id");
+  if (participantId !== undefined) query = query.where("participant.id", "=", participantId);
+  const rows = await query.execute();
+  if (rows.length === 0) return [];
 
   const slots = await db
     .selectFrom("time_slot")
@@ -115,30 +137,31 @@ export async function findInvitee(
     .where("appointment_id", "=", appointmentId)
     .orderBy("start_time")
     .execute();
+  const ranges = slots.map((slot) => ({ id: slot.id, ...rowToRange(slot) }));
 
-  return {
-    ...row,
-    token: row.token,
-    slots: slots.map((slot) => ({ id: slot.id, ...rowToRange(slot) })),
-  };
+  // Only guests with a personal link can be invited.
+  return rows.flatMap(({ token, ...row }) => (token ? [{ ...row, token, slots: ranges }] : []));
 }
 
-// Records that a guest of the user's own open appointment was invited. An ERV invitation is
-// pending until the reply with its correlation ID settles it (see settleErvInvitation); the other
-// channels are sent at once. Returns false when there is no such guest.
+// Records an invitation to a guest of the user's own open appointment. An ERV invitation is
+// pending until the reply with its correlation ID settles it (see settleErvInvitation); an e-mail
+// is recorded once it went out or failed. Returns false when there is no such guest.
 export async function recordInvitation(
   db: Kysely<Database>,
   userId: string,
   appointmentId: string,
   participantId: string,
-  invitation: { channel: "email" | "manual" } | { channel: "erv"; correlationId: string },
+  invitation: { channel: "email"; sent: boolean } | { channel: "erv"; correlationId: string },
 ): Promise<boolean> {
   const { channel } = invitation;
   const correlationId = invitation.channel === "erv" ? invitation.correlationId : null;
-  const status: InvitationStatus = invitation.channel === "erv" ? "pending" : "sent";
+  const status: InvitationStatus =
+    invitation.channel === "erv" ? "pending" : sentOrFailed(invitation.sent);
+  // Why it failed. An ERV invitation gets its reason when it is settled.
+  const failure = status === "failed" ? "not sent" : null;
   const recorded = await db
     .insertInto("participant_invitation")
-    .columns(["participant_id", "channel", "status", "correlation_id"])
+    .columns(["participant_id", "channel", "status", "correlation_id", "failure"])
     .expression((eb) =>
       eb
         .selectFrom("participant")
@@ -148,6 +171,7 @@ export async function recordInvitation(
           eb.val(channel).as("channel"),
           eb.val(status).as("status"),
           eb.val(correlationId).as("correlation_id"),
+          eb.val(failure).as("failure"),
         ])
         .where("participant.id", "=", participantId)
         .where("appointment.id", "=", appointmentId)
@@ -158,10 +182,18 @@ export async function recordInvitation(
     .returning("id")
     .executeTakeFirst();
   if (recorded) {
-    logAudit("participant.invited", { actorId: userId, appointmentId, participantId, channel });
+    logAudit("participant.invited", {
+      actorId: userId,
+      appointmentId,
+      participantId,
+      channel,
+      status,
+    });
   }
   return Boolean(recorded);
 }
+
+const sentOrFailed = (sent: boolean): InvitationStatus => (sent ? "sent" : "failed");
 
 // Settles the pending ERV invitation with this correlation ID with the reply of the Basisdienst.
 // Returns false when there is none, for example because it was settled before.

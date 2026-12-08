@@ -559,13 +559,22 @@ const invitee: Invitee = {
   slots,
 };
 
-const invite = (intent: string) =>
+const resend = (intent: string) =>
   action({
     request: new Request("http://localhost:3000/overview/a1", {
       method: "POST",
       body: new URLSearchParams({ intent }),
     }),
     params,
+  });
+
+const openWith = () =>
+  vi.mocked(getAppointment).mockResolvedValue({
+    id: "a1",
+    status: "open",
+    universalToken: "tok1",
+    aktenzeichen: "574 C 65412/26",
+    slots,
   });
 
 describe("guest invitations", () => {
@@ -619,30 +628,83 @@ describe("guest invitations", () => {
     ]);
   });
 
+  it("offers to send again only the newest failed invitation of a channel of an open survey", async () => {
+    const at = new Date();
+    vi.mocked(listGuests).mockResolvedValue([
+      {
+        id: "p1",
+        email: "person.a@example.com",
+        safeId: SAFE_ID,
+        name: "Person A",
+        invitations: [
+          { channel: "email", at, status: "failed" },
+          { channel: "erv", at, status: "failed" },
+          { channel: "email", at, status: "failed" },
+        ],
+      },
+      {
+        id: "p2",
+        email: "person.b@example.com",
+        safeId: null,
+        name: "Person B",
+        // Sent again successfully: nothing left to send.
+        invitations: [
+          { channel: "email", at, status: "sent" },
+          { channel: "email", at, status: "failed" },
+        ],
+      },
+    ]);
+    openWith();
+
+    const result = await loader({ request: request(), params });
+
+    expect(result.guests.map(({ invitations }) => invitations.map((i) => i.resend))).toEqual([
+      ["email", "erv", undefined],
+      [undefined, undefined],
+    ]);
+  });
+
+  it("does not offer to send again once the survey is closed", async () => {
+    vi.mocked(listGuests).mockResolvedValue([ervGuest("failed", new Date())]);
+    vi.mocked(getAppointment).mockResolvedValue({
+      id: "a1",
+      status: "cancelled",
+      aktenzeichen: "574 C 65412/26",
+      slots,
+    });
+
+    const result = await loader({ request: request(), params });
+
+    expect(result.guests[0]!.invitations[0]!.resend).toBeUndefined();
+  });
+
   it("requires the richter role", async () => {
     const forbidden = new Response("Forbidden", { status: 403 });
     vi.mocked(requireRole).mockRejectedValue(forbidden);
 
-    await expect(invite("invite-manual:p1")).rejects.toBe(forbidden);
+    await expect(resend("resend-email:p1")).rejects.toBe(forbidden);
     expect(recordInvitation).not.toHaveBeenCalled();
   });
 
-  it("answers 400 for an unknown intent", async () => {
-    await expect(invite("invite-fax:p1")).rejects.toMatchObject({ init: { status: 400 } });
-    expect(findInvitee).not.toHaveBeenCalled();
-  });
+  it.each(["resend-fax:p1", "resend-manual:p1", "invite-email:p1"])(
+    "answers 400 for the unknown intent %s",
+    async (intent) => {
+      await expect(resend(intent)).rejects.toMatchObject({ init: { status: 400 } });
+      expect(findInvitee).not.toHaveBeenCalled();
+    },
+  );
 
   it("answers 404 for a guest who cannot be invited", async () => {
     // Another user's guest, one of an appointment that is no longer open, or an unknown id.
     vi.mocked(findInvitee).mockResolvedValue(undefined);
 
-    await expect(invite("invite-manual:p9")).rejects.toMatchObject({ init: { status: 404 } });
+    await expect(resend("resend-email:p9")).rejects.toMatchObject({ init: { status: 404 } });
     expect(findInvitee).toHaveBeenCalledWith({ db: true }, "1", "a1", "p9");
     expect(recordInvitation).not.toHaveBeenCalled();
   });
 
-  it("mails the personal link, records the invitation and shows the page again", async () => {
-    const response = await callAction(invite, "invite-email:p1");
+  it("mails the personal link again, records it and shows the page again", async () => {
+    const response = await callAction(resend, "resend-email:p1");
 
     expect(sendInvitationEmail).toHaveBeenCalledWith({
       to: "person.a@example.com",
@@ -654,6 +716,7 @@ describe("guest invitations", () => {
     });
     expect(recordInvitation).toHaveBeenCalledWith({ db: true }, "1", "a1", "p1", {
       channel: "email",
+      sent: true,
     });
     expect(response).toMatchObject({
       thrown: false,
@@ -662,25 +725,28 @@ describe("guest invitations", () => {
     });
   });
 
-  it("does not record an e-mail that could not be sent and says so", async () => {
+  it("records an e-mail that could not be sent as failed and says so", async () => {
     vi.mocked(sendInvitationEmail).mockResolvedValue(false);
 
-    const result = await callAction(invite, "invite-email:p1");
+    const result = await callAction(resend, "resend-email:p1");
 
     expect(result).toMatchObject({ thrown: false, status: 502, data: { notSent: "Person A" } });
-    expect(recordInvitation).not.toHaveBeenCalled();
+    expect(recordInvitation).toHaveBeenCalledWith({ db: true }, "1", "a1", "p1", {
+      channel: "email",
+      sent: false,
+    });
   });
 
-  it("answers 400 for an e-mail invitation of a guest without an address", async () => {
+  it("answers 400 for an e-mail of a guest without an address", async () => {
     vi.mocked(findInvitee).mockResolvedValue({ ...invitee, email: null });
 
-    await expect(invite("invite-email:p1")).rejects.toMatchObject({ init: { status: 400 } });
+    await expect(resend("resend-email:p1")).rejects.toMatchObject({ init: { status: 400 } });
     expect(sendInvitationEmail).not.toHaveBeenCalled();
     expect(recordInvitation).not.toHaveBeenCalled();
   });
 
   it("records an ERV invitation as pending, then hands it to the ERV without waiting", async () => {
-    const response = await callAction(invite, "invite-erv:p1");
+    const response = await callAction(resend, "resend-erv:p1");
 
     expect(recordInvitation).toHaveBeenCalledWith({ db: true }, "1", "a1", "p1", {
       channel: "erv",
@@ -711,7 +777,7 @@ describe("guest invitations", () => {
   it("gives the ERV no name when the judge gave the guest none", async () => {
     vi.mocked(findInvitee).mockResolvedValue({ ...invitee, name: SAFE_ID });
 
-    await callAction(invite, "invite-erv:p1");
+    await callAction(resend, "resend-erv:p1");
 
     expect(sendErvInvitation).toHaveBeenCalledWith(expect.objectContaining({ name: null }));
   });
@@ -719,7 +785,7 @@ describe("guest invitations", () => {
   it("marks an ERV invitation as failed and says so when it could not be handed over", async () => {
     vi.mocked(sendErvInvitation).mockResolvedValue(false);
 
-    const result = await callAction(invite, "invite-erv:p1");
+    const result = await callAction(resend, "resend-erv:p1");
 
     const [, , , , recorded] = vi.mocked(recordInvitation).mock.calls[0]!;
     expect(settleErvInvitation).toHaveBeenCalledWith(
@@ -730,20 +796,17 @@ describe("guest invitations", () => {
     expect(result).toMatchObject({ thrown: false, status: 502, data: { notSent: "Person A" } });
   });
 
-  it("sends nothing and records nothing for a malformed SAFE-ID", async () => {
-    vi.mocked(findInvitee).mockResolvedValue({ ...invitee, safeId: "DE.Example.1" });
-
-    const result = await callAction(invite, "invite-erv:p1");
-
-    expect(result).toMatchObject({ thrown: false, status: 502, data: { notSent: "Person A" } });
-    expect(recordInvitation).not.toHaveBeenCalled();
-    expect(sendErvInvitation).not.toHaveBeenCalled();
-  });
-
   it("answers 404 and hands nothing over when the appointment closed before recording", async () => {
     vi.mocked(recordInvitation).mockResolvedValue(false);
 
-    await expect(invite("invite-erv:p1")).rejects.toMatchObject({ init: { status: 404 } });
+    await expect(resend("resend-erv:p1")).rejects.toMatchObject({ init: { status: 404 } });
+    expect(sendErvInvitation).not.toHaveBeenCalled();
+  });
+
+  it("answers 400 for an ERV invitation of a guest without a SAFE-ID", async () => {
+    vi.mocked(findInvitee).mockResolvedValue({ ...invitee, safeId: null });
+
+    await expect(resend("resend-erv:p1")).rejects.toMatchObject({ init: { status: 400 } });
     expect(sendErvInvitation).not.toHaveBeenCalled();
   });
 
@@ -757,52 +820,18 @@ describe("guest invitations", () => {
     "shows an ERV invitation that is %s after %d ms as %s",
     async (status, age, label, state) => {
       vi.mocked(listGuests).mockResolvedValue([ervGuest(status, new Date(Date.now() - age))]);
-      vi.mocked(getAppointment).mockResolvedValue({
-        id: "a1",
-        status: "open",
-        universalToken: "tok1",
-        aktenzeichen: "574 C 65412/26",
-        slots,
-      });
+      openWith();
 
       const result = await loader({ request: request(), params });
 
-      expect(result.guests[0]!.invitations).toEqual([{ label, state, at: expect.any(String) }]);
+      expect(result.guests[0]!.invitations).toEqual([
+        { label, state, at: expect.any(String), ...(state === "failed" && { resend: "erv" }) },
+      ]);
     },
   );
 
-  it("answers 400 for an ERV invitation of a guest without a SAFE-ID", async () => {
-    vi.mocked(findInvitee).mockResolvedValue({ ...invitee, safeId: null });
-
-    await expect(invite("invite-erv:p1")).rejects.toMatchObject({ init: { status: 400 } });
-    expect(sendErvInvitation).not.toHaveBeenCalled();
-  });
-
-  it("records a manual invitation without sending anything", async () => {
-    const response = await callAction(invite, "invite-manual:p1");
-
-    expect(sendInvitationEmail).not.toHaveBeenCalled();
-    expect(sendErvInvitation).not.toHaveBeenCalled();
-    expect(recordInvitation).toHaveBeenCalledWith({ db: true }, "1", "a1", "p1", {
-      channel: "manual",
-    });
-    expect(response.status).toBe(302);
-  });
-
-  it("answers 404 when the appointment closed before the invitation was recorded", async () => {
-    vi.mocked(recordInvitation).mockResolvedValue(false);
-
-    await expect(invite("invite-manual:p1")).rejects.toMatchObject({ init: { status: 404 } });
-  });
-
   it("says when there are no guests", async () => {
-    vi.mocked(getAppointment).mockResolvedValue({
-      id: "a1",
-      status: "open",
-      universalToken: "tok1",
-      aktenzeichen: "574 C 65412/26",
-      slots,
-    });
+    openWith();
     renderDetail();
 
     expect(
@@ -811,27 +840,46 @@ describe("guest invitations", () => {
     expect(screen.queryByRole("table", { name: "Verfahrensbeteiligte" })).toBeNull();
   });
 
-  it("reports an e-mail that could not be sent", async () => {
+  it("offers no buttons to invite or to mark as invited, only the ERV PDF", async () => {
     vi.mocked(listGuests).mockResolvedValue(guests);
+    openWith();
+    renderDetail();
+
+    const table = await screen.findByRole("table", { name: "Verfahrensbeteiligte" });
+    expect(within(table).queryByRole("button")).toBeNull();
+    expect(within(table).getByRole("link", { name: `PDF für ERV für ${SAFE_ID}` })).toHaveAttribute(
+      "href",
+      "/overview/a1/verfahrensbeteiligte/p2/erv.pdf",
+    );
+  });
+
+  it("sends a failed invitation again and reports when that fails too", async () => {
+    vi.mocked(listGuests).mockResolvedValue([
+      {
+        id: "p1",
+        email: "person.a@example.com",
+        safeId: null,
+        name: "Person A",
+        invitations: [{ channel: "email", at: new Date(), status: "failed" }],
+      },
+    ]);
     vi.mocked(sendInvitationEmail).mockResolvedValue(false);
-    vi.mocked(getAppointment).mockResolvedValue({
-      id: "a1",
-      status: "open",
-      universalToken: "tok1",
-      aktenzeichen: "574 C 65412/26",
-      slots,
-    });
+    openWith();
     const Stub = createRoutesStub([
       { path: "/overview/:appointmentId", Component: OverviewDetail, loader, action },
     ]);
 
     render(<Stub initialEntries={["/overview/a1"]} />);
-    const group = await screen.findByRole("group", { name: "Person A einladen" });
-    fireEvent.click(within(group).getByRole("button", { name: "Per E-Mail" }));
+    expect(await screen.findByText("Per E-Mail: nicht gesendet")).toBeVisible();
+    const button = screen.getByRole("button", {
+      name: "Erneut senden per E-Mail an Person A",
+    });
+    expect(button).toHaveAttribute("value", "resend-email:p1");
+    fireEvent.click(button);
 
     expect(
       await screen.findByText("Die Einladung an Person A konnte nicht gesendet werden."),
     ).toBeVisible();
-    expect(recordInvitation).not.toHaveBeenCalled();
+    expect(sendInvitationEmail).toHaveBeenCalled();
   });
 });

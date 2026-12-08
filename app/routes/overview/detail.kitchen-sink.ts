@@ -73,6 +73,14 @@ const invited: GuestRow[] = notInvited.map((guest, index) => ({
   ],
 }));
 
+// While the survey is open, the invitation that did not go out can be sent again.
+const invitedOpen: GuestRow[] = invited.map((guest) => ({
+  ...guest,
+  invitations: guest.invitations.map((invitation) =>
+    invitation.state === "failed" ? { ...invitation, resend: "erv" as const } : invitation,
+  ),
+}));
+
 const base = {
   user: judge,
   aktenzeichen: "574 C 2/99",
@@ -112,7 +120,7 @@ const confirmed = {
 };
 
 const openDiffers =
-  "Banner „Die Terminanfrage ist aktiv …“ statt „Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.“; Button „Termin auswählen“ statt „Zeitfenster überprüfen“; Anfrage-Link mit Button „Link zur Terminanfrage kopieren“ unter dem Banner statt im Banner (ohne JavaScript als Textfeld mit Kopier-Hinweis); Verhandlungsdaten untereinander statt zweispaltig; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung/Einladen und Einladen-Buttons statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“";
+  "Banner „Die Terminanfrage ist aktiv …“ statt „Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.“; Button „Termin auswählen“ statt „Zeitfenster überprüfen“; Anfrage-Link mit Button „Link zur Terminanfrage kopieren“ unter dem Banner statt im Banner (ohne JavaScript als Textfeld mit Kopier-Hinweis); Verhandlungsdaten untereinander statt zweispaltig; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung, „Erneut senden“ bei nicht gesendeten Einladungen und „PDF für ERV“ statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“";
 
 const confirmedDiffers =
   "Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“";
@@ -131,7 +139,7 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
       title: "Offen für Rückmeldungen",
       figma: figma("2829-131274"),
       status: { kind: "differs", reason: openDiffers },
-      loaderData: { ...open, guests: notInvited },
+      loaderData: { ...open, guests: invitedOpen },
     },
     "rueckmeldedatum-erreicht": {
       title: "Rückmeldedatum erreicht",
@@ -139,24 +147,27 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Warnung als Banner der Seite wie die anderen Zustände (Überschrift „Das Rückmeldedatum wurde erreicht.“ als Überschrift der Seite); Anfrage-Link mit Kopier-Button unter dem Banner (Figma zeigt ihn nicht); „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); „Zeitfenster überprüfen“ führt zu „Termin auswählen“; Verhandlungsdaten untereinander statt zweispaltig; Verfahrensbeteiligte mit Spalten Person/Einladung/Einladen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design)",
+          "Warnung als Banner der Seite wie die anderen Zustände (Überschrift „Das Rückmeldedatum wurde erreicht.“ als Überschrift der Seite); Anfrage-Link mit Kopier-Button unter dem Banner (Figma zeigt ihn nicht); „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); „Zeitfenster überprüfen“ führt zu „Termin auswählen“; Verhandlungsdaten untereinander statt zweispaltig; Verfahrensbeteiligte mit Spalten Person/Einladung, „Erneut senden“ und „PDF für ERV“; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design)",
       },
-      loaderData: { ...open, deadlineReached: true, guests: invited },
+      loaderData: { ...open, deadlineReached: true, guests: invitedOpen },
     },
     "offen-ohne-rueckmeldedatum": {
       title: "Offen, ohne Rückmeldedatum (Terminanfrage von vor dem Rückmeldedatum)",
       status: { kind: "needs-design" },
-      loaderData: { ...open, responseDeadline: null, guests: notInvited },
+      loaderData: { ...open, responseDeadline: null, guests: invitedOpen },
     },
     "offen-eingeladen": {
-      title: "Offen, Verfahrensbeteiligte eingeladen",
+      title: "Offen, Verfahrensbeteiligte ohne E-Mail-Adresse und SAFE-ID nicht eingeladen",
       status: { kind: "needs-design" },
-      loaderData: { ...open, guests: invited },
+      loaderData: {
+        ...open,
+        guests: notInvited.slice(0, 1).map((guest) => ({ ...guest, email: null })),
+      },
     },
     "einladung-fehlgeschlagen": {
-      title: "E-Mail-Einladung nicht gesendet",
+      title: "Erneut senden fehlgeschlagen",
       status: { kind: "needs-design" },
-      loaderData: { ...open, guests: notInvited },
+      loaderData: { ...open, guests: invitedOpen },
       actionData: { notSent: "Person A" },
     },
     "ohne-verfahrensbeteiligte": {

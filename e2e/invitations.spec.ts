@@ -22,6 +22,8 @@ import {
 // Unknown" for the one with the all-zero UUID.
 const newSafeId = () => `DE.Example.${randomUUID()}.0001`;
 const UNKNOWN_SAFE_ID = "DE.Example.00000000-0000-0000-0000-000000000000.0000";
+// Not a SAFE-ID at all: the app does not hand it to the ERV.
+const MALFORMED_SAFE_ID = "DE.Example.1";
 
 const safeIdRow = (page: Page, safeId: string) => page.getByRole("row").filter({ hasText: safeId });
 
@@ -57,8 +59,9 @@ async function expectErvInvitation(page: Page, safeId: string, token: string) {
   expect(pdf.toString("latin1")).toContain(`/URI (${baseURL}/anfrage/${token})`);
 }
 
-// A Terminanfrage with one slot and three guests: one reachable by e-mail, one by SAFE-ID only and
-// one with a name only.
+// A Terminanfrage with two slots and four guests: one reachable by e-mail, one by a SAFE-ID that
+// the ERV accepts, one by a malformed SAFE-ID that nothing can deliver to, and one with a name only.
+// A draft is ready to be created; any other status is seeded as it is, without invitations.
 async function seed(
   db: Kysely<Database>,
   userId: string,
@@ -72,192 +75,168 @@ async function seed(
       user_id: userId,
       aktenzeichen: "574 C 7/26",
       status,
-      universal_token: `token-${randomUUID()}`,
+      court_code: "B2402",
+      response_deadline: "2099-09-01",
+      // A draft gets its survey token when it is published.
+      universal_token: status === "draft" ? null : `token-${randomUUID()}`,
     })
     .returning("id")
     .executeTakeFirstOrThrow();
   // 09:00 bis 10:30 Berlin time in summer.
   await db
     .insertInto("time_slot")
-    .values({
-      appointment_id: id,
-      start_time: "2099-09-17T07:00:00Z",
-      end_time: "2099-09-17T08:30:00Z",
-    })
+    .values([
+      { appointment_id: id, start_time: "2099-09-17T07:00:00Z", end_time: "2099-09-17T08:30:00Z" },
+      { appointment_id: id, start_time: "2099-09-18T07:00:00Z", end_time: "2099-09-18T08:30:00Z" },
+    ])
     .execute();
   const token = `token-${randomUUID()}`;
   const safeIdToken = `token-${randomUUID()}`;
-  await db
-    .insertInto("participant")
-    .values([
-      { appointment_id: id, name: "Person A", email: guestEmail, type: "individual", token },
-      { appointment_id: id, safe_id: safeId, type: "individual", token: safeIdToken },
-      { appointment_id: id, name: "Person C", type: "individual", token: `token-${randomUUID()}` },
-    ])
-    .execute();
+  // Added one after another, so they are listed in this order.
+  const guests = [
+    { name: "Person A", email: guestEmail, token },
+    { safe_id: safeId, token: safeIdToken },
+    { safe_id: MALFORMED_SAFE_ID, token: `token-${randomUUID()}` },
+    { name: "Person C", token: `token-${randomUUID()}` },
+  ];
+  for (const [index, guest] of guests.entries()) {
+    await db
+      .insertInto("participant")
+      .values({
+        appointment_id: id,
+        type: "individual",
+        created_at: new Date(Date.UTC(2026, 0, 1, 9, index)),
+        ...guest,
+      })
+      .execute();
+  }
   return { id, token, safeId, safeIdToken };
 }
 
-test("the judge invites each guest by e-mail, by ERV or records an invitation", async ({
-  page,
-  users,
-  db,
-}) => {
-  const judge = await users.create({ roles: ["richter"] });
-  const guestEmail = users.email();
-  const { id, token, safeId, safeIdToken } = await seed(db, judge.id, guestEmail);
+// Publishes the seeded draft the way the judge does, from its review.
+async function create(page: Page, id: string) {
+  await page.goto(`${BASE_PATH}/overview/${id}/confirm`);
+  await page.getByRole("button", { name: "Terminanfrage erstellen" }).click();
+  await expect(page).toHaveURL(`${baseURL}/overview/${id}/created`);
+}
 
-  await signIn(page, judge);
-  await page.goto(`${BASE_PATH}/overview/${id}`);
-
-  const table = page.getByRole("table", { name: "Verfahrensbeteiligte" });
-  await expect(table.getByText("Nicht eingeladen")).toHaveCount(3);
-
-  // E-mail: the guest gets the personal survey link.
-  const personA = page.getByRole("group", { name: "Person A einladen" });
-  await expect(personA.getByRole("button", { name: "Per ERV" })).toHaveCount(0);
-  await personA.getByRole("button", { name: "Per E-Mail" }).click();
-  await expect(page).toHaveURL(`${baseURL}/overview/${id}#verfahrensbeteiligte`);
-  await expect(page.getByRole("row", { name: /Person A/ })).toContainText("Per E-Mail eingeladen");
-  const mail = await readMail(page.request, guestEmail, "Einladung zur Terminanfrage");
-  expect(mail.text).toContain(`${baseURL}/anfrage/${token}`);
-  expect(mail.text).toContain("574 C 7/26");
-
-  // ERV: only a guest with a SAFE-ID can be reached that way. They get the PDF with their link.
-  const safeIdOnly = page.getByRole("group", { name: `${safeId} einladen` });
-  await expect(safeIdOnly.getByRole("button", { name: "Per E-Mail" })).toHaveCount(0);
-  await safeIdOnly.getByRole("button", { name: "Per ERV" }).click();
-  await expectRowEventually(page, safeId, "Per ERV eingeladen");
-  await expectErvInvitation(page, safeId, safeIdToken);
-
-  // Manual: invited outside the app.
-  const personC = page.getByRole("group", { name: "Person C einladen" });
-  await expect(personC.getByRole("button")).toHaveCount(1);
-  await personC.getByRole("button", { name: "Als eingeladen markieren" }).click();
-  await expect(page.getByRole("row", { name: /Person C/ })).toContainText("Manuell eingeladen");
-
-  // Inviting again keeps the earlier invitation: each is listed with its time, newest first.
-  await page
-    .getByRole("group", { name: "Person A einladen" })
-    .getByRole("button", { name: "Als eingeladen markieren" })
-    .click();
-  const sent = page.getByRole("row", { name: /Person A/ }).getByRole("listitem");
-  await expect(sent).toHaveText([
-    /^Manuell eingeladen\s*am \p{L}+, \d{1,2}\. \p{L}+ \d{4} um \d{2}:\d{2}$/u,
-    /^Per E-Mail eingeladen\s*am \p{L}+, \d{1,2}\. \p{L}+ \d{4} um \d{2}:\d{2}$/u,
-  ]);
-  await expect(table.getByText("Nicht eingeladen")).toHaveCount(0);
-
-  const invitations = await db
+const recordedOf = (db: Kysely<Database>, id: string) =>
+  db
     .selectFrom("participant_invitation")
     .innerJoin("participant", "participant.id", "participant_invitation.participant_id")
-    .select("channel")
+    .select(["participant.safe_id as safeId", "channel", "status", "failure"])
     .where("participant.appointment_id", "=", id)
     .orderBy("participant_invitation.created_at")
     .execute();
-  expect(invitations.map(({ channel }) => channel)).toEqual(["email", "erv", "manual", "manual"]);
-});
 
-test("the judge invites the guests right after creating the Terminanfrage", async ({
+test("creating the Terminanfrage invites every guest by e-mail or ERV and names those it could not reach", async ({
   page,
   users,
   db,
 }) => {
   const judge = await users.create({ roles: ["richter"] });
   const guestEmail = users.email();
-  const { id, token, safeId, safeIdToken } = await seed(db, judge.id, guestEmail);
+  const { id, token, safeId, safeIdToken } = await seed(db, judge.id, guestEmail, "draft");
 
   await signIn(page, judge);
-  await page.goto(`${BASE_PATH}/overview/${id}/created`);
+  await create(page, id);
 
-  // The guest list comes before the next steps; sharing the link is the first step.
-  const step = page.getByRole("listitem").filter({
-    has: page.getByRole("heading", { name: /^Optional: Teilen Sie den Link zur Terminanfrage/ }),
-  });
-  await expect(step.getByRole("textbox", { name: "Link zur Terminanfrage" })).toBeVisible();
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Sie haben die Terminanfrage erstellt und eine verfahrensbeteiligte Person wurde per E-Mail und eine über das ERV eingeladen.",
+    }),
+  ).toBeVisible();
+  const alert = page.getByRole("alert");
+  await expect(alert).toContainText(
+    `Die Einladung an ${MALFORMED_SAFE_ID} konnte nicht gesendet werden.`,
+  );
+  // The page has nothing left to invite with.
+  await expect(page.getByRole("button", { name: /einladen|eingeladen markieren/i })).toHaveCount(0);
 
-  const guests = page.getByRole("region", { name: "Verfahrensbeteiligte" });
-  await guests
-    .getByRole("group", { name: "Person A einladen" })
-    .getByRole("button", { name: "Per E-Mail" })
-    .click();
-  // The page shows again, at the guest list.
-  await expect(page).toHaveURL(`${baseURL}/overview/${id}/created#verfahrensbeteiligte`);
-  await expect(page.getByRole("row", { name: /Person A/ })).toContainText("Per E-Mail eingeladen");
+  // E-mail: the guest gets the personal survey link.
   const mail = await readMail(page.request, guestEmail, "Einladung zur Terminanfrage");
   expect(mail.text).toContain(`${baseURL}/anfrage/${token}`);
-
-  await page
-    .getByRole("group", { name: `${safeId} einladen` })
-    .getByRole("button", { name: "Per ERV" })
-    .click();
-  await expectRowEventually(page, safeId, "Per ERV eingeladen");
+  expect(mail.text).toContain("574 C 7/26");
+  // ERV: the guest with a SAFE-ID gets the PDF with their link.
   await expectErvInvitation(page, safeId, safeIdToken);
+  // Nothing could deliver to the malformed SAFE-ID, so it was never handed over.
+  expect(await ervMessages(page.request, MALFORMED_SAFE_ID)).toEqual([]);
+
+  // The detail page lists how each guest was invited.
+  await alert.getByRole("link", { name: "Zur Terminanfrage" }).click();
+  await expect(page).toHaveURL(`${baseURL}/overview/${id}#verfahrensbeteiligte`);
+  await expect(page.getByRole("row", { name: /Person A/ })).toContainText("Per E-Mail eingeladen");
+  await expectRowEventually(page, safeId, "Per ERV eingeladen");
+  await expect(safeIdRow(page, MALFORMED_SAFE_ID)).toContainText("Per ERV: nicht zugestellt");
+  await expect(page.getByRole("row", { name: /Person C/ })).toContainText("Nicht eingeladen");
+  await expect(page.getByRole("button", { name: "Als eingeladen markieren" })).toHaveCount(0);
+
+  const recorded = await recordedOf(db, id);
+  expect(recorded).toHaveLength(3);
+  expect(recorded).toEqual(
+    expect.arrayContaining([
+      { safeId: null, channel: "email", status: "sent", failure: null },
+      { safeId, channel: "erv", status: "sent", failure: null },
+      { safeId: MALFORMED_SAFE_ID, channel: "erv", status: "failed", failure: "not handed over" },
+    ]),
+  );
+
+  // Sending it again cannot reach the malformed SAFE-ID either, and says so.
+  await page
+    .getByRole("button", { name: `Erneut senden über das ERV an ${MALFORMED_SAFE_ID}` })
+    .click();
+  await expect(
+    page.getByText(`Die Einladung an ${MALFORMED_SAFE_ID} konnte nicht gesendet werden.`),
+  ).toBeVisible();
+  expect(await recordedOf(db, id)).toHaveLength(4);
 });
 
-test("an ERV invitation the ERV does not deliver shows as not delivered", async ({
+test("an ERV invitation the ERV does not deliver shows as not delivered and can be sent again", async ({
   page,
   users,
   db,
 }) => {
   const judge = await users.create({ roles: ["richter"] });
-  const { id } = await seed(db, judge.id, users.email(), "open", UNKNOWN_SAFE_ID);
+  const { id } = await seed(db, judge.id, users.email(), "draft", UNKNOWN_SAFE_ID);
 
   await signIn(page, judge);
-  await page.goto(`${BASE_PATH}/overview/${id}`);
-  await page
-    .getByRole("group", { name: `${UNKNOWN_SAFE_ID} einladen` })
-    .getByRole("button", { name: "Per ERV" })
-    .click();
+  await create(page, id);
 
-  // Handed over without an error; the ERV's reply comes later.
-  await expect(page).toHaveURL(`${baseURL}/overview/${id}#verfahrensbeteiligte`);
-  await expect(page.getByText("konnte nicht gesendet werden")).toHaveCount(0);
+  await page.goto(`${BASE_PATH}/overview/${id}`);
   await expectRowEventually(page, UNKNOWN_SAFE_ID, "Per ERV: nicht zugestellt");
 
   // The ERV got the invitation and refused it.
   const [message] = await ervMessages(page.request, UNKNOWN_SAFE_ID);
   expect(message!.reply).toBe("de.justiz.basisdienst.erv.send-egvp-message-failed.v1");
-  const recorded = await db
-    .selectFrom("participant_invitation")
-    .innerJoin("participant", "participant.id", "participant_invitation.participant_id")
-    .select(["status", "failure"])
-    .where("participant.appointment_id", "=", id)
-    .execute();
-  expect(recorded).toEqual([
+  const refused = (await recordedOf(db, id)).filter((row) => row.safeId === UNKNOWN_SAFE_ID);
+  expect(refused).toEqual([
     {
+      safeId: UNKNOWN_SAFE_ID,
+      channel: "erv",
       status: "failed",
       failure: "https://schemas.service.justiz.de/basisdienst/erv/problems/receiver-unknown",
     },
   ]);
-});
 
-test("an ERV invitation to a malformed SAFE-ID is not sent at all", async ({ page, users, db }) => {
-  const judge = await users.create({ roles: ["richter"] });
-  const { id } = await seed(db, judge.id, users.email(), "open", "DE.Example.1");
-
-  await signIn(page, judge);
-  await page.goto(`${BASE_PATH}/overview/${id}`);
+  // Sent again: handed over once more, and the new invitation is listed on top of the old one.
+  const before = (await ervMessages(page.request, UNKNOWN_SAFE_ID)).length;
   await page
-    .getByRole("group", { name: "DE.Example.1 einladen" })
-    .getByRole("button", { name: "Per ERV" })
+    .getByRole("button", { name: `Erneut senden über das ERV an ${UNKNOWN_SAFE_ID}` })
     .click();
-
-  await expect(
-    page.getByText("Die Einladung an DE.Example.1 konnte nicht gesendet werden."),
-  ).toBeVisible();
-  await expect(safeIdRow(page, "DE.Example.1")).toContainText("Nicht eingeladen");
-  expect(await ervMessages(page.request, "DE.Example.1")).toEqual([]);
-  const recorded = await db
-    .selectFrom("participant_invitation")
-    .innerJoin("participant", "participant.id", "participant_invitation.participant_id")
-    .select("participant_invitation.id")
-    .where("participant.appointment_id", "=", id)
-    .execute();
-  expect(recorded).toHaveLength(0);
+  await expect(page).toHaveURL(`${baseURL}/overview/${id}#verfahrensbeteiligte`);
+  await expect
+    .poll(async () => (await ervMessages(page.request, UNKNOWN_SAFE_ID)).length)
+    .toBe(before + 1);
+  await expect
+    .poll(async () => {
+      await page.reload();
+      return safeIdRow(page, UNKNOWN_SAFE_ID).getByText("Per ERV: nicht zugestellt").count();
+    })
+    .toBe(2);
 });
 
-test("a closed Terminanfrage shows the guests but cannot invite them", async ({
+test("a closed Terminanfrage shows the guests but cannot send invitations again", async ({
   page,
   users,
   db,
@@ -274,23 +253,18 @@ test("a closed Terminanfrage shows the guests but cannot invite them", async ({
   await page.goto(`${BASE_PATH}/overview/${id}`);
 
   await expect(page.getByRole("table", { name: "Verfahrensbeteiligte" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Als eingeladen markieren" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /Erneut senden/ })).toHaveCount(0);
 
   // A forged request is refused and records nothing.
   const response = await page.request.post(`${BASE_PATH}/overview/${id}`, {
-    form: { intent: `invite-manual:${guest!.id}` },
+    form: { intent: `resend-email:${guest!.id}` },
     headers: { Origin: new URL(baseURL).origin },
   });
   expect(response.status()).toBe(404);
-  const recorded = await db
-    .selectFrom("participant_invitation")
-    .select("id")
-    .where("participant_id", "=", guest!.id)
-    .execute();
-  expect(recorded).toHaveLength(0);
+  expect(await recordedOf(db, id)).toHaveLength(0);
 });
 
-test("another judge cannot invite the guests", async ({ page, users, db }) => {
+test("another judge cannot send the invitations", async ({ page, users, db }) => {
   const owner = await users.create({ roles: ["richter"] });
   const other = await users.create({ roles: ["richter"] });
   const { id } = await seed(db, owner.id, users.email());
@@ -302,10 +276,11 @@ test("another judge cannot invite the guests", async ({ page, users, db }) => {
 
   await signIn(page, other);
   const response = await page.request.post(`${BASE_PATH}/overview/${id}`, {
-    form: { intent: `invite-manual:${guest!.id}` },
+    form: { intent: `resend-email:${guest!.id}` },
     headers: { Origin: new URL(baseURL).origin },
   });
   expect(response.status()).toBe(404);
+  expect(await recordedOf(db, id)).toHaveLength(0);
 });
 
 const safeIdGuest = async (db: Kysely<Database>, appointmentId: string) =>
@@ -314,6 +289,7 @@ const safeIdGuest = async (db: Kysely<Database>, appointmentId: string) =>
     .select(["id", "token"])
     .where("appointment_id", "=", appointmentId)
     .where("safe_id", "is not", null)
+    .where("safe_id", "!=", MALFORMED_SAFE_ID)
     .executeTakeFirstOrThrow();
 
 test("the judge downloads the invitation of a guest with a SAFE-ID as a PDF for the ERV", async ({
@@ -328,13 +304,10 @@ test("the judge downloads the invitation of a guest with a SAFE-ID as a PDF for 
   await signIn(page, judge);
   await page.goto(`${BASE_PATH}/overview/${id}`);
 
-  // Only the guest with a SAFE-ID gets the PDF.
-  await expect(page.getByRole("link", { name: "PDF für ERV" })).toHaveCount(1);
+  // Only the guests with a SAFE-ID get the PDF.
+  await expect(page.getByRole("link", { name: /^PDF für ERV/ })).toHaveCount(2);
   const downloading = page.waitForEvent("download");
-  await page
-    .getByRole("group", { name: `${safeId} einladen` })
-    .getByRole("link", { name: "PDF für ERV" })
-    .click();
+  await page.getByRole("link", { name: `PDF für ERV für ${safeId}` }).click();
   const download = await downloading;
 
   expect(download.suggestedFilename()).toBe("Einladung-Terminanfrage-574-C-7-26.pdf");

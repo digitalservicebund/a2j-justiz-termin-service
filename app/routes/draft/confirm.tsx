@@ -21,6 +21,7 @@ import {
 import { sendTerminCreatedEmail } from "~/lib/email/send-termin-created-email";
 import { createdPath, draftPath, OVERVIEW_PATH } from "~/lib/web/paths";
 import { badRequest, notFound } from "~/lib/web/responses";
+import { inviteAllGuests } from "~/routes/overview/invite.server";
 
 import { createTerminBreadcrumbs } from "./breadcrumbs";
 import { CreateTerminReview } from "./review";
@@ -105,6 +106,8 @@ export async function action({ request, params }: { request: Request } & Params)
       return redirect(draftPath(id));
     }
     if (!(await publishAppointment(getDb(), user.id, id))) throw notFound();
+    // Invitations that fail are recorded and shown on the next page; they never undo publishing.
+    await inviteAllGuests(user.id, id);
     await notifyJudge(user.id, user.email, id);
     return redirect(createdPath(id));
   }
