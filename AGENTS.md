@@ -34,6 +34,17 @@ CI also runs `pnpm test:e2e`. It needs Docker and starts its own isolated Compos
 pnpm test:e2e e2e/overview.spec.ts
 ```
 
+### When local E2E is unreliable, let CI run it
+
+Hand E2E to CI when the machine is overloaded (many worktrees or Compose projects running), when a local failure looks like infrastructure rather than your change, or when a spec passes on a rerun with no code change. Infrastructure failures are, for example, database connection or statement timeouts, a container that cannot reach RabbitMQ at startup, and `browser.newContext: Test ended`.
+
+1. Stop rerunning E2E locally.
+2. Push the branch and open or update the draft PR, so CI runs the full suite.
+3. Watch it with `gh pr checks <pr> --watch`. Read a failure with `gh run view <run-id> --log-failed`.
+4. Fix real failures and push again.
+
+Only E2E moves to CI. Lint, format, typecheck and unit tests still run locally before every commit and push (see "Before every commit and push"). In the PR, say that E2E was left to CI and why. A flaky run is not a pass: report it as flaky.
+
 ## Working in parallel
 
 Several agents can work at the same time, each in its own git worktree (`git worktree add`, or the Agent tool's `isolation: "worktree"`).
