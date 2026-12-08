@@ -1,5 +1,5 @@
 import { log } from "../logging.ts";
-import { connectRabbitMq } from "../rabbitmq.ts";
+import { connectRabbitMq, rabbitMqVhost } from "../rabbitmq.ts";
 import { requireSecret } from "../secrets.ts";
 import {
   createErvVersandClient,
@@ -70,11 +70,12 @@ async function connect(current: State): Promise<ErvVersandClient> {
   const connection = await connectRabbitMq();
   current.connection = connection;
   connection.on("error", (error: unknown) =>
-    log.error({ err: error }, "ERV Versand connection failed"),
+    log.error({ err: error, ...closeDetails(error) }, "ERV Versand connection failed"),
   );
-  connection.on("close", () => {
+  // amqplib passes the error a connection closed with, if it did not close normally.
+  connection.on("close", (error?: unknown) => {
     if (state() !== current) return;
-    log.warn("ERV Versand connection closed");
+    log.warn(closeDetails(error), "ERV Versand connection closed");
     current.client = undefined;
     current.connection = undefined;
     scheduleReconnect(current);
@@ -85,12 +86,16 @@ async function connect(current: State): Promise<ErvVersandClient> {
     // An error the broker closes the channel with, such as a missing reply queue, also comes as an
     // event. Unheard, it would bring down the process; the connection closes and is reopened.
     channel.on("error", (error: unknown) =>
-      log.error({ err: error }, "ERV Versand channel failed"),
+      log.error({ err: error, ...closeDetails(error) }, "ERV Versand channel failed"),
     );
     // Without its channel the client can neither send nor receive: start over with a new connection.
+    // The close code and reason come with the "channel failed" error just before, if there was one.
     channel.on("close", () => {
+      log.warn("ERV Versand channel closed");
       connection.close().catch(() => {});
     });
+    // The client listens for returned requests on this channel. A new connection gets a new
+    // channel and a new client, so the listener is registered again after every reconnect.
     const client = await createErvVersandClient({
       channel,
       userId: requireSecret("rabbitmq", "RABBITMQ_USER"),
@@ -102,12 +107,20 @@ async function connect(current: State): Promise<ErvVersandClient> {
       },
     });
     current.attempts = 0;
-    log.info("ERV Versand connected");
+    const { product, version } = connection.connection.serverProperties;
+    log.info({ vhost: rabbitMqVhost(), product, version }, "ERV Versand connected");
     return client;
   } catch (error) {
     await connection.close().catch(() => {});
     throw error;
   }
+}
+
+// The AMQP close code and reason of an error amqplib closed a channel or connection with, such as
+// `404` and `Channel closed by server: 404 (NOT-FOUND) with message "…"`. Empty for a normal close.
+function closeDetails(error: unknown): { closeCode?: unknown; closeReason?: string } {
+  if (!(error instanceof Error)) return {};
+  return { closeCode: (error as Error & { code?: unknown }).code, closeReason: error.message };
 }
 
 function scheduleReconnect(current: State): void {

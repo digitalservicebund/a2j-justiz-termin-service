@@ -63,3 +63,33 @@ contents, only ids (see `app/lib/erv/send-erv-invitation.ts` and `app/lib/erv/er
   Always handle unknown problem types, for forward compatibility.
 - If the broker cancels the consumer or the connection drops, the connection is reopened, first
   after one second, then waiting twice as long each time, at most a minute.
+- Requests are published with `mandatory`. A broker that cannot route a request to any queue
+  (usually a missing binding of the `requests` exchange) still acks it, but returns it first
+  (`basic.return`, typically `312 NO_ROUTE`). The send then rejects with
+  `ErvVersandUnroutableError`, like a nack, and the invitation is recorded as not handed over.
+  Without `mandatory` the broker would ack and silently drop the request.
+
+## Debugging
+
+The log names ids only. Follow one request by its `correlationId`:
+
+| Log line                                      | Meaning                                                                                      |
+| --------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `ERV Versand connected`                       | Connection is up: `vhost`, broker `product` and `version`.                                   |
+| `ERV invitation handing over`                 | Ties the `correlationId` to the `appointmentId` and `participantId`.                         |
+| `ERV Versand request publishing`              | Published: `messageType`, `exchange`, `routingKey`, size in `bytes`.                         |
+| `ERV Versand request returned as unroutable`  | (error) No queue is bound for it: `replyCode`, `replyText`, `exchange`, `routingKey`.        |
+| `ERV Versand request confirmed by the broker` | The broker acked it after `confirmMs`.                                                       |
+| `ERV Versand reply received`                  | A reply arrived: `messageType`, `outcome`, and `problemType` for a failure reply.            |
+| `ERV Versand channel failed` / `… closed`     | The channel ended; `closeCode` and `closeReason` tell why (for example `404` missing queue). |
+| `ERV Versand connection failed` / `… closed`  | The connection ended, with `closeCode` and `closeReason` if it was not a normal close.       |
+
+What the outcome of a request means:
+
+- **Returned as unroutable**: the broker has no binding (or no queue) for the `requests` exchange
+  in this vhost. Nothing will process the request. Fix the broker setup.
+- **Confirmed, but no reply ever arrives**: the request was routed to a queue, but nothing consumes
+  it, or a policy (such as a message TTL or queue length limit without a dead-letter exchange)
+  drops it. Check the queue on the broker side.
+- **Reply with `outcome: "failed"`**: the Basisdienst processed the request and rejected it; the
+  `problemType` says why (for example an invalid payload or an unknown receiver).

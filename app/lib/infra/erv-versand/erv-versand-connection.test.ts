@@ -9,11 +9,20 @@ import { createErvVersandClient, type ErvVersandClient } from "./erv-versand-cli
 import { ervVersandClient, startErvVersand, stopErvVersand } from "./erv-versand-connection.ts";
 
 vi.mock("../logging.ts", async () => (await import("~tests/logging")).loggingMock());
-vi.mock("../rabbitmq.ts", () => ({ connectRabbitMq: vi.fn() }));
+vi.mock("../rabbitmq.ts", () => ({
+  connectRabbitMq: vi.fn(),
+  rabbitMqVhost: () => "client-vhost",
+}));
 vi.mock("./erv-versand-client.ts", () => ({ createErvVersandClient: vi.fn() }));
+
+// An error amqplib closes a channel or connection with: the AMQP reply code and its text.
+const closedWith = (message: string, code: number) => Object.assign(new Error(message), { code });
 
 // A connection that can be closed from the outside, like amqplib's.
 class FakeConnection extends EventEmitter {
+  readonly connection = {
+    serverProperties: { product: "RabbitMQ", version: "4.1.0", host: "broker-1" },
+  };
   readonly channel = new EventEmitter();
   createConfirmChannel = vi.fn(async () => this.channel);
   close = vi.fn(async () => {
@@ -69,14 +78,85 @@ describe("startErvVersand", () => {
     });
   });
 
+  it("logs the vhost and the broker's product and version once connected", async () => {
+    startErvVersand(onReply);
+    await ervVersandClient();
+
+    expect(log.info).toHaveBeenCalledWith(
+      { vhost: "client-vhost", product: "RabbitMQ", version: "4.1.0" },
+      "ERV Versand connected",
+    );
+  });
+
   it("logs errors the broker closes the channel with, instead of crashing", async () => {
     startErvVersand(onReply);
     await ervVersandClient();
-    const missingQueue = Object.assign(new Error("NOT_FOUND"), { code: 404 });
+    const missingQueue = closedWith("Channel closed by server: 404 (NOT-FOUND)", 404);
 
     connections[0]!.channel.emit("error", missingQueue);
 
-    expect(log.error).toHaveBeenCalledWith({ err: missingQueue }, "ERV Versand channel failed");
+    expect(log.error).toHaveBeenCalledWith(
+      {
+        err: missingQueue,
+        closeCode: 404,
+        closeReason: "Channel closed by server: 404 (NOT-FOUND)",
+      },
+      "ERV Versand channel failed",
+    );
+  });
+
+  it("logs a closed channel", async () => {
+    startErvVersand(onReply);
+    await ervVersandClient();
+
+    connections[0]!.channel.emit("close");
+
+    expect(log.warn).toHaveBeenCalledWith("ERV Versand channel closed");
+  });
+
+  it("logs the code and reason a connection closed or failed with", async () => {
+    startErvVersand(onReply);
+    await ervVersandClient();
+    const forced = closedWith("Connection closed: 320 (CONNECTION-FORCED)", 320);
+
+    connections[0]!.emit("error", forced);
+    connections[0]!.emit("close", forced);
+
+    expect(log.error).toHaveBeenCalledWith(
+      {
+        err: forced,
+        closeCode: 320,
+        closeReason: "Connection closed: 320 (CONNECTION-FORCED)",
+      },
+      "ERV Versand connection failed",
+    );
+    expect(log.warn).toHaveBeenCalledWith(
+      { closeCode: 320, closeReason: "Connection closed: 320 (CONNECTION-FORCED)" },
+      "ERV Versand connection closed",
+    );
+  });
+
+  it("logs a connection closed without an error", async () => {
+    startErvVersand(onReply);
+    await ervVersandClient();
+
+    connections[0]!.emit("close");
+
+    expect(log.warn).toHaveBeenCalledWith({}, "ERV Versand connection closed");
+  });
+
+  it("creates a new client, listening for returns, on the channel of every new connection", async () => {
+    startErvVersand(onReply);
+    await ervVersandClient();
+
+    connections[0]!.emit("close");
+    await vi.advanceTimersByTimeAsync(1000);
+    await ervVersandClient();
+
+    expect(createErvVersandClient).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(createErvVersandClient).mock.calls[1]![0].channel).toBe(
+      connections[1]!.channel,
+    );
   });
 
   it("starts a new connection when the broker closes the channel", async () => {

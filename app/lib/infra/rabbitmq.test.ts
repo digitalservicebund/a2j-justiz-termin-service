@@ -1,7 +1,7 @@
 import { connect } from "amqplib";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { connectRabbitMq } from "./rabbitmq.ts";
+import { connectRabbitMq, rabbitMqVhost } from "./rabbitmq.ts";
 
 vi.mock("amqplib", () => ({ connect: vi.fn() }));
 
@@ -116,5 +116,33 @@ describe("connectRabbitMq", () => {
       vi.stubEnv("RABBITMQ_PASSWORD", "");
       expect(() => connectRabbitMq()).toThrow('"RABBITMQ_PASSWORD"');
     });
+  });
+});
+
+describe("rabbitMqVhost", () => {
+  beforeEach(() => {
+    vi.stubEnv("SECRETS_FILE_PATH", "");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("takes the vhost from the decoded path of the URI, without the rest of it", () => {
+    vi.stubEnv("DEPLOYMENT_ENVIRONMENT", "staging");
+    vi.stubEnv("RABBITMQ_URI", "amqps://user:secret@broker.example.com:5671/client%2Fvhost");
+    expect(rabbitMqVhost()).toBe("client/vhost");
+  });
+
+  it("names the default vhost for a URI without a path, as amqplib does", () => {
+    vi.stubEnv("DEPLOYMENT_ENVIRONMENT", "");
+    vi.stubEnv("RABBITMQ_URI", "amqp://localhost:5673");
+    expect(rabbitMqVhost()).toBe("/");
+  });
+
+  it("takes the separate vhost in production", () => {
+    vi.stubEnv("DEPLOYMENT_ENVIRONMENT", "production");
+    vi.stubEnv("RABBITMQ_VHOST", "prod-vhost");
+    expect(rabbitMqVhost()).toBe("prod-vhost");
   });
 });

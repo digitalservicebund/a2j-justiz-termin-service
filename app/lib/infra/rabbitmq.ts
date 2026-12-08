@@ -36,6 +36,15 @@ export function connectRabbitMq() {
   return connect(url.toString(), { timeout: TIMEOUT_MS });
 }
 
+// The vhost connectRabbitMq() connects to, for the log. Outside production it is the decoded path
+// of the URI, read the way amqplib reads it (no path means "/"). Never log the URI itself: it can
+// hold credentials.
+export function rabbitMqVhost(): string {
+  if (process.env.DEPLOYMENT_ENVIRONMENT === "production") return requireEnv("RABBITMQ_VHOST");
+  const path = parseUri(requireSecret("rabbitmq", "RABBITMQ_URI")).pathname.slice(1);
+  return path ? decodeURIComponent(path) : "/";
+}
+
 function parseUri(value: string): URL {
   try {
     return new URL(value);

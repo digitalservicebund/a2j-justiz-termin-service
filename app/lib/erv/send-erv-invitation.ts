@@ -76,6 +76,9 @@ export async function sendErvInvitation({
     });
 
     const client = await ervVersandClient();
+    // Ties the client's request logs, which know the correlation ID only, to the appointment.
+    log.info(ids, "ERV invitation handing over");
+    // Rejects when the broker does not confirm the request or returns it as unroutable.
     await client.sendEgvpMessage(
       {
         receiver: safeId,
