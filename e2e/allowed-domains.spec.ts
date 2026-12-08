@@ -42,7 +42,8 @@ test("an address on an allowed domain signs up with a verified magic link", asyn
   await expect.poll(async () => (await messages(request, email)).length).toBe(2);
 
   await page.goto(await readMagicLink(request, email));
-  await expect(page).toHaveURL(`${baseURL}/overview`);
+  // A new judge starts with the setup (Einrichtung).
+  await expect(page).toHaveURL(`${baseURL}/einrichtung`);
   const user = await db
     .selectFrom("user")
     .select(["name", "email", "emailVerified", "roles"])
@@ -66,7 +67,7 @@ test("a new user gets the court of the domain, also after the domain's court cha
   const domain = await users.allowedDomain("B2402");
   const first = users.email(domain);
   await page.goto(await issueMagicLink(request, first));
-  await expect(page).toHaveURL(`${baseURL}/overview`);
+  await expect(page).toHaveURL(`${baseURL}/einrichtung`);
 
   // A new court applies to the next new user only.
   await db
@@ -77,7 +78,7 @@ test("a new user gets the court of the domain, also after the domain's court cha
   await page.context().clearCookies();
   const second = users.email(domain);
   await page.goto(await issueMagicLink(request, second));
-  await expect(page).toHaveURL(`${baseURL}/overview`);
+  await expect(page).toHaveURL(`${baseURL}/einrichtung`);
 
   const courts = await db
     .selectFrom("user")

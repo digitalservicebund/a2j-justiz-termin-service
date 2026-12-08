@@ -1,16 +1,20 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  describeHours,
   describeSitzungstag,
+  emptyHours,
   emptySitzungstag,
   messages,
+  parseHoursForm,
   parseSitzungstagForm,
+  toHoursInput,
   toSitzungstagInput,
+  validateHours,
   validateSitzungstag,
 } from "./schema";
 
-const input = (overrides: Partial<typeof emptySitzungstag> = {}) => ({
-  weekday: "2",
+const hours = (overrides: Partial<typeof emptyHours> = {}) => ({
   startHour: "09",
   startMinute: "00",
   endHour: "12",
@@ -18,11 +22,34 @@ const input = (overrides: Partial<typeof emptySitzungstag> = {}) => ({
   ...overrides,
 });
 
-describe("parseSitzungstagForm", () => {
-  it("reads the fields, trimmed, and leaves missing ones empty", () => {
+const input = (overrides: Partial<typeof emptySitzungstag> = {}) => ({
+  weekday: "2",
+  ...hours(),
+  ...overrides,
+});
+
+describe("parseHoursForm", () => {
+  it("reads the separate parts, trimmed, and leaves missing ones empty", () => {
     const form = new FormData();
-    form.set("weekday", "3");
     form.set("startHour", " 8 ");
+    expect(parseHoursForm(form)).toEqual({ ...emptyHours, startHour: "8" });
+  });
+
+  it("reads the times from the native inputs when their markers say so", () => {
+    const form = new FormData();
+    form.set("start.format", "native");
+    form.set("start", "09:00");
+    form.set("end.format", "native");
+    form.set("end", " 12:30 ");
+    expect(parseHoursForm(form)).toEqual(hours());
+  });
+});
+
+describe("parseSitzungstagForm", () => {
+  it("reads the weekday and the times", () => {
+    const form = new FormData();
+    form.set("weekday", " 3 ");
+    form.set("startHour", "8");
     expect(parseSitzungstagForm(form)).toEqual({
       ...emptySitzungstag,
       weekday: "3",
@@ -31,58 +58,97 @@ describe("parseSitzungstagForm", () => {
   });
 });
 
-describe("parseSitzungstagForm with native time inputs", () => {
-  it("reads the times from the native inputs when their markers say so", () => {
-    const form = new FormData();
-    form.set("weekday", "2");
-    form.set("start.format", "native");
-    form.set("start", "09:00");
-    form.set("end.format", "native");
-    form.set("end", " 12:30 ");
-    expect(parseSitzungstagForm(form)).toEqual(input());
-  });
-
-  it("leaves an empty native time empty, so validation asks for it", () => {
-    const form = new FormData();
-    form.set("weekday", "2");
-    form.set("start.format", "native");
-    form.set("start", "");
-    form.set("end.format", "native");
-    form.set("end", "12:30");
-    const values = parseSitzungstagForm(form);
-    expect(values).toEqual(input({ startHour: "", startMinute: "" }));
-    expect(validateSitzungstag(values, [])).toEqual({
-      success: false,
-      errors: { start: "Geben Sie eine gültige Startzeit an." },
-    });
-  });
-});
-
-describe("toSitzungstagInput", () => {
-  it("shows a saved Sitzungstag with two-digit times", () => {
-    expect(toSitzungstagInput({ weekday: 4, start: 9 * 60, end: 16 * 60 + 5 })).toEqual({
-      weekday: "4",
+describe("toHoursInput and toSitzungstagInput", () => {
+  it("show saved times with two digits", () => {
+    expect(toHoursInput({ start: 9 * 60, end: 16 * 60 + 5 })).toEqual({
       startHour: "09",
       startMinute: "00",
       endHour: "16",
       endMinute: "05",
     });
+    expect(toSitzungstagInput({ weekday: 4, hours: { start: 9 * 60, end: 16 * 60 } })).toEqual({
+      weekday: "4",
+      startHour: "09",
+      startMinute: "00",
+      endHour: "16",
+      endMinute: "00",
+    });
+  });
+
+  it("leave the times empty without hours", () => {
+    expect(toHoursInput(null)).toEqual(emptyHours);
+    expect(toSitzungstagInput({ weekday: 1, hours: null })).toEqual({
+      ...emptySitzungstag,
+      weekday: "1",
+    });
   });
 });
 
-describe("describeSitzungstag", () => {
-  it("names the weekday and the times", () => {
-    expect(describeSitzungstag({ weekday: 2, start: 9 * 60, end: 12 * 60 })).toBe(
+describe("describeHours and describeSitzungstag", () => {
+  it("name the weekday and the times, if any", () => {
+    expect(describeHours({ start: 8 * 60 + 30, end: 16 * 60 })).toBe("08:30 bis 16:00");
+    expect(describeSitzungstag({ weekday: 2, hours: { start: 9 * 60, end: 12 * 60 } })).toBe(
       "Dienstag, 09:00 bis 12:00",
     );
+    expect(describeSitzungstag({ weekday: 4, hours: null })).toBe("Donnerstag");
+  });
+});
+
+describe("validateHours", () => {
+  it("accepts no hours at all", () => {
+    expect(validateHours(emptyHours)).toEqual({ success: true, hours: null });
+  });
+
+  it("accepts an end after the start", () => {
+    expect(validateHours(hours())).toEqual({
+      success: true,
+      hours: { start: 9 * 60, end: 12 * 60 + 30 },
+    });
+  });
+
+  it("asks for the missing time when only one is given", () => {
+    expect(validateHours(hours({ endHour: "", endMinute: "" }))).toEqual({
+      success: false,
+      errors: { end: messages.end },
+    });
+    expect(validateHours(hours({ startMinute: "" }))).toEqual({
+      success: false,
+      errors: { start: messages.start },
+    });
+  });
+
+  it("rejects times that are not on a clock", () => {
+    expect(validateHours(hours({ startHour: "24", endMinute: "60" }))).toEqual({
+      success: false,
+      errors: { start: messages.start, end: messages.end },
+    });
+  });
+
+  it("requires the end after the start, so hours cannot run past midnight", () => {
+    for (const end of [
+      { endHour: "09", endMinute: "00" },
+      { endHour: "08", endMinute: "00" },
+    ]) {
+      expect(validateHours(hours(end))).toEqual({
+        success: false,
+        errors: { range: messages.range },
+      });
+    }
   });
 });
 
 describe("validateSitzungstag", () => {
-  it("accepts a weekday with an end after the start", () => {
+  it("accepts a weekday with its own hours", () => {
     expect(validateSitzungstag(input(), [])).toEqual({
       success: true,
-      times: { weekday: 2, start: 9 * 60, end: 12 * 60 + 30 },
+      entry: { weekday: 2, hours: { start: 9 * 60, end: 12 * 60 + 30 } },
+    });
+  });
+
+  it("accepts a weekday without hours of its own", () => {
+    expect(validateSitzungstag({ ...emptySitzungstag, weekday: "5" }, [])).toEqual({
+      success: true,
+      entry: { weekday: 5, hours: null },
     });
   });
 
@@ -95,63 +161,28 @@ describe("validateSitzungstag", () => {
     }
   });
 
-  it("requires every time field", () => {
-    expect(validateSitzungstag(input({ startMinute: "" }), [])).toEqual({
-      success: false,
-      errors: { start: messages.start },
-    });
-    expect(validateSitzungstag(input({ endHour: "" }), [])).toEqual({
-      success: false,
-      errors: { end: messages.end },
-    });
-  });
-
-  it("rejects times that are not on a clock", () => {
-    expect(validateSitzungstag(input({ startHour: "24" }), [])).toEqual({
-      success: false,
-      errors: { start: messages.start },
-    });
-    expect(validateSitzungstag(input({ endMinute: "60" }), [])).toEqual({
-      success: false,
-      errors: { end: messages.end },
-    });
-  });
-
-  it("requires the end after the start, so a Sitzungstag cannot run past midnight", () => {
-    for (const end of [
-      { endHour: "09", endMinute: "00" },
-      { endHour: "08", endMinute: "00" },
-    ]) {
-      expect(validateSitzungstag(input(end), [])).toEqual({
-        success: false,
-        errors: { range: messages.range },
-      });
-    }
-  });
-
   it("reports every problem of the form at once", () => {
-    expect(validateSitzungstag({ ...emptySitzungstag }, [])).toEqual({
+    expect(
+      validateSitzungstag({ ...emptySitzungstag, startHour: "99", startMinute: "99" }, []),
+    ).toEqual({
       success: false,
       errors: { weekday: messages.weekday, start: messages.start, end: messages.end },
     });
   });
 
-  it("rejects an overlap with another Sitzungstag on the same weekday and names it", () => {
-    const others = [{ weekday: 2 as const, start: 11 * 60, end: 14 * 60 }];
+  it("rejects a weekday that already is a Sitzungstag and names it", () => {
+    const others = [{ weekday: 2 as const, hours: null }];
     expect(validateSitzungstag(input(), others)).toEqual({
       success: false,
-      errors: { overlap: messages.overlap("Dienstag, 11:00 bis 14:00") },
+      errors: { sameWeekday: messages.sameWeekday("Dienstag") },
     });
-    expect(messages.overlap("Dienstag, 11:00 bis 14:00")).toBe(
-      "Dieser Sitzungstag überschneidet sich mit Dienstag, 11:00 bis 14:00.",
+    expect(messages.sameWeekday("Dienstag")).toBe(
+      "Dienstag ist schon ein Sitzungstag. Ändern Sie seine Verhandlungszeiten in der Tabelle.",
     );
   });
 
-  it("accepts several on the same weekday that only touch, and the same times on another day", () => {
-    const others = [
-      { weekday: 2 as const, start: 12 * 60 + 30, end: 17 * 60 },
-      { weekday: 3 as const, start: 9 * 60, end: 12 * 60 + 30 },
-    ];
+  it("accepts the same hours on another weekday", () => {
+    const others = [{ weekday: 3 as const, hours: { start: 9 * 60, end: 12 * 60 + 30 } }];
     expect(validateSitzungstag(input(), others).success).toBe(true);
   });
 });

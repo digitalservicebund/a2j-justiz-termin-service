@@ -5,72 +5,67 @@ import {
   getNotificationSettings,
   getResponseWorkingDays,
   setNotificationSettings,
-  setResponseWorkingDays,
 } from "~/adapters/users/richter.server";
-import { deleteSitzungstag, listSitzungstage } from "~/adapters/users/sitzungstage.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { KernAlert } from "~/components/shared/kern/KernAlert";
 import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernButton } from "~/components/shared/kern/KernButton";
-import { KernCluster } from "~/components/shared/kern/KernCluster";
 import { KernFormCheck } from "~/components/shared/kern/KernFormCheck";
-import { KernFormInput } from "~/components/shared/kern/KernFormInput";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
-import { KernIcon } from "~/components/shared/kern/KernIcon";
-import { KernLabel } from "~/components/shared/kern/KernLabel";
-import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { KernStack } from "~/components/shared/kern/KernStack";
-import {
-  KernCell,
-  KernColumn,
-  KernRow,
-  KernTable,
-  KernTableBody,
-  KernTableHead,
-} from "~/components/shared/kern/KernTable";
 import { SidebarPage } from "~/components/shared/SidebarPage";
 import {
   NOTIFICATION_SETTINGS,
   type NotificationSetting,
   type NotificationSettings,
 } from "~/core/domain/notification-settings";
-import { parseResponseWorkingDays } from "~/core/domain/response-deadline";
-import { formatIsoWeekday, formatTimeOfDay } from "~/core/domain/time/format";
 import { getDb } from "~/database/database";
 import { logAudit } from "~/lib/infra/logging";
-import { NEW_ITEM, SETTINGS_PATH, sitzungstagPath } from "~/lib/web/paths";
-import { badRequest, notFound } from "~/lib/web/responses";
+import { SETTINGS_PATH, sitzungstagPath } from "~/lib/web/paths";
+import { badRequest } from "~/lib/web/responses";
 
 import { settingsBreadcrumbs } from "./breadcrumbs";
+import {
+  deleteIntentId,
+  DeleteSitzungstagForm,
+  HoursFieldset,
+  INTENT,
+  OptionalLabel,
+  ScheduleIntro,
+  SitzungstageTable,
+} from "./hearing-schedule";
+import {
+  loadHearingSchedule,
+  removeSitzungstag,
+  saveHearingHours,
+} from "./hearing-schedule.server";
+import { ResponseWorkingDaysStepper } from "./response-working-days";
+import { saveResponseWorkingDays } from "./response-working-days.server";
 
 import "./settings.css";
 
 export async function loader({ request }: { request: Request }) {
   const user = await requireRole(request, "richter");
-  const sitzungstage = await listSitzungstage(getDb(), user.id);
   const search = new URL(request.url).searchParams;
   return {
     user,
+    ...(await loadHearingSchedule(user.id)),
+    hoursSaved: search.has(HOURS_SAVED),
     notifications: await getNotificationSettings(getDb(), user.id),
     notificationsSaved: search.has(NOTIFICATIONS_SAVED),
     responseWorkingDays: await getResponseWorkingDays(getDb(), user.id),
     responseWorkingDaysSaved: search.has(RESPONSE_SAVED),
-    rows: sitzungstage.map(({ id, weekday, start, end }) => ({
-      id,
-      weekday: formatIsoWeekday(weekday),
-      times: `${formatTimeOfDay(start)} bis ${formatTimeOfDay(end)}`,
-    })),
   };
 }
 
-// The delete buttons of the rows submit "delete:<id>", the button of the e-mail notifications
-// "notifications" and the one of the Rückmeldedatum "rueckmeldung". It works without JavaScript.
-const INTENT = "intent";
-const DELETE = "delete:";
+// The delete buttons of the rows submit "delete:<id>", the button of the Verhandlungszeiten
+// "verhandlungszeiten", the one of the e-mail notifications "notifications" and the one of the
+// Rückmeldedatum "rueckmeldung". It works without JavaScript.
+const HOURS = "verhandlungszeiten";
+// Set after the Verhandlungszeiten were saved, so the page can say so.
+const HOURS_SAVED = "verhandlungszeiten-gespeichert";
 const NOTIFICATIONS = "notifications";
 const RESPONSE = "rueckmeldung";
-// The field of the number of working days until the Rückmeldedatum.
-const RESPONSE_FIELD = "werktage";
 // Set after the number of working days was saved, so the page can say so.
 const RESPONSE_SAVED = "rueckmeldung-gespeichert";
 // The checkboxes of the e-mail notifications, one value per notification that is switched on.
@@ -134,30 +129,15 @@ async function saveNotifications(userId: string, formData: FormData) {
   }
 }
 
-// Stores the number of working days until the Rückmeldedatum, or says what is wrong with it.
-async function saveResponseWorkingDays(userId: string, formData: FormData) {
-  const value = formData.get(RESPONSE_FIELD);
-  const parsed = parseResponseWorkingDays(typeof value === "string" ? value : "");
-  if (parsed.problem !== undefined) {
-    return { value: typeof value === "string" ? value : "", problem: parsed.problem };
-  }
-  const db = getDb();
-  const before = await getResponseWorkingDays(db, userId);
-  await setResponseWorkingDays(db, userId, parsed.days);
-  if (parsed.days !== before) {
-    logAudit("response-working-days.changed", {
-      actorId: userId,
-      previous: before,
-      days: parsed.days,
-    });
-  }
-  return undefined;
-}
-
 export async function action({ request }: { request: Request }) {
   const user = await requireRole(request, "richter");
   const formData = await request.formData();
   const value = formData.get(INTENT);
+  if (value === HOURS) {
+    const rejected = await saveHearingHours(user.id, formData);
+    if (rejected) return data({ hours: rejected }, { status: 400 });
+    return redirect(`${SETTINGS_PATH}?${HOURS_SAVED}`);
+  }
   if (value === NOTIFICATIONS) {
     await saveNotifications(user.id, formData);
     return redirect(`${SETTINGS_PATH}?${NOTIFICATIONS_SAVED}`);
@@ -167,17 +147,17 @@ export async function action({ request }: { request: Request }) {
     if (rejected) return data({ responseWorkingDays: rejected }, { status: 400 });
     return redirect(`${SETTINGS_PATH}?${RESPONSE_SAVED}`);
   }
-  if (typeof value !== "string" || !value.startsWith(DELETE) || value === DELETE) {
-    throw badRequest();
-  }
-  const deleted = await deleteSitzungstag(getDb(), user.id, value.slice(DELETE.length));
-  if (!deleted) throw notFound();
+  const id = deleteIntentId(value);
+  if (id === undefined) throw badRequest();
+  await removeSitzungstag(user.id, id);
   return redirect(SETTINGS_PATH);
 }
 
 export default function Settings() {
   const {
     user,
+    hours,
+    hoursSaved,
     rows,
     notifications,
     notificationsSaved,
@@ -186,81 +166,47 @@ export default function Settings() {
   } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const pending = useNavigation().state !== "idle";
-  // What the judge just typed wins over the saved number.
-  const rejected = result?.responseWorkingDays;
+  // What the judge just typed wins over what is saved.
+  const rejected =
+    result && "responseWorkingDays" in result ? result.responseWorkingDays : undefined;
+  const rejectedHours = result && "hours" in result ? result.hours : undefined;
   return (
     <AppShell user={user} breadcrumbs={settingsBreadcrumbs}>
-      <SidebarPage current="settings" user={user} spacing="roomy">
+      <SidebarPage current="settings" user={user} spacing="roomy" tone="form">
         <KernStack gap="xl" align="start" className="settings">
           <KernHeading size="medium" level={1} className="kern-sr-only">
             Einstellungen
           </KernHeading>
-          <Form method="post" className="kern-w-full">
-            <KernStack gap="md" align="start" className="kern-mb-md">
-              <KernHeading size="medium" level={2}>
-                Sitzungstage und reguläre Verhandlungszeiten
-              </KernHeading>
-              <KernLinkButton style="secondary" to={sitzungstagPath(NEW_ITEM)}>
-                <KernIcon name="add" />
-                <KernLabel>Sitzungstag hinzufügen</KernLabel>
-              </KernLinkButton>
-            </KernStack>
-            <KernTable
-              caption="Sitzungstage und reguläre Verhandlungszeiten"
-              hideCaption
-              striped={rows.length > 0}
-              className="settings__table kern-w-full"
-            >
-              <KernTableHead>
-                <KernRow>
-                  <KernColumn>Sitzungstag</KernColumn>
-                  <KernColumn>Reguläre Verhandlungszeiten</KernColumn>
-                  <KernColumn variant="action">Aktionen</KernColumn>
-                </KernRow>
-              </KernTableHead>
-              <KernTableBody>
-                {rows.length === 0 ? (
-                  <KernRow>
-                    <KernCell colSpan={3} className="settings__empty">
-                      Sie haben keine Sitzungstage hinzugefügt.
-                    </KernCell>
-                  </KernRow>
-                ) : (
-                  rows.map(({ id, weekday, times }) => {
-                    const label = `Sitzungstag ${weekday}, ${times}`;
-                    return (
-                      <KernRow key={id}>
-                        <KernCell>{weekday}</KernCell>
-                        <KernCell className="settings__times">{times}</KernCell>
-                        <KernCell variant="action">
-                          <KernCluster wrap={false} gap="sm" justify="end">
-                            <KernLinkButton
-                              style="tertiary"
-                              to={sitzungstagPath(id)}
-                              aria-label={`${label} bearbeiten`}
-                            >
-                              <KernIcon name="edit" />
-                            </KernLinkButton>
-                            <KernButton
-                              type="submit"
-                              name={INTENT}
-                              value={`${DELETE}${id}`}
-                              style="tertiary"
-                              disabled={pending}
-                              aria-label={`${label} löschen`}
-                            >
-                              <KernIcon name="delete" />
-                            </KernButton>
-                          </KernCluster>
-                        </KernCell>
-                      </KernRow>
-                    );
-                  })
-                )}
-              </KernTableBody>
-            </KernTable>
-          </Form>
-          <Form method="post" className="kern-w-full">
+          <KernStack as="section" gap="lg" align="start" aria-labelledby="verhandlungszeiten">
+            <KernHeading size="medium" level={2} id="verhandlungszeiten" className="kern-m-none">
+              Verhandlungszeiten und Sitzungstage
+            </KernHeading>
+            <ScheduleIntro />
+            {hoursSaved && !rejectedHours && (
+              <KernAlert type="success" title="Ihre Verhandlungszeiten wurden gespeichert." />
+            )}
+            <Form method="post" className="kern-w-full" noValidate>
+              <KernStack gap="md" align="start">
+                <HoursFieldset
+                  id="verhandlungszeiten-felder"
+                  legend={<OptionalLabel>Verhandlungszeiten</OptionalLabel>}
+                  values={rejectedHours?.values ?? hours}
+                  errors={rejectedHours?.errors ?? {}}
+                />
+                <KernButton type="submit" name={INTENT} value={HOURS} disabled={pending}>
+                  Speichern
+                </KernButton>
+              </KernStack>
+            </Form>
+            <SitzungstageTable
+              rows={rows}
+              editPath={sitzungstagPath}
+              pending={pending}
+              headingLevel={3}
+            />
+            <DeleteSitzungstagForm />
+          </KernStack>
+          <Form method="post" className="kern-w-full" noValidate>
             <KernStack gap="md" align="start">
               <KernHeading size="medium" level={2} id="rueckmeldedatum">
                 Rückmeldedatum
@@ -269,7 +215,6 @@ export default function Settings() {
                 <KernAlert type="success" title="Ihr Rückmeldedatum wurde gespeichert." />
               )}
               <KernBody className="kern-m-none">
-                {/* Counts Arbeitstage although the label, as in Figma, says "Tagen". */}
                 Wenn Sie eine Terminanfrage erstellen, schlagen wir als Rückmeldedatum den letzten
                 dieser Tage vor, heute mitgezählt. Wochenenden und Feiertage am Gericht zählen nicht
                 mit.
@@ -278,25 +223,16 @@ export default function Settings() {
                 Bei der Erstellung der Terminanfrage können Sie das Rückmeldedatum auch individuell
                 anpassen.
               </KernBody>
-              <KernFormInput
-                id={RESPONSE_FIELD}
-                name={RESPONSE_FIELD}
-                label="Gewünschte Rückmeldung in Tagen"
+              <ResponseWorkingDaysStepper
                 error={rejected?.problem}
-                defaultValue={rejected?.value ?? String(responseWorkingDays)}
-                // Remounts when a rejected submit brings back what was typed.
-                key={rejected?.value ?? String(responseWorkingDays)}
-                width={4}
-                maxLength={3}
-                inputMode="numeric"
-                autoComplete="off"
+                value={rejected?.value ?? String(responseWorkingDays)}
               />
               <KernButton type="submit" name={INTENT} value={RESPONSE} disabled={pending}>
                 Speichern
               </KernButton>
             </KernStack>
           </Form>
-          <Form method="post" className="kern-w-full">
+          <Form method="post" className="kern-w-full" noValidate>
             <KernStack gap="md" align="start">
               <KernHeading size="medium" level={2} id="benachrichtigungen">
                 E-Mail-Benachrichtigungen

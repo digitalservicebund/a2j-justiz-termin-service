@@ -10,7 +10,12 @@ import {
   setNotificationSettings,
   setResponseWorkingDays,
 } from "~/adapters/users/richter.server";
-import { deleteSitzungstag, listSitzungstage } from "~/adapters/users/sitzungstage.server";
+import {
+  deleteSitzungstag,
+  getHearingHours,
+  listSitzungstage,
+  setHearingHours,
+} from "~/adapters/users/sitzungstage.server";
 
 import Settings, { action, loader } from "./settings";
 
@@ -24,6 +29,8 @@ vi.mock("~/adapters/users/richter.server", () => ({
 vi.mock("~/adapters/users/sitzungstage.server", () => ({
   listSitzungstage: vi.fn(),
   deleteSitzungstag: vi.fn(),
+  getHearingHours: vi.fn(),
+  setHearingHours: vi.fn(),
 }));
 vi.mock("~/lib/infra/logging", async () => (await import("~tests/logging")).loggingMock());
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
@@ -48,8 +55,10 @@ const EACH_ANSWER_LABEL = "E-Mail bei jeder Antwort einer beteiligten Person";
 const FINISHED_HINT =
   "Alle Beteiligten haben geantwortet oder es gibt kein gemeinsames Zeitfenster mehr.";
 const DEADLINE_LABEL = "Benachrichtigung, wenn das Rückmeldedatum erreicht wurde";
-const WORKING_DAYS_LABEL = "Gewünschte Rückmeldung in Tagen";
+const WORKING_DAYS_LABEL = "Gewünschte Rückmeldung in Werktagen";
 const OFF_HINT = "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.";
+
+const fieldset = () => screen.getByRole("group", { name: "Verhandlungszeiten - Optional" });
 
 const saveButtonOf = (field: HTMLElement) =>
   within(formOf(field)).getByRole("button", { name: "Speichern" });
@@ -64,10 +73,11 @@ describe("Settings", () => {
       roles: ["richter"],
     });
     vi.mocked(listSitzungstage).mockResolvedValue([
-      { id: "s1", weekday: 2, start: 10 * 60, end: 17 * 60 },
-      { id: "s2", weekday: 4, start: 9 * 60, end: 16 * 60 },
+      { id: "s1", weekday: 2, hours: null },
+      { id: "s2", weekday: 4, hours: { start: 9 * 60, end: 16 * 60 } },
     ]);
     vi.mocked(deleteSitzungstag).mockResolvedValue(true);
+    vi.mocked(getHearingHours).mockResolvedValue(null);
     vi.mocked(getNotificationSettings).mockResolvedValue({
       onFinished: true,
       onEachAnswer: false,
@@ -76,23 +86,24 @@ describe("Settings", () => {
     vi.mocked(getResponseWorkingDays).mockResolvedValue(3);
   });
 
-  it("shows the Sitzungstage in a table with their times", async () => {
+  it("shows the Sitzungstage in a table with their Abweichende Verhandlungszeiten", async () => {
     renderPage();
 
     expect(
       await screen.findByRole("heading", {
         level: 2,
-        name: "Sitzungstage und reguläre Verhandlungszeiten",
+        name: "Verhandlungszeiten und Sitzungstage",
       }),
     ).toBeVisible();
-    const table = screen.getByRole("table", {
-      name: "Sitzungstage und reguläre Verhandlungszeiten",
-    });
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Sitzungstage - Optional" }),
+    ).toBeVisible();
+    const table = screen.getByRole("table", { name: "Sitzungstage" });
     expect(
       within(table)
         .getAllByRole("columnheader")
         .map((cell) => cell.textContent),
-    ).toEqual(["Sitzungstag", "Reguläre Verhandlungszeiten", "Aktionen"]);
+    ).toEqual(["Sitzungstag", "Abweichende Verhandlungszeiten", "Aktionen"]);
     const rows = within(table).getAllByRole("row").slice(1);
     expect(
       rows.map((row) =>
@@ -102,9 +113,61 @@ describe("Settings", () => {
           .map((cell) => cell.textContent),
       ),
     ).toEqual([
-      ["Dienstag", "10:00 bis 17:00"],
+      ["Dienstag", ""],
       ["Donnerstag", "09:00 bis 16:00"],
     ]);
+  });
+
+  describe("Verhandlungszeiten", () => {
+    it("shows the saved times", async () => {
+      vi.mocked(getHearingHours).mockResolvedValue({ start: 8 * 60 + 30, end: 16 * 60 });
+      renderPage();
+
+      await screen.findByRole("group", { name: "Verhandlungszeiten - Optional" });
+      expect(
+        within(fieldset())
+          .getAllByRole("textbox")
+          .map((input) => (input as HTMLInputElement).value),
+      ).toEqual(["08", "30", "16", "00"]);
+    });
+
+    it("saves them with their own button and says so", async () => {
+      renderPage();
+
+      await screen.findByRole("group", { name: "Verhandlungszeiten - Optional" });
+      const [startHour, startMinute, endHour, endMinute] =
+        within(fieldset()).getAllByRole("textbox");
+      await userEvent.type(startHour!, "08");
+      await userEvent.type(startMinute!, "30");
+      await userEvent.type(endHour!, "16");
+      await userEvent.type(endMinute!, "00");
+      await userEvent.click(saveButtonOf(fieldset()));
+
+      await vi.waitFor(() =>
+        expect(setHearingHours).toHaveBeenCalledWith({ db: true }, "j1", {
+          start: 8 * 60 + 30,
+          end: 16 * 60,
+        }),
+      );
+      expect(await screen.findByRole("alert")).toHaveTextContent(
+        "Ihre Verhandlungszeiten wurden gespeichert.",
+      );
+    });
+
+    it("shows the problem with what was typed and saves nothing", async () => {
+      renderPage();
+
+      await screen.findByRole("group", { name: "Verhandlungszeiten - Optional" });
+      const [startHour, startMinute] = within(fieldset()).getAllByRole("textbox");
+      await userEvent.type(startHour!, "08");
+      await userEvent.type(startMinute!, "30");
+      await userEvent.click(saveButtonOf(fieldset()));
+
+      expect(await screen.findByText("Geben Sie eine gültige Endzeit an.")).toBeVisible();
+      expect(fieldset()).toHaveAccessibleDescription("Geben Sie eine gültige Endzeit an.");
+      expect(within(fieldset()).getAllByRole("textbox")[0]).toHaveValue("08");
+      expect(setHearingHours).not.toHaveBeenCalled();
+    });
   });
 
   it("shows neither the court nor pilot features", async () => {
@@ -123,7 +186,7 @@ describe("Settings", () => {
 
     expect(
       await screen.findByRole("link", {
-        name: "Sitzungstag Dienstag, 10:00 bis 17:00 bearbeiten",
+        name: "Sitzungstag Dienstag bearbeiten",
       }),
     ).toHaveAttribute("href", "/einstellungen/sitzungstage/s1");
     expect(screen.getByRole("link", { name: "Sitzungstag hinzufügen" })).toHaveAttribute(
@@ -137,7 +200,7 @@ describe("Settings", () => {
 
     await userEvent.click(
       await screen.findByRole("button", {
-        name: "Sitzungstag Donnerstag, 09:00 bis 16:00 löschen",
+        name: "Sitzungstag Donnerstag löschen",
       }),
     );
 
@@ -228,7 +291,7 @@ describe("Settings", () => {
       expect(
         await screen.findByRole("heading", { level: 2, name: "Rückmeldedatum" }),
       ).toBeVisible();
-      expect(screen.getByRole("textbox", { name: WORKING_DAYS_LABEL })).toHaveValue("8");
+      expect(screen.getByRole("spinbutton", { name: WORKING_DAYS_LABEL })).toHaveValue(8);
       expect(
         screen.getByText(
           /den letzten dieser Tage vor, heute mitgezählt\. Wochenenden und Feiertage am Gericht zählen/,
@@ -240,7 +303,9 @@ describe("Settings", () => {
     it("saves the number with its own button and says so", async () => {
       renderPage();
 
-      const field = await screen.findByRole("textbox", { name: WORKING_DAYS_LABEL });
+      await userEvent.click(await screen.findByRole("button", { name: "Einen Werktag mehr" }));
+      const field = screen.getByRole("spinbutton", { name: WORKING_DAYS_LABEL });
+      expect(field).toHaveValue(4);
       await userEvent.clear(field);
       await userEvent.type(field, "10");
       await userEvent.click(saveButtonOf(field));
@@ -256,7 +321,7 @@ describe("Settings", () => {
     it("shows what was typed and the problem when the number is out of range", async () => {
       renderPage();
 
-      const field = await screen.findByRole("textbox", { name: WORKING_DAYS_LABEL });
+      const field = await screen.findByRole("spinbutton", { name: WORKING_DAYS_LABEL });
       await userEvent.clear(field);
       await userEvent.type(field, "61");
       await userEvent.click(saveButtonOf(field));
@@ -264,8 +329,8 @@ describe("Settings", () => {
       expect(
         await screen.findByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein."),
       ).toBeVisible();
-      const again = screen.getByRole("textbox", { name: WORKING_DAYS_LABEL });
-      expect(again).toHaveValue("61");
+      const again = screen.getByRole("spinbutton", { name: WORKING_DAYS_LABEL });
+      expect(again).toHaveValue(61);
       expect(again).toBeInvalid();
       expect(setResponseWorkingDays).not.toHaveBeenCalled();
       expect(screen.queryByText("Ihr Rückmeldedatum wurde gespeichert.")).not.toBeInTheDocument();

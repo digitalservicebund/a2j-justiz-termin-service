@@ -21,7 +21,13 @@ import { overviewSelectConfirmEntry } from "~/routes/overview/select.confirm.kit
 import { overviewSelectEntry } from "~/routes/overview/select.kitchen-sink";
 import { overviewSelectedEntry } from "~/routes/overview/selected.kitchen-sink";
 import { settingsEntry } from "~/routes/settings/settings.kitchen-sink";
-import { sitzungstagEntry } from "~/routes/settings/sitzungstag.kitchen-sink";
+import {
+  setupSitzungstagEntry,
+  sitzungstagEntry,
+} from "~/routes/settings/sitzungstag.kitchen-sink";
+import { setupDoneEntry } from "~/routes/setup/done.kitchen-sink";
+import { setupResponseEntry } from "~/routes/setup/response.kitchen-sink";
+import { setupEntry } from "~/routes/setup/setup.kitchen-sink";
 import { surveyConfirmEntry } from "~/routes/survey/confirm.kitchen-sink";
 import { surveyResultEntry } from "~/routes/survey/result.kitchen-sink";
 import { surveyEntry } from "~/routes/survey/survey.kitchen-sink";
@@ -50,6 +56,10 @@ export const kitchenSinkEntries: readonly KitchenSinkEntry[] = [
   surveyWindowEntry,
   surveyConfirmEntry,
   surveyResultEntry,
+  setupEntry,
+  setupSitzungstagEntry,
+  setupResponseEntry,
+  setupDoneEntry,
   settingsEntry,
   sitzungstagEntry,
   adminUsersEntry,

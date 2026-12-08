@@ -1,7 +1,8 @@
-import { Form, useLoaderData, useSubmit } from "react-router";
+import { Form, redirect, useLoaderData, useSubmit } from "react-router";
 
 import { listAppointments } from "~/adapters/appointments/appointments.server";
 import { requireUser } from "~/adapters/session/session";
+import { hasCompletedSetup } from "~/adapters/users/richter.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { KernBadge, type KernBadgeType } from "~/components/shared/kern/KernBadge";
 import { KernButton } from "~/components/shared/kern/KernButton";
@@ -23,7 +24,7 @@ import { SidebarPage } from "~/components/shared/SidebarPage";
 import { courtName } from "~/core/domain/court/court";
 import { getDb } from "~/database/database";
 import type { AppointmentStatus } from "~/database/types";
-import { appointmentPath, draftPath, NEW_APPOINTMENT_PATH } from "~/lib/web/paths";
+import { appointmentPath, draftPath, NEW_APPOINTMENT_PATH, SETUP_PATH } from "~/lib/web/paths";
 
 import {
   applyOverviewQuery,
@@ -46,6 +47,11 @@ function detailHref(id: string, status: AppointmentStatus): string {
 
 export async function loader({ request }: { request: Request }) {
   const user = await requireUser(request);
+  // A judge lands here after signing in, and is sent through the setup until it is done. Other
+  // pages, such as a link to a Terminanfrage, open as they are.
+  if (user.roles.includes("richter") && !(await hasCompletedSetup(getDb(), user.id))) {
+    throw redirect(SETUP_PATH);
+  }
   const query = parseOverviewQuery(new URL(request.url).searchParams);
   const appointments = await listAppointments(getDb(), user.id);
   const now = new Date();

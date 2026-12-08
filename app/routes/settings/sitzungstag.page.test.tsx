@@ -9,6 +9,7 @@ import {
   listSitzungstage,
   updateSitzungstag,
 } from "~/adapters/users/sitzungstage.server";
+import * as setupRoute from "~/routes/setup/sitzungstag";
 
 import { messages } from "./schema";
 import SitzungstagPage, { action, loader } from "./sitzungstag";
@@ -32,6 +33,19 @@ const renderPage = (id = "neu") => {
     { path: "/einstellungen", Component: () => <h1>Einstellungen</h1> },
   ]);
   render(<Stub initialEntries={[`/einstellungen/sitzungstage/${id}`]} />);
+};
+
+const renderSetupPage = (id = "neu") => {
+  const Stub = createRoutesStub([
+    {
+      path: "/einrichtung/sitzungstage/:sitzungstagId",
+      Component: setupRoute.default,
+      loader: setupRoute.loader,
+      action: setupRoute.action,
+    },
+    { path: "/einrichtung", Component: () => <h1>Einrichtung</h1> },
+  ]);
+  render(<Stub initialEntries={[`/einrichtung/sitzungstage/${id}`]} />);
 };
 
 const weekdays = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag"];
@@ -60,21 +74,22 @@ describe("SitzungstagPage", () => {
       roles: ["richter"],
     });
     vi.mocked(listSitzungstage).mockResolvedValue([
-      { id: "s1", weekday: 4, start: 8 * 60, end: 17 * 60 },
+      { id: "s1", weekday: 4, hours: { start: 8 * 60, end: 17 * 60 } },
     ]);
-    vi.mocked(addSitzungstag).mockResolvedValue({ id: "s2", weekday: 2, start: 0, end: 1 });
+    vi.mocked(addSitzungstag).mockResolvedValue({ id: "s2", weekday: 2, hours: null });
     vi.mocked(updateSitzungstag).mockResolvedValue(true);
   });
 
-  it("asks for the weekday, Monday to Friday, and the regular times", async () => {
+  it("asks for the weekday, Monday to Friday, and optional times of its own", async () => {
     renderPage();
 
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Wann ist Ihr Sitzungstag und wann sind Ihre reguläre Verhandlungszeiten?",
+        name: "An welchem Tag und zu welchen Zeiten verhandeln Sie üblicherweise?",
       }),
     ).toBeVisible();
+    expect(screen.getByText("Einstellungen", { selector: "p" })).toBeVisible();
     const day = screen.getByRole("group", { name: "Sitzungstag" });
     expect(
       within(day)
@@ -84,11 +99,9 @@ describe("SitzungstagPage", () => {
     for (const weekday of weekdays) {
       expect(within(day).getByRole("radio", { name: weekday })).not.toBeChecked();
     }
-    const times = screen.getByRole("group", { name: "Reguläre Verhandlungszeiten" });
+    const times = screen.getByRole("group", { name: "Abweichende Verhandlungszeiten - Optional" });
     expect(within(times).getByRole("group", { name: "Beginn" })).toBeVisible();
     expect(within(times).getByRole("group", { name: "Ende" })).toBeVisible();
-    // The times are required, so the label does not say "Optional" as the design does.
-    expect(screen.queryByText(/Optional/)).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Abbrechen" })).toHaveAttribute(
       "href",
       "/einstellungen",
@@ -121,39 +134,47 @@ describe("SitzungstagPage", () => {
     expect(await screen.findByRole("heading", { name: "Einstellungen" })).toBeVisible();
     expect(addSitzungstag).toHaveBeenCalledWith({ db: true }, "j1", {
       weekday: 2,
-      start: 9 * 60 + 30,
-      end: 12 * 60,
+      hours: { start: 9 * 60 + 30, end: 12 * 60 },
     });
+  });
+
+  it("saves a Sitzungstag without times of its own", async () => {
+    renderPage();
+
+    await userEvent.click(await screen.findByRole("radio", { name: "Freitag" }));
+    await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
+
+    expect(await screen.findByRole("heading", { name: "Einstellungen" })).toBeVisible();
+    expect(addSitzungstag).toHaveBeenCalledWith({ db: true }, "j1", { weekday: 5, hours: null });
   });
 
   it("shows what is missing next to the fields and keeps what was typed", async () => {
     renderPage();
 
     await screen.findByRole("radio", { name: "Montag" });
-    await fillTimes(["9", ""], ["", ""]);
+    await fillTimes(["9", "00"], ["", ""]);
     await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
 
     // The group is there before the form is sent: wait for the action's errors, not for the group.
     const day = screen.getByRole("group", { name: "Sitzungstag" });
     await waitFor(() => expect(day).toHaveAccessibleDescription(messages.weekday));
-    const times = screen.getByRole("group", { name: "Reguläre Verhandlungszeiten" });
-    expect(times).toHaveAccessibleDescription(`${messages.start} ${messages.end}`);
+    const times = screen.getByRole("group", { name: "Abweichende Verhandlungszeiten - Optional" });
+    expect(times).toHaveAccessibleDescription(messages.end);
     expect(screen.getAllByRole("textbox", { name: "Stunde" })[0]).toHaveValue("9");
     expect(addSitzungstag).not.toHaveBeenCalled();
   });
 
-  it("says which Sitzungstag a new one overlaps", async () => {
+  it("says when the weekday already is a Sitzungstag", async () => {
     renderPage();
 
     await userEvent.click(await screen.findByRole("radio", { name: "Donnerstag" }));
     await fillTimes(["16", "00"], ["18", "00"]);
     await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
 
-    expect(
-      await screen.findByText(
-        "Dieser Sitzungstag überschneidet sich mit Donnerstag, 08:00 bis 17:00.",
-      ),
-    ).toBeVisible();
+    const day = screen.getByRole("group", { name: "Sitzungstag" });
+    await waitFor(() =>
+      expect(day).toHaveAccessibleDescription(messages.sameWeekday("Donnerstag")),
+    );
     expect(screen.getByRole("radio", { name: "Donnerstag" })).toBeChecked();
     expect(addSitzungstag).not.toHaveBeenCalled();
   });
@@ -166,5 +187,38 @@ describe("SitzungstagPage", () => {
     await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
 
     expect(await screen.findByText(messages.range)).toBeVisible();
+  });
+
+  describe("in the setup", () => {
+    it("says Einrichtung and goes back to the setup", async () => {
+      renderSetupPage();
+
+      expect(await screen.findByText("Einrichtung", { selector: "p" })).toBeVisible();
+      expect(screen.getByRole("link", { name: "Abbrechen" })).toHaveAttribute(
+        "href",
+        "/einrichtung",
+      );
+      expect(screen.queryByRole("navigation", { name: "Bereiche" })).not.toBeInTheDocument();
+
+      await userEvent.click(screen.getByRole("radio", { name: "Montag" }));
+      await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
+
+      expect(await screen.findByRole("heading", { name: "Einrichtung" })).toBeVisible();
+      expect(addSitzungstag).toHaveBeenCalledWith({ db: true }, "j1", { weekday: 1, hours: null });
+    });
+
+    it("changes a saved Sitzungstag", async () => {
+      renderSetupPage("s1");
+
+      expect(await screen.findByRole("radio", { name: "Donnerstag" })).toBeChecked();
+      await fillTimes(["", ""], ["", ""]);
+      await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
+
+      expect(await screen.findByRole("heading", { name: "Einrichtung" })).toBeVisible();
+      expect(updateSitzungstag).toHaveBeenCalledWith({ db: true }, "j1", "s1", {
+        weekday: 4,
+        hours: null,
+      });
+    });
   });
 });

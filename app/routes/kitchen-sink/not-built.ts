@@ -87,22 +87,6 @@ export const notBuiltScreens: readonly NotBuiltScreen[] = [
     figma: figma("2330-76558"),
   },
   {
-    title: "Einrichtung: Rückmeldedatum",
-    description:
-      "Voreinstellung der Arbeitstage bis zum Rückmeldedatum bei der Einrichtung, mit „−“ und „+“, Zurück und Weiter; bisher nur in den Einstellungen",
-    figma: figma("3021-140604"),
-  },
-  {
-    title: "Einrichtung: Sitzungstage",
-    description: "Verhandlungszeiten und Sitzungstage bei der Einrichtung, mit Zurück und Weiter",
-    figma: figma("2668-123386"),
-  },
-  {
-    title: "Einrichtung abgeschlossen",
-    description: "Abschluss der Einrichtung mit „Zur Übersicht“",
-    figma: figma("2649-195197"),
-  },
-  {
     title: "Startseite ohne Anmeldung (Teaser)",
     description: "Startseite ohne Anmeldeformular; in Figma „Design in progress“",
     figma: figma("2860-126345"),

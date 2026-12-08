@@ -198,7 +198,9 @@ test("the working days in the settings decide the proposed Rückmeldedatum", asy
   const judge = await users.create({ roles: ["richter"] });
   await signIn(page, judge);
   await page.goto(`${BASE_PATH}/einstellungen`);
-  const days = page.getByRole("textbox", { name: "Gewünschte Rückmeldung in Tagen" });
+  // Without JavaScript the number stepper is a plain number field, without its buttons.
+  const days = page.getByRole("spinbutton", { name: "Gewünschte Rückmeldung in Werktagen" });
+  await expect(page.getByRole("button", { name: "Einen Werktag mehr" })).toHaveCount(0);
   const section = page
     .locator("form")
     .filter({ has: page.getByRole("heading", { name: "Rückmeldedatum" }) });

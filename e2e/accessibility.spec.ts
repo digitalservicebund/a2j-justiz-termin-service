@@ -203,6 +203,10 @@ for (const colorScheme of ["light", "dark"] as const) {
         ["/einstellungen", "the settings"],
         ["/einstellungen/sitzungstage/neu", "a new Sitzungstag"],
         [`/einstellungen/sitzungstage/${sitzungstag.id}`, "a Sitzungstag"],
+        ["/einrichtung", "the setup of the Verhandlungszeiten and Sitzungstage"],
+        [`/einrichtung/sitzungstage/${sitzungstag.id}`, "a Sitzungstag in the setup"],
+        ["/einrichtung/rueckmeldedatum", "the setup of the Rückmeldedatum"],
+        ["/einrichtung/abgeschlossen", "the end of the setup"],
         ["/overview/new", "a new Terminanfrage"],
         [`/overview/new?entwurf=${draft.id}`, "a draft Terminanfrage"],
         [`/overview/${draft.id}/zeitfenster/neu`, "a new time slot"],
@@ -249,6 +253,18 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.getByRole("button", { name: "Speichern" }).click();
       await expect(page.getByRole("alert").first()).toBeVisible();
       await expectAccessible(page, colorScheme, "a new Sitzungstag with errors");
+
+      await page.goto(`${BASE_PATH}/einrichtung`);
+      await page.getByLabel("Beginn", { exact: true }).fill("09:00");
+      await page.getByRole("button", { name: "Weiter" }).click();
+      await expect(page.getByRole("alert").first()).toBeVisible();
+      await expectAccessible(page, colorScheme, "the setup with errors");
+
+      await page.goto(`${BASE_PATH}/einrichtung/rueckmeldedatum`);
+      await page.getByLabel("Gewünschte Rückmeldung in Werktagen").fill("61");
+      await page.getByRole("button", { name: "Weiter" }).click();
+      await expect(page.getByRole("alert").first()).toBeVisible();
+      await expectAccessible(page, colorScheme, "the setup of the Rückmeldedatum with errors");
     });
 
     test("the empty overview is accessible", async ({ page, users }) => {

@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import { fakeDb } from "~tests/fake-db";
 
 import {
+  completeSetup,
   getJudgeNotificationSettings,
+  hasCompletedSetup,
   getNotificationSettings,
   getResponseWorkingDays,
   setNotificationSettings,
@@ -134,5 +136,39 @@ describe("setResponseWorkingDays", () => {
     expect(sql).toMatch(/on conflict \("user_id"\) do update set "response_working_days" =/);
     expect(sql).not.toContain("court_code");
     expect(parameters.slice(0, 2)).toEqual(["j1", 7]);
+  });
+});
+
+describe("hasCompletedSetup", () => {
+  it("is false without a richter row or before the setup was finished", async () => {
+    expect(await hasCompletedSetup(fakeDb(() => ({ rows: [] })).db, "j1")).toBe(false);
+    expect(
+      await hasCompletedSetup(fakeDb(() => ({ rows: [{ setup_completed_at: null }] })).db, "j1"),
+    ).toBe(false);
+  });
+
+  it("is true once the setup was finished", async () => {
+    const { db, queries } = fakeDb(() => ({
+      rows: [{ setup_completed_at: new Date("2026-12-08T10:00:00Z") }],
+    }));
+
+    expect(await hasCompletedSetup(db, "j1")).toBe(true);
+    expect(queries[0]!.parameters).toEqual(["j1"]);
+  });
+});
+
+describe("completeSetup", () => {
+  it("creates the row or keeps the first time the setup was finished", async () => {
+    const { db, queries } = fakeDb();
+    const now = new Date("2026-12-08T10:00:00Z");
+
+    await completeSetup(db, "j1", now);
+
+    expect(queries).toHaveLength(1);
+    const [{ sql, parameters }] = queries as [(typeof queries)[0]];
+    expect(sql).toMatch(/^insert into "richter" \("user_id", "setup_completed_at"\) values/);
+    expect(sql).toContain('"setup_completed_at" = coalesce("richter"."setup_completed_at", $3)');
+    expect(sql).not.toContain("court_code");
+    expect(parameters.slice(0, 3)).toEqual(["j1", now, now]);
   });
 });

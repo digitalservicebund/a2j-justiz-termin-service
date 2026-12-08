@@ -1,0 +1,33 @@
+/* The minus button, the number and the plus button in a row, 8px apart, as in the design. */
+.number-stepper__controls {
+  display: flex;
+  align-items: center;
+  gap: var(--kern-metric-space-small);
+}
+
+/* The buttons are squares of 48px with only the icon. */
+.number-stepper .number-stepper__button {
+  flex: none;
+  width: var(--kern-metric-dimension-x-large);
+  min-width: var(--kern-metric-dimension-x-large);
+  height: var(--kern-metric-dimension-x-large);
+  padding: 0;
+}
+
+/* The number is 64px wide and centered. */
+.number-stepper .number-stepper__input {
+  width: calc(var(--kern-metric-dimension-x-large) + var(--kern-metric-space-default));
+  text-align: center;
+}
+
+/* With JavaScript the buttons replace the browser's own arrows. */
+.number-stepper--enhanced .number-stepper__input {
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.number-stepper--enhanced .number-stepper__input::-webkit-inner-spin-button,
+.number-stepper--enhanced .number-stepper__input::-webkit-outer-spin-button {
+  margin: 0;
+  -webkit-appearance: none;
+}

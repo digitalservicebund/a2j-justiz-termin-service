@@ -132,3 +132,32 @@ export async function setResponseWorkingDays(
     )
     .execute();
 }
+
+// Whether the user finished the setup (Einrichtung). False without a richter row.
+export async function hasCompletedSetup(db: Kysely<Database>, userId: string): Promise<boolean> {
+  const row = await db
+    .selectFrom("richter")
+    .select("setup_completed_at")
+    .where("user_id", "=", userId)
+    .executeTakeFirst();
+  return Boolean(row?.setup_completed_at);
+}
+
+// Records that the user finished the setup. Keeps the first time when the user runs it again.
+// Creates the richter row if there is none and leaves the rest alone.
+export async function completeSetup(
+  db: Kysely<Database>,
+  userId: string,
+  now: Date,
+): Promise<void> {
+  await db
+    .insertInto("richter")
+    .values({ user_id: userId, setup_completed_at: now })
+    .onConflict((oc) =>
+      oc.column("user_id").doUpdateSet((eb) => ({
+        setup_completed_at: eb.fn.coalesce("richter.setup_completed_at", eb.val(now)),
+        updated_at: now,
+      })),
+    )
+    .execute();
+}
