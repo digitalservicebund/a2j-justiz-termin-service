@@ -54,7 +54,8 @@ test("an administrator assigns a judge's court, which the judge's Terminanfragen
   const judgeContext = await browser.newContext({ extraHTTPHeaders });
   try {
     const judgePage = await judgeContext.newPage();
-    await signIn(judgePage, judge);
+    // A new judge starts with the setup (Einrichtung).
+    await signIn(judgePage, judge, { landing: "/einrichtung" });
 
     // The settings do not show the court, and offer no way to change it.
     await judgePage.goto(`${BASE_PATH}/einstellungen`);

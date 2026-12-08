@@ -152,7 +152,8 @@ test("every user gets a different token, also when signing up on an allowed doma
   const domain = await users.allowedDomain();
   const email = users.email(domain);
   const provisioned = await users.create();
-  await signIn(page, { id: "", name: "", email, roles: ["richter"] });
+  // A new judge starts with the setup (Einrichtung).
+  await signIn(page, { id: "", name: "", email, roles: ["richter"] }, { landing: "/einrichtung" });
 
   const created = await db
     .selectFrom("user")
