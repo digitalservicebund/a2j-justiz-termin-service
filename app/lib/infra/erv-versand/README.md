@@ -54,7 +54,7 @@ contents, only ids (see `app/lib/erv/send-erv-invitation.ts` and `app/lib/erv/er
 
 ## Behavior
 
-- Requests go to the `requests` exchange with the native AMQP properties `correlation-id`,
+- Requests go to the `requests` exchange with an **empty routing key** and the native AMQP properties `correlation-id`,
   `user-id`, and `type`. The specification documents them as headers only due to limitations of
   AsyncAPI.
 - Replies are consumed from the queue `replies.<userId>`, which the Basisdienst provides.
@@ -63,8 +63,13 @@ contents, only ids (see `app/lib/erv/send-erv-invitation.ts` and `app/lib/erv/er
   Always handle unknown problem types, for forward compatibility.
 - If the broker cancels the consumer or the connection drops, the connection is reopened, first
   after one second, then waiting twice as long each time, at most a minute.
+- The routing key is empty because request messages have no routing key: the Basisdienst binds its
+  request queue to the `requests` exchange with an empty binding key. We first published with the
+  key `requests`, which the STACKIT broker returned as `312 NO_ROUTE`; the Basisdienst confirmed
+  that their prototype had been wrong and has since fixed it. The `requests` channel in the
+  AsyncAPI specification may still show `requests` as its address, which is not a routing key.
 - Requests are published with `mandatory`. A broker that cannot route a request to any queue
-  (usually a missing binding of the `requests` exchange) still acks it, but returns it first
+  (a missing binding of the `requests` exchange, or a routing key other than the empty one) still acks it, but returns it first
   (`basic.return`, typically `312 NO_ROUTE`). The send then rejects with
   `ErvVersandUnroutableError`, like a nack, and the invitation is recorded as not handed over.
   Without `mandatory` the broker would ack and silently drop the request.
@@ -77,7 +82,7 @@ The log names ids only. Follow one request by its `correlationId`:
 | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `ERV Versand connected`                       | Connection is up: `vhost`, broker `product` and `version`.                                   |
 | `ERV invitation handing over`                 | Ties the `correlationId` to the `appointmentId` and `participantId`.                         |
-| `ERV Versand request publishing`              | Published: `messageType`, `exchange`, `routingKey`, size in `bytes`.                         |
+| `ERV Versand request publishing`              | Published: `messageType`, `exchange`, `routingKey` (empty), size in `bytes`.                 |
 | `ERV Versand request returned as unroutable`  | (error) No queue is bound for it: `replyCode`, `replyText`, `exchange`, `routingKey`.        |
 | `ERV Versand request confirmed by the broker` | The broker acked it after `confirmMs`.                                                       |
 | `ERV Versand reply received`                  | A reply arrived: `messageType`, `outcome`, and `problemType` for a failure reply.            |

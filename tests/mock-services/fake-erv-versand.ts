@@ -15,6 +15,7 @@ import {
 } from "./fake-erv-versand-core.ts";
 
 const REQUEST_EXCHANGE = "requests";
+const REQUEST_BINDING_KEY = "";
 const REQUEST_QUEUE = "erv-versand.requests";
 const HTTP_PORT = Number.parseInt(process.env.HTTP_PORT ?? "8080", 10);
 
@@ -36,7 +37,11 @@ try {
   const channel = await connection.createChannel();
   await channel.assertExchange(REQUEST_EXCHANGE, "direct", { durable: true });
   await channel.assertQueue(REQUEST_QUEUE, { durable: true });
-  await channel.bindQueue(REQUEST_QUEUE, REQUEST_EXCHANGE, REQUEST_EXCHANGE);
+  // Like the real Basisdienst: requests have no routing key, so the binding key is empty. A request
+  // published with any other key is returned as unroutable (312 NO_ROUTE).
+  await channel.bindQueue(REQUEST_QUEUE, REQUEST_EXCHANGE, REQUEST_BINDING_KEY);
+  // Drop the binding older versions of this fake made, which lives on in a kept RabbitMQ volume.
+  await channel.unbindQueue(REQUEST_QUEUE, REQUEST_EXCHANGE, "requests");
   // The app's reply queue. The real Basisdienst provisions one per client.
   await channel.assertQueue(`replies.${process.env.RABBITMQ_USER}`, { durable: true });
 
