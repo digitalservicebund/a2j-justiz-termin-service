@@ -87,6 +87,7 @@ const base = {
   court: "Court X",
   responseDeadline,
   windows,
+  absences: [],
 };
 
 const calendarPath = appointmentCalendarPath(id);
@@ -169,6 +170,26 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
       status: { kind: "needs-design" },
       loaderData: { ...open, guests: invitedOpen },
       actionData: { notSent: "Person A" },
+    },
+    abwesenheiten: {
+      title: "Offen, mit geteilten Abwesenheiten",
+      status: {
+        kind: "needs-design",
+        reason:
+          "Vorläufig: Abschnitt „Abwesenheiten“ mit den Abwesenheiten je Person; Figma zeigt sie in der Spalte „Geteilte Angaben“ und auf der Seite der Person",
+      },
+      loaderData: {
+        ...open,
+        guests: invited,
+        absences: [
+          {
+            participantId: "g1",
+            name: "Person A",
+            absences: ["22. Dezember 2099 bis 10. Januar 2100", "1. bis 7. Februar 2100"],
+          },
+          { participantId: "g3", name: "Guest C", absences: ["19. Februar 2100"] },
+        ],
+      },
     },
     "ohne-verfahrensbeteiligte": {
       title: "Offen, ohne Verfahrensbeteiligte",

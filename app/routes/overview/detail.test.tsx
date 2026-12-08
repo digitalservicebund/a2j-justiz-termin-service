@@ -3,6 +3,7 @@ import { createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { callAction, callLoader } from "~tests/route";
 
+import { listAppointmentAbsences } from "~/adapters/appointments/absences.server";
 import { getAppointment } from "~/adapters/appointments/appointments.server";
 import {
   findInvitee,
@@ -22,6 +23,7 @@ import OverviewDetail, { action, loader } from "./detail";
 
 vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
 vi.mock("~/adapters/appointments/appointments.server", () => ({ getAppointment: vi.fn() }));
+vi.mock("~/adapters/appointments/absences.server", () => ({ listAppointmentAbsences: vi.fn() }));
 vi.mock("~/adapters/appointments/invitations.server", () => ({
   listGuests: vi.fn(),
   findInvitee: vi.fn(),
@@ -55,6 +57,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireRole).mockResolvedValue(judge);
   vi.mocked(listGuests).mockResolvedValue([]);
+  vi.mocked(listAppointmentAbsences).mockResolvedValue([]);
 });
 
 const openAppointment = (responseDeadline?: string | null) => ({
@@ -263,6 +266,60 @@ describe("overview detail route", () => {
       ["Donnerstag, 24. September 2026", "09:00 bis 11:00"],
       ["Donnerstag, 24. September 2026", "14:00 bis 17:00"],
     ]);
+  });
+});
+
+describe("shared Abwesenheiten", () => {
+  const absences = [
+    {
+      participantId: "p1",
+      name: "Person A",
+      absences: [
+        { id: "x1", start: "2026-12-22", end: "2027-01-10" },
+        { id: "x2", start: "2027-02-19", end: "2027-02-19" },
+      ],
+    },
+  ];
+
+  it("returns the Abwesenheiten of the appointment, worded, in every state", async () => {
+    vi.mocked(listAppointmentAbsences).mockResolvedValue(absences);
+    for (const status of ["open", "cancelled"] as const) {
+      vi.mocked(getAppointment).mockResolvedValue({ ...openAppointment(), status });
+
+      const result = await loader({ request: request(), params });
+
+      expect(listAppointmentAbsences).toHaveBeenCalledWith({ db: true }, "a1");
+      expect(result.absences).toEqual([
+        {
+          participantId: "p1",
+          name: "Person A",
+          absences: ["22. Dezember 2026 bis 10. Januar 2027", "19. Februar 2027"],
+        },
+      ]);
+    }
+  });
+
+  it("leaves the section out while nobody shared any", async () => {
+    vi.mocked(getAppointment).mockResolvedValue(openAppointment());
+    renderDetail();
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("heading", { name: "Abwesenheiten" })).toBeNull();
+  });
+
+  it("shows the Abwesenheiten each person shared", async () => {
+    vi.mocked(getAppointment).mockResolvedValue(openAppointment());
+    vi.mocked(listAppointmentAbsences).mockResolvedValue(absences);
+    renderDetail();
+
+    const section = (await screen.findByRole("heading", { name: "Abwesenheiten" })).closest(
+      "section",
+    )!;
+    expect(within(section).getByText("Person A", { selector: "dt" })).toBeVisible();
+    expect(
+      within(section)
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["22. Dezember 2026 bis 10. Januar 2027", "19. Februar 2027"]);
   });
 });
 

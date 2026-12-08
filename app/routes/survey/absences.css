@@ -1,0 +1,33 @@
+/* The judge's Sitzungstage in the info box, as a list with bullets. */
+.absences__sitzungstage {
+  margin: 0;
+  padding-inline-start: var(--kern-metric-space-large);
+  font-variant-numeric: tabular-nums;
+}
+
+/* The heading of the info box is its title, not a page heading. */
+.absences__info-title {
+  margin: 0;
+}
+
+/* The action column is only as wide as its buttons, at its right edge with its title. */
+.absences__table .kern-table__header--action,
+.absences__table .kern-table__cell--action {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* The rows are white on the grey of the page, as in the design. */
+.absences__table .kern-table__body .kern-table__cell {
+  background-color: var(--kern-color-layout-background-default);
+}
+
+/* An empty table says so, centered and muted, as in the design. KERN draws the line under a row
+   as a shadow. */
+.absences__table .kern-table__row .kern-table__cell.absences__empty {
+  padding-block: var(--kern-metric-space-4x-large);
+  box-shadow: none;
+  color: var(--kern-color-layout-text-muted);
+  text-align: center;
+}

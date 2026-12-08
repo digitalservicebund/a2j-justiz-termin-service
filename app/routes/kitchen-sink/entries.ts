@@ -28,6 +28,8 @@ import {
 import { setupDoneEntry } from "~/routes/setup/done.kitchen-sink";
 import { setupResponseEntry } from "~/routes/setup/response.kitchen-sink";
 import { setupEntry } from "~/routes/setup/setup.kitchen-sink";
+import { surveyAbsenceEntry } from "~/routes/survey/absence.kitchen-sink";
+import { surveyAbsencesEntry } from "~/routes/survey/absences.kitchen-sink";
 import { surveyConfirmEntry } from "~/routes/survey/confirm.kitchen-sink";
 import { surveyResultEntry } from "~/routes/survey/result.kitchen-sink";
 import { surveyEntry } from "~/routes/survey/survey.kitchen-sink";
@@ -55,6 +57,8 @@ export const kitchenSinkEntries: readonly KitchenSinkEntry[] = [
   surveyEntry,
   surveyWindowEntry,
   surveyConfirmEntry,
+  surveyAbsencesEntry,
+  surveyAbsenceEntry,
   surveyResultEntry,
   setupEntry,
   setupSitzungstagEntry,

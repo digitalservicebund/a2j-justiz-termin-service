@@ -31,6 +31,8 @@ export default [
   route("anfrage/:token", "routes/survey/survey.tsx"),
   route("anfrage/:token/zeitfenster", "routes/survey/window.tsx"),
   route("anfrage/:token/zusammenfassung", "routes/survey/confirm.tsx"),
+  route("anfrage/:token/abwesenheiten", "routes/survey/absences.tsx"),
+  route("anfrage/:token/abwesenheiten/:absenceId", "routes/survey/absence.tsx"),
   route("anfrage/:token/naechste-schritte", "routes/survey/result.tsx"),
   route("anfrage/:token/terminblocker.ics", "routes/survey/calendar-file.ts"),
   route("admin/users", "routes/admin/users.tsx"),

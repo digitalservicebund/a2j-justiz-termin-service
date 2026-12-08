@@ -36,6 +36,8 @@ import { rangeToSlot } from "~/routes/draft/slots";
 
 import { Guests, type GuestRow } from "./guests";
 import { loadGuestRows, resendInvitation } from "./invite.server";
+import { SharedAbsences } from "./shared-absences";
+import { loadSharedAbsences } from "./shared-absences.server";
 import { describeStatus } from "./status";
 
 import "./detail.css";
@@ -57,6 +59,7 @@ export async function loader({ request, params }: { request: Request } & Params)
   const guests = await loadGuestRows(user.id, id, now, {
     canResend: appointment.status === "open",
   });
+  const absences = await loadSharedAbsences(id);
 
   if (appointment.status === "confirmed") {
     // A confirmed appointment always has its slot; without it there is nothing to show.
@@ -74,6 +77,7 @@ export async function loader({ request, params }: { request: Request } & Params)
       calendarPath: appointmentCalendarPath(id),
       windows,
       guests,
+      absences,
     };
   }
 
@@ -93,6 +97,7 @@ export async function loader({ request, params }: { request: Request } & Params)
       calendarPath: appointmentCalendarPath(id),
       windows,
       guests,
+      absences,
       surveyUrl: surveyUrl(origin, appointment.universalToken),
     };
   }
@@ -105,6 +110,7 @@ export async function loader({ request, params }: { request: Request } & Params)
     state: "cancelled" as const,
     windows,
     guests,
+    absences,
   };
 }
 
@@ -223,6 +229,7 @@ export default function OverviewDetail() {
               windows={detail.windows}
             />
           )}
+          <SharedAbsences rows={detail.absences} />
         </KernStack>
       </SidebarPage>
     </AppShell>

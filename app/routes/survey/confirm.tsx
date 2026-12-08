@@ -15,7 +15,7 @@ import { getDb } from "~/database/database";
 import { requireSurvey } from "~/lib/auth/survey-guard.server";
 import { sendAnswerReceivedEmail } from "~/lib/email/send-answer-received-email";
 import { sendSurveyFinishedEmail } from "~/lib/email/send-survey-finished-email";
-import { surveyPath, surveyResultPath } from "~/lib/web/paths";
+import { surveyAbsencesPath, surveyPath } from "~/lib/web/paths";
 import { badRequest } from "~/lib/web/responses";
 
 import {
@@ -104,7 +104,8 @@ export async function action({ request, params }: { request: Request } & Params)
   // what is left, or the page is gone.
   if (!saved.saved) return redirect(back);
   await notifyJudge(survey.appointmentId, { id: saved.participantId, name }, saved.finished);
-  return redirect(surveyResultPath(token, saved.participantId));
+  // Next comes the optional step to share Abwesenheiten, then the next steps.
+  return redirect(surveyAbsencesPath(token, saved.participantId));
 }
 
 export default function SurveyConfirm() {

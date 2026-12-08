@@ -102,6 +102,17 @@ type ParticipantInvitationsTable = {
   created_at: Generated<Date>;
 };
 
+// An Abwesenheit a guest shared: Berlin calendar days "YYYY-MM-DD" from start to end, both
+// included (the pool reads date columns as text). A single day has the same start and end.
+type AbsenceTable = {
+  id: Generated<string>;
+  participant_id: string;
+  start_day: string;
+  end_day: string;
+  created_at: Generated<Date>;
+  updated_at: Generated<Date>;
+};
+
 // A regular court day of a judge, at most one per weekday. The times are the "Abweichende
 // Verhandlungszeiten" of that weekday, both or neither: Berlin wall-clock times without a date,
 // which Postgres returns as "HH:MM:SS". Read them with fromSqlTime().
@@ -211,6 +222,7 @@ export type Database = {
   participant_response: ParticipantResponsesTable;
   participant_response_window: ParticipantResponseWindowsTable;
   participant_invitation: ParticipantInvitationsTable;
+  absence: AbsenceTable;
   sitzungstag: SitzungstagTable;
   richter: RichterTable;
   pilot_feature: PilotFeatureTable;

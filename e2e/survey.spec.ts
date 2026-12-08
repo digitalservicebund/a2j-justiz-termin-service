@@ -11,6 +11,7 @@ import {
   notifyOnEachAnswer,
   readMail,
   signIn,
+  skipAbsences,
   test,
 } from "./fixtures.ts";
 
@@ -153,6 +154,10 @@ test("a guest of the universal link gives a name and availabilities, reviews the
   await page.getByRole("button", { name: "Weiter" }).click();
   await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
 
+  // Sharing Abwesenheiten is optional.
+  await expect(page).toHaveURL(new RegExp(`/anfrage/${token}/abwesenheiten\\?teilnehmer=`));
+  await page.getByRole("link", { name: "Weiter" }).click();
+
   await expect(page).toHaveURL(new RegExp(`/anfrage/${token}/naechste-schritte\\?teilnehmer=`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Danke für das Angeben Ihrer Verfügbarkeiten.",
@@ -286,6 +291,7 @@ test("every answer raises the calendar sequence, and the last window being ruled
   await page.getByRole("checkbox", { name: FIRST }).check();
   await page.getByRole("button", { name: "Weiter" }).click();
   await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
+  await skipAbsences(page);
   await expect(page).toHaveURL(new RegExp(`/anfrage/${token}/naechste-schritte`));
 
   const first = await readMail(page.request, judge.email, ANSWER_SUBJECT);
@@ -428,6 +434,10 @@ test("a personal link knows the guest, asks for no name and answers once", async
   await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
 
   await expect(page).toHaveURL(
+    new RegExp(`/anfrage/${token}/abwesenheiten\\?teilnehmer=${participantId}$`),
+  );
+  await page.getByRole("link", { name: "Weiter" }).click();
+  await expect(page).toHaveURL(
     new RegExp(`/anfrage/${token}/naechste-schritte\\?teilnehmer=${participantId}$`),
   );
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -467,6 +477,7 @@ test("a window another participant has no time for is not offered", async ({ pag
   await page.getByRole("checkbox", { name: THIRD }).check();
   await page.getByRole("button", { name: "Weiter" }).click();
   await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
+  await skipAbsences(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Danke für das Angeben Ihrer Verfügbarkeiten.",
   );
@@ -583,6 +594,7 @@ test("a smaller availability window is stored and narrows the slot for the next 
   await expect(page.getByText("09:00 bis 13:00 – verfügbar")).toBeVisible();
   await expect(page.getByText("15:00 bis 17:00 – nicht verfügbar")).toBeVisible();
   await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
+  await skipAbsences(page);
 
   // The result names the exact window to keep free.
   await expect(page).toHaveURL(new RegExp(`/anfrage/${token}/naechste-schritte`));
@@ -684,6 +696,7 @@ test("the appointment is cancelled when the guests have no time in common that i
     `${BASE_PATH}/anfrage/${token}/zusammenfassung?name=Guest+C&verfuegbar=${firstHour}`,
   );
   await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
+  await skipAbsences(page);
   await expect(page).toHaveURL(new RegExp(`/anfrage/${token}/naechste-schritte`));
 
   const status = () =>
@@ -809,6 +822,7 @@ test("a guest adds, changes and removes smaller windows and finishes with them",
   await expect(page.getByText("16:15 bis 18:00 – verfügbar")).toBeVisible();
   await expect(page.getByText("09:00 bis 13:00 – verfügbar")).toBeVisible();
   await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
+  await skipAbsences(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Danke für das Angeben Ihrer Verfügbarkeiten.",
   );
@@ -851,4 +865,155 @@ test("the survey names the weekday of every date, and cancelling throws the draf
   await expect(page).toHaveURL(new RegExp(`/anfrage/${token}$`));
   await expect(page.getByRole("textbox", { name: "Ihr Name" })).toHaveValue("");
   await expect(page.getByRole("checkbox", { name: FIRST })).not.toBeChecked();
+});
+
+test("a guest shares Abwesenheiten after answering, and the judge sees them", async ({
+  page,
+  users,
+  db,
+}) => {
+  const judge = await users.create({ roles: ["richter"] });
+  const { id, token } = await seedSurvey(db, judge.id);
+  // General hours, a Tuesday with them and a Thursday with hours of its own.
+  await db
+    .insertInto("richter")
+    .values({ user_id: judge.id, hearing_start_time: "08:30", hearing_end_time: "16:30" })
+    .onConflict((oc) =>
+      oc.column("user_id").doUpdateSet({ hearing_start_time: "08:30", hearing_end_time: "16:30" }),
+    )
+    .execute();
+  await db
+    .insertInto("sitzungstag")
+    .values([
+      { user_id: judge.id, weekday: 4, start_time: "09:30", end_time: "17:00" },
+      { user_id: judge.id, weekday: 2, start_time: null, end_time: null },
+    ])
+    .execute();
+
+  await page.goto(`${BASE_PATH}/anfrage/${token}`);
+  await page.getByRole("textbox", { name: "Ihr Name" }).fill("Guest C");
+  await page.getByRole("checkbox", { name: FIRST }).check();
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
+
+  // The answer is saved, then comes the optional step.
+  await expect(page).toHaveURL(new RegExp(`/anfrage/${token}/abwesenheiten\\?teilnehmer=`));
+  const listUrl = page.url();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Optional: Teilen Sie Abwesenheiten mit dem Gericht. Das erhöht die Wahrscheinlichkeit, einen passenden Termin zu finden.",
+  );
+  await expect(
+    page
+      .getByRole("region", { name: "Verhandlungszeiten des Richters bzw. der Richterin" })
+      .getByRole("listitem"),
+  ).toHaveText(["Dienstags von 08:30 bis 16:30", "Donnerstags von 09:30 bis 17:00"]);
+  await expect(page.getByText("Sie haben keine Abwesenheiten hinzugefügt.")).toBeVisible();
+
+  // A single day.
+  await page.getByRole("link", { name: "Tag hinzufügen" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Fügen Sie Ihre Abwesenheit hinzu",
+  );
+  await page.getByLabel("Datum").fill("2099-11-12");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page).toHaveURL(listUrl);
+  await expect(page.getByRole("cell", { name: "12. November 2099", exact: true })).toBeVisible();
+
+  // A range whose end is before its start is refused, and saved once corrected.
+  await page.getByRole("link", { name: "Zeitraum hinzufügen" }).click();
+  await page.getByLabel("Startdatum").fill("2099-12-22");
+  await page.getByLabel("Enddatum").fill("2099-12-20");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Das Enddatum darf nicht vor dem Startdatum liegen.")).toBeVisible();
+  await expect(page.getByLabel("Startdatum")).toHaveValue("2099-12-22");
+  await page.getByLabel("Enddatum").fill("2100-01-10");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page).toHaveURL(listUrl);
+  await expect(
+    page.getByRole("cell", { name: "22. Dezember 2099 bis 10. Januar 2100", exact: true }),
+  ).toBeVisible();
+
+  // Changing the day keeps it a single day.
+  await page.getByRole("link", { name: "Abwesenheit 12. November 2099 bearbeiten" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Ändern Sie Ihre Abwesenheit");
+  await expect(page.getByLabel("Datum")).toHaveValue("2099-11-12");
+  await page.getByLabel("Datum").fill("2099-11-11");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByRole("cell", { name: "11. November 2099", exact: true })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "12. November 2099", exact: true })).toHaveCount(0);
+
+  // Deleting the range.
+  await page
+    .getByRole("button", { name: "Abwesenheit 22. Dezember 2099 bis 10. Januar 2100 löschen" })
+    .click();
+  await expect(page).toHaveURL(listUrl);
+  await expect(page.getByRole("cell", { name: /Dezember/ })).toHaveCount(0);
+
+  await page.getByRole("link", { name: "Weiter" }).click();
+  await expect(page).toHaveURL(new RegExp(`/anfrage/${token}/naechste-schritte\\?teilnehmer=`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Danke für das Angeben Ihrer Verfügbarkeiten.",
+  );
+
+  const stored = await db
+    .selectFrom("absence")
+    .innerJoin("participant", "participant.id", "absence.participant_id")
+    .select(["participant.name", "absence.start_day", "absence.end_day"])
+    .where("participant.appointment_id", "=", id)
+    .execute();
+  expect(stored).toEqual([{ name: "Guest C", start_day: "2099-11-11", end_day: "2099-11-11" }]);
+
+  // The judge sees who is away when.
+  await signIn(page, judge);
+  await page.goto(`${BASE_PATH}/overview/${id}`);
+  const section = page.getByRole("region", { name: "Abwesenheiten" });
+  await expect(section.getByText("Guest C")).toBeVisible();
+  await expect(section.getByText("11. November 2099")).toBeVisible();
+});
+
+test("Abwesenheiten belong to the guest who answered", async ({ page, users, db }) => {
+  const judge = await users.create({ roles: ["richter"] });
+  const { id, token } = await seedSurvey(db, judge.id);
+  const personal = randomUUID();
+  const { id: participantId } = await db
+    .insertInto("participant")
+    .values({ appointment_id: id, name: "Guest D", type: "individual", token: personal })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+
+  // Not before the answer.
+  await page.goto(`${BASE_PATH}/anfrage/${personal}/abwesenheiten`);
+  await expect(page).toHaveURL(new RegExp(`/anfrage/${personal}$`));
+  await page.goto(`${BASE_PATH}/anfrage/${token}/abwesenheiten?teilnehmer=${randomUUID()}`);
+  await expect(page).toHaveURL(new RegExp(`/anfrage/${token}$`));
+
+  await page.goto(`${BASE_PATH}/anfrage/${personal}`);
+  await page.getByRole("checkbox", { name: FIRST }).check();
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`/anfrage/${personal}/abwesenheiten\\?teilnehmer=${participantId}$`),
+  );
+
+  // A day in the past is refused.
+  await page.getByRole("link", { name: "Tag hinzufügen" }).click();
+  await page.getByLabel("Datum").fill("2001-01-01");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Das Datum darf nicht in der Vergangenheit liegen.")).toBeVisible();
+
+  // Someone else's Abwesenheit is not found, also when the address names its owner.
+  const { id: otherId } = await db
+    .insertInto("participant")
+    .values({ appointment_id: id, name: "Guest E", type: "universal" })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const { id: foreign } = await db
+    .insertInto("absence")
+    .values({ participant_id: otherId, start_day: "2099-12-01", end_day: "2099-12-01" })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const response = await page.goto(
+    `${BASE_PATH}/anfrage/${personal}/abwesenheiten/${foreign}?teilnehmer=${otherId}`,
+  );
+  expect(response?.status()).toBe(404);
 });

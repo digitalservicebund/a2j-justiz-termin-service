@@ -129,7 +129,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 
     test("the public pages are accessible", async ({ page, users, db }) => {
       const judge = await users.create({ roles: ["richter"] });
-      const { token, slotIds } = await seed(db, judge.id, "open");
+      const { id: appointmentId, token, slotIds } = await seed(db, judge.id, "open");
 
       await page.goto(`${BASE_PATH}/`);
       await expectAccessible(page, colorScheme, "the welcome page");
@@ -155,6 +155,36 @@ for (const colorScheme of ["light", "dark"] as const) {
         `${BASE_PATH}/anfrage/${token}/zeitfenster?name=Guest+C&angebot=${slotIds[0]}`,
       );
       await expectAccessible(page, colorScheme, "the smaller window of the survey");
+
+      // A guest who answered shares Abwesenheiten, beside the judge's Sitzungstage. Before the
+      // answer below, which rules every window out and skips this step.
+      const { id: guestId } = await db
+        .insertInto("participant")
+        .values({ appointment_id: appointmentId, name: "Guest D", type: "universal" })
+        .returning("id")
+        .executeTakeFirstOrThrow();
+      await db
+        .insertInto("participant_response")
+        .values({ participant_id: guestId, slot_id: slotIds[0]!, status: "no" })
+        .execute();
+      await db
+        .insertInto("absence")
+        .values({ participant_id: guestId, start_day: "2099-12-22", end_day: "2100-01-10" })
+        .execute();
+      await db
+        .insertInto("sitzungstag")
+        .values({ user_id: judge.id, weekday: 2, start_time: null, end_time: null })
+        .execute();
+      await page.goto(`${BASE_PATH}/anfrage/${token}/abwesenheiten?teilnehmer=${guestId}`);
+      await expect(page.getByText("Dienstags")).toBeVisible();
+      await expectAccessible(page, colorScheme, "the Abwesenheiten of the survey");
+
+      await page.goto(
+        `${BASE_PATH}/anfrage/${token}/abwesenheiten/neu?teilnehmer=${guestId}&art=zeitraum`,
+      );
+      await page.getByRole("button", { name: "Speichern" }).click();
+      await expect(page.getByText("Geben Sie ein gültiges Enddatum an.")).toBeVisible();
+      await expectAccessible(page, colorScheme, "a new Abwesenheit with errors");
 
       await page.goto(`${BASE_PATH}/anfrage/${token}/zusammenfassung?name=Guest+C&keines=1`);
       await expectAccessible(page, colorScheme, "the survey review");
@@ -187,6 +217,15 @@ for (const colorScheme of ["light", "dark"] as const) {
           appointment_id: draft.id,
           start_time: "2099-12-25T08:00:00Z",
           end_time: "2099-12-25T10:00:00Z",
+        })
+        .execute();
+      // An Abwesenheit a guest shared, so the detail page lists it.
+      await db
+        .insertInto("absence")
+        .values({
+          participant_id: open.participantId,
+          start_day: "2099-12-22",
+          end_day: "2099-12-23",
         })
         .execute();
       const sitzungstag = await db

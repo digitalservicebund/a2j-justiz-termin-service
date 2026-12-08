@@ -12,6 +12,7 @@ import {
   readMail,
   saveSlot,
   signIn,
+  skipAbsences,
   test,
 } from "./fixtures.ts";
 
@@ -976,6 +977,7 @@ test("the people are reviewed, published with personal links and invited right a
     .check();
   await page.getByRole("button", { name: "Weiter" }).click();
   await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
+  await skipAbsences(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Danke für das Angeben Ihrer Verfügbarkeiten.",
   );

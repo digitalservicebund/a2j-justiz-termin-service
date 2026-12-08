@@ -66,6 +66,20 @@ export const surveySummaryPath = (token: string, search: string) =>
 export const surveyResultPath = (token: string, participantId: string) =>
   `${surveyPath(token)}/naechste-schritte?teilnehmer=${segment(participantId)}`;
 
+// The optional step after answering: the guest's Abwesenheiten, and the page to add one (NEW_ITEM)
+// or change one. A new one is a single day ("tag") or a range of days ("zeitraum").
+export const surveyAbsencesPath = (token: string, participantId: string) =>
+  `${surveyPath(token)}/abwesenheiten?teilnehmer=${segment(participantId)}`;
+export const surveyAbsencePath = (
+  token: string,
+  participantId: string,
+  absenceId: string,
+  kind?: "tag" | "zeitraum",
+) =>
+  `${surveyPath(token)}/abwesenheiten/${segment(absenceId)}?teilnehmer=${segment(participantId)}${
+    kind ? `&art=${kind}` : ""
+  }`;
+
 // Calendar files to download: the judge's events of one Terminanfrage, and the windows a guest
 // said they are available in.
 export const appointmentCalendarPath = (id: string) => `${appointmentPath(id)}/terminanfrage.ics`;
