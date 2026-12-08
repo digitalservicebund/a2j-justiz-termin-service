@@ -7,11 +7,11 @@ test("the kitchen sink lists the states of a page and opens one with its fixture
   await expect(page.getByRole("heading", { level: 1, name: "Kitchen Sink" })).toBeVisible();
 
   const overview = page.getByRole("region", { name: "Übersicht" });
-  await overview.getByRole("link", { name: "Terminumfragen in allen Status", exact: true }).click();
+  await overview.getByRole("link", { name: "Terminanfragen in allen Status", exact: true }).click();
 
   await expect(page).toHaveURL(`${BASE_PATH}/kitchen-sink/uebersicht/liste`);
   await expect(page.getByRole("cell", { name: /^574 C 2\/99/ })).toBeVisible();
-  const table = page.getByRole("region", { name: "Terminumfragen" });
+  const table = page.getByRole("region", { name: "Terminanfragen" });
   await expect(table.getByText("Kein Zeitfenster passt")).toBeVisible();
 });
 
@@ -22,7 +22,7 @@ test("a state that a form submission leads to renders its action data", async ({
 
 test("the kitchen sink lists the e-mails and previews each variant", async ({ page }) => {
   await page.goto(`${BASE_PATH}/kitchen-sink`);
-  const section = page.getByRole("region", { name: "E-Mail: Terminumfrage abgeschlossen" });
+  const section = page.getByRole("region", { name: "E-Mail: Terminanfrage abgeschlossen" });
   await expect(
     section.getByText(
       "Betreff: Alle Verfahrensbeteiligten haben ihre Verfügbarkeiten angegeben. 574 C 65412/26.",
@@ -31,7 +31,7 @@ test("the kitchen sink lists the e-mails and previews each variant", async ({ pa
   await section.getByRole("link", { name: "Alle haben geantwortet", exact: true }).click();
 
   await expect(page).toHaveURL(
-    `${BASE_PATH}/kitchen-sink/e-mail/terminumfrage-abgeschlossen/alle-geantwortet`,
+    `${BASE_PATH}/kitchen-sink/e-mail/terminanfrage-abgeschlossen/alle-geantwortet`,
   );
   await expect(page.getByText("Alle haben ihre Verfügbarkeiten angegeben.")).toBeVisible();
   await expect(page.getByRole("img", { name: /Bundesministerium der Justiz/ })).toBeVisible();

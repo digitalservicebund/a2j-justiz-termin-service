@@ -24,7 +24,7 @@ import { badRequest, notFound } from "~/lib/web/responses";
 import { GUESTS_ANCHOR, type GuestRow } from "./guests";
 import { invitationLabel, parseInviteIntent } from "./invitation";
 
-// The guests of the user's own Terminumfrage as the guest list shows them.
+// The guests of the user's own Terminanfrage as the guest list shows them.
 // An ERV invitation shows whether it went out as of `now`.
 export async function loadGuestRows(
   userId: string,
@@ -44,7 +44,7 @@ export async function loadGuestRows(
 
 type InviteArgs = { request: Request; params: { appointmentId?: string } };
 
-// The action of every page with the guest list: invites one guest of an open Terminumfrage by
+// The action of every page with the guest list: invites one guest of an open Terminanfrage by
 // e-mail or ERV, or records that the judge invited them outside the app. An e-mail is recorded once
 // it went out. An ERV invitation is recorded as pending and handed to the Basisdienst: ERV Versand,
 // whose reply settles it later (see erv-replies.ts); if it cannot be handed over, it is recorded as

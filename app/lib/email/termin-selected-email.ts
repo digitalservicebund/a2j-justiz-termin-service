@@ -27,11 +27,11 @@ const SUCCESS = { border: "#007155", background: "#cdf2e4" };
 
 export type TerminSelectedEmail = {
   aktenzeichen: string;
-  // The name of the court. Older Terminumfragen have none.
+  // The name of the court. Older Terminanfragen have none.
   court: string | null;
   // The Termin the judge chose.
   termin: TimeRange;
-  // For the UID of the calendar event: one event per guest and Terminumfrage.
+  // For the UID of the calendar event: one event per guest and Terminanfrage.
   appointmentId: string;
   participantId: string;
 };

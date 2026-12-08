@@ -59,7 +59,7 @@ async function draftExists(db: Kysely<Database>, id: string) {
 }
 
 test.beforeEach(async ({ page, users }) => {
-  // New Terminumfragen take the judge's court.
+  // New Terminanfragen take the judge's court.
   const judge = await users.create({ roles: ["richter"], courtCode: "B2402" });
   judgeId = judge.id;
   judgeEmail = judge.email;
@@ -157,7 +157,7 @@ async function seedDraft(db: Kysely<Database>, aktenzeichen: string, slots: numb
   return id;
 }
 
-test("a richter creates a Terminumfrage with four time slots next week", async ({ page, db }) => {
+test("a richter creates a Terminanfrage with four time slots next week", async ({ page, db }) => {
   // Both tables start empty and say so.
   await expect(personRows(page)).toHaveText(["Sie haben keine Verfahrensbeteiligten hinzugefügt."]);
   await expect(slotRows(page)).toHaveText(["Sie haben keine Zeitfenster hinzugefügt."]);
@@ -204,11 +204,11 @@ test("a richter creates a Terminumfrage with four time slots next week", async (
     page.getByRole("group", { name: "Verhandlungsdaten", exact: true }).getByText("574 C 65412/26"),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Terminumfrage erstellen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage erstellen" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/overview/${id}/created$`));
   await expect(
-    page.getByRole("heading", { name: "Sie haben die Terminumfrage erstellt." }),
+    page.getByRole("heading", { name: "Sie haben die Terminanfrage erstellt." }),
   ).toBeVisible();
   await expect(page.getByRole("heading", { name: "Nächste Schritte" })).toBeVisible();
   // Publishing issues the token of the universal survey link, which is not the appointment id.
@@ -218,7 +218,7 @@ test("a richter creates a Terminumfrage with four time slots next week", async (
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
   expect(universal_token).toBeTruthy();
-  await expect(page.getByRole("textbox", { name: "Link zur Terminumfrage" })).toHaveValue(
+  await expect(page.getByRole("textbox", { name: "Link zur Terminanfrage" })).toHaveValue(
     new RegExp(`/umfrage/${universal_token}$`),
   );
   // Copying by button needs JavaScript; without it the link is there to select by hand.
@@ -228,7 +228,7 @@ test("a richter creates a Terminumfrage with four time slots next week", async (
   const mail = await readMail(
     page.request,
     judgeEmail,
-    "Terminumfrage erstellt: Wir warten auf Rückmeldungen",
+    "Terminanfrage erstellt: Wir warten auf Rückmeldungen",
   );
   const terminUrl = new URL(`${BASE_PATH}/overview/${id}`, page.url()).href;
   expect(mail.text).toContain(terminUrl);
@@ -672,7 +672,7 @@ test("giving up removes a draft that is still empty and keeps one with content",
   await expect(page).toHaveURL(/\/overview$/);
   expect(await draftExists(db, kept)).toBe(true);
   await expect(page.locator("tbody").getByText("Entwurf", { exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Terminumfrage 574 C 65412/26 öffnen" }).click();
+  await page.getByRole("link", { name: "Terminanfrage 574 C 65412/26 öffnen" }).click();
   await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${kept}$`));
   await expect(page.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("574 C 65412/26");
 });
@@ -681,7 +681,7 @@ test("a draft without an Aktenzeichen is still named in the overview", async ({ 
   const id = await seedDraft(db, "", 1);
 
   await page.goto(`${BASE_PATH}/overview`);
-  await page.getByRole("link", { name: "Terminumfrage Ohne Aktenzeichen öffnen" }).click();
+  await page.getByRole("link", { name: "Terminanfrage Ohne Aktenzeichen öffnen" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));
 });
@@ -1028,7 +1028,7 @@ test("the people are reviewed, published with personal links and never e-mailed"
     personEmail,
     `SAFE-ID: ${safeIdOf("b")}, Person B`,
   ]);
-  await page.getByRole("button", { name: "Terminumfrage erstellen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage erstellen" }).click();
   await expect(page).toHaveURL(new RegExp(`/overview/${id}/created$`));
 
   const stored = await db
@@ -1044,7 +1044,7 @@ test("the people are reviewed, published with personal links and never e-mailed"
   expect(new Set(stored.map(({ token }) => token)).size).toBe(2);
 
   // Only the judge is told; the people get no e-mail (the invitations are not sent yet).
-  await readMail(page.request, judgeEmail, "Terminumfrage erstellt: Wir warten auf Rückmeldungen");
+  await readMail(page.request, judgeEmail, "Terminanfrage erstellt: Wir warten auf Rückmeldungen");
   expect(await messages(page.request, personEmail)).toEqual([]);
 
   // The personal link of a person who only has an address knows them, so the judge is told by
@@ -1062,12 +1062,12 @@ test("the people are reviewed, published with personal links and never e-mailed"
     .first()
     .check();
   await page.getByRole("button", { name: "Weiter" }).click();
-  await page.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Danke für das Angeben Ihrer Verfügbarkeiten.",
   );
-  const answer = await readMail(page.request, judgeEmail, "Neue Antwort auf Ihre Terminumfrage");
-  expect(answer.text).toContain(`${personEmail} hat auf Ihre Terminumfrage geantwortet.`);
+  const answer = await readMail(page.request, judgeEmail, "Neue Antwort auf Ihre Terminanfrage");
+  expect(answer.text).toContain(`${personEmail} hat auf Ihre Terminanfrage geantwortet.`);
 });
 
 test("only the richter who created the draft can open the page of a person", async ({

@@ -29,7 +29,7 @@ async function addSlot(page: Page, day: string) {
   await expect(page).toHaveURL(/\/overview\/new\?entwurf=/);
 }
 
-// An open Terminumfrage with one slot in 2099 and the given Rückmeldedatum.
+// An open Terminanfrage with one slot in 2099 and the given Rückmeldedatum.
 async function seedOpen(
   db: Kysely<Database>,
   userId: string,
@@ -58,7 +58,7 @@ async function seedOpen(
   return id;
 }
 
-test("a judge creates a Terminumfrage with a Rückmeldedatum, which the guests see", async ({
+test("a judge creates a Terminanfrage with a Rückmeldedatum, which the guests see", async ({
   page,
   browser,
   users,
@@ -110,7 +110,7 @@ test("a judge creates a Terminumfrage with a Rückmeldedatum, which the guests s
   await page.getByRole("button", { name: "Zurück" }).click();
   await expect(page.getByText(BEFORE_DEADLINE)).toHaveCount(1);
   await page.getByRole("button", { name: "Weiter" }).click();
-  await page.getByRole("button", { name: "Terminumfrage erstellen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage erstellen" }).click();
   await expect(page).toHaveURL(/\/created$/);
 
   const appointment = await db
@@ -128,7 +128,7 @@ test("a judge creates a Terminumfrage with a Rückmeldedatum, which the guests s
   await guest.close();
 });
 
-test("a judge sees when the Rückmeldedatum of an open Terminumfrage is reached", async ({
+test("a judge sees when the Rückmeldedatum of an open Terminanfrage is reached", async ({
   page,
   users,
   db,

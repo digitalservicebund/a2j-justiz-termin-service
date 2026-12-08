@@ -53,7 +53,7 @@ test("a judge saves the proposed time windows and later the Termin in the calend
   const { id } = await seedOpen(db, judge.id);
   await signIn(page, judge);
 
-  // Right after creating the Terminumfrage, in the step about keeping the windows free.
+  // Right after creating the Terminanfrage, in the step about keeping the windows free.
   await page.goto(`${BASE_PATH}/overview/${id}/created`);
   await expect(
     page.getByRole("heading", { name: "Terminblocker im Kalender speichern - Optional" }),
@@ -100,7 +100,7 @@ test("a judge saves the proposed time windows and later the Termin in the calend
   ]);
 });
 
-test("a judge cannot download the calendar file of another judge's Terminumfrage", async ({
+test("a judge cannot download the calendar file of another judge's Terminanfrage", async ({
   page,
   users,
   db,

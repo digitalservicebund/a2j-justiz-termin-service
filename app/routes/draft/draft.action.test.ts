@@ -139,7 +139,7 @@ describe("create-termin route", () => {
   });
 
   describe("loading", () => {
-    it("returns the signed-in user and no draft for a new Terminumfrage", async () => {
+    it("returns the signed-in user and no draft for a new Terminanfrage", async () => {
       const request = new Request("http://localhost/overview/new");
       await expect(loader({ request })).resolves.toMatchObject({
         user: judge,
@@ -661,7 +661,7 @@ describe("create-termin route", () => {
         vi.setSystemTime(new Date("2026-12-07T10:00:00+01:00"));
       });
 
-      it("proposes the judge's working days after today for a new Terminumfrage", async () => {
+      it("proposes the judge's working days after today for a new Terminanfrage", async () => {
         const result = await loadPage();
 
         expect(getResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "1");
@@ -989,7 +989,7 @@ describe("create-termin route", () => {
   });
 
   describe("court", () => {
-    it("shows the court of the judge for a new Terminumfrage", async () => {
+    it("shows the court of the judge for a new Terminanfrage", async () => {
       const result = await loader({ request: new Request("http://localhost/overview/new") });
 
       expect(result).toMatchObject({

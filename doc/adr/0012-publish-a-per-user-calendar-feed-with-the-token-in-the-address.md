@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-Judges want their Terminumfragen and confirmed appointments in their own calendar. Calendar applications subscribe to a URL and fetch it on a schedule. They cannot sign in to the application.
+Judges want their Terminanfragen and confirmed appointments in their own calendar. Calendar applications subscribe to a URL and fetch it on a schedule. They cannot sign in to the application.
 
 The first version was a mock feed that returned the same demo events for any calendar ID.
 

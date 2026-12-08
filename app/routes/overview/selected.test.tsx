@@ -107,7 +107,7 @@ describe("OverviewSelected", () => {
         name: /^Der Termin ist am \p{L}+, 9\. November 2026 um 15:30\.$/u,
       }),
     ).toBeVisible();
-    expect(screen.getByRole("link", { name: /Zu den Terminumfragen/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Zu den Terminanfragen/ })).toHaveAttribute(
       "href",
       "/overview",
     );

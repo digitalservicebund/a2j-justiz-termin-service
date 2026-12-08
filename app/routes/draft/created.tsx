@@ -39,7 +39,7 @@ export async function loader({ request, params }: { request: Request } & Params)
   return {
     user,
     windows: slotWindows(appointment.slots.map(rangeToSlot)),
-    // Terminumfragen from before the Rückmeldedatum have none.
+    // Terminanfragen from before the Rückmeldedatum have none.
     responseDeadline: appointment.responseDeadline ?? null,
     surveyUrl: surveyUrl(origin, appointment.universalToken),
     calendarPath: appointmentCalendarPath(id),
@@ -67,7 +67,7 @@ export default function CreateTerminCreated() {
     <AppShell user={user} breadcrumbs={createTerminBreadcrumbs}>
       <SidebarPage current="overview" user={user}>
         <KernStack gap="xl" className="created">
-          <ResultBanner inline type="info" title="Sie haben die Terminumfrage erstellt." />
+          <ResultBanner inline type="info" title="Sie haben die Terminanfrage erstellt." />
           <OverviewLink />
 
           {/* The app does not invite anyone by itself: the judge sends each invitation from here. */}
@@ -89,7 +89,7 @@ export default function CreateTerminCreated() {
           )}
 
           <NextStepsSection>
-            <Step title="Optional: Teilen Sie den Link zur Terminumfrage mit Verfahrensbeteiligten ohne E-Mail-Adresse.">
+            <Step title="Optional: Teilen Sie den Link zur Terminanfrage mit Verfahrensbeteiligten ohne E-Mail-Adresse.">
               <KernBody className="kern-m-none">
                 Erwähnen Sie, bis wann Sie sich eine Rückmeldung wünschen.
               </KernBody>

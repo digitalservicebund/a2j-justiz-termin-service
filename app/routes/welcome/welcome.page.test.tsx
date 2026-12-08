@@ -54,7 +54,7 @@ describe("Welcome", () => {
     const section = screen.getByRole("heading", { name: "Der Ablauf" }).closest("section")!;
     const steps = within(section).getAllByRole("listitem");
     expect(steps.map((step) => step.textContent)).toEqual([
-      "Das Gericht erstellt die Terminumfrage",
+      "Das Gericht erstellt die Terminanfrage",
       "Verfahrensbeteiligte teilen ihre Verfügbarkeiten",
       "Das Gericht wählt einen passenden Termin aus",
       "Die Servicestelle verschickt die Ladung",

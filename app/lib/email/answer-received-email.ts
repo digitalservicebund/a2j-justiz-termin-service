@@ -24,7 +24,7 @@ import {
   renderHeaderText,
 } from "./email-parts.ts";
 
-const SUBJECT = "Neue Antwort auf Ihre Terminumfrage";
+const SUBJECT = "Neue Antwort auf Ihre Terminanfrage";
 const BUTTON = "Termin öffnen";
 const CALENDAR_HINT =
   "Der Kalenderanhang aktualisiert Ihre Einträge: Abgesagte Zeitfenster sind als abgesagt markiert, die übrigen zeigen den noch möglichen Zeitraum und wer verfügbar ist.";
@@ -33,7 +33,7 @@ const CALENDAR_FILENAME = "terminumfrage.ics";
 export type AnswerReceivedEmail = {
   overview: ResponseOverview;
   responder: { id: string; name: string };
-  // The name of the court. Older Terminumfragen have none.
+  // The name of the court. Older Terminanfragen have none.
   court: string | null;
   terminUrl: string;
   organizerEmail: string;
@@ -48,7 +48,7 @@ function summarize({ overview, responder, court }: AnswerReceivedEmail) {
   );
 
   return {
-    heading: `${responder.name} hat auf Ihre Terminumfrage geantwortet.`,
+    heading: `${responder.name} hat auf Ihre Terminanfrage geantwortet.`,
     court,
     // The exact availability windows, which may be shorter than the slot.
     available: own.flatMap(({ response }) => response.windows.map(formatRange)),

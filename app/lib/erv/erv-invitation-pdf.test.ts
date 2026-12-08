@@ -88,7 +88,7 @@ describe("renderErvInvitationPdf", () => {
     const { pdf, doc } = await render();
 
     const { info, metadata } = await getMeta(doc);
-    expect(info.Title).toBe("Einladung zur Terminumfrage");
+    expect(info.Title).toBe("Einladung zur Terminanfrage");
     expect(metadata?.get("pdfaid:part")).toBe("2");
     expect(metadata?.get("pdfaid:conformance")).toBe("B");
     const raw = pdf.toString("latin1");

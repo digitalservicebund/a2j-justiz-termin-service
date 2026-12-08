@@ -11,7 +11,7 @@ try {
     options: {
       email: { type: "string" },
       name: { type: "string" },
-      // Optional: administrators only need a court to create Terminumfragen themselves.
+      // Optional: administrators only need a court to create Terminanfragen themselves.
       court: { type: "string" },
     },
   });

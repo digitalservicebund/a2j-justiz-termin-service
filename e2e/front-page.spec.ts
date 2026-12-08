@@ -26,7 +26,7 @@ test("front page shows the login, the language links and the process steps", asy
 
   const steps = page.getByRole("heading", { name: "Der Ablauf" }).locator("xpath=..");
   await expect(steps.getByRole("listitem")).toHaveText([
-    "Das Gericht erstellt die Terminumfrage",
+    "Das Gericht erstellt die Terminanfrage",
     "Verfahrensbeteiligte teilen ihre Verfügbarkeiten",
     "Das Gericht wählt einen passenden Termin aus",
     "Die Servicestelle verschickt die Ladung",

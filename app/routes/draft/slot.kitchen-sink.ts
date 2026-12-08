@@ -19,7 +19,7 @@ const common =
 
 export const slotEntry = kitchenSinkEntry<typeof route>({
   id: "zeitfenster",
-  title: "Terminumfrage erstellen: Zeitfenster",
+  title: "Terminanfrage erstellen: Zeitfenster",
   path: "/overview/:appointmentId/zeitfenster/:slotId",
   figma: figma("2486-251206"),
   Component: CreateTerminSlot,

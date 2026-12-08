@@ -1,5 +1,5 @@
-/* One line per event: the time in a column of its own, then the Terminumfrage and its status.
-   The details, if any, sit under the Terminumfrage. On narrow screens the line wraps. */
+/* One line per event: the time in a column of its own, then the Terminanfrage and its status.
+   The details, if any, sit under the Terminanfrage. On narrow screens the line wraps. */
 .agenda__entries {
   margin: 0;
   padding: 0;

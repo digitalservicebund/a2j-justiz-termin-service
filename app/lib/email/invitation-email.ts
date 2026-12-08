@@ -16,17 +16,17 @@ import {
   renderHeaderText,
 } from "./email-parts.ts";
 
-const SUBJECT = "Einladung zur Terminumfrage";
+const SUBJECT = "Einladung zur Terminanfrage";
 const HEADING = "Sie sind eingeladen, Ihre Verfügbarkeit für einen Verhandlungstermin anzugeben.";
-const BUTTON = "Zur Terminumfrage";
+const BUTTON = "Zur Terminanfrage";
 const LINK_HINT =
   "Der Link ist persönlich. Bitte leiten Sie ihn nicht weiter, Sie können nur einmal antworten.";
 
 export type InvitationEmail = {
   aktenzeichen: string;
-  // The name of the court. Older Terminumfragen have none.
+  // The name of the court. Older Terminanfragen have none.
   court: string | null;
-  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminumfragen have none.
+  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminanfragen have none.
   responseDeadline: string | null;
   slots: Slot[];
   surveyUrl: string;

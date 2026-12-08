@@ -87,7 +87,7 @@ export function ervInvitationMessage({
         <tns:auswahl_instanzbehoerde>
           <tns:sonstige>${escapeXml(SENDER)}</tns:sonstige>
         </tns:auswahl_instanzbehoerde>
-        <tns:kurzrubrum>Terminumfrage zum Aktenzeichen ${escapeXml(aktenzeichen)}</tns:kurzrubrum>
+        <tns:kurzrubrum>Terminanfrage zum Aktenzeichen ${escapeXml(aktenzeichen)}</tns:kurzrubrum>
       </tns:instanzdaten>
     </tns:verfahrensdaten>
   </tns:grunddaten>

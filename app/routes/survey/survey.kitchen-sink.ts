@@ -35,7 +35,7 @@ export const filledValues = (name = ""): SurveyValues => ({
 });
 
 // What every state of the form differs in from its frame.
-const base = `${deadlineDiffers}; zusätzlicher Button „Abbrechen“; Breadcrumb „Terminumfrage“ statt „Terminanfrage“`;
+const base = `${deadlineDiffers}; zusätzlicher Button „Abbrechen“; Breadcrumb „Terminanfrage“ statt „Terminanfrage“`;
 const personalHeading = "Überschrift ohne „Ihren Namen“ (Design hat kein Namensfeld)";
 const universalDiffers =
   "Überschrift ohne „Ihren Namen“; Feld „Ihr Name“ statt „Vor- und Nachname“";

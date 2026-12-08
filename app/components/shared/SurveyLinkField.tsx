@@ -58,7 +58,7 @@ export function SurveyLinkField({ id, url }: Readonly<{ id: string; url: string 
           </a>
           <KernButton type="button" style="secondary" className="kern-btn--small" onClick={copy}>
             <KernIcon name={state === "copied" ? "check" : "content-copy"} size="small" />
-            <KernLabel>Link zur Terminumfrage kopieren</KernLabel>
+            <KernLabel>Link zur Terminanfrage kopieren</KernLabel>
           </KernButton>
         </>
       ) : (
@@ -80,7 +80,7 @@ function LinkField({
   const hintId = `${id}-hint`;
   return (
     <>
-      <KernLabel htmlFor={id}>Link zur Terminumfrage</KernLabel>
+      <KernLabel htmlFor={id}>Link zur Terminanfrage</KernLabel>
       <textarea
         ref={ref}
         id={id}

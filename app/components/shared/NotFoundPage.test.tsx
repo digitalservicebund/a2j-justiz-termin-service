@@ -17,10 +17,10 @@ describe("NotFoundPage", () => {
     expect(
       screen.getByRole("heading", {
         level: 1,
-        name: "Die Terminumfrage konnte nicht gefunden werden",
+        name: "Die Terminanfrage konnte nicht gefunden werden",
       }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Möglicherweise wurde die Terminumfrage gelöscht/)).toBeInTheDocument();
+    expect(screen.getByText(/Möglicherweise wurde die Terminanfrage gelöscht/)).toBeInTheDocument();
     expect(screen.getByText(/überprüfen Sie die Schreibweise/)).toBeInTheDocument();
   });
 

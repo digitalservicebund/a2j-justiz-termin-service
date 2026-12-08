@@ -59,16 +59,16 @@ const guests = [
 
 // What both designed states have in common.
 const common =
-  "„Terminumfrage“ statt „Terminanfrage“; Seitenleiste mit zusätzlichem Punkt „Kalender“; Rückmeldedatum im Schritt 2 mit Wochentag, Jahr und „, 23:59 Uhr“ statt „am 30. November“; Zeitfenster-Tabelle mit Wochentag im Datum; Kopier-Button mit Kopier- statt Link-Symbol (ohne JavaScript Textfeld mit Kopier-Hinweis statt Link und Button); Schritt 3 ohne „oder das Rückmeldedatum erreicht wurde“, weil die App diese Benachrichtigung noch nicht verschickt";
+  "„Terminanfrage“ statt „Terminanfrage“; Seitenleiste mit zusätzlichem Punkt „Kalender“; Rückmeldedatum im Schritt 2 mit Wochentag, Jahr und „, 23:59 Uhr“ statt „am 30. November“; Zeitfenster-Tabelle mit Wochentag im Datum; Kopier-Button mit Kopier- statt Link-Symbol (ohne JavaScript Textfeld mit Kopier-Hinweis statt Link und Button); Schritt 3 ohne „oder das Rückmeldedatum erreicht wurde“, weil die App diese Benachrichtigung noch nicht verschickt";
 
 // The app does not invite anyone by itself, so the banner cannot say that guests were invited by
 // e-mail. The judge invites them from the list instead.
 const withGuests =
-  "Banner „Sie haben die Terminumfrage erstellt.“ ohne „… und drei Verfahrensbeteiligte wurden per E-Mail eingeladen“, weil die App nicht von selbst einlädt; dafür zusätzlich Abschnitt „Verfahrensbeteiligte“ mit Einladen-Buttons zwischen „Zur Übersicht“ und „Nächste Schritte“";
+  "Banner „Sie haben die Terminanfrage erstellt.“ ohne „… und drei Verfahrensbeteiligte wurden per E-Mail eingeladen“, weil die App nicht von selbst einlädt; dafür zusätzlich Abschnitt „Verfahrensbeteiligte“ mit Einladen-Buttons zwischen „Zur Übersicht“ und „Nächste Schritte“";
 
 export const createdEntry = kitchenSinkEntry<typeof route>({
-  id: "terminumfrage-erstellt",
-  title: "Terminumfrage erstellt: Nächste Schritte",
+  id: "terminanfrage-erstellt",
+  title: "Terminanfrage erstellt: Nächste Schritte",
   path: "/overview/:appointmentId/created",
   figma: figma("2305-184344"),
   Component: CreateTerminCreated,

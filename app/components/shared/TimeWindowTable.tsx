@@ -13,7 +13,7 @@ import "./TimeWindowTable.css";
 // rows apart, as two windows can share a day.
 export type TimeWindowRow = { key: string; date: string; time: string };
 
-// The time windows of a Terminumfrage, read-only, one row per window in the order given. A day
+// The time windows of a Terminanfrage, read-only, one row per window in the order given. A day
 // with two windows appears twice, so every row reads on its own.
 export function TimeWindowTable({
   windows,

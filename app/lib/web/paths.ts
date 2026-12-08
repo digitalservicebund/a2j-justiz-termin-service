@@ -1,6 +1,6 @@
 import { BASE_PATH } from "./base-path.ts";
 
-// Where the pages of the app live, below BASE_PATH. Every link and redirect to a Terminumfrage or a
+// Where the pages of the app live, below BASE_PATH. Every link and redirect to a Terminanfrage or a
 // survey is built here, so a URL changes in one place.
 
 const segment = encodeURIComponent;
@@ -11,13 +11,13 @@ const withSearch = (path: string, search?: string) =>
 
 export const OVERVIEW_PATH = "/overview";
 
-// The first page of a new Terminumfrage.
+// The first page of a new Terminanfrage.
 export const NEW_APPOINTMENT_PATH = "/overview/new";
 
 // Stands for a time slot or a person of the proceeding that does not exist yet.
 export const NEW_ITEM = "neu";
 
-// The detail page of a published Terminumfrage. All other pages of one sit below it.
+// The detail page of a published Terminanfrage. All other pages of one sit below it.
 export const appointmentPath = (id: string) => `${OVERVIEW_PATH}/${segment(id)}`;
 
 // A draft continues in the form, which reads it by its id.
@@ -49,7 +49,7 @@ export const ervInvitationPdfPath = (id: string, participantId: string) =>
 export const confirmDraftPath = (id: string) => `${appointmentPath(id)}/confirm`;
 export const createdPath = (id: string) => `${appointmentPath(id)}/created`;
 
-// Choosing the Termin of an open Terminumfrage, reviewing the choice, and the page after it.
+// Choosing the Termin of an open Terminanfrage, reviewing the choice, and the page after it.
 export const selectPath = (id: string, search?: string) =>
   withSearch(`${appointmentPath(id)}/select`, search);
 export const confirmSelectionPath = (id: string, search: string) =>
@@ -66,7 +66,7 @@ export const surveySummaryPath = (token: string, search: string) =>
 export const surveyResultPath = (token: string, participantId: string) =>
   `${surveyPath(token)}/naechste-schritte?teilnehmer=${segment(participantId)}`;
 
-// Calendar files to download: the judge's events of one Terminumfrage, and the windows a guest
+// Calendar files to download: the judge's events of one Terminanfrage, and the windows a guest
 // said they are available in.
 export const appointmentCalendarPath = (id: string) => `${appointmentPath(id)}/terminumfrage.ics`;
 export const surveyCalendarPath = (token: string, participantId: string) =>

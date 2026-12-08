@@ -7,12 +7,12 @@ import {
 } from "./availability.ts";
 import type { FinishedReason } from "./notification-settings.ts";
 
-// Where a Terminumfrage stands when a guest sends an answer, read under the lock on its row.
+// Where a Terminanfrage stands when a guest sends an answer, read under the lock on its row.
 export type SurveyState = {
-  // Only an open Terminumfrage takes answers.
+  // Only an open Terminanfrage takes answers.
   open: boolean;
   // A personal link answers once. False behind the universal link, which always starts a new
-  // participant, and true for a personal link of another Terminumfrage.
+  // participant, and true for a personal link of another Terminanfrage.
   alreadyAnswered: boolean;
   minDurationMinutes: number | null;
   // Every proposed slot.
@@ -23,7 +23,7 @@ export type SurveyState = {
   // not answered yet. Guests of the universal link are not invited, so they are not counted.
   invited: number;
   waitingFor: number;
-  // Whether the judge was already told that the Terminumfrage is finished.
+  // Whether the judge was already told that the Terminanfrage is finished.
   finishedNotified: boolean;
 };
 
@@ -37,14 +37,14 @@ export type AcceptedAnswer = {
   windows: SlotWindow[];
   // What later guests are still offered, sorted by start.
   remaining: SlotWindow[];
-  // Without a remaining window nobody can attend, and the Terminumfrage is off.
+  // Without a remaining window nobody can attend, and the Terminanfrage is off.
   cancelled: boolean;
-  // Why this answer finished the Terminumfrage, if it did and the judge was not told before.
+  // Why this answer finished the Terminanfrage, if it did and the judge was not told before.
   finished: FinishedReason | null;
 };
 
-// Why the Terminumfrage is finished after an answer, if it is. No window left wins: it says more
-// than that everyone answered. A Terminumfrage without invited guests is only finished when no
+// Why the Terminanfrage is finished after an answer, if it is. No window left wins: it says more
+// than that everyone answered. A Terminanfrage without invited guests is only finished when no
 // window is left, as anyone with the universal link could still answer.
 export function finishedReason(
   state: Pick<SurveyState, "invited" | "waitingFor">,

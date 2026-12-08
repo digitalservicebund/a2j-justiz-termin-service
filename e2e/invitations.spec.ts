@@ -46,7 +46,7 @@ async function expectErvInvitation(page: Page, safeId: string, token: string) {
   expect(await xjustizErrors(xml)).toEqual([]);
   expect(xml).toContain(`<tns:sonstige>${safeId}</tns:sonstige>`);
   expect(xml).toContain(
-    "<tns:kurzrubrum>Terminumfrage zum Aktenzeichen 574 C 7/26</tns:kurzrubrum>",
+    "<tns:kurzrubrum>Terminanfrage zum Aktenzeichen 574 C 7/26</tns:kurzrubrum>",
   );
   expect(xml).toContain("<tns:dateiname>Nachrichtentext.pdf</tns:dateiname>");
 
@@ -57,7 +57,7 @@ async function expectErvInvitation(page: Page, safeId: string, token: string) {
   expect(pdf.toString("latin1")).toContain(`/URI (${baseURL}/umfrage/${token})`);
 }
 
-// A Terminumfrage with one slot and three guests: one reachable by e-mail, one by SAFE-ID only and
+// A Terminanfrage with one slot and three guests: one reachable by e-mail, one by SAFE-ID only and
 // one with a name only.
 async function seed(
   db: Kysely<Database>,
@@ -119,7 +119,7 @@ test("the judge invites each guest by e-mail, by ERV or records an invitation", 
   await personA.getByRole("button", { name: "Per E-Mail" }).click();
   await expect(page).toHaveURL(`${baseURL}/overview/${id}#verfahrensbeteiligte`);
   await expect(page.getByRole("row", { name: /Person A/ })).toContainText("Per E-Mail eingeladen");
-  const mail = await readMail(page.request, guestEmail, "Einladung zur Terminumfrage");
+  const mail = await readMail(page.request, guestEmail, "Einladung zur Terminanfrage");
   expect(mail.text).toContain(`${baseURL}/umfrage/${token}`);
   expect(mail.text).toContain("574 C 7/26");
 
@@ -158,7 +158,7 @@ test("the judge invites each guest by e-mail, by ERV or records an invitation", 
   expect(invitations.map(({ channel }) => channel)).toEqual(["email", "erv", "manual", "manual"]);
 });
 
-test("the judge invites the guests right after creating the Terminumfrage", async ({
+test("the judge invites the guests right after creating the Terminanfrage", async ({
   page,
   users,
   db,
@@ -172,9 +172,9 @@ test("the judge invites the guests right after creating the Terminumfrage", asyn
 
   // The guest list comes before the next steps; sharing the link is the first step.
   const step = page.getByRole("listitem").filter({
-    has: page.getByRole("heading", { name: /^Optional: Teilen Sie den Link zur Terminumfrage/ }),
+    has: page.getByRole("heading", { name: /^Optional: Teilen Sie den Link zur Terminanfrage/ }),
   });
-  await expect(step.getByRole("textbox", { name: "Link zur Terminumfrage" })).toBeVisible();
+  await expect(step.getByRole("textbox", { name: "Link zur Terminanfrage" })).toBeVisible();
 
   const guests = page.getByRole("region", { name: "Verfahrensbeteiligte" });
   await guests
@@ -184,7 +184,7 @@ test("the judge invites the guests right after creating the Terminumfrage", asyn
   // The page shows again, at the guest list.
   await expect(page).toHaveURL(`${baseURL}/overview/${id}/created#verfahrensbeteiligte`);
   await expect(page.getByRole("row", { name: /Person A/ })).toContainText("Per E-Mail eingeladen");
-  const mail = await readMail(page.request, guestEmail, "Einladung zur Terminumfrage");
+  const mail = await readMail(page.request, guestEmail, "Einladung zur Terminanfrage");
   expect(mail.text).toContain(`${baseURL}/umfrage/${token}`);
 
   await page
@@ -257,7 +257,7 @@ test("an ERV invitation to a malformed SAFE-ID is not sent at all", async ({ pag
   expect(recorded).toHaveLength(0);
 });
 
-test("a closed Terminumfrage shows the guests but cannot invite them", async ({
+test("a closed Terminanfrage shows the guests but cannot invite them", async ({
   page,
   users,
   db,
@@ -337,7 +337,7 @@ test("the judge downloads the invitation of a guest with a SAFE-ID as a PDF for 
     .click();
   const download = await downloading;
 
-  expect(download.suggestedFilename()).toBe("Einladung-Terminumfrage-574-C-7-26.pdf");
+  expect(download.suggestedFilename()).toBe("Einladung-Terminanfrage-574-C-7-26.pdf");
   const pdf = await readFile((await download.path())!);
   expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
   // The link annotation carries the guest's personal survey URL.
@@ -356,7 +356,7 @@ test("the judge downloads the invitation of a guest with a SAFE-ID as a PDF for 
 const ervPdfPath = async (db: Kysely<Database>, appointmentId: string) =>
   `${BASE_PATH}/overview/${appointmentId}/verfahrensbeteiligte/${(await safeIdGuest(db, appointmentId)).id}/erv.pdf`;
 
-test("the ERV PDF is not served for a closed Terminumfrage", async ({ page, users, db }) => {
+test("the ERV PDF is not served for a closed Terminanfrage", async ({ page, users, db }) => {
   const judge = await users.create({ roles: ["richter"] });
   const { id } = await seed(db, judge.id, users.email(), "cancelled");
 

@@ -95,7 +95,7 @@ test("a judge chooses a shorter window, reviews it and confirms the Termin", asy
   ).toBeVisible();
 
   // The overview and the detail page now show the confirmed Termin, not the whole proposed slot.
-  await page.getByRole("link", { name: "Zu den Terminumfragen" }).click();
+  await page.getByRole("link", { name: "Zu den Terminanfragen" }).click();
   await expect(
     page.getByRole("row", {
       name: /574 C 65412\/26.*Termin ist \p{L}+, 9\. November 2099 um 16:45/u,

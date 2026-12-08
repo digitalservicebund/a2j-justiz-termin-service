@@ -16,10 +16,10 @@ import {
 } from "./fixtures.ts";
 
 const AKTENZEICHEN = "574 C 65412/26";
-const ANSWER_SUBJECT = "Neue Antwort auf Ihre Terminumfrage";
+const ANSWER_SUBJECT = "Neue Antwort auf Ihre Terminanfrage";
 const FINISHED_SUBJECT = `Alle Verfahrensbeteiligten haben ihre Verfügbarkeiten angegeben. ${AKTENZEICHEN}.`;
 
-const FINISHED_LABEL = "E-Mail, wenn eine Terminumfrage abgeschlossen ist";
+const FINISHED_LABEL = "E-Mail, wenn eine Terminanfrage abgeschlossen ist";
 const EACH_ANSWER_LABEL = "E-Mail bei jeder Antwort einer beteiligten Person";
 const OFF_HINT = "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.";
 
@@ -68,7 +68,7 @@ async function answer(page: Page, token: string, windows: string[], name?: strin
   if (name) await page.getByRole("textbox", { name: "Ihr Name" }).fill(name);
   for (const window of windows) await page.getByRole("checkbox", { name: window }).check();
   await page.getByRole("button", { name: "Weiter" }).click();
-  await page.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Danke für das Angeben Ihrer Verfügbarkeiten.",
   );
@@ -142,7 +142,7 @@ test("with the mail for every answer the judge gets it for each answer but the l
     .poll(async () => (await mailsWithSubject(page.request, judge.email, ANSWER_SUBJECT)).length)
     .toBe(2);
   expect((await readMail(page.request, judge.email, ANSWER_SUBJECT)).text).toContain(
-    "Guest D hat auf Ihre Terminumfrage geantwortet.",
+    "Guest D hat auf Ihre Terminanfrage geantwortet.",
   );
 
   // The last answer only gets the mail about the finished survey.

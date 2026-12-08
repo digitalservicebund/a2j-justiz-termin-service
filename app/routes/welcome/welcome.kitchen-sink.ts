@@ -6,7 +6,7 @@ import Welcome from "./welcome";
 
 const signedOut = { user: null, invalidLink: false };
 
-const ablauf = "„Der Ablauf“ mit „Terminumfrage“ statt „Terminanfrage“";
+const ablauf = "„Der Ablauf“ mit „Terminanfrage“ statt „Terminanfrage“";
 
 export const welcomeEntry = kitchenSinkEntry<typeof route>({
   id: "startseite",

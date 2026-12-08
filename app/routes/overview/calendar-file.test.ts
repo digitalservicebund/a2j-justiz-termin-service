@@ -94,7 +94,7 @@ describe("judge's calendar file route", () => {
     expect(readFeedAppointments).toHaveBeenCalledWith({ db: true }, "1", "a1");
   });
 
-  it("downloads every proposed slot of an open Terminumfrage as a tentative event", async () => {
+  it("downloads every proposed slot of an open Terminanfrage as a tentative event", async () => {
     const response = await download();
 
     expect(response.headers.get("Content-Type")).toBe(
@@ -120,7 +120,7 @@ describe("judge's calendar file route", () => {
     ]);
   });
 
-  it("downloads only the Termin of a confirmed Terminumfrage", async () => {
+  it("downloads only the Termin of a confirmed Terminanfrage", async () => {
     vi.mocked(readFeedAppointments).mockResolvedValue([confirmed]);
 
     const body = await (await download()).text();

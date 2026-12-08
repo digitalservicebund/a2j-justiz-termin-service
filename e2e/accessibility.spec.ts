@@ -159,7 +159,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto(`${BASE_PATH}/umfrage/${token}/zusammenfassung?name=Guest+C&keines=1`);
       await expectAccessible(page, colorScheme, "the survey review");
 
-      await page.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+      await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
       await expect(page).toHaveURL(/\/naechste-schritte\?teilnehmer=/);
       await expectAccessible(page, colorScheme, "the survey result");
     });
@@ -203,8 +203,8 @@ for (const colorScheme of ["light", "dark"] as const) {
         ["/einstellungen", "the settings"],
         ["/einstellungen/sitzungstage/neu", "a new Sitzungstag"],
         [`/einstellungen/sitzungstage/${sitzungstag.id}`, "a Sitzungstag"],
-        ["/overview/new", "a new Terminumfrage"],
-        [`/overview/new?entwurf=${draft.id}`, "a draft Terminumfrage"],
+        ["/overview/new", "a new Terminanfrage"],
+        [`/overview/new?entwurf=${draft.id}`, "a draft Terminanfrage"],
         [`/overview/${draft.id}/zeitfenster/neu`, "a new time slot"],
         [`/overview/${draft.id}/zeitfenster/${draft.slotIds[0]}`, "a time slot"],
         [
@@ -218,14 +218,14 @@ for (const colorScheme of ["light", "dark"] as const) {
         [`/overview/${draft.id}/verfahrensbeteiligte/${draft.participantId}`, "a participant"],
         [`/overview/${draft.id}/confirm`, "the review of a draft"],
         [`/overview/${open.id}/created`, "the created page"],
-        [`/overview/${open.id}`, "an open Terminumfrage"],
+        [`/overview/${open.id}`, "an open Terminanfrage"],
         [`/overview/${open.id}/select`, "the choice of a Termin"],
         [
           `/overview/${open.id}/select/confirm?fenster=0&stunde=16&minute=0`,
           "the review of a Termin",
         ],
         [`/overview/${confirmed.id}/selected`, "the confirmed Termin"],
-        [`/overview/${confirmed.id}`, "a confirmed Terminumfrage"],
+        [`/overview/${confirmed.id}`, "a confirmed Terminanfrage"],
       ];
       for (const [path, where] of pages) {
         await page.goto(`${BASE_PATH}${path}`);
@@ -236,7 +236,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto(`${BASE_PATH}/overview/new`);
       await page.getByRole("button", { name: "Weiter" }).click();
       await expect(page.getByRole("alert").first()).toBeVisible();
-      await expectAccessible(page, colorScheme, "a new Terminumfrage with errors");
+      await expectAccessible(page, colorScheme, "a new Terminanfrage with errors");
 
       for (const method of ["safe-id", "e-mail"]) {
         await page.goto(`${BASE_PATH}/overview/${draft.id}/verfahrensbeteiligte/neu?mit=${method}`);
@@ -261,7 +261,7 @@ for (const colorScheme of ["light", "dark"] as const) {
     test("the pages of a judge without a court are accessible", async ({ page, users }) => {
       await signIn(page, await users.create({ roles: ["richter"], courtCode: null }));
       await page.goto(`${BASE_PATH}/overview/new`);
-      await expectAccessible(page, colorScheme, "a new Terminumfrage without a court");
+      await expectAccessible(page, colorScheme, "a new Terminanfrage without a court");
       await page.goto(`${BASE_PATH}/einstellungen`);
       await expectAccessible(page, colorScheme, "the settings without a court");
     });

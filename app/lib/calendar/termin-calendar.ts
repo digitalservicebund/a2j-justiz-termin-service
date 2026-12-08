@@ -5,7 +5,7 @@ import { PRODUCT_NAME } from "../web/page-meta.ts";
 
 type TerminEvents = {
   aktenzeichen: string;
-  // The name of the court, as the place of the events. Older Terminumfragen have none.
+  // The name of the court, as the place of the events. Older Terminanfragen have none.
   court?: string | null;
   slots: CalendarSlot[];
   // Where the judge opens the Termin to make changes or confirm a slot.
@@ -208,7 +208,7 @@ type GuestEvent = TimeRange & {
 
 type GuestCalendar = {
   aktenzeichen: string;
-  // The name of the court, as the place of the events. Older Terminumfragen have none.
+  // The name of the court, as the place of the events. Older Terminanfragen have none.
   court?: string | null;
   // "blocker": the windows the guest said they are available in, until the court picks one.
   // "termin": the Termin the court picked.

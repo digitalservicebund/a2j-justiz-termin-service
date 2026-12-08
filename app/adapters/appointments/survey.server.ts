@@ -23,9 +23,9 @@ export type SurveySlot = SlotWindow & { id: string };
 export type Survey = {
   appointmentId: string;
   aktenzeichen: string;
-  // The code of the court in GDS.Gerichte. Older Terminumfragen have none.
+  // The code of the court in GDS.Gerichte. Older Terminanfragen have none.
   courtCode: string | null;
-  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminumfragen have none.
+  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminanfragen have none.
   responseDeadline: string | null;
   // The shortest an availability window may be.
   minDurationMinutes: number | null;
@@ -100,8 +100,8 @@ export type Answer = {
 };
 
 export type SaveResult =
-  // finished: why this answer finished the Terminumfrage, if it did. Only one answer per
-  // Terminumfrage gets it, so the judge is told at most once.
+  // finished: why this answer finished the Terminanfrage, if it did. Only one answer per
+  // Terminanfrage gets it, so the judge is told at most once.
   | { saved: true; participantId: string; finished: FinishedReason | null }
   | { saved: false; reason: "closed" | "answered" | "unavailable" };
 
@@ -255,7 +255,7 @@ export async function saveAnswer(db: Executor, answer: Answer): Promise<SaveResu
     }
 
     // The appointment row is locked, and the update only takes while nobody was told, so two
-    // answers can never both finish the Terminumfrage. It is set even when the judge does not get
+    // answers can never both finish the Terminanfrage. It is set even when the judge does not get
     // the e-mail, so that switching it on later does not send an old notice.
     const told = finished
       ? await trx

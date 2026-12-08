@@ -78,8 +78,8 @@ export default function Overview() {
   const { user, query, hasAppointments, entries } = useLoaderData<typeof loader>();
   const submit = useSubmit();
   const emptyMessage = hasAppointments
-    ? "Keine Terminumfragen für diesen Filter."
-    : "Sie haben keine Terminumfrage.";
+    ? "Keine Terminanfragen für diesen Filter."
+    : "Sie haben keine Terminanfrage.";
   return (
     <AppShell user={user} breadcrumbs={[{ label: "Übersicht" }]}>
       <SidebarPage current="overview" user={user} spacing="roomy">
@@ -87,7 +87,7 @@ export default function Overview() {
           <h1 className="kern-sr-only">Übersicht</h1>
           <KernLinkButton to={NEW_APPOINTMENT_PATH}>
             <KernIcon name="add" />
-            <KernLabel>Terminumfrage erstellen</KernLabel>
+            <KernLabel>Terminanfrage erstellen</KernLabel>
           </KernLinkButton>
 
           {/* With JavaScript every change submits; the button applies the choice without it. */}
@@ -120,10 +120,10 @@ export default function Overview() {
           </Form>
 
           {/* On a narrow screen the table scrolls inside its own region instead of widening the page. */}
-          <section className="overview__table-scroll kern-w-full" aria-label="Terminumfragen">
+          <section className="overview__table-scroll kern-w-full" aria-label="Terminanfragen">
             <KernTable
               className="overview__table kern-w-full"
-              caption="Terminumfragen"
+              caption="Terminanfragen"
               hideCaption
               striped
             >
@@ -171,7 +171,7 @@ export default function Overview() {
                           >
                             <KernIcon name="arrow-forward" size="small" />
                             <KernLabel className="kern-sr-only">
-                              {`Terminumfrage ${aktenzeichen} öffnen`}
+                              {`Terminanfrage ${aktenzeichen} öffnen`}
                             </KernLabel>
                           </KernLinkButton>
                         </KernCell>

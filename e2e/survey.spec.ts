@@ -92,7 +92,7 @@ async function seedResponses(
 const key = (slotId: string, start: string, end: string) =>
   windowKey({ slotId, start: new Date(start), end: new Date(end) });
 
-const ANSWER_SUBJECT = "Neue Antwort auf Ihre Terminumfrage";
+const ANSWER_SUBJECT = "Neue Antwort auf Ihre Terminanfrage";
 const NO_WINDOW_SUBJECT = "Kein Zeitfenster passt allen Verfahrensbeteiligten. 574 C 65412/26.";
 
 // The events of the calendar in a mail, with folded lines joined and the status of each.
@@ -151,7 +151,7 @@ test("a guest of the universal link gives a name and availabilities, reviews the
   await expect(page.getByRole("checkbox", { name: THIRD })).toBeChecked();
 
   await page.getByRole("button", { name: "Weiter" }).click();
-  await page.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/umfrage/${token}/naechste-schritte\\?teilnehmer=`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -196,7 +196,7 @@ test("a guest of the universal link gives a name and availabilities, reviews the
   // The judge is told who answered. The window Guest C is unavailable for is cancelled in the
   // calendar; the others list Guest C as available.
   const mail = await readMail(page.request, judge.email, ANSWER_SUBJECT);
-  expect(mail.text).toContain("Guest C hat auf Ihre Terminumfrage geantwortet.");
+  expect(mail.text).toContain("Guest C hat auf Ihre Terminanfrage geantwortet.");
   expect(mail.text).toContain("verfügbar: Guest C");
   expect(mail.text).toContain("Diese Zeitfenster wurden abgesagt.");
   const calendar = mail.attachments["terminumfrage.ics"]!;
@@ -221,14 +221,14 @@ test("a guest who has no time at all is told that no option works", async ({ pag
   await expect(page.getByText("09:00 bis 13:00 – nicht verfügbar")).toBeVisible();
   await expect(page.getByText(/– verfügbar$/)).toHaveCount(0);
 
-  await page.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/umfrage/${token}/naechste-schritte\\?teilnehmer=`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben.",
   );
   await expect(
-    page.getByText("Das Gericht wird wahrscheinlich eine neue Terminumfrage erstellen."),
+    page.getByText("Das Gericht wird wahrscheinlich eine neue Terminanfrage erstellen."),
   ).toBeVisible();
 
   const statuses = await db
@@ -252,7 +252,7 @@ test("a guest who has no time at all is told that no option works", async ({ pag
   expect(mail.text).toContain("Kein Zeitfenster passt.");
   // Mailpit gives the text with CRLF line ends.
   expect(mail.text).toContain(
-    `Neue Terminumfrage starten:\r\n${new URL(`${BASE_PATH}/overview/new`, page.url()).href}\r\n`,
+    `Neue Terminanfrage starten:\r\n${new URL(`${BASE_PATH}/overview/new`, page.url()).href}\r\n`,
   );
   expect(await mailsWithSubject(page.request, judge.email, ANSWER_SUBJECT)).toEqual([]);
   expect(eventStatuses(mail.attachments["terminumfrage.ics"]!)).toEqual([
@@ -285,7 +285,7 @@ test("every answer raises the calendar sequence, and the last window being ruled
   await page.getByRole("textbox", { name: "Ihr Name" }).fill("Guest C");
   await page.getByRole("checkbox", { name: FIRST }).check();
   await page.getByRole("button", { name: "Weiter" }).click();
-  await page.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
   await expect(page).toHaveURL(new RegExp(`/umfrage/${token}/naechste-schritte`));
 
   const first = await readMail(page.request, judge.email, ANSWER_SUBJECT);
@@ -304,7 +304,7 @@ test("every answer raises the calendar sequence, and the last window being ruled
   await guest.getByRole("textbox", { name: "Ihr Name" }).fill("Guest D");
   await guest.getByRole("checkbox", { name: "Kein Zeitfenster passt" }).check();
   await guest.getByRole("button", { name: "Weiter" }).click();
-  await guest.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+  await guest.getByRole("button", { name: "Terminanfrage abschließen" }).click();
 
   // The guest who ruled out the last window still gets the sorry page, not a 404.
   await expect(guest.getByRole("heading", { level: 1 })).toHaveText(
@@ -335,7 +335,7 @@ test("every answer raises the calendar sequence, and the last window being ruled
   );
   // It names the court and lists what was proposed, but has no sidebar.
   await expect(page.getByRole("navigation", { name: "Bereiche" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Brotkrumen" })).toContainText("Terminumfrage");
+  await expect(page.getByRole("navigation", { name: "Brotkrumen" })).toContainText("Terminanfrage");
   await expect(page.getByText("574 C 65412/26")).toBeVisible();
   await expect(page.getByText("Gericht", { exact: true })).toBeVisible();
   await expect(page.getByText("Amtsgericht Biberach an der Riß")).toBeVisible();
@@ -425,7 +425,7 @@ test("a personal link knows the guest, asks for no name and answers once", async
   await expect(page.getByRole("heading", { name: "Ihre Daten" })).toHaveCount(0);
   await expect(page.getByText("Guest D")).toHaveCount(0);
   await expect(page.getByText("09:00 bis 13:00 – verfügbar")).toBeVisible();
-  await page.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
 
   await expect(page).toHaveURL(
     new RegExp(`/umfrage/${token}/naechste-schritte\\?teilnehmer=${participantId}$`),
@@ -466,7 +466,7 @@ test("a window another participant has no time for is not offered", async ({ pag
   await page.getByRole("textbox", { name: "Ihr Name" }).fill("Guest C");
   await page.getByRole("checkbox", { name: THIRD }).check();
   await page.getByRole("button", { name: "Weiter" }).click();
-  await page.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Danke für das Angeben Ihrer Verfügbarkeiten.",
   );
@@ -551,7 +551,7 @@ test("answering a survey that closed in the meantime stores nothing", async ({
     })
     .where("id", "=", id)
     .execute();
-  await page.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
 
   await expect(page.getByText("404")).toBeVisible();
   expect(
@@ -582,7 +582,7 @@ test("a smaller availability window is stored and narrows the slot for the next 
   await expect(page.getByText("16:00 bis 17:30 – verfügbar")).toBeVisible();
   await expect(page.getByText("09:00 bis 13:00 – verfügbar")).toBeVisible();
   await expect(page.getByText("15:00 bis 17:00 – nicht verfügbar")).toBeVisible();
-  await page.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
 
   // The result names the exact window to keep free.
   await expect(page).toHaveURL(new RegExp(`/umfrage/${token}/naechste-schritte`));
@@ -683,7 +683,7 @@ test("the appointment is cancelled when the guests have no time in common that i
   await page.goto(
     `${BASE_PATH}/umfrage/${token}/zusammenfassung?name=Guest+C&verfuegbar=${firstHour}`,
   );
-  await page.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
   await expect(page).toHaveURL(new RegExp(`/umfrage/${token}/naechste-schritte`));
 
   const status = () =>
@@ -708,7 +708,7 @@ test("the appointment is cancelled when the guests have no time in common that i
   await expect(page.getByText("16:15 bis 16:30 – verfügbar")).toHaveCount(0);
   await page.getByRole("checkbox", { name: "Kein Zeitfenster passt" }).check();
   await page.getByRole("button", { name: "Weiter" }).click();
-  await page.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben.",
   );
@@ -808,7 +808,7 @@ test("a guest adds, changes and removes smaller windows and finishes with them",
   await expect(page.getByText("15:30 bis 18:00 – teilweise verfügbar")).toBeVisible();
   await expect(page.getByText("16:15 bis 18:00 – verfügbar")).toBeVisible();
   await expect(page.getByText("09:00 bis 13:00 – verfügbar")).toBeVisible();
-  await page.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Danke für das Angeben Ihrer Verfügbarkeiten.",
   );

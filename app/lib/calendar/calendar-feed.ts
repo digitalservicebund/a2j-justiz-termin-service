@@ -51,7 +51,7 @@ function appointmentEvents(
   });
 }
 
-// The file the judge downloads for one Terminumfrage: the events the feed holds for it, without a
+// The file the judge downloads for one Terminanfrage: the events the feed holds for it, without a
 // time of synchronization, since the file is not updated. The UIDs are those of the feed and the
 // mails, so opening it updates the events a calendar already holds.
 export function createAppointmentCalendar(

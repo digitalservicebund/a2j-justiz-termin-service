@@ -25,7 +25,7 @@ import {
 } from "./paths.ts";
 
 describe("appointment paths", () => {
-  it("builds the pages of a Terminumfrage with an encoded id", () => {
+  it("builds the pages of a Terminanfrage with an encoded id", () => {
     expect(appointmentPath("a/1")).toBe("/overview/a%2F1");
     expect(confirmDraftPath("a/1")).toBe("/overview/a%2F1/confirm");
     expect(createdPath("a/1")).toBe("/overview/a%2F1/created");
@@ -62,7 +62,7 @@ describe("appointment paths", () => {
     expect(confirmSelectionPath("a1", "fenster=w1")).toBe("/overview/a1/select/confirm?fenster=w1");
   });
 
-  it("builds the full link of a Terminumfrage below the base path", () => {
+  it("builds the full link of a Terminanfrage below the base path", () => {
     expect(appointmentUrl("https://example.com", "a/1")).toBe(
       "https://example.com/verhandlungstermin-finder/overview/a%2F1",
     );
@@ -72,7 +72,7 @@ describe("appointment paths", () => {
     expect(kitchenSinkEmailPath("mail/a", "b c")).toBe("/kitchen-sink/e-mail/mail%2Fa/b%20c");
   });
 
-  it("builds the full link of a new Terminumfrage below the base path", () => {
+  it("builds the full link of a new Terminanfrage below the base path", () => {
     expect(newAppointmentUrl("https://example.com")).toBe(
       "https://example.com/verhandlungstermin-finder/overview/new",
     );

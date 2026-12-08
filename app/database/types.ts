@@ -21,7 +21,7 @@ type AppointmentsTable = {
   universal_token: string | null;
   // The shortest a proposed time slot may be. Empty until the judge enters it.
   min_duration_minutes: number | null;
-  // The code of the court in the XJustiz code list GDS.Gerichte. Older Terminumfragen have none.
+  // The code of the court in the XJustiz code list GDS.Gerichte. Older Terminanfragen have none.
   court_code: string | null;
   confirmed_slot_id: string | null;
   // The confirmed window lies within the confirmed slot and may be shorter than it.
@@ -29,11 +29,11 @@ type AppointmentsTable = {
   confirmed_end_time: Date | string | null;
   // Raised every time a calendar file is issued for the appointment.
   calendar_sequence: Generated<number>;
-  // When the Terminumfrage was found finished: every invited guest answered, or no window is left.
+  // When the Terminanfrage was found finished: every invited guest answered, or no window is left.
   // Set once, so the judge is told at most once.
   finished_notified_at: Date | string | null;
   // The Rückmeldedatum, a Berlin day "YYYY-MM-DD" (the pool reads date columns as text). The
-  // deadline ends at 23:59 Berlin time on that day. Terminumfragen from before it existed, and
+  // deadline ends at 23:59 Berlin time on that day. Terminanfragen from before it existed, and
   // drafts the judge has not gone on from, have none.
   response_deadline: string | null;
   // For the nightly job about the Rückmeldedatum (not built yet): when the guests were reminded on

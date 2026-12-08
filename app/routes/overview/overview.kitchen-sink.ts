@@ -74,7 +74,7 @@ const entries = [
 
 // Differences that every state of the page shares.
 const common =
-  "Button „Terminumfrage erstellen“ statt „Terminanfrage erstellen“; Seitenleiste mit zusätzlichem Punkt „Kalender“";
+  "Button „Terminanfrage erstellen“ statt „Terminanfrage erstellen“; Seitenleiste mit zusätzlichem Punkt „Kalender“";
 
 export const overviewEntry = kitchenSinkEntry<typeof route>({
   id: "uebersicht",
@@ -84,7 +84,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
   Component: Overview,
   states: {
     liste: {
-      title: "Terminumfragen in allen Status",
+      title: "Terminanfragen in allen Status",
       status: {
         kind: "differs",
         reason: `Andere Status: „Entwurf“, „Offen für Rückmeldungen“ und „Kein Zeitfenster passt“ statt „0 Rückmeldungen“ und „Alle haben ihre Verfügbarkeiten angegeben“; bevorstehender Termin mit „Termin ist …“ vor dem Datum; vergangener Termin ohne Verlaufs-Symbol; Gericht unter dem Aktenzeichen; nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
@@ -92,16 +92,16 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       loaderData: { user: judge, query, hasAppointments: true, entries },
     },
     leer: {
-      title: "Noch keine Terminumfrage",
+      title: "Noch keine Terminanfrage",
       figma: figma("2632-75209"),
       status: {
         kind: "differs",
-        reason: `Leertext „Sie haben keine Terminumfrage.“ statt „… keine Terminanfrage.“; ${common}`,
+        reason: `Leertext „Sie haben keine Terminanfrage.“ statt „… keine Terminanfrage.“; ${common}`,
       },
       loaderData: { user: judge, query, hasAppointments: false, entries: [] },
     },
     offen: {
-      title: "Eine offene Terminumfrage",
+      title: "Eine offene Terminanfrage",
       figma: figma("2632-84069"),
       status: {
         kind: "differs",
@@ -128,7 +128,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       loaderData: { user: judge, query, hasAppointments: true, entries: [upcoming] },
     },
     "filter-leer": {
-      title: "Keine Terminumfrage für den Filter",
+      title: "Keine Terminanfrage für den Filter",
       status: { kind: "needs-design" },
       loaderData: {
         user: judge,

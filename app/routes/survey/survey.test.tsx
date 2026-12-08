@@ -230,7 +230,7 @@ describe("survey page", () => {
     ).toBeVisible();
   });
 
-  it("names no Rückmeldedatum for a Terminumfrage that has none", async () => {
+  it("names no Rückmeldedatum for a Terminanfrage that has none", async () => {
     vi.mocked(findSurvey).mockResolvedValue({ ...universal, responseDeadline: null });
     renderSurvey();
 
@@ -271,13 +271,13 @@ describe("survey page", () => {
       }),
     ).toBeVisible();
     expect(
-      screen.getByText("Das Gericht wird wahrscheinlich eine neue Terminumfrage erstellen."),
+      screen.getByText("Das Gericht wird wahrscheinlich eine neue Terminanfrage erstellen."),
     ).toBeVisible();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Weiter" })).not.toBeInTheDocument();
     // Guests have no sidebar and nothing to start; they can only report a problem.
     expect(screen.queryByRole("navigation", { name: "Bereiche" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Terminumfrage erstellen" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Terminanfrage erstellen" })).toBeNull();
     expect(screen.getByRole("button", { name: "Problem mit dieser Seite melden" })).toBeVisible();
 
     const facts = screen.getByRole("heading", { name: "Verhandlungsdaten" }).closest("section")!;
@@ -301,7 +301,7 @@ describe("survey page", () => {
       "Montag, 21. September 202615:30 bis 17:00",
     ]);
     expect(screen.getByRole("navigation", { name: "Brotkrumen" })).toHaveTextContent(
-      "Verhandlungstermin-FinderTerminumfrage",
+      "Verhandlungstermin-FinderTerminanfrage",
     );
   });
 

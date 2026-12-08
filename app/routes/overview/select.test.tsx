@@ -148,7 +148,7 @@ describe("overview select route", () => {
     expect(fits.status).toBe(302);
   });
 
-  it("returns the Rückmeldedatum, or none for an older Terminumfrage", async () => {
+  it("returns the Rückmeldedatum, or none for an older Terminanfrage", async () => {
     expect(await loader({ request: new Request(url), params })).toMatchObject({
       responseDeadline: "2026-09-10",
     });

@@ -93,9 +93,9 @@ describe("renderAnswerReceivedEmail", () => {
 
   it("names the responder and links to the Termin", () => {
     const { subject, html, text } = render();
-    expect(subject).toBe("Neue Antwort auf Ihre Terminumfrage");
+    expect(subject).toBe("Neue Antwort auf Ihre Terminanfrage");
     for (const body of [html, text]) {
-      expect(body).toContain("Guest B hat auf Ihre Terminumfrage geantwortet.");
+      expect(body).toContain("Guest B hat auf Ihre Terminanfrage geantwortet.");
       expect(body).toContain("574 C 65412/26");
     }
     expect(html).toContain(`href="${terminUrl}"`);
@@ -151,7 +151,7 @@ describe("renderAnswerReceivedEmail", () => {
     });
   });
 
-  // The answer that leaves no window gets the mail about the finished Terminumfrage instead.
+  // The answer that leaves no window gets the mail about the finished Terminanfrage instead.
   it("does not say whether a window is left", () => {
     const { text, html } = render({ s1: false, s2: false });
     expect(text).not.toContain("kein Zeitfenster mehr");

@@ -4,7 +4,7 @@ import { appointmentUrl } from "../web/paths.ts";
 import { renderAnswerReceivedEmail } from "./answer-received-email.ts";
 import { deliverEmail } from "./deliver-email.ts";
 
-// Tells the judge who answered the Terminumfrage and where it stands now.
+// Tells the judge who answered the Terminanfrage and where it stands now.
 export function sendAnswerReceivedEmail(
   overview: ResponseOverview,
   responder: { id: string; name: string },

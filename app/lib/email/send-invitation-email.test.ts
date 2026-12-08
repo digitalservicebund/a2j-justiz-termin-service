@@ -40,7 +40,7 @@ describe("sendInvitationEmail", () => {
     expect(message).toMatchObject({
       from: "sender@example.com",
       to: "guest.a@example.com",
-      subject: "Einladung zur Terminumfrage",
+      subject: "Einladung zur Terminanfrage",
     });
     expect(message.text).toContain(
       "http://localhost:3000/verhandlungstermin-finder/umfrage/tok%2F1",

@@ -9,7 +9,7 @@ import "./NotFoundPage.css";
 
 // The title of the browser tab, set by the root layout while a 404 is shown.
 export const NOT_FOUND_TITLE =
-  "Terminumfrage nicht gefunden – Verhandlungstermin-Finder – Justiz-Services";
+  "Terminanfrage nicht gefunden – Verhandlungstermin-Finder – Justiz-Services";
 
 // Shown for every 404: a survey link that is invalid or was deleted, or any other unknown address.
 export function NotFoundPage() {
@@ -20,11 +20,11 @@ export function NotFoundPage() {
           <KernStack gap="md">
             <KernLabel className="not-found__code kern-m-none">404</KernLabel>
             <KernHeading className="kern-m-none" size="large" level={1}>
-              Die Terminumfrage konnte nicht gefunden werden
+              Die Terminanfrage konnte nicht gefunden werden
             </KernHeading>
             <KernBody className="kern-m-none">
-              Die von Ihnen gewünschte Terminumfrage ist leider nicht verfügbar. Möglicherweise
-              wurde die Terminumfrage gelöscht. Wenn Sie die URL direkt eingegeben haben, überprüfen
+              Die von Ihnen gewünschte Terminanfrage ist leider nicht verfügbar. Möglicherweise
+              wurde die Terminanfrage gelöscht. Wenn Sie die URL direkt eingegeben haben, überprüfen
               Sie die Schreibweise.
             </KernBody>
           </KernStack>

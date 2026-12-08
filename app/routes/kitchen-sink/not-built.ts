@@ -16,7 +16,7 @@ export const notBuiltScreens: readonly NotBuiltScreen[] = [
   {
     title: "Neue Zeitfenster vorschlagen",
     description:
-      "Nach „Kein Zeitfenster passt“ dieselbe Terminumfrage mit neuen Zeitfenstern und neuem Rückmeldedatum wiederholen",
+      "Nach „Kein Zeitfenster passt“ dieselbe Terminanfrage mit neuen Zeitfenstern und neuem Rückmeldedatum wiederholen",
     figma: figma("2635-161508"),
   },
   {
@@ -26,7 +26,7 @@ export const notBuiltScreens: readonly NotBuiltScreen[] = [
   },
   {
     title: "Neue Zeitfenster: Nächste Schritte",
-    description: "Seite nach dem Aktualisieren der Terminumfrage",
+    description: "Seite nach dem Aktualisieren der Terminanfrage",
     figma: figma("2637-214056"),
   },
   {

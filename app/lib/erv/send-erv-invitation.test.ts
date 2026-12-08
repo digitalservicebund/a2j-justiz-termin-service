@@ -93,7 +93,7 @@ describe("sendErvInvitation", () => {
     expect(receiver).toBe(SAFE_ID);
     expect(correlationId).toBe("c1");
     expect(await xjustizErrors(xml)).toEqual([]);
-    expect(elements(xml, "kurzrubrum")).toEqual(["Terminumfrage zum Aktenzeichen 574 C 7/26"]);
+    expect(elements(xml, "kurzrubrum")).toEqual(["Terminanfrage zum Aktenzeichen 574 C 7/26"]);
     expect(recipient(xml)).toBe("Person A");
     expect(elements(xml, "erstellungszeitpunkt")).toEqual(["2026-11-25T10:00:00.000Z"]);
 

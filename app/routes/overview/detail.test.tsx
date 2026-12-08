@@ -318,7 +318,7 @@ describe("OverviewDetail", () => {
     ["an open appointment", open, ".kern-alert--info", false],
     ["a cancelled appointment", cancelled, ".kern-alert--warning", true],
   ])(
-    "shows %s in its banner, and offers a new Terminumfrage only when no slot fits",
+    "shows %s in its banner, and offers a new Terminanfrage only when no slot fits",
     async (_name, appointment, banner, offersNew) => {
       vi.mocked(getAppointment).mockResolvedValue(appointment);
 
@@ -326,7 +326,7 @@ describe("OverviewDetail", () => {
 
       const heading = await screen.findByRole("heading", { level: 1 });
       expect(document.querySelector(banner)).toContainElement(heading);
-      const create = screen.queryByRole("link", { name: "Terminumfrage erstellen" });
+      const create = screen.queryByRole("link", { name: "Terminanfrage erstellen" });
       if (offersNew) expect(create).toHaveAttribute("href", "/overview/new");
       else expect(create).toBeNull();
     },
@@ -341,7 +341,7 @@ describe("OverviewDetail", () => {
       "href",
       "/overview/a1/select",
     );
-    expect(screen.getByRole("button", { name: "Link zur Terminumfrage kopieren" })).toBeVisible();
+    expect(screen.getByRole("button", { name: "Link zur Terminanfrage kopieren" })).toBeVisible();
     expect(screen.getByText("Amtsgericht Biberach an der Riß", { selector: "dd" })).toBeVisible();
   });
 
@@ -426,7 +426,7 @@ describe("OverviewDetail", () => {
   describe("Rückmeldedatum", () => {
     const REACHED = "Das Rückmeldedatum wurde erreicht.";
     const ACTIVE =
-      "Die Terminumfrage ist aktiv und die Verfahrensbeteiligten können ihre Verfügbarkeiten teilen.";
+      "Die Terminanfrage ist aktiv und die Verfahrensbeteiligten können ihre Verfügbarkeiten teilen.";
 
     afterEach(() => {
       vi.useRealTimers();
@@ -484,7 +484,7 @@ describe("OverviewDetail", () => {
       ).not.toBeInTheDocument();
     });
 
-    it("shows neither a date nor a warning for a Terminumfrage without one", async () => {
+    it("shows neither a date nor a warning for a Terminanfrage without one", async () => {
       vi.mocked(getAppointment).mockResolvedValue(open);
 
       renderDetail();
@@ -517,7 +517,7 @@ describe("OverviewDetail", () => {
 
     expect(await screen.findByText("574 C 65412/26", { selector: "dd" })).toBeVisible();
     expect(screen.queryByText("Kein Zeitfenster passt")).toBeNull();
-    // Terminumfragen from before courts existed have none.
+    // Terminanfragen from before courts existed have none.
     expect(screen.queryByText("Gericht", { selector: "dt" })).toBeNull();
   });
 });

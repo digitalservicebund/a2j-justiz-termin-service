@@ -10,7 +10,7 @@ import localHolidays from "./local-holidays.json";
 // hold until 2031, see "Public holidays" in the README.
 //
 // The rules are those in force since 2017, with the days that came later from the year they first
-// held. Earlier years are not needed: a Terminumfrage asks for days in the future. Where they come
+// held. Earlier years are not needed: a Terminanfrage asks for days in the future. Where they come
 // from and how they were checked: "Public holidays" in the README.
 
 // The ISO 3166-2 code of a Bundesland, without the "DE-".

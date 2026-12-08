@@ -14,10 +14,10 @@ export type Appointment = {
   aktenzeichen: string;
   // The shortest a time slot may be. Drafts may not have it yet.
   minDurationMinutes?: number | null;
-  // The code of the court in GDS.Gerichte. Drafts may not have it yet, nor may older Terminumfragen.
+  // The code of the court in GDS.Gerichte. Drafts may not have it yet, nor may older Terminanfragen.
   courtCode?: string | null;
   // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Drafts may not have it yet, nor may
-  // Terminumfragen from before it existed.
+  // Terminanfragen from before it existed.
   responseDeadline?: string | null;
   slots: Slot[];
   status: AppointmentStatus;

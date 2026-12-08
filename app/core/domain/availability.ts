@@ -186,7 +186,7 @@ export function toAnsweredSlot(
 export type ResponseOverview = {
   appointmentId: string;
   aktenzeichen: string;
-  // The code of the court in GDS.Gerichte. Older Terminumfragen have none.
+  // The code of the court in GDS.Gerichte. Older Terminanfragen have none.
   courtCode: string | null;
   // The judge who created the appointment.
   judgeEmail: string;
@@ -201,7 +201,7 @@ export type ResponseOverview = {
 export type FeedAppointment = {
   id: string;
   aktenzeichen: string;
-  // The code of the court in GDS.Gerichte. Older Terminumfragen have none.
+  // The code of the court in GDS.Gerichte. Older Terminanfragen have none.
   courtCode: string | null;
   calendarSequence: number;
   // The chosen window of a confirmed appointment, which lies within the slot `confirmedSlotId`.

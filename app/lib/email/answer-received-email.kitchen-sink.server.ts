@@ -4,7 +4,7 @@ import { previewCourt, previewLinks, previewOverview } from "./email-fixtures.se
 
 export const answerReceivedEmailEntry: KitchenSinkEmailEntry = {
   id: "neue-antwort",
-  title: "E-Mail: Neue Antwort auf Ihre Terminumfrage",
+  title: "E-Mail: Neue Antwort auf Ihre Terminanfrage",
   sentWhen:
     "An die Richterin oder den Richter bei jeder Antwort, wenn in den Einstellungen eingeschaltet",
   states: {

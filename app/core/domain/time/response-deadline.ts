@@ -1,6 +1,6 @@
 import { berlinDay } from "./time-zone.ts";
 
-// The Rückmeldedatum of a Terminumfrage: the last Berlin day on which the guests are asked to give
+// The Rückmeldedatum of a Terminanfrage: the last Berlin day on which the guests are asked to give
 // their availability. It is a calendar day "YYYY-MM-DD" and ends at 23:59 Berlin time on that
 // day, so it counts as reached from 00:00 Berlin time on the next day.
 //

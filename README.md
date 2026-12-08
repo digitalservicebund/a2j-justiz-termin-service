@@ -2,7 +2,7 @@
 
 **This application is currently a prototype/proof of concept and not meant for production.**
 
-- **Richter** (judge): signs in, creates a Terminumfrage with time slots and a list of
+- **Richter** (judge): signs in, creates a Terminanfrage with time slots and a list of
   participants, shares the survey links, and confirms the final slot.
 - **Participants** (Kläger, Beklagter and other Verfahrensbeteiligte): do not sign in. They
   answer each proposed time slot through a survey link (`/umfrage/:token`).
@@ -156,8 +156,8 @@ Tests in [`e2e/`](e2e/) cover:
 - Self sign-up from allowed domains with the domain's court, refusal of domains without a court,
   domain and court management in the admin UI and the `domain:add` CLI.
 - Courts assigned by administrators: drafts take the judge's court and move with it, sent
-  Terminumfragen keep theirs, and judges without a court cannot send a Terminumfrage.
-- E-mails to the judge about answers: one when a Terminumfrage is finished (every invited guest
+  Terminanfragen keep theirs, and judges without a court cannot send a Terminanfrage.
+- E-mails to the judge about answers: one when a Terminanfrage is finished (every invited guest
   answered, or no window is left), sent once, and one per answer when the judge switches it on in
   the settings.
 - Anonymous access, each scheduling role, admin access, privilege escalation,
@@ -231,13 +231,13 @@ pnpm knip          # Finds and fixes unused dependencies, exports and files
 app/
 ├── core/domain/            # Pure domain logic: users and roles, allowed domains, slots and answers, time (see AGENTS.md)
 ├── adapters/               # Database access and session handling, called by loaders and actions
-│   ├── appointments/       # Terminumfragen, participants, survey answers, calendar feed
+│   ├── appointments/       # Terminanfragen, participants, survey answers, calendar feed
 │   ├── users/              # User and allowed-domain management
 │   └── session/            # Better Auth session and access checks
 ├── routes/                 # Route modules (React Router) by feature, mapped to URLs in routes.ts
 │   ├── welcome/            # Sign-in page
-│   ├── overview/           # The judge's Terminumfragen, details, choosing the Termin
-│   ├── draft/              # Drafting a Terminumfrage: data, time slots, participants, review
+│   ├── overview/           # The judge's Terminanfragen, details, choosing the Termin
+│   ├── draft/              # Drafting a Terminanfrage: data, time slots, participants, review
 │   ├── survey/             # The guests' survey (/umfrage/:token)
 │   ├── calendar/           # Calendar subscription page and iCalendar feed
 │   ├── admin/              # User and domain management
@@ -537,7 +537,7 @@ pnpm user:create-admin --email admin@example.com --name "Administrator"
 
 The command runs migrations and creates an administrator; it fails if the
 address already exists. It assigns only `admin` and accepts no role options. An optional
-`--court <code>` gives the administrator a court, which they need to create Terminumfragen
+`--court <code>` gives the administrator a court, which they need to create Terminanfragen
 themselves.
 Another administrator can change the user's roles in the admin UI, including
 removing `admin`; users cannot remove their own administrator access.
@@ -559,14 +559,14 @@ delete and re-create a user to change their address.
 Administrators cannot delete their own account or remove their own admin rights.
 Each user has a nonempty list containing any combination of `admin`, `richter`,
 `klaeger`, and `beklagter`. After signing in, the home page is the overview of the user's
-Terminumfragen. Only `richter` (and `admin`) can create and manage them; no page uses `klaeger`
+Terminanfragen. Only `richter` (and `admin`) can create and manage them; no page uses `klaeger`
 or `beklagter` yet. The `admin` role grants access to every page as well as user management.
 All loaders and actions enforce access server-side. The former role-picker
 login and development-secret cookie are no longer accepted.
 
 ## Calendar Subscription
 
-Every user has a private calendar feed with their open and confirmed Terminumfragen. The page
+Every user has a private calendar feed with their open and confirmed Terminanfragen. The page
 `/kalender-abonnieren` (signed in) shows the address and a `webcal:` link. The address looks like
 
 ```text
@@ -585,7 +585,7 @@ it without raising it.
 
 Besides the feed, the pages offer calendar files to download once ("Termindatei herunterladen"):
 
-- `/overview/:id/terminumfrage.ics` for the judge's own Terminumfrage: the events of the feed for it
+- `/overview/:id/terminumfrage.ics` for the judge's own Terminanfrage: the events of the feed for it
   (tentative slots while open, the Termin once confirmed). Other judges get `404`.
 - `/umfrage/:token/terminblocker.ics?teilnehmer=<id>` for a guest after answering: only the windows
   the guest is available in, authorised like the page after answering. Guest files never contain
@@ -598,7 +598,7 @@ the copy they hold.
 
 ## Courts
 
-Every Terminumfrage belongs to a court (Gericht). The courts come from the XJustiz code list
+Every Terminanfrage belongs to a court (Gericht). The courts come from the XJustiz code list
 [GDS.Gerichte](https://www.xrepository.de/details/urn:xoev-de:xjustiz:codeliste:gds.gerichte_3.7),
 committed unchanged as `app/core/domain/court/GDS.Gerichte_3.7.json`. oxfmt leaves the file
 alone, so a new version is a plain diff.
@@ -615,9 +615,9 @@ alone, so a new version is a plain diff.
   the role is taken away, the court stays for when it comes back. Judges see their court in the
   settings and on the draft, but cannot change it.
 - A draft always belongs to its judge's court: it takes the court every time it is saved, and
-  moves along when an administrator changes the judge's court. A sent Terminumfrage keeps the
+  moves along when an administrator changes the judge's court. A sent Terminanfrage keeps the
   court it was sent with. A judge without a court can save drafts but cannot send them.
-  Terminumfragen from before courts existed have none.
+  Terminanfragen from before courts existed have none.
 - The code list stays on the server. Pages get the grouped list from their loader, and only
   when they show the dropdown.
 
@@ -626,7 +626,7 @@ To update the code list, run `pnpm courts:update --version <version>`, point the
 
 ### Public holidays
 
-The draft of a Terminumfrage and its review warn about time slots on a public holiday at the court
+The draft of a Terminanfrage and its review warn about time slots on a public holiday at the court
 (`app/core/domain/court/holidays.server.ts`). It is a warning, not an error.
 
 - `holidays.server.ts` holds the holidays of each Bundesland as rules: a fixed date, a number of
@@ -711,25 +711,25 @@ Use `log` and `logAudit` from `app/lib/infra/logging.ts`; oxlint rejects `consol
 ## Business Rules
 
 - Data is stored in PostgreSQL.
-- Only a `richter` (or `admin`) creates and manages Terminumfragen and confirms the final slot.
+- Only a `richter` (or `admin`) creates and manages Terminanfragen and confirms the final slot.
 - Participants answer without signing in, through a survey link. A personal link answers once;
   the universal link of an appointment starts a new participant every time.
-- Every Terminumfrage has a minimum duration in minutes. No proposed time slot may be shorter.
+- Every Terminanfrage has a minimum duration in minutes. No proposed time slot may be shorter.
 - A participant answers each slot with the times they are available in it: all of it, none of
   it, or one or more smaller windows. A window is at least the minimum duration long. Windows of
   one slot that overlap or touch are merged, in the survey and in the database.
 - What is left of a slot is the time at which every participant who answered is available, in
   stretches of at least the minimum duration. Later participants are only offered what is left,
   and can only answer within it.
-- Once nothing is left of any slot, the Terminumfrage is cancelled. It makes no difference
+- Once nothing is left of any slot, the Terminanfrage is cancelled. It makes no difference
   whether a participant ruled a slot out or the participants have no time in common.
-- Every Terminumfrage has a Rückmeldedatum (`appointment.response_deadline`), a Berlin calendar
+- Every Terminanfrage has a Rückmeldedatum (`appointment.response_deadline`), a Berlin calendar
   day by which the guests are asked to answer. It ends at 23:59 Berlin time and is shown that way
   everywhere ("Montag, 30. November 2026, 23:59 Uhr"). The draft page proposes the day that lies
   the judge's number of working days after today (settings, default 5; weekends and the court's
   public holidays, also uncertain ones, do not count). From 00:00 on the next day, an open
-  Terminumfrage shows "Rückmeldedatum erreicht"; this is worked out from the date, no job sets it.
-  Terminumfragen from before migration `0022` have none. Nothing sends e-mails about the deadline
+  Terminanfrage shows "Rückmeldedatum erreicht"; this is worked out from the date, no job sets it.
+  Terminanfragen from before migration `0022` have none. Nothing sends e-mails about the deadline
   yet: `appointment.reminder_sent_at` and `deadline_notified_at` are there for the nightly job
   that will.
 - The `richter` explicitly confirms the final appointment: a start time within what is left of
@@ -739,7 +739,7 @@ Use `log` and `logAudit` from `app/lib/infra/logging.ts`; oxlint rejects `consol
   `remainingWindows()` in `app/core/domain/availability.ts`, read through
   `app/adapters/appointments/availability.server.ts`. Answers and the confirmation are checked
   against it under a lock on the appointment row.
-- Whether an answer is taken, what it leaves of the slots and whether the Terminumfrage is
+- Whether an answer is taken, what it leaves of the slots and whether the Terminanfrage is
   cancelled is decided by `stateAfterAnswer()` in `app/core/domain/survey.ts`, without a database.
   `app/adapters/appointments/survey.server.ts` only reads and writes the rows.
 

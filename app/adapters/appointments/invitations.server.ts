@@ -10,7 +10,7 @@ import { participantName } from "./participants.server.ts";
 // An invitation a guest got: how, when, and whether it went out.
 export type Invitation = { channel: InvitationChannel; at: Date; status: InvitationStatus };
 
-// A person the judge listed for the Terminumfrage. Only they have a personal link to invite them
+// A person the judge listed for the Terminanfrage. Only they have a personal link to invite them
 // with; guests who answered through the universal link came by themselves.
 export type Guest = {
   id: string;
@@ -21,7 +21,7 @@ export type Guest = {
   invitations: Invitation[];
 };
 
-// Everything an invitation needs about the guest and the Terminumfrage.
+// Everything an invitation needs about the guest and the Terminanfrage.
 export type Invitee = {
   id: string;
   name: string;
@@ -29,9 +29,9 @@ export type Invitee = {
   safeId: string | null;
   token: string;
   aktenzeichen: string;
-  // The code of the court in GDS.Gerichte. Older Terminumfragen have none.
+  // The code of the court in GDS.Gerichte. Older Terminanfragen have none.
   courtCode: string | null;
-  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminumfragen have none.
+  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminanfragen have none.
   responseDeadline: string | null;
   slots: Slot[];
 };

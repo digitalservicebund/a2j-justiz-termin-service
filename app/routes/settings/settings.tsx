@@ -102,7 +102,7 @@ const notificationTexts: Record<
   { label: string; hint?: string; offHint?: string }
 > = {
   onFinished: {
-    label: "E-Mail, wenn eine Terminumfrage abgeschlossen ist",
+    label: "E-Mail, wenn eine Terminanfrage abgeschlossen ist",
     hint: "Alle Beteiligten haben geantwortet oder es gibt kein gemeinsames Zeitfenster mehr.",
     offHint: "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.",
   },
@@ -331,9 +331,9 @@ export default function Settings() {
                 <KernAlert type="success" title="Ihr Rückmeldedatum wurde gespeichert." />
               )}
               <KernBody className="kern-m-none">
-                Wenn Sie eine Terminumfrage erstellen, schlagen wir als Rückmeldedatum den Tag vor,
+                Wenn Sie eine Terminanfrage erstellen, schlagen wir als Rückmeldedatum den Tag vor,
                 der so viele Werktage nach dem heutigen Tag liegt. Wochenenden und Feiertage am
-                Gericht zählen nicht mit. Sie können das Datum in jeder Terminumfrage ändern.
+                Gericht zählen nicht mit. Sie können das Datum in jeder Terminanfrage ändern.
               </KernBody>
               <KernFormInput
                 id={RESPONSE_FIELD}
@@ -365,8 +365,8 @@ export default function Settings() {
                 />
               )}
               <KernBody className="kern-m-none">
-                Wählen Sie, wann wir Ihnen zu Ihren Terminumfragen eine E-Mail schicken. Das gilt
-                auch für Terminumfragen, die schon laufen.
+                Wählen Sie, wann wir Ihnen zu Ihren Terminanfragen eine E-Mail schicken. Das gilt
+                auch für Terminanfragen, die schon laufen.
               </KernBody>
               <fieldset className="kern-fieldset settings__checks">
                 <legend className="kern-sr-only">E-Mail-Benachrichtigungen</legend>

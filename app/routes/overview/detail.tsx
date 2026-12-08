@@ -156,7 +156,7 @@ export default function OverviewDetail() {
   return (
     <AppShell
       user={user}
-      breadcrumbs={[{ label: "Übersicht", href: OVERVIEW_PATH }, { label: "Terminumfrage" }]}
+      breadcrumbs={[{ label: "Übersicht", href: OVERVIEW_PATH }, { label: "Terminanfrage" }]}
     >
       <SidebarPage current="overview" user={user}>
         <KernStack gap="xl" align="start" className="overview-detail">
@@ -269,7 +269,7 @@ function OpenForReplies({
         <ResultBanner
           inline
           type="info"
-          title="Die Terminumfrage ist aktiv und die Verfahrensbeteiligten können ihre Verfügbarkeiten teilen."
+          title="Die Terminanfrage ist aktiv und die Verfahrensbeteiligten können ihre Verfügbarkeiten teilen."
           actions={
             <>
               <KernLinkButton to={selectUrl}>
@@ -320,11 +320,11 @@ function NoOptionWorks({
         inline
         type="warning"
         title="Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben."
-        message="Starten Sie eine neue Terminumfrage."
+        message="Starten Sie eine neue Terminanfrage."
         actions={
           <KernLinkButton to={NEW_APPOINTMENT_PATH}>
             <KernIcon name="add" />
-            <KernLabel>Terminumfrage erstellen</KernLabel>
+            <KernLabel>Terminanfrage erstellen</KernLabel>
           </KernLinkButton>
         }
       />

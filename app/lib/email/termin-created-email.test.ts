@@ -26,10 +26,10 @@ const email = {
 };
 
 describe("renderTerminCreatedEmail", () => {
-  it("says the Terminumfrage is created and waiting for responses", () => {
+  it("says the Terminanfrage is created and waiting for responses", () => {
     const mail = renderTerminCreatedEmail(email);
-    expect(mail.subject).toBe("Terminumfrage erstellt: Wir warten auf Rückmeldungen");
-    expect(mail.html).toContain("Ihre Terminumfrage wurde erstellt.");
+    expect(mail.subject).toBe("Terminanfrage erstellt: Wir warten auf Rückmeldungen");
+    expect(mail.html).toContain("Ihre Terminanfrage wurde erstellt.");
     expect(mail.text).toContain("Wir warten auf die Rückmeldungen.");
   });
 

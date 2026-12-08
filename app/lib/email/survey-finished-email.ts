@@ -32,10 +32,10 @@ type Link = { label: string; url: string };
 export type SurveyFinishedEmail = {
   reason: FinishedReason;
   overview: ResponseOverview;
-  // The name of the court. Older Terminumfragen have none.
+  // The name of the court. Older Terminanfragen have none.
   court: string | null;
   terminUrl: string;
-  // Where the judge starts a new Terminumfrage.
+  // Where the judge starts a new Terminanfrage.
   newTerminUrl: string;
   organizerEmail: string;
 };
@@ -58,10 +58,10 @@ function summarize({ reason, overview, court, terminUrl, newTerminUrl }: SurveyF
   return {
     subject: `Kein Zeitfenster passt allen Verfahrensbeteiligten. ${aktenzeichen}.`,
     heading: "Kein Zeitfenster passt.",
-    body: "Es gibt kein Zeitfenster mehr, das allen Verfahrensbeteiligten passt. Die Terminumfrage ist beendet. Starten Sie eine neue Terminumfrage mit anderen Zeitfenstern.",
+    body: "Es gibt kein Zeitfenster mehr, das allen Verfahrensbeteiligten passt. Die Terminanfrage ist beendet. Starten Sie eine neue Terminanfrage mit anderen Zeitfenstern.",
     links: [
       { label: "Termin öffnen", url: terminUrl },
-      { label: "Neue Terminumfrage starten", url: newTerminUrl },
+      { label: "Neue Terminanfrage starten", url: newTerminUrl },
     ] as Link[],
     calendarHint: "Der Kalenderanhang sagt die vorgeschlagenen Zeitfenster in Ihrem Kalender ab.",
     court,
@@ -178,7 +178,7 @@ function renderText(email: SurveyFinishedEmail, summary: Summary) {
   ].join("\n");
 }
 
-// Tells the judge that the Terminumfrage is finished: every invited guest answered, or no window is
+// Tells the judge that the Terminanfrage is finished: every invited guest answered, or no window is
 // left for all of them. The calendar file brings the judge's entries up to date, as the mail about
 // each answer does.
 export function renderSurveyFinishedEmail(email: SurveyFinishedEmail) {

@@ -58,7 +58,7 @@ export async function loader({ request, params }: { request: Request } & Params)
   };
 }
 
-// Tells the judge, if their settings ask for it, that the answer finished the Terminumfrage, or
+// Tells the judge, if their settings ask for it, that the answer finished the Terminanfrage, or
 // else about the answer, and where the appointment stands now. The answer is saved either way.
 async function notifyJudge(
   appointmentId: string,
@@ -163,7 +163,7 @@ export default function SurveyConfirm() {
             ),
           },
         ]}
-        submit={{ label: "Terminumfrage abschließen", intent: "finish" }}
+        submit={{ label: "Terminanfrage abschließen", intent: "finish" }}
       >
         {needsName && <input type="hidden" name="name" value={values.name} />}
         {values.available.map((id) => (

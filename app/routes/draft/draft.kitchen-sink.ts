@@ -8,7 +8,7 @@ import CreateTermin from "./draft";
 import { MAX_PARTICIPANTS } from "./participant.schema";
 import { messages, toDateInput, type SlotInput } from "./schema";
 
-// Sample values shared by the entries of the pages that create a Terminumfrage.
+// Sample values shared by the entries of the pages that create a Terminanfrage.
 
 export const draftParticipants = [
   { id: "p1", email: "person.a@example.com", safeId: null, name: null },
@@ -79,8 +79,8 @@ const filled = { ...empty, draft };
 const withoutCourt = { ...empty, court: null };
 
 export const draftEntry = kitchenSinkEntry<typeof route>({
-  id: "terminumfrage-erstellen",
-  title: "Terminumfrage erstellen",
+  id: "terminanfrage-erstellen",
+  title: "Terminanfrage erstellen",
   path: "/overview/new",
   figma: figma("2486-249177"),
   Component: CreateTermin,

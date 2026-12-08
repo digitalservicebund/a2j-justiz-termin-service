@@ -77,7 +77,7 @@ import { describeSlot, rangeToSlot } from "./slots";
 
 import "./draft.css";
 
-// A Terminumfrage belongs to the court of its judge, which only administrators assign. The page
+// A Terminanfrage belongs to the court of its judge, which only administrators assign. The page
 // names it; a judge without one is told to ask the administration and cannot go on.
 const courtOf = (code: string | null) => (code ? { code, name: courtName(code) ?? code } : null);
 
@@ -364,7 +364,7 @@ export default function CreateTermin() {
                 Optional: Verfahrensbeteiligte
               </KernHeading>
               <KernBody className="kern-m-none">
-                Alternativ zur SAFE-ID oder E-Mail-Adresse können Sie den Link zur Terminumfrage
+                Alternativ zur SAFE-ID oder E-Mail-Adresse können Sie den Link zur Terminanfrage
                 später selbst versenden.
               </KernBody>
             </KernStack>

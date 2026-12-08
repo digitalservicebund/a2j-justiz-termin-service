@@ -40,7 +40,7 @@ describe("root error boundary", () => {
     expect(
       await screen.findByRole("heading", {
         level: 1,
-        name: "Die Terminumfrage konnte nicht gefunden werden",
+        name: "Die Terminanfrage konnte nicht gefunden werden",
       }),
     ).toBeInTheDocument();
     expect(screen.queryByText("Error 404")).not.toBeInTheDocument();

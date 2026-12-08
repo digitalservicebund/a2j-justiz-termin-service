@@ -151,7 +151,7 @@ describe("survey result page", () => {
     ).toBeVisible();
     // No buttons in the banner: guests have no overview to go to.
     expect(screen.queryByRole("link", { name: "Nächste Schritte" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Zu den Terminumfragen" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Zu den Terminanfragen" })).toBeNull();
 
     const list = screen
       .getByRole("heading", { level: 2, name: "Nächste Schritte" })
@@ -193,7 +193,7 @@ describe("survey result page", () => {
     expect(within(step).getByText("Montag, 30. November 2026, 23:59 Uhr")).toBeVisible();
   });
 
-  it("names no Rückmeldedatum for a Terminumfrage that has none", async () => {
+  it("names no Rückmeldedatum for a Terminanfrage that has none", async () => {
     vi.mocked(findSurvey).mockResolvedValue({ ...survey, responseDeadline: null });
     renderResult();
 
@@ -278,7 +278,7 @@ describe("survey result page", () => {
     expect(screen.getByText("Rückmeldung spätestens am")).toBeVisible();
     expect(screen.getByText("Montag, 30. November 2026, 23:59 Uhr")).toBeVisible();
     expect(
-      screen.getByText("Das Gericht wird wahrscheinlich eine neue Terminumfrage erstellen."),
+      screen.getByText("Das Gericht wird wahrscheinlich eine neue Terminanfrage erstellen."),
     ).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Nächste Schritte" })).toBeNull();
     expect(screen.queryByRole("navigation", { name: "Bereiche" })).toBeNull();
