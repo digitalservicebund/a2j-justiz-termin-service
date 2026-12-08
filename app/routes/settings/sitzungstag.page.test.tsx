@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -133,8 +133,9 @@ describe("SitzungstagPage", () => {
     await fillTimes(["9", ""], ["", ""]);
     await userEvent.click(screen.getByRole("button", { name: "Speichern" }));
 
-    const day = await screen.findByRole("group", { name: "Sitzungstag" });
-    expect(day).toHaveAccessibleDescription(messages.weekday);
+    // The group is there before the form is sent: wait for the action's errors, not for the group.
+    const day = screen.getByRole("group", { name: "Sitzungstag" });
+    await waitFor(() => expect(day).toHaveAccessibleDescription(messages.weekday));
     const times = screen.getByRole("group", { name: "Reguläre Verhandlungszeiten" });
     expect(times).toHaveAccessibleDescription(`${messages.start} ${messages.end}`);
     expect(screen.getAllByRole("textbox", { name: "Stunde" })[0]).toHaveValue("9");
