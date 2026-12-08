@@ -21,7 +21,7 @@ const page = {
 };
 
 const common =
-  "Ohne „Alle einblenden“ und „Alle ausblenden“; zusätzlich „Mindestdauer“ und „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte als Aufzählung mit SAFE-ID und Name, nicht fett; Datum mit Wochentag; Button „Terminanfrage erstellen“ statt „Terminanfrage erstellen“";
+  "Ohne „Alle einblenden“ und „Alle ausblenden“; zusätzlich „Mindestdauer“ und „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte als Aufzählung mit SAFE-ID und Name, nicht fett; Datum mit Wochentag";
 
 export const confirmEntry = kitchenSinkEntry<typeof route>({
   id: "terminanfrage-pruefen",

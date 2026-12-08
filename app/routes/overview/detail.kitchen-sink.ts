@@ -112,10 +112,10 @@ const confirmed = {
 };
 
 const openDiffers =
-  "Banner „Die Terminanfrage ist aktiv …“ statt „Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.“; Button „Termin auswählen“ statt „Zeitfenster überprüfen“; Anfrage-Link mit Button „Link zur Terminanfrage kopieren“ unter dem Banner statt im Banner (ohne JavaScript als Textfeld mit Kopier-Hinweis); Verhandlungsdaten untereinander statt zweispaltig; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung/Einladen und Einladen-Buttons statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminanfrage“ statt „Terminanfrage“ im Breadcrumb";
+  "Banner „Die Terminanfrage ist aktiv …“ statt „Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.“; Button „Termin auswählen“ statt „Zeitfenster überprüfen“; Anfrage-Link mit Button „Link zur Terminanfrage kopieren“ unter dem Banner statt im Banner (ohne JavaScript als Textfeld mit Kopier-Hinweis); Verhandlungsdaten untereinander statt zweispaltig; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung/Einladen und Einladen-Buttons statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“";
 
 const confirmedDiffers =
-  "Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminanfrage“ statt „Terminanfrage“ im Breadcrumb";
+  "Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“";
 
 const dateSelectedText =
   "Termin steht fest: Text nennt keine vorgeschlagenen Zeitfenster (bewusste Abweichung von Figma)";
@@ -179,7 +179,7 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“; „Terminanfrage“ statt „Terminanfrage“ im Breadcrumb",
+          "Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“",
       },
       loaderData: {
         ...base,

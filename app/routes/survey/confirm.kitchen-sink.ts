@@ -11,7 +11,7 @@ const values = filledValues("Guest C");
 const availability = values.available.map(parseWindowKey).filter((window) => window !== undefined);
 
 const differs =
-  "Ohne Abschnitt „Abwesenheiten“; zusätzlich „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Tage mit Wochentag; Button „Terminanfrage abschließen“ statt „Terminanfrage abschließen“; Breadcrumb „Terminanfrage“ statt „Terminanfrage“";
+  "Ohne Abschnitt „Abwesenheiten“; zusätzlich „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Tage mit Wochentag";
 
 const review = {
   values,

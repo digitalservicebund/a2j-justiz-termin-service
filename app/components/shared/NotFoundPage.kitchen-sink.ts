@@ -13,10 +13,7 @@ export const notFoundEntry = kitchenSinkEntry<{ default: typeof NotFoundPage }>(
   states: {
     standard: {
       title: "Nicht gefunden",
-      status: {
-        kind: "differs",
-        reason: "„Terminanfrage“ statt „Terminanfrage“ in Überschrift und Text",
-      },
+      status: { kind: "designed" },
       loaderData: undefined as never,
     },
   },

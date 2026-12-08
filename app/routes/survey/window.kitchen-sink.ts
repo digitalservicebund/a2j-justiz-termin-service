@@ -32,7 +32,7 @@ export const surveyWindowEntry = kitchenSinkEntry<typeof route>({
       title: "Neues Zeitfenster",
       status: {
         kind: "differs",
-        reason: `Uhrzeit je in einem Feld statt Stunde und Minute getrennt; zusätzlich Legende „Kleineres Zeitfenster“ und Labels „Beginn“, „Ende“; Überzeile „Verfügbarkeit“ statt „Verfügbarkeiten“; ${deadlineDiffers}; Breadcrumb „Terminanfrage“ statt „Terminanfrage“`,
+        reason: `Uhrzeit je in einem Feld statt Stunde und Minute getrennt; zusätzlich Legende „Kleineres Zeitfenster“ und Labels „Beginn“, „Ende“; Überzeile „Verfügbarkeit“ statt „Verfügbarkeiten“; ${deadlineDiffers}`,
       },
       loaderData: page,
     },

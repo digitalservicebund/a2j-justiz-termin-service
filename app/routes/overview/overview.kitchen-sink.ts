@@ -73,8 +73,7 @@ const entries = [
 ];
 
 // Differences that every state of the page shares.
-const common =
-  "Button „Terminanfrage erstellen“ statt „Terminanfrage erstellen“; Seitenleiste mit zusätzlichem Punkt „Kalender“";
+const common = "Seitenleiste mit zusätzlichem Punkt „Kalender“";
 
 export const overviewEntry = kitchenSinkEntry<typeof route>({
   id: "uebersicht",
@@ -96,7 +95,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2632-75209"),
       status: {
         kind: "differs",
-        reason: `Leertext „Sie haben keine Terminanfrage.“ statt „… keine Terminanfrage.“; ${common}`,
+        reason: common,
       },
       loaderData: { user: judge, query, hasAppointments: false, entries: [] },
     },
