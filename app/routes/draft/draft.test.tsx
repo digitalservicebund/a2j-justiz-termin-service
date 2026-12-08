@@ -11,6 +11,7 @@ import CreateTerminParticipant, {
   action as participantAction,
   loader as participantLoader,
 } from "./participant";
+import { MAX_PARTICIPANTS } from "./participant.schema";
 import CreateTerminSlot, { action as slotAction, loader as slotLoader } from "./slot";
 
 type Slot = { id: string; start: Date; end: Date };
@@ -108,13 +109,19 @@ vi.mock("~/adapters/appointments/participants.server", () => {
   let counter = 0;
   return {
     listParticipants: vi.fn(async (_db, _userId, id: string) => drafts.get(id)?.participants ?? []),
-    addDraftParticipant: vi.fn(async (_db, _userId, id: string, person: Omit<Person, "id">) => {
+    addDraftParticipant: vi.fn(async (_db, _userId, id: string, person: Partial<Person>) => {
       const draft = drafts.get(id);
-      draft?.participants.push({ id: `person-${(counter += 1)}`, ...person });
+      draft?.participants.push({
+        id: `person-${(counter += 1)}`,
+        email: null,
+        safeId: null,
+        name: null,
+        ...person,
+      });
       return Boolean(draft);
     }),
     updateDraftParticipant: vi.fn(
-      async (_db, _userId, id: string, personId: string, person: Omit<Person, "id">) => {
+      async (_db, _userId, id: string, personId: string, person: Partial<Person>) => {
         const found = drafts.get(id)?.participants.find((candidate) => candidate.id === personId);
         if (found) Object.assign(found, person);
         return Boolean(found);
@@ -279,7 +286,11 @@ describe("CreateTermin form", () => {
         String(within(table).getAllByRole("columnheader").length),
       );
     }
-    expect(screen.getByRole("button", { name: "Person hinzufügen" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Person mit SAFE-ID hinzufügen" })).toBeEnabled();
+    expect(
+      screen.getByRole("button", { name: "Person mit E-Mail-Adresse hinzufügen" }),
+    ).toBeEnabled();
+    expect(screen.queryByRole("button", { name: "Person hinzufügen" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Zeitfenster hinzufügen" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Abbrechen" })).toBeInTheDocument();
   });
@@ -427,9 +438,41 @@ describe("CreateTermin participants", () => {
     ).toBeEnabled();
   });
 
+  it.each([
+    ["Person mit SAFE-ID hinzufügen", "Wie lautet die SAFE-ID der Person?"],
+    ["Person mit E-Mail-Adresse hinzufügen", "Wie lautet die E-Mail-Adresse der Person?"],
+  ])("opens the page of a new person from %s", async (button, question) => {
+    seedDraft("A 1");
+    renderPage("/overview/new?entwurf=abc");
+
+    await user().click(await screen.findByRole("button", { name: button }));
+
+    expect(await screen.findByRole("heading", { level: 1, name: question })).toBeVisible();
+  });
+
+  it("disables both buttons to add a person at the maximum and says why", async () => {
+    seedDraft(
+      "A 1",
+      [],
+      Array.from({ length: MAX_PARTICIPANTS }, (_, index) => ({
+        id: `p${index}`,
+        email: `person.${index}@example.com`,
+        safeId: null,
+        name: null,
+      })),
+    );
+    renderPage("/overview/new?entwurf=abc");
+
+    for (const name of ["Person mit SAFE-ID hinzufügen", "Person mit E-Mail-Adresse hinzufügen"]) {
+      const button = await screen.findByRole("button", { name });
+      expect(button).toBeDisabled();
+      expect(button).toHaveAccessibleDescription("Sie können höchstens 20 Personen angeben.");
+    }
+  });
+
   it("goes back from the page of a person without saving", async () => {
     seedDraft("A 1");
-    renderPage("/overview/abc/verfahrensbeteiligte/neu");
+    renderPage("/overview/abc/verfahrensbeteiligte/neu?mit=e-mail");
     await user().type(
       await screen.findByRole("textbox", { name: /^E-Mail-Adresse/ }),
       "a@example.com",
@@ -510,8 +553,10 @@ describe("CreateTermin court", () => {
     renderPage();
     const typist = user();
 
-    await typist.click(await screen.findByRole("button", { name: "Person hinzufügen" }));
-    await screen.findByRole("heading", { name: "Wie erreichen Sie die Person?" });
+    await typist.click(
+      await screen.findByRole("button", { name: "Person mit E-Mail-Adresse hinzufügen" }),
+    );
+    await screen.findByRole("heading", { name: "Wie lautet die E-Mail-Adresse der Person?" });
 
     expect(drafts.get("abc")?.courtCode).toBe("B2402");
   });
@@ -521,8 +566,10 @@ describe("CreateTermin court", () => {
     renderPage("/overview/new?entwurf=abc");
 
     expect(await screen.findByText("Amtsgericht Biberach an der Riß")).toBeVisible();
-    await user().click(screen.getByRole("button", { name: "Person hinzufügen" }));
-    await screen.findByRole("heading", { name: "Wie erreichen Sie die Person?" });
+    await user().click(
+      screen.getByRole("button", { name: "Person mit E-Mail-Adresse hinzufügen" }),
+    );
+    await screen.findByRole("heading", { name: "Wie lautet die E-Mail-Adresse der Person?" });
 
     expect(drafts.get("abc")?.courtCode).toBe("B2402");
   });
@@ -600,9 +647,11 @@ describe("CreateTermin form without the pilot feature for the minimum duration",
     );
     renderPage("/overview/new?entwurf=abc");
 
-    await user().click(await screen.findByRole("button", { name: "Person hinzufügen" }));
+    await user().click(
+      await screen.findByRole("button", { name: "Person mit E-Mail-Adresse hinzufügen" }),
+    );
 
-    await screen.findByRole("heading", { name: "Wie erreichen Sie die Person?" });
+    await screen.findByRole("heading", { name: "Wie lautet die E-Mail-Adresse der Person?" });
     expect(drafts.get("abc")!.minDurationMinutes).toBe(90);
   });
 });
@@ -769,8 +818,10 @@ describe("CreateTermin Rückmeldedatum", () => {
 
     await screen.findByRole("group", { name: "Rückmeldedatum" });
     await typeDeadline("24", "12", "2099");
-    await user().click(screen.getByRole("button", { name: "Person hinzufügen" }));
-    await screen.findByRole("heading", { name: "Wie erreichen Sie die Person?" });
+    await user().click(
+      screen.getByRole("button", { name: "Person mit E-Mail-Adresse hinzufügen" }),
+    );
+    await screen.findByRole("heading", { name: "Wie lautet die E-Mail-Adresse der Person?" });
 
     expect(drafts.get("abc")?.responseDeadline).toBe("2099-12-24");
   });

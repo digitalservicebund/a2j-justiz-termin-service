@@ -33,6 +33,14 @@ export const slotPath = (id: string, slotId: string, copyOf?: string) =>
 export const participantPath = (id: string, participantId: string) =>
   `${appointmentPath(id)}/verfahrensbeteiligte/${segment(participantId)}`;
 
+// A new person is added with one way to reach them, which the query parameter "mit" names. An
+// existing person's page needs none: what is stored decides.
+export const CONTACT_METHODS = ["safe-id", "e-mail"] as const;
+export type ContactMethod = (typeof CONTACT_METHODS)[number];
+export const CONTACT_METHOD_PARAM = "mit";
+export const newParticipantPath = (id: string, method: ContactMethod) =>
+  withSearch(participantPath(id, NEW_ITEM), `${CONTACT_METHOD_PARAM}=${method}`);
+
 // The invitation of a guest as a PDF, for the judge to send through the ERV.
 export const ervInvitationPdfPath = (id: string, participantId: string) =>
   `${participantPath(id, participantId)}/erv.pdf`;

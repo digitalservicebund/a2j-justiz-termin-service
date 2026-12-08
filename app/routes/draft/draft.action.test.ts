@@ -268,7 +268,8 @@ describe("create-termin route", () => {
 
   describe("people", () => {
     it.each([
-      ["add-person", "/overview/d1/verfahrensbeteiligte/neu"],
+      ["add-person-safe-id", "/overview/d1/verfahrensbeteiligte/neu?mit=safe-id"],
+      ["add-person-email", "/overview/d1/verfahrensbeteiligte/neu?mit=e-mail"],
       ["edit-person:p1", "/overview/d1/verfahrensbeteiligte/p1"],
     ])("%s saves the Aktenzeichen and opens the page of the person", async (intent, expected) => {
       const response = await callAction(action, {
@@ -286,7 +287,7 @@ describe("create-termin route", () => {
 
     it("creates the draft first when the person is the first thing added", async () => {
       const response = await callAction(action, {
-        request: post({ intent: "add-person", aktenzeichen: "A 1" }),
+        request: post({ intent: "add-person-safe-id", aktenzeichen: "A 1" }),
       });
 
       expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
@@ -295,7 +296,7 @@ describe("create-termin route", () => {
         courtCode: "B2402",
         responseDeadline: "2099-01-01",
       });
-      expect(response.location).toBe("/overview/new-id/verfahrensbeteiligte/neu");
+      expect(response.location).toBe("/overview/new-id/verfahrensbeteiligte/neu?mit=safe-id");
     });
 
     it("deletes a person at once and returns to the form", async () => {
@@ -467,7 +468,7 @@ describe("create-termin route", () => {
       });
       await action({
         request: post({
-          intent: "add-person",
+          intent: "add-person-email",
           aktenzeichen: "A 1",
           minDuration: "45",
           appointmentId: "d1",
@@ -596,7 +597,7 @@ describe("create-termin route", () => {
         });
         await action({
           request: post({
-            intent: "add-person",
+            intent: "add-person-email",
             aktenzeichen: "A 1",
             minDuration: "45",
             appointmentId: "d1",

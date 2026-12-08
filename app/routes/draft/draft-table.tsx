@@ -30,13 +30,13 @@ type DraftTableProps<Row extends { id: string }> = {
   // The data cells of a row, one per column.
   renderCells: (row: Row, index: number) => ReactNode;
   actions: (row: Row) => readonly RowAction[];
-  add: AddButtonProps;
+  add: AddButtonsProps;
   // A problem with the table as a whole, shown under it.
   error?: { id: string; message: string };
 };
 
 // A table of what the draft holds so far (participants or slots), with the buttons to change each
-// row and a button above to add one. Every button submits the page's form with its intent.
+// row and buttons above to add one. Every button submits the page's form with its intent.
 export function DraftTable<Row extends { id: string }>({
   caption,
   columns,
@@ -53,7 +53,7 @@ export function DraftTable<Row extends { id: string }>({
       align="start"
       className={classNames("create-termin__windows", error && "kern-fieldset--error")}
     >
-      <AddButton {...add} />
+      <AddButtons {...add} />
       <KernTable
         caption={caption}
         hideCaption
@@ -117,29 +117,34 @@ function RowButton({ intent: value, icon, label }: Readonly<RowAction>) {
   );
 }
 
-type AddButtonProps = {
-  intent: DraftIntent;
-  label: string;
-  // The table is full, so the button is disabled and the hint says why.
+type AddButtonsProps = {
+  // One button for each kind of row the table can get, side by side.
+  buttons: ReadonlyArray<{ intent: DraftIntent; label: string }>;
+  // The table is full, so the buttons are disabled and the hint says why.
   limit: boolean;
   hint: string;
   hintId: string;
 };
 
-function AddButton({ intent: value, label, limit, hint, hintId }: Readonly<AddButtonProps>) {
+function AddButtons({ buttons, limit, hint, hintId }: Readonly<AddButtonsProps>) {
   return (
     <>
-      <KernButton
-        type="submit"
-        name={INTENT}
-        value={intent(value)}
-        style="secondary"
-        disabled={limit}
-        aria-describedby={limit ? hintId : undefined}
-      >
-        <KernIcon name="add" />
-        <KernLabel>{label}</KernLabel>
-      </KernButton>
+      <KernCluster gap="md">
+        {buttons.map(({ intent: value, label }) => (
+          <KernButton
+            key={intent(value)}
+            type="submit"
+            name={INTENT}
+            value={intent(value)}
+            style="secondary"
+            disabled={limit}
+            aria-describedby={limit ? hintId : undefined}
+          >
+            <KernIcon name="add" />
+            <KernLabel>{label}</KernLabel>
+          </KernButton>
+        ))}
+      </KernCluster>
       {limit && (
         <p className="kern-hint" id={hintId}>
           {hint}

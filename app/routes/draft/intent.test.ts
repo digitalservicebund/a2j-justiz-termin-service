@@ -7,7 +7,8 @@ describe("draft intents", () => {
     [{ command: "next" }, "next"],
     [{ command: "cancel" }, "cancel"],
     [{ command: "add-slot" }, "add-slot"],
-    [{ command: "add-person" }, "add-person"],
+    [{ command: "add-person-safe-id" }, "add-person-safe-id"],
+    [{ command: "add-person-email" }, "add-person-email"],
     [{ command: "edit-slot", id: "s-1" }, "edit-slot:s-1"],
     [{ command: "copy-slot", id: "s-1" }, "copy-slot:s-1"],
     [{ command: "delete-slot", id: "s-1" }, "delete-slot:s-1"],
@@ -31,6 +32,7 @@ describe("draft intents", () => {
     ["a row command with an empty id", "delete-person:"],
     ["a form command with an id", "next:s-1"],
     ["another page's intent", "invite-email:p-1"],
+    ["the former single button to add a person", "add-person"],
   ])("rejects %s", (_case, value) => {
     expect(parseIntent(value)).toBeUndefined();
   });

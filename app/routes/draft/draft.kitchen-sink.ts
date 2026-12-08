@@ -5,6 +5,7 @@ import { figma, judge } from "~/routes/kitchen-sink/fixtures";
 
 import type * as route from "./draft";
 import CreateTermin from "./draft";
+import { MAX_PARTICIPANTS } from "./participant.schema";
 import { messages, toDateInput, type SlotInput } from "./schema";
 
 // Sample values shared by the entries of the pages that create a Terminumfrage.
@@ -90,7 +91,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; ein Button „Person hinzufügen“ statt der zwei Buttons „Person mit SAFE-ID hinzufügen“ und „Person mit E-Mail-Adresse hinzufügen“ (TODO, wird getrennt verfolgt)",
+          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum",
       },
       loaderData: empty,
     },
@@ -99,7 +100,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; ein Button „Person hinzufügen“ statt der zwei Buttons „Person mit SAFE-ID hinzufügen“ und „Person mit E-Mail-Adresse hinzufügen“ (TODO, wird getrennt verfolgt); Datum mit Wochentag",
+          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Datum mit Wochentag",
       },
       loaderData: filled,
     },
@@ -109,7 +110,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Ohne Feld „Mindestdauer der Verhandlung in Minuten“: Die Mindestdauer ist eine Pilotfunktion, standardmäßig aus; Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; ein Button „Person hinzufügen“ statt der zwei Buttons „Person mit SAFE-ID hinzufügen“ und „Person mit E-Mail-Adresse hinzufügen“ (TODO, wird getrennt verfolgt)",
+          "Ohne Feld „Mindestdauer der Verhandlung in Minuten“: Die Mindestdauer ist eine Pilotfunktion, standardmäßig aus; Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum",
       },
       loaderData: { ...empty, minDurationEnabled: false },
     },
@@ -209,6 +210,26 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       title: "Kein Gericht zugeordnet",
       status: { kind: "needs-design" },
       loaderData: withoutCourt,
+    },
+    "hoechstzahl-personen": {
+      title: "Höchstzahl der Verfahrensbeteiligten erreicht",
+      status: {
+        kind: "needs-design",
+        reason:
+          "Beide Buttons zum Hinzufügen einer Person sind deaktiviert, ein Hinweis darunter nennt die Höchstzahl",
+      },
+      loaderData: {
+        ...filled,
+        draft: {
+          ...draft,
+          participants: Array.from({ length: MAX_PARTICIPANTS }, (_, index) => ({
+            id: `p${index + 1}`,
+            email: `person.${index + 1}@example.com`,
+            safeId: null,
+            name: null,
+          })),
+        },
+      },
     },
     "ohne-aktenzeichen": {
       title: "Fehler: Aktenzeichen fehlt",

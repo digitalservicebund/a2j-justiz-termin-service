@@ -42,6 +42,7 @@ import {
   confirmDraftPath,
   draftPath,
   NEW_ITEM,
+  newParticipantPath,
   OVERVIEW_PATH,
   participantPath,
   slotPath,
@@ -232,8 +233,10 @@ export async function action({ request }: { request: Request }) {
     case "delete-slot":
       if (!(await deleteDraftSlot(db, user.id, id, submitted.id))) throw notFound();
       return redirect(draftPath(id));
-    case "add-person":
-      return redirect(participantPath(id, NEW_ITEM));
+    case "add-person-safe-id":
+      return redirect(newParticipantPath(id, "safe-id"));
+    case "add-person-email":
+      return redirect(newParticipantPath(id, "e-mail"));
     case "edit-person":
       return redirect(participantPath(id, submitted.id));
     case "delete-person":
@@ -395,8 +398,16 @@ export default function CreateTermin() {
                 ];
               }}
               add={{
-                intent: { command: "add-person" },
-                label: "Person hinzufügen",
+                buttons: [
+                  {
+                    intent: { command: "add-person-safe-id" },
+                    label: "Person mit SAFE-ID hinzufügen",
+                  },
+                  {
+                    intent: { command: "add-person-email" },
+                    label: "Person mit E-Mail-Adresse hinzufügen",
+                  },
+                ],
                 limit: participants.length >= MAX_PARTICIPANTS,
                 hint: `Sie können höchstens ${MAX_PARTICIPANTS} Personen angeben.`,
                 hintId: "add-person-hint",
@@ -455,8 +466,7 @@ export default function CreateTermin() {
                 ];
               }}
               add={{
-                intent: { command: "add-slot" },
-                label: "Zeitfenster hinzufügen",
+                buttons: [{ intent: { command: "add-slot" }, label: "Zeitfenster hinzufügen" }],
                 limit: slots.length >= MAX_SLOTS,
                 hint: `Sie können höchstens ${MAX_SLOTS} Zeitfenster angeben.`,
                 hintId: "add-hint",
