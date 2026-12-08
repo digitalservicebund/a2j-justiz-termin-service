@@ -10,6 +10,7 @@ import {
   expect,
   notifyOnEachAnswer,
   readMail,
+  saveSlot,
   signIn,
   test,
 } from "./fixtures.ts";
@@ -91,7 +92,7 @@ async function addSlot(page: Page, window: Window) {
   await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
   await expect(page).toHaveURL(/\/zeitfenster\/neu$/);
   await fillSlotPage(page, window);
-  await page.getByRole("button", { name: "Speichern" }).click();
+  await saveSlot(page);
   await expect(page).toHaveURL(/\/overview\/new\?entwurf=/);
 }
 

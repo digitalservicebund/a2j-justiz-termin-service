@@ -139,6 +139,10 @@ vi.mock("~/adapters/users/richter.server", () => ({
   getCourt: vi.fn(async () => richter.court),
   getResponseWorkingDays: vi.fn(async () => richter.workingDays),
 }));
+vi.mock("~/adapters/users/sitzungstage.server", () => ({
+  getHearingHours: vi.fn(async () => null),
+  listSitzungstage: vi.fn(async () => []),
+}));
 vi.mock("~/adapters/users/pilot-features.server", () => ({
   isPilotFeatureEnabled: vi.fn(async () => pilot.minDuration),
 }));

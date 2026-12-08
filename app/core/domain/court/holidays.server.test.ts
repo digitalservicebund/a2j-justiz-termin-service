@@ -2,7 +2,13 @@ import { describe, expect, it } from "vitest";
 
 import courtSeats from "./court-seats.json";
 import { courtGroups } from "./court.ts";
-import { holidayAt, holidayStateOf, holidaysOf, type State } from "./holidays.server.ts";
+import {
+  holidayAt,
+  holidayStateOf,
+  holidaysOf,
+  isNationwideHoliday,
+  type State,
+} from "./holidays.server.ts";
 import localHolidays from "./local-holidays.json";
 
 // Court codes of GDS.Gerichte: the first letter is the Bundesland.
@@ -237,6 +243,14 @@ describe("holidayAt", () => {
 
   it("is undefined on a working day", () => {
     expect(holidayAt(BAYERN, "2027-01-05")).toBeUndefined();
+  });
+});
+
+describe("isNationwideHoliday", () => {
+  it("names the holidays of every Bundesland only", () => {
+    expect(isNationwideHoliday("2026-12-25")).toBe(true);
+    expect(isNationwideHoliday("2026-01-06")).toBe(false);
+    expect(isNationwideHoliday("2026-12-28")).toBe(false);
   });
 });
 

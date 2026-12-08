@@ -7,7 +7,7 @@ import {
   type TimeFieldNames,
 } from "~/components/shared/date-time-field";
 import { formatCalendarDate, formatTimeOfDay } from "~/core/domain/time/format";
-import { parseTimeOfDay } from "~/core/domain/time/time-of-day";
+import { parseTimeOfDay, type TimeOfDay } from "~/core/domain/time/time-of-day";
 import { berlinDay } from "~/core/domain/time/time-zone";
 import { checkWallClock, type WallClockKind } from "~/core/domain/time/wall-clock";
 import { courtMessages } from "~/lib/web/court-form";
@@ -378,6 +378,17 @@ export function validateCreateTermin(
 }
 
 export type SlotErrors = Partial<Record<SlotErrorGroup, string>>;
+
+// The day "YYYY-MM-DD" and the times of a slot as typed, or null unless all three are readable.
+// Says nothing else about whether the slot is valid; validateSlot() does.
+export function readSlot(
+  slot: SlotInput,
+): { day: string; start: TimeOfDay; end: TimeOfDay } | null {
+  const day = parseDate(slot);
+  const start = parseTimeOfDay(slot.startHour, slot.startMinute);
+  const end = parseTimeOfDay(slot.endHour, slot.endMinute);
+  return day === null || start === null || end === null ? null : { day, start, end };
+}
 
 // "am 17. September 2026, 10:00 bis 14:00"
 function describeComplete({ date, start, end }: Omit<CompleteSlot, "index">): string {

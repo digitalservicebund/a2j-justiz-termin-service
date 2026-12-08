@@ -226,3 +226,7 @@ export function holidayAt(courtCode: string | null | undefined, day: string): Ho
   }
   return undefined;
 }
+
+// Whether a Berlin day "YYYY-MM-DD" is a public holiday in every Bundesland.
+export const isNationwideHoliday = (day: string): boolean =>
+  holidaysOf(undefined, Number(day.slice(0, 4))).has(day);

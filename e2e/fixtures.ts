@@ -218,6 +218,26 @@ export async function issueMagicLink(request: APIRequestContext, email: string):
   return readMagicLink(request, email.toLowerCase());
 }
 
+// Clicks "Speichern" on the page of a time slot and waits for the draft. A slot on a public holiday
+// or outside the judge's Sitzungstage is only saved by a second "Speichern" after the warning. For
+// specs whose dates move with today and may hit a holiday; holidays.spec.ts checks the warning.
+export async function saveSlot(page: Page) {
+  const save = page.getByRole("button", { name: "Speichern" });
+  await save.click();
+  const warning = page
+    .getByRole("alert")
+    .filter({ hasText: "Bitte überprüfen Sie das Zeitfenster." });
+  const draft = page.getByRole("heading", {
+    level: 1,
+    name: "Geben Sie die Verhandlungsdaten an",
+  });
+  await expect(warning.or(draft)).toBeVisible();
+  if (await warning.isVisible()) {
+    await save.click();
+    await expect(draft).toBeVisible();
+  }
+}
+
 // Signs the user in and lands on the overview, or with `landing` on another page, such as the setup
 // (Einrichtung) of a judge who has not finished it.
 export async function signIn(

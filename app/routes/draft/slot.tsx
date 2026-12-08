@@ -1,11 +1,14 @@
 import { data, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 
 import { addDraftSlot, updateDraftSlot } from "~/adapters/appointments/appointments.server";
+import { getCourt } from "~/adapters/users/richter.server";
+import { getHearingHours, listSitzungstage } from "~/adapters/users/sitzungstage.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { DateField, TimeField } from "~/components/shared/DateTimeField";
 import { ErrorMessage } from "~/components/shared/ErrorMessage";
 import { FlowPage } from "~/components/shared/FlowPage";
 import { FormActions, FormStack } from "~/components/shared/FormLayout";
+import { KernAlert } from "~/components/shared/kern/KernAlert";
 import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernButton } from "~/components/shared/kern/KernButton";
 import { KernCluster } from "~/components/shared/kern/KernCluster";
@@ -13,9 +16,13 @@ import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { KernStack } from "~/components/shared/kern/KernStack";
+import { holidayAt, isNationwideHoliday } from "~/core/domain/court/holidays.server";
+import type { HearingHours } from "~/core/domain/sitzungstag";
+import { hourOf, minuteOf } from "~/core/domain/time/time-of-day";
 import { getDb } from "~/database/database";
 import { requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import { draftPath, NEW_ITEM, OVERVIEW_PATH } from "~/lib/web/paths";
+import { usePilotFeature } from "~/lib/web/pilot-features";
 import { notFound } from "~/lib/web/responses";
 
 import { createTerminBreadcrumbs } from "./breadcrumbs";
@@ -25,12 +32,14 @@ import {
   formatMinutes,
   messages,
   parseSlotForm,
+  readSlot,
   slotFieldNames,
   validateSlot,
   type SlotErrorGroup,
   type SlotErrors,
   type SlotInput,
 } from "./schema";
+import { slotFingerprint, slotWarnings, type SlotHoliday } from "./slot-warnings";
 import { rangeToSlot, slotToRange } from "./slots";
 
 import "./draft.css";
@@ -41,6 +50,20 @@ type Params = { params: { appointmentId?: string; slotId?: string } };
 // Only a draft can be changed. The slot is a draft exactly when its appointment is.
 const loadDraft = (request: Request, { params }: Params) =>
   requireOwnAppointment(request, params, { status: "draft", otherwise: OVERVIEW_PATH });
+
+const pad = (value: number) => String(value).padStart(2, "0");
+
+// A new slot has no date yet. Its times start as the judge's general Verhandlungszeiten, if any.
+const newSlot = (hours: HearingHours | null): SlotInput =>
+  hours
+    ? {
+        ...emptySlot,
+        startHour: pad(hourOf(hours.start)),
+        startMinute: pad(minuteOf(hours.start)),
+        endHour: pad(hourOf(hours.end)),
+        endMinute: pad(minuteOf(hours.end)),
+      }
+    : emptySlot;
 
 export async function loader({ request, params }: { request: Request } & Params) {
   const { user, appointment } = await loadDraft(request, { params });
@@ -55,19 +78,42 @@ export async function loader({ request, params }: { request: Request } & Params)
     isNew,
     cancelHref: draftPath(appointment.id),
     minDurationMinutes: appointment.minDurationMinutes ?? null,
-    values: source ? rangeToSlot(source) : emptySlot,
+    values: source ? rangeToSlot(source) : newSlot(await getHearingHours(getDb(), user.id)),
   };
 }
 
-type ActionResult = { values: SlotInput; errors: SlotErrors };
+// The form field that says which slot the judge saw the warnings for and still wants to save.
+export const ACKNOWLEDGEMENT_FIELD = "bestaetigt";
+
+// Errors stop the slot. Warnings come with the acknowledgement that saves it anyway.
+type ActionResult = {
+  values: SlotInput;
+  errors: SlotErrors;
+  warnings?: string[];
+  acknowledgement?: string;
+};
+
+const respond = (result: ActionResult, status: number) => data(result, { status });
+
+// The public holiday on the day at the court, if any. A draft takes the court of its judge, so that
+// court counts; without one, the draft's own.
+async function holidayOn(
+  userId: string,
+  draftCourt: string | null | undefined,
+  day: string,
+): Promise<SlotHoliday | undefined> {
+  const courtCode = (await getCourt(getDb(), userId)) ?? draftCourt;
+  const holiday = holidayAt(courtCode, day);
+  return holiday && { ...holiday, nationwide: isNationwideHoliday(day) };
+}
 
 export async function action({ request, params }: { request: Request } & Params) {
   const { user, appointment } = await loadDraft(request, { params });
   const db = getDb();
   const isNew = params.slotId === NEW_ITEM;
-  const values = parseSlotForm(await request.formData());
-  const reject = (errors: SlotErrors) =>
-    data({ values, errors } satisfies ActionResult, { status: 400 });
+  const form = await request.formData();
+  const values = parseSlotForm(form);
+  const reject = (errors: SlotErrors) => respond({ values, errors }, 400);
 
   if (!isNew && !appointment.slots.some((slot) => slot.id === params.slotId)) throw notFound();
   if (isNew && appointment.slots.length >= MAX_SLOTS) {
@@ -77,6 +123,22 @@ export async function action({ request, params }: { request: Request } & Params)
   const others = appointment.slots.filter((slot) => slot.id !== params.slotId).map(rangeToSlot);
   const result = validateSlot(values, others, new Date(), appointment.minDurationMinutes ?? null);
   if (!result.success) return reject(result.errors);
+
+  // Warnings do not stop the slot, but the judge sees them once before it is saved. The second
+  // "Speichern" carries the acknowledgement of exactly these values; any change warns again.
+  const slot = readSlot(values);
+  if (slot) {
+    const fingerprint = slotFingerprint(slot);
+    if (form.get(ACKNOWLEDGEMENT_FIELD) !== fingerprint) {
+      const warnings = slotWarnings(slot.day, {
+        holiday: await holidayOn(user.id, appointment.courtCode, slot.day),
+        sitzungstage: await listSitzungstage(db, user.id),
+      });
+      if (warnings.length > 0) {
+        return respond({ values, errors: {}, warnings, acknowledgement: fingerprint }, 200);
+      }
+    }
+  }
 
   const range = slotToRange(values);
   const saved = isNew
@@ -98,6 +160,10 @@ export default function CreateTerminSlot() {
   } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const pending = useNavigation().state !== "idle";
+  // The first part of the date field, which the warnings point to.
+  const dateFieldId = usePilotFeature("native-date-time")
+    ? slotFieldNames.date.name
+    : slotFieldNames.date.day;
 
   // What the user just submitted wins over the saved slot.
   const values = result?.values ?? saved;
@@ -120,10 +186,26 @@ export default function CreateTerminSlot() {
     <AppShell user={user} breadcrumbs={createTerminBreadcrumbs}>
       <FlowPage width="content" spacing="form">
         <FormStack method="post" noValidate>
+          {result?.acknowledgement && (
+            <input type="hidden" name={ACKNOWLEDGEMENT_FIELD} value={result.acknowledgement} />
+          )}
           <KernStack gap="sm">
             <KernBody size="small" bold>
               Zeitfenster
             </KernBody>
+            {result?.warnings && (
+              <KernAlert type="warning" title="Bitte überprüfen Sie das Zeitfenster.">
+                <ul className="create-termin-slot__warnings">
+                  {result.warnings.map((warning) => (
+                    <li key={warning}>
+                      <a href={`#${dateFieldId}`} className="kern-link">
+                        {warning}
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              </KernAlert>
+            )}
             <KernHeading size="large" level={1}>
               {isNew
                 ? "Geben Sie Ihr verfügbares Zeitfenster an"

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { BASE_PATH, expect, signIn, test } from "./fixtures.ts";
+import { BASE_PATH, expect, signIn, test, saveSlot } from "./fixtures.ts";
 
 // Dates relative to today so the "no past dates" rule never makes this test age badly, in the
 // form of a native date input.
@@ -19,7 +19,7 @@ async function addSlot(page: Page, daysFromToday: number) {
   await field(page, "Datum").fill(inDays(daysFromToday));
   await field(page, "Beginn").fill("09:00");
   await field(page, "Ende").fill("11:00");
-  await page.getByRole("button", { name: "Speichern" }).click();
+  await saveSlot(page);
   await expect(
     page.getByRole("heading", { level: 1, name: "Geben Sie die Verhandlungsdaten an" }),
   ).toBeVisible();
