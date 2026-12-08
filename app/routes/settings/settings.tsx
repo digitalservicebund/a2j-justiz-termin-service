@@ -331,15 +331,19 @@ export default function Settings() {
                 <KernAlert type="success" title="Ihr Rückmeldedatum wurde gespeichert." />
               )}
               <KernBody className="kern-m-none">
+                {/* Counts Arbeitstage although the label, as in Figma, says "Tagen". */}
                 Wenn Sie eine Terminanfrage erstellen, schlagen wir als Rückmeldedatum den letzten
-                von so vielen Arbeitstagen vor. Heute zählt mit, wenn heute ein Arbeitstag ist. Bei
-                1 ist es also heute. Wochenenden und Feiertage am Gericht zählen nicht mit. Sie
-                können das Datum in jeder Terminanfrage ändern.
+                dieser Tage vor, heute mitgezählt. Wochenenden und Feiertage am Gericht zählen nicht
+                mit.
+              </KernBody>
+              <KernBody className="kern-m-none">
+                Bei der Erstellung der Terminanfrage können Sie das Rückmeldedatum auch individuell
+                anpassen.
               </KernBody>
               <KernFormInput
                 id={RESPONSE_FIELD}
                 name={RESPONSE_FIELD}
-                label="Gewünschte Rückmeldung in Arbeitstagen"
+                label="Gewünschte Rückmeldung in Tagen"
                 error={rejected?.problem}
                 defaultValue={rejected?.value ?? String(responseWorkingDays)}
                 // Remounts when a rejected submit brings back what was typed.

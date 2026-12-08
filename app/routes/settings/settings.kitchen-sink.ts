@@ -93,7 +93,7 @@ export const settingsEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "In den Einstellungen statt im Assistenten „Einrichtung“; „Gewünschte Rückmeldung in Arbeitstagen“ statt „in Tagen“: Wochenenden und Feiertage am Gericht zählen nicht mit, heute zählt mit, wenn es ein Arbeitstag ist; Zahlenfeld ohne Buttons „−“ und „+“ (die Seite funktioniert ohne JavaScript); eigener Einleitungstext statt des Textes zu Erinnerungen und Benachrichtigungen, die noch nicht verschickt werden",
+          "In den Einstellungen statt im Assistenten „Einrichtung“, mit der Überschrift „Rückmeldedatum“ statt der Frage; Zahlenfeld ohne Buttons „−“ und „+“ (die Seite funktioniert ohne JavaScript); eigener Text, wie das Datum berechnet wird, statt des Textes zu Erinnerungen und Benachrichtigungen, die noch nicht verschickt werden",
       },
       loaderData: filled,
     },

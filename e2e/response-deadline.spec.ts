@@ -198,7 +198,7 @@ test("the working days in the settings decide the proposed Rückmeldedatum", asy
   const judge = await users.create({ roles: ["richter"] });
   await signIn(page, judge);
   await page.goto(`${BASE_PATH}/einstellungen`);
-  const days = page.getByRole("textbox", { name: "Gewünschte Rückmeldung in Arbeitstagen" });
+  const days = page.getByRole("textbox", { name: "Gewünschte Rückmeldung in Tagen" });
   const section = page
     .locator("form")
     .filter({ has: page.getByRole("heading", { name: "Rückmeldedatum" }) });

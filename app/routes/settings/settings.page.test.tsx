@@ -55,7 +55,7 @@ const EACH_ANSWER_LABEL = "E-Mail bei jeder Antwort einer beteiligten Person";
 const FINISHED_HINT =
   "Alle Beteiligten haben geantwortet oder es gibt kein gemeinsames Zeitfenster mehr.";
 const DEADLINE_LABEL = "Benachrichtigung, wenn das Rückmeldedatum erreicht wurde";
-const WORKING_DAYS_LABEL = "Gewünschte Rückmeldung in Arbeitstagen";
+const WORKING_DAYS_LABEL = "Gewünschte Rückmeldung in Tagen";
 const OFF_HINT = "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.";
 
 const saveButtonOf = (field: HTMLElement) =>
@@ -285,7 +285,7 @@ describe("Settings", () => {
       expect(screen.getByRole("textbox", { name: WORKING_DAYS_LABEL })).toHaveValue("8");
       expect(
         screen.getByText(
-          /Heute zählt mit, wenn heute ein Arbeitstag ist\. Bei 1 ist es also heute\./,
+          /den letzten dieser Tage vor, heute mitgezählt\. Wochenenden und Feiertage am Gericht zählen/,
         ),
       ).toBeVisible();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
