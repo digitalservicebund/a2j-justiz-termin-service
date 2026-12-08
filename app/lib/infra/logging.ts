@@ -109,7 +109,6 @@ export type AuditEvent =
   | "allowed-domain.added"
   | "allowed-domain.court-changed"
   | "allowed-domain.removed"
-  | "pilot-feature.changed"
   | "notification-setting.changed"
   | "response-working-days.changed";
 

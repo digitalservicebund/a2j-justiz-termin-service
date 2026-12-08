@@ -1,9 +1,7 @@
 import { data, Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 
 import { requireRole } from "~/adapters/session/session";
-import { listPilotFeatures, setPilotFeatures } from "~/adapters/users/pilot-features.server";
 import {
-  getCourt,
   getNotificationSettings,
   getResponseWorkingDays,
   setNotificationSettings,
@@ -31,18 +29,15 @@ import {
   KernTableHead,
 } from "~/components/shared/kern/KernTable";
 import { SidebarPage } from "~/components/shared/SidebarPage";
-import { courtName } from "~/core/domain/court/court";
 import {
   NOTIFICATION_SETTINGS,
   type NotificationSetting,
   type NotificationSettings,
 } from "~/core/domain/notification-settings";
-import { isPilotFeature, PILOT_FEATURES, type PilotFeature } from "~/core/domain/pilot-feature";
 import { parseResponseWorkingDays } from "~/core/domain/response-deadline";
 import { formatIsoWeekday, formatTimeOfDay } from "~/core/domain/time/format";
 import { getDb } from "~/database/database";
 import { logAudit } from "~/lib/infra/logging";
-import { courtMessages } from "~/lib/web/court-form";
 import { NEW_ITEM, SETTINGS_PATH, sitzungstagPath } from "~/lib/web/paths";
 import { badRequest, notFound } from "~/lib/web/responses";
 
@@ -56,10 +51,6 @@ export async function loader({ request }: { request: Request }) {
   const search = new URL(request.url).searchParams;
   return {
     user,
-    // Only administrators assign the court, so the page just names it.
-    court: courtName(await getCourt(getDb(), user.id)) ?? null,
-    pilotFeatures: await listPilotFeatures(getDb(), user.id),
-    pilotSaved: search.has(PILOT_SAVED),
     notifications: await getNotificationSettings(getDb(), user.id),
     notificationsSaved: search.has(NOTIFICATIONS_SAVED),
     responseWorkingDays: await getResponseWorkingDays(getDb(), user.id),
@@ -72,12 +63,10 @@ export async function loader({ request }: { request: Request }) {
   };
 }
 
-// The delete buttons of the rows submit "delete:<id>", the button of the pilot features "pilot",
-// the one of the e-mail notifications "notifications" and the one of the Rückmeldedatum
-// "rueckmeldung". It works without JavaScript.
+// The delete buttons of the rows submit "delete:<id>", the button of the e-mail notifications
+// "notifications" and the one of the Rückmeldedatum "rueckmeldung". It works without JavaScript.
 const INTENT = "intent";
 const DELETE = "delete:";
-const PILOT = "pilot";
 const NOTIFICATIONS = "notifications";
 const RESPONSE = "rueckmeldung";
 // The field of the number of working days until the Rückmeldedatum.
@@ -116,40 +105,6 @@ const auditNames: Record<NotificationSetting, string> = {
   onEachAnswer: "on-each-answer",
   onDeadlineReached: "on-deadline-reached",
 };
-
-// The checkboxes of the pilot features, one value per feature that is switched on.
-const PILOT_FIELD = "pilotfunktion";
-// Set after the pilot features were saved, so the page can say so.
-const PILOT_SAVED = "pilotfunktionen-gespeichert";
-
-const pilotFeatureTexts: Record<PilotFeature, { label: string; hint: string }> = {
-  "native-date-time": {
-    label: "Datum und Uhrzeit mit der Auswahl Ihres Browsers eingeben",
-    hint: "Statt Tag, Monat, Jahr, Stunde und Minute einzeln einzutippen, nutzen Sie die Datums- und Uhrzeitauswahl Ihres Browsers.",
-  },
-  "min-duration": {
-    label: "Mindestdauer der Verhandlung angeben",
-    hint: "Beim Anlegen eines Termins geben Sie an, wie lang ein vorgeschlagenes Zeitfenster mindestens sein muss. Die Beteiligten können dann nur Zeitfenster dieser Länge auswählen.",
-  },
-};
-
-// Switches on exactly the checked features and records each one that changed.
-async function savePilotFeatures(userId: string, formData: FormData) {
-  const checked = formData.getAll(PILOT_FIELD);
-  if (!checked.every((value) => typeof value === "string" && isPilotFeature(value))) {
-    throw badRequest();
-  }
-  const features = PILOT_FEATURES.filter((feature) => checked.includes(feature));
-  const db = getDb();
-  const before = await listPilotFeatures(db, userId);
-  await setPilotFeatures(db, userId, features);
-  for (const feature of PILOT_FEATURES) {
-    const enabled = features.includes(feature);
-    if (enabled !== before.includes(feature)) {
-      logAudit("pilot-feature.changed", { actorId: userId, feature, enabled });
-    }
-  }
-}
 
 // Stores exactly the checked notifications and records each setting that changed.
 async function saveNotifications(userId: string, formData: FormData) {
@@ -203,10 +158,6 @@ export async function action({ request }: { request: Request }) {
   const user = await requireRole(request, "richter");
   const formData = await request.formData();
   const value = formData.get(INTENT);
-  if (value === PILOT) {
-    await savePilotFeatures(user.id, formData);
-    return redirect(`${SETTINGS_PATH}?${PILOT_SAVED}`);
-  }
   if (value === NOTIFICATIONS) {
     await saveNotifications(user.id, formData);
     return redirect(`${SETTINGS_PATH}?${NOTIFICATIONS_SAVED}`);
@@ -228,9 +179,6 @@ export default function Settings() {
   const {
     user,
     rows,
-    court,
-    pilotFeatures,
-    pilotSaved,
     notifications,
     notificationsSaved,
     responseWorkingDays,
@@ -247,16 +195,6 @@ export default function Settings() {
           <KernHeading size="medium" level={1} className="kern-sr-only">
             Einstellungen
           </KernHeading>
-          <KernStack as="section" gap="sm" align="start" aria-labelledby="gericht">
-            <KernHeading size="medium" level={2} id="gericht" className="kern-m-none">
-              Gericht
-            </KernHeading>
-            <KernBody className="kern-m-none">
-              {court
-                ? `Ihr Gericht: ${court}. Änderungen nimmt die Administration vor.`
-                : courtMessages.none}
-            </KernBody>
-          </KernStack>
           <Form method="post" className="kern-w-full">
             <KernStack gap="md" align="start" className="kern-mb-md">
               <KernHeading size="medium" level={2}>
@@ -410,43 +348,6 @@ export default function Settings() {
                 </KernStack>
               </fieldset>
               <KernButton type="submit" name={INTENT} value={NOTIFICATIONS} disabled={pending}>
-                Speichern
-              </KernButton>
-            </KernStack>
-          </Form>
-          <Form method="post" className="kern-w-full">
-            <KernStack gap="md" align="start">
-              <KernHeading size="medium" level={2} id="pilotfunktionen">
-                Pilotfunktionen
-              </KernHeading>
-              {pilotSaved && (
-                <KernAlert type="success" title="Ihre Pilotfunktionen wurden gespeichert." />
-              )}
-              <KernBody className="kern-m-none">
-                Neue Funktionen, die wir erproben. Sie können sie jederzeit ein- und ausschalten.
-              </KernBody>
-              <fieldset className="kern-fieldset settings__checks">
-                <legend className="kern-sr-only">Pilotfunktionen</legend>
-                <KernStack gap="md" className="kern-fieldset__body">
-                  {PILOT_FEATURES.map((feature) => (
-                    <div key={feature}>
-                      <KernFormCheck
-                        id={`pilot-${feature}`}
-                        type="checkbox"
-                        name={PILOT_FIELD}
-                        value={feature}
-                        label={pilotFeatureTexts[feature].label}
-                        defaultChecked={pilotFeatures.includes(feature)}
-                        aria-describedby={`pilot-${feature}-hint`}
-                      />
-                      <p className="kern-hint" id={`pilot-${feature}-hint`}>
-                        {pilotFeatureTexts[feature].hint}
-                      </p>
-                    </div>
-                  ))}
-                </KernStack>
-              </fieldset>
-              <KernButton type="submit" name={INTENT} value={PILOT} disabled={pending}>
                 Speichern
               </KernButton>
             </KernStack>

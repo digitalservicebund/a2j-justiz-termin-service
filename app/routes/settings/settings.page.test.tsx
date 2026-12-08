@@ -4,9 +4,7 @@ import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireRole } from "~/adapters/session/session";
-import { listPilotFeatures, setPilotFeatures } from "~/adapters/users/pilot-features.server";
 import {
-  getCourt,
   getNotificationSettings,
   getResponseWorkingDays,
   setNotificationSettings,
@@ -18,7 +16,6 @@ import Settings, { action, loader } from "./settings";
 
 vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
 vi.mock("~/adapters/users/richter.server", () => ({
-  getCourt: vi.fn(),
   getNotificationSettings: vi.fn(),
   setNotificationSettings: vi.fn(),
   getResponseWorkingDays: vi.fn(),
@@ -27,10 +24,6 @@ vi.mock("~/adapters/users/richter.server", () => ({
 vi.mock("~/adapters/users/sitzungstage.server", () => ({
   listSitzungstage: vi.fn(),
   deleteSitzungstag: vi.fn(),
-}));
-vi.mock("~/adapters/users/pilot-features.server", () => ({
-  listPilotFeatures: vi.fn(),
-  setPilotFeatures: vi.fn(),
 }));
 vi.mock("~/lib/infra/logging", async () => (await import("~tests/logging")).loggingMock());
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
@@ -75,8 +68,6 @@ describe("Settings", () => {
       { id: "s2", weekday: 4, start: 9 * 60, end: 16 * 60 },
     ]);
     vi.mocked(deleteSitzungstag).mockResolvedValue(true);
-    vi.mocked(getCourt).mockResolvedValue(null);
-    vi.mocked(listPilotFeatures).mockResolvedValue([]);
     vi.mocked(getNotificationSettings).mockResolvedValue({
       onFinished: true,
       onEachAnswer: false,
@@ -116,27 +107,15 @@ describe("Settings", () => {
     ]);
   });
 
-  it("names the judge's court without a way to change it", async () => {
-    vi.mocked(getCourt).mockResolvedValue("B2402");
+  it("shows neither the court nor pilot features", async () => {
     renderPage();
 
-    expect(await screen.findByRole("heading", { level: 2, name: "Gericht" })).toBeVisible();
-    expect(
-      screen.getByText(
-        "Ihr Gericht: Amtsgericht Biberach an der Riß. Änderungen nimmt die Administration vor.",
-      ),
-    ).toBeVisible();
-    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
-  });
-
-  it("tells a judge without a court to ask the administration", async () => {
-    renderPage();
-
-    expect(
-      await screen.findByText(
-        "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.",
-      ),
-    ).toBeVisible();
+    expect(await screen.findByRole("heading", { level: 2, name: "Rückmeldedatum" })).toBeVisible();
+    expect(screen.queryByRole("heading", { level: 2, name: "Gericht" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Ihr Gericht/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/kein Gericht zugeordnet/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Pilotfunktionen" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("checkbox", { name: PILOT_LABEL })).not.toBeInTheDocument();
   });
 
   it("links each row to its form and the add button to a new one", async () => {
@@ -185,39 +164,6 @@ describe("Settings", () => {
     expect(within(nav).getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
       "aria-current",
       "page",
-    );
-  });
-
-  it("offers the pilot features with what they do", async () => {
-    renderPage();
-
-    expect(await screen.findByRole("heading", { level: 2, name: "Pilotfunktionen" })).toBeVisible();
-    const checkbox = screen.getByRole("checkbox", { name: PILOT_LABEL });
-    expect(checkbox).not.toBeChecked();
-    expect(checkbox).toHaveAccessibleDescription(
-      "Statt Tag, Monat, Jahr, Stunde und Minute einzeln einzutippen, nutzen Sie die Datums- und Uhrzeitauswahl Ihres Browsers.",
-    );
-  });
-
-  it("shows a switched-on pilot feature as checked", async () => {
-    vi.mocked(listPilotFeatures).mockResolvedValue(["native-date-time"]);
-    renderPage();
-
-    expect(await screen.findByRole("checkbox", { name: PILOT_LABEL })).toBeChecked();
-  });
-
-  it("saves the pilot features and says so", async () => {
-    renderPage();
-
-    const checkbox = await screen.findByRole("checkbox", { name: PILOT_LABEL });
-    await userEvent.click(checkbox);
-    await userEvent.click(within(formOf(checkbox)).getByRole("button", { name: "Speichern" }));
-
-    await vi.waitFor(() =>
-      expect(setPilotFeatures).toHaveBeenCalledWith({ db: true }, "j1", ["native-date-time"]),
-    );
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "Ihre Pilotfunktionen wurden gespeichert.",
     );
   });
 

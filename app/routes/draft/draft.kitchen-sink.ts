@@ -55,8 +55,6 @@ const slotRow = (
   input,
 });
 
-const court = { code: "X", name: "Court X" };
-
 const draft = {
   id: "kitchen-sink-draft",
   aktenzeichen: "574 C 2/99",
@@ -65,18 +63,16 @@ const draft = {
   slots: draftSlotInputs.map((input, index) => slotRow(input, index)),
 };
 
-// The judge switched on the pilot feature "min-duration", as in the design.
+// The pilot feature "min-duration" is off for everyone, so the form has no field for it. The court
+// is not shown.
 const empty = {
   user: judge,
-  minDurationEnabled: true,
+  minDurationEnabled: false,
   draft: null,
-  court,
   responseDeadline: toDateInput(draftResponseDeadline),
   note: null,
 };
 const filled = { ...empty, draft };
-// Only administrators assign courts; a judge without one cannot go on.
-const withoutCourt = { ...empty, court: null };
 
 export const draftEntry = kitchenSinkEntry<typeof route>({
   id: "terminanfrage-erstellen",
@@ -91,8 +87,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2929-134961"),
       status: {
         kind: "differs",
-        reason:
-          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum",
+        reason: "Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum",
       },
       loaderData: empty,
     },
@@ -101,20 +96,19 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2972-159228"),
       status: {
         kind: "differs",
-        reason:
-          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“ und Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Datum mit Wochentag",
+        reason: "Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Datum mit Wochentag",
       },
       loaderData: filled,
     },
-    "ohne-mindestdauer": {
-      title: "Ohne Pilotfunktion Mindestdauer",
+    "mit-mindestdauer": {
+      title: "Mit Pilotfunktion Mindestdauer (derzeit nicht erreichbar)",
       figma: figma("2929-134961"),
       status: {
         kind: "differs",
         reason:
-          "Ohne Feld „Mindestdauer der Verhandlung in Minuten“: Die Mindestdauer ist eine Pilotfunktion, standardmäßig aus; Gericht als Text (von der Administration zugeordnet); Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum",
+          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“: Die Mindestdauer ist eine Pilotfunktion, die im Code ausgeschaltet ist; Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum",
       },
-      loaderData: { ...empty, minDurationEnabled: false },
+      loaderData: { ...empty, minDurationEnabled: true },
     },
     feiertag: {
       title: "Zeitfenster an einem Feiertag",
@@ -213,11 +207,6 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
         errors: { responseDeadline: messages.responseDeadlineRequired, rows: {} },
       },
     },
-    "ohne-gericht": {
-      title: "Kein Gericht zugeordnet",
-      status: { kind: "needs-design" },
-      loaderData: withoutCourt,
-    },
     "hoechstzahl-personen": {
       title: "Höchstzahl der Verfahrensbeteiligten erreicht",
       status: {
@@ -244,7 +233,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zusätzliches Feld „Mindestdauer“ und Gericht; Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Fehler zu fehlenden Zeitfenstern erscheint erst, wenn das Aktenzeichen ausgefüllt ist, und dann unter der Tabelle mit „mindestens zwei Zeitfenster“ statt „mindestens ein Zeitfenster“",
+          "Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Fehler zu fehlenden Zeitfenstern erscheint erst, wenn das Aktenzeichen ausgefüllt ist, und dann unter der Tabelle mit „mindestens zwei Zeitfenster“ statt „mindestens ein Zeitfenster“",
       },
       loaderData: empty,
       actionData: {
@@ -254,19 +243,19 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
         errors: { aktenzeichen: messages.aktenzeichenRequired, rows: {} },
       },
     },
-    "fehlende-angaben": {
-      title: "Fehler: Mindestdauer fehlt, kein Gericht zugeordnet",
-      status: { kind: "needs-design" },
-      loaderData: withoutCourt,
+    "ohne-gericht": {
+      title: "Fehler: Kein Gericht zugeordnet",
+      status: {
+        kind: "needs-design",
+        reason:
+          "Das Gericht wird nicht angezeigt; nur wer kein Gericht hat und weitergehen will, erhält diesen Fehler",
+      },
+      loaderData: empty,
       actionData: {
         aktenzeichen: "574 C 2/99",
         minDuration: "",
         responseDeadline: toDateInput(draftResponseDeadline),
-        errors: {
-          minDuration: messages.minDurationRequired,
-          court: messages.courtRequired,
-          rows: {},
-        },
+        errors: { court: messages.courtRequired, rows: {} },
       },
     },
     "zu-wenige-zeitfenster": {

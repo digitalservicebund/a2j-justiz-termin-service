@@ -1,30 +1,28 @@
-// Pilot features are new behaviour that each user can switch on or off for themselves in the
-// settings. Each feature has a default, which applies until the user makes a choice of their own.
+// Pilot features are new behaviour that we try out. They are switched in code, here, for everyone
+// alike: users do not choose them. That is a product decision, as feature toggles are not meant as
+// end-user UX. If a pilot should differ per court later, that is a backend configuration, not a
+// setting of the judge.
 //
-// To end a pilot, remove its key here. Rows that still hold it are ignored.
+// A feature that is off keeps its code, but nothing reaches it. To end a pilot, remove its key
+// here and the code that asks for it. The tables with the former choices of users are not read
+// any more.
 
-// Whether a feature is on for users who have not chosen.
-const DEFAULTS = {
+// Whether a feature is on.
+const FEATURES = {
   // Native date and time inputs instead of separate fields for day, month, year, hour and minute.
   "native-date-time": true,
   // The judge enters the shortest a proposed time slot may be (Mindestdauer) with the Aktenzeichen.
   "min-duration": false,
 } as const satisfies Record<string, boolean>;
 
-export type PilotFeature = keyof typeof DEFAULTS;
+export type PilotFeature = keyof typeof FEATURES;
 
-export const PILOT_FEATURES = Object.keys(DEFAULTS) as PilotFeature[];
+export const PILOT_FEATURES = Object.keys(FEATURES) as PilotFeature[];
 
 export const isPilotFeature = (value: string): value is PilotFeature =>
   (PILOT_FEATURES as readonly string[]).includes(value);
 
-// What a user chose for one feature.
-export type PilotFeatureChoice = { feature: string; enabled: boolean };
-
-// The features that are on for a user with these choices: what they chose, else the default.
-// Choices for features that no longer exist are ignored.
-export function enabledPilotFeatures(choices: readonly PilotFeatureChoice[]): PilotFeature[] {
-  return PILOT_FEATURES.filter(
-    (feature) => choices.find((choice) => choice.feature === feature)?.enabled ?? DEFAULTS[feature],
-  );
+// The features that are on.
+export function enabledPilotFeatures(): PilotFeature[] {
+  return PILOT_FEATURES.filter((feature) => FEATURES[feature]);
 }

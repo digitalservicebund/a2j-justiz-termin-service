@@ -144,7 +144,6 @@ describe("create-termin route", () => {
       await expect(loader({ request })).resolves.toMatchObject({
         user: judge,
         draft: null,
-        court: { code: "B2402", name: "Amtsgericht Biberach an der Riß" },
       });
       expect(getAppointment).not.toHaveBeenCalled();
     });
@@ -990,31 +989,11 @@ describe("create-termin route", () => {
   });
 
   describe("court", () => {
-    it("shows the court of the judge for a new Terminanfrage", async () => {
+    it("does not hand the court to the page, but uses the one of the judge", async () => {
       const result = await loader({ request: new Request("http://localhost/overview/new") });
 
-      expect(result).toMatchObject({
-        court: { code: "B2402", name: "Amtsgericht Biberach an der Riß" },
-      });
+      expect(result).not.toHaveProperty("court");
       expect(getCourt).toHaveBeenCalledWith({ db: true }, "1");
-    });
-
-    it("shows the court of the judge for a draft, not the one the draft was saved with", async () => {
-      vi.mocked(getCourt).mockResolvedValue("D2000");
-
-      const result = await loader({
-        request: new Request("http://localhost/overview/new?entwurf=d1"),
-      });
-
-      expect(result.court).toEqual({ code: "D2000", name: "Oberlandesgericht München" });
-    });
-
-    it("has no court for a judge without one", async () => {
-      vi.mocked(getCourt).mockResolvedValue(null);
-
-      const result = await loader({ request: new Request("http://localhost/overview/new") });
-
-      expect(result.court).toBeNull();
     });
 
     it("saves the judge's court into the draft and ignores a court sent with the form", async () => {
