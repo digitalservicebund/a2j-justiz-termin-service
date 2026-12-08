@@ -7,7 +7,7 @@ import type * as route from "./setup";
 import SetupSchedule from "./setup";
 
 const reason =
-  "Kein „Zurück“: es ist der erste Schritt der Einrichtung, davor gibt es keine Seite; Feldbeschriftungen „Beginn“/„Ende“ für die Uhrzeitfelder";
+  "Kein „Zurück“: es ist der erste Schritt der Einrichtung, davor gibt es keine Seite; Uhrzeitfelder des Browsers „Beginn“ und „Ende“ statt Stunde und Minute (Pilotfunktion „native-date-time“)";
 
 const filled = {
   user: judge,

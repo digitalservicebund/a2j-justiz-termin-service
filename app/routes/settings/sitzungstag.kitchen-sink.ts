@@ -19,7 +19,8 @@ const invalidTimes: SitzungstagInput = {
   endMinute: "99",
 };
 
-const labels = "Feldbeschriftungen „Beginn“/„Ende“ für die Uhrzeitfelder";
+const labels =
+  "Uhrzeitfelder des Browsers „Beginn“ und „Ende“ statt Stunde und Minute (Pilotfunktion „native-date-time“)";
 
 // The states of the page, in the settings or in the setup (Einrichtung).
 function states(context: SitzungstagContext) {

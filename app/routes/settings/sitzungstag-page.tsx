@@ -1,11 +1,5 @@
-import { data, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
+import { useActionData, useLoaderData, useNavigation } from "react-router";
 
-import { requireRole } from "~/adapters/session/session";
-import {
-  addSitzungstag,
-  listSitzungstage,
-  updateSitzungstag,
-} from "~/adapters/users/sitzungstage.server";
 import { AppShell } from "~/components/shared/AppShell";
 import type { BreadcrumbItem } from "~/components/shared/Breadcrumb";
 import { FlowPage } from "~/components/shared/FlowPage";
@@ -21,68 +15,24 @@ import { KernStack } from "~/components/shared/kern/KernStack";
 import { SidebarPage } from "~/components/shared/SidebarPage";
 import { WEEKDAYS } from "~/core/domain/sitzungstag";
 import { formatIsoWeekday } from "~/core/domain/time/format";
-import { getDb } from "~/database/database";
-import { NEW_ITEM, SETTINGS_PATH, SETUP_PATH } from "~/lib/web/paths";
-import { notFound } from "~/lib/web/responses";
+import { SETTINGS_PATH, SETUP_PATH } from "~/lib/web/paths";
 
 import { settingsBreadcrumbs, setupBreadcrumbs } from "./breadcrumbs";
 import { HoursFieldset, OptionalLabel, SCHEDULE_INTRO } from "./hearing-schedule";
-import {
-  emptySitzungstag,
-  parseSitzungstagForm,
-  toSitzungstagInput,
-  validateSitzungstag,
-  type SitzungstagErrors,
-  type SitzungstagInput,
-} from "./schema";
+import type { SitzungstagErrors, SitzungstagInput } from "./schema";
+import type { sitzungstagLoader, SitzungstagContext } from "./sitzungstag-page.server";
+
+export type { SitzungstagContext };
 
 // The page of one Sitzungstag. The settings and the setup (Einrichtung) both show it, each with its
 // own layout, and come back to their own page after it.
-export type SitzungstagContext = "settings" | "setup";
-
-const backPaths: Record<SitzungstagContext, string> = {
+export const backPaths: Record<SitzungstagContext, string> = {
   settings: SETTINGS_PATH,
   setup: SETUP_PATH,
 };
 
-type Args = { request: Request; params: { sitzungstagId?: string } };
-
-// The judge's Sitzungstage, and the one the page edits. A new one has none, and an id the judge
-// does not have is not found.
-async function load({ request, params }: Args) {
-  const user = await requireRole(request, "richter");
-  const isNew = params.sitzungstagId === NEW_ITEM;
-  const all = await listSitzungstage(getDb(), user.id);
-  const current = all.find(({ id }) => id === params.sitzungstagId);
-  if (!isNew && !current) throw notFound();
-  return { user, current, others: all.filter((entry) => entry !== current) };
-}
-
-export async function sitzungstagLoader(args: Args, context: SitzungstagContext) {
-  const { user, current } = await load(args);
-  return { user, context, values: current ? toSitzungstagInput(current) : emptySitzungstag };
-}
-
-type ActionResult = { values: SitzungstagInput; errors: SitzungstagErrors };
-
-export async function sitzungstagAction(args: Args, context: SitzungstagContext) {
-  const { user, current, others } = await load(args);
-  const values = parseSitzungstagForm(await args.request.formData());
-  const result = validateSitzungstag(values, others);
-  if (!result.success) {
-    return data({ values, errors: result.errors } satisfies ActionResult, { status: 400 });
-  }
-
-  const db = getDb();
-  if (current) {
-    if (!(await updateSitzungstag(db, user.id, current.id, result.entry))) throw notFound();
-  } else {
-    await addSitzungstag(db, user.id, result.entry);
-  }
-  return redirect(backPaths[context]);
-}
-
 type LoaderData = Awaited<ReturnType<typeof sitzungstagLoader>>;
+type ActionResult = { values: SitzungstagInput; errors: SitzungstagErrors };
 
 const breadcrumbs: Record<SitzungstagContext, BreadcrumbItem[]> = {
   settings: settingsBreadcrumbs,

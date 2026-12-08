@@ -30,7 +30,7 @@ const filled = {
 // What the page has that the design leaves out. The sections other than the Verhandlungszeiten
 // and Sitzungstage are the app's own.
 const reason =
-  "„Speichern“ unter den Verhandlungszeiten, da die Seite ohne JavaScript funktioniert; zusätzliche Abschnitte „Rückmeldedatum“ und „E-Mail-Benachrichtigungen“ mit eigenem „Speichern“; Feldbeschriftungen „Beginn“/„Ende“ für die Uhrzeitfelder";
+  "„Speichern“ unter den Verhandlungszeiten, da die Seite ohne JavaScript funktioniert; zusätzliche Abschnitte „Rückmeldedatum“ und „E-Mail-Benachrichtigungen“ mit eigenem „Speichern“; Uhrzeitfelder des Browsers „Beginn“ und „Ende“ statt Stunde und Minute";
 
 export const settingsEntry = kitchenSinkEntry<typeof route>({
   id: "einstellungen",
