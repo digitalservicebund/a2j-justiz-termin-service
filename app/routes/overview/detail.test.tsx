@@ -112,7 +112,7 @@ describe("overview detail route", () => {
     expect(result).toMatchObject({
       state: "open",
       aktenzeichen: "574 C 65412/26",
-      surveyUrl: "http://localhost:3000/verhandlungstermin-finder/umfrage/tok1",
+      surveyUrl: "http://localhost:3000/verhandlungstermin-finder/anfrage/tok1",
     });
     expect(result.windows).toHaveLength(3);
   });
@@ -403,7 +403,7 @@ describe("OverviewDetail", () => {
       expect(windows.compareDocumentPosition(teaser)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
       expect(
         within(teaser).getByRole("link", { name: "Termindatei herunterladen" }),
-      ).toHaveAttribute("href", "/overview/a1/terminumfrage.ics");
+      ).toHaveAttribute("href", "/overview/a1/terminanfrage.ics");
       expect(within(teaser).getByRole("link", { name: "Kalender abonnieren" })).toHaveAttribute(
         "href",
         "/kalender-abonnieren",

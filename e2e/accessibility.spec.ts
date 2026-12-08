@@ -143,7 +143,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto(`${BASE_PATH}/gibt-es-nicht`);
       await expectAccessible(page, colorScheme, "the not-found page");
 
-      await page.goto(`${BASE_PATH}/umfrage/${token}`);
+      await page.goto(`${BASE_PATH}/anfrage/${token}`);
       await expectAccessible(page, colorScheme, "the survey");
 
       // The survey with an error: no name and no answer.
@@ -152,11 +152,11 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page, colorScheme, "the survey with errors");
 
       await page.goto(
-        `${BASE_PATH}/umfrage/${token}/zeitfenster?name=Guest+C&angebot=${slotIds[0]}`,
+        `${BASE_PATH}/anfrage/${token}/zeitfenster?name=Guest+C&angebot=${slotIds[0]}`,
       );
       await expectAccessible(page, colorScheme, "the smaller window of the survey");
 
-      await page.goto(`${BASE_PATH}/umfrage/${token}/zusammenfassung?name=Guest+C&keines=1`);
+      await page.goto(`${BASE_PATH}/anfrage/${token}/zusammenfassung?name=Guest+C&keines=1`);
       await expectAccessible(page, colorScheme, "the survey review");
 
       await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();

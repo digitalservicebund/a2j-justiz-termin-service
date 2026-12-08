@@ -19,7 +19,7 @@ function routeTree(manifest: RouteManifest, parentId?: string): RouteObject[] {
     );
 }
 
-// The route a URL matches, as its pattern: `/umfrage/:token/zeitfenster`, never the token itself
+// The route a URL matches, as its pattern: `/anfrage/:token/zeitfenster`, never the token itself
 // or the query string. Undefined when no route matches.
 export function routePatternMatcher(routes: RouteObject[]) {
   return (url: string): string | undefined => {

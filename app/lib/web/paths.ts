@@ -58,7 +58,7 @@ export const selectedPath = (id: string) => `${appointmentPath(id)}/selected`;
 
 // The survey a guest answers, and its pages.
 export const surveyPath = (token: string, search?: string) =>
-  withSearch(`/umfrage/${segment(token)}`, search);
+  withSearch(`/anfrage/${segment(token)}`, search);
 export const smallerWindowPagePath = (token: string, search: string) =>
   withSearch(`${surveyPath(token)}/zeitfenster`, search);
 export const surveySummaryPath = (token: string, search: string) =>
@@ -68,7 +68,7 @@ export const surveyResultPath = (token: string, participantId: string) =>
 
 // Calendar files to download: the judge's events of one Terminanfrage, and the windows a guest
 // said they are available in.
-export const appointmentCalendarPath = (id: string) => `${appointmentPath(id)}/terminumfrage.ics`;
+export const appointmentCalendarPath = (id: string) => `${appointmentPath(id)}/terminanfrage.ics`;
 export const surveyCalendarPath = (token: string, participantId: string) =>
   `${surveyPath(token)}/terminblocker.ics?teilnehmer=${segment(participantId)}`;
 

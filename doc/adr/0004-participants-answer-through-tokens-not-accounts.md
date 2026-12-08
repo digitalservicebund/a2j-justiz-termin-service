@@ -14,7 +14,7 @@ Recorded retroactively on 2026-11-08. The date is when the survey flow was merge
 
 ## Decision
 
-Participants answer a Terminanfrage at `/umfrage/:token` without signing in. The token in the address is the credential.
+Participants answer a Terminanfrage at `/anfrage/:token` without signing in. The token in the address is the credential.
 
 There are two kinds of token:
 

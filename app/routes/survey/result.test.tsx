@@ -29,7 +29,7 @@ const signedInUser: AuthUser = {
 };
 
 const params = { token: "t1" };
-const url = "http://localhost:3000/umfrage/t1/naechste-schritte";
+const url = "http://localhost:3000/anfrage/t1/naechste-schritte";
 
 const survey: Survey = {
   appointmentId: "a1",
@@ -90,7 +90,7 @@ describe("survey result route", () => {
       ["Donnerstag, 17. September 2026", "10:00 bis 14:00"],
       ["Donnerstag, 24. September 2026", "14:00 bis 17:00"],
     ]);
-    expect(result.calendarPath).toBe("/umfrage/t1/terminblocker.ics?teilnehmer=p1");
+    expect(result.calendarPath).toBe("/anfrage/t1/terminblocker.ics?teilnehmer=p1");
   });
 
   it("lists the proposed windows only when the participant has no window left", async () => {
@@ -109,7 +109,7 @@ describe("survey result route", () => {
   it("sends visitors without a participant to the form", async () => {
     const thrown = await callLoader(loader, { request: new Request(url), params });
 
-    expect(thrown).toMatchObject({ thrown: true, location: "/umfrage/t1" });
+    expect(thrown).toMatchObject({ thrown: true, location: "/anfrage/t1" });
     expect(getSavedAnswer).not.toHaveBeenCalled();
   });
 
@@ -121,15 +121,15 @@ describe("survey result route", () => {
       params,
     });
 
-    expect(thrown).toMatchObject({ thrown: true, status: 302, location: "/umfrage/t1" });
+    expect(thrown).toMatchObject({ thrown: true, status: 302, location: "/anfrage/t1" });
   });
 });
 
 function renderResult() {
   const Stub = createRoutesStub([
-    { path: "/umfrage/:token/naechste-schritte", Component: SurveyResult, loader },
+    { path: "/anfrage/:token/naechste-schritte", Component: SurveyResult, loader },
   ]);
-  render(<Stub initialEntries={["/umfrage/t1/naechste-schritte?teilnehmer=p1"]} />);
+  render(<Stub initialEntries={["/anfrage/t1/naechste-schritte?teilnehmer=p1"]} />);
 }
 
 describe("survey result page", () => {
@@ -218,7 +218,7 @@ describe("survey result page", () => {
     ).toBeVisible();
     expect(within(teaser).getByRole("link", { name: "Termindatei herunterladen" })).toHaveAttribute(
       "href",
-      "/umfrage/t1/terminblocker.ics?teilnehmer=p1",
+      "/anfrage/t1/terminblocker.ics?teilnehmer=p1",
     );
     expect(within(teaser).queryByRole("link", { name: "Kalender abonnieren" })).toBeNull();
   });

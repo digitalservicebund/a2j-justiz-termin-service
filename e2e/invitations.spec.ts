@@ -54,7 +54,7 @@ async function expectErvInvitation(page: Page, safeId: string, token: string) {
   const pdf = message.attachments["Nachrichtentext.pdf"]!;
   expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
   // The link annotation carries the guest's personal survey URL.
-  expect(pdf.toString("latin1")).toContain(`/URI (${baseURL}/umfrage/${token})`);
+  expect(pdf.toString("latin1")).toContain(`/URI (${baseURL}/anfrage/${token})`);
 }
 
 // A Terminanfrage with one slot and three guests: one reachable by e-mail, one by SAFE-ID only and
@@ -120,7 +120,7 @@ test("the judge invites each guest by e-mail, by ERV or records an invitation", 
   await expect(page).toHaveURL(`${baseURL}/overview/${id}#verfahrensbeteiligte`);
   await expect(page.getByRole("row", { name: /Person A/ })).toContainText("Per E-Mail eingeladen");
   const mail = await readMail(page.request, guestEmail, "Einladung zur Terminanfrage");
-  expect(mail.text).toContain(`${baseURL}/umfrage/${token}`);
+  expect(mail.text).toContain(`${baseURL}/anfrage/${token}`);
   expect(mail.text).toContain("574 C 7/26");
 
   // ERV: only a guest with a SAFE-ID can be reached that way. They get the PDF with their link.
@@ -185,7 +185,7 @@ test("the judge invites the guests right after creating the Terminanfrage", asyn
   await expect(page).toHaveURL(`${baseURL}/overview/${id}/created#verfahrensbeteiligte`);
   await expect(page.getByRole("row", { name: /Person A/ })).toContainText("Per E-Mail eingeladen");
   const mail = await readMail(page.request, guestEmail, "Einladung zur Terminanfrage");
-  expect(mail.text).toContain(`${baseURL}/umfrage/${token}`);
+  expect(mail.text).toContain(`${baseURL}/anfrage/${token}`);
 
   await page
     .getByRole("group", { name: `${safeId} einladen` })
@@ -341,7 +341,7 @@ test("the judge downloads the invitation of a guest with a SAFE-ID as a PDF for 
   const pdf = await readFile((await download.path())!);
   expect(pdf.subarray(0, 5).toString("latin1")).toBe("%PDF-");
   // The link annotation carries the guest's personal survey URL.
-  expect(pdf.toString("latin1")).toContain(`/URI (${baseURL}/umfrage/${guest.token})`);
+  expect(pdf.toString("latin1")).toContain(`/URI (${baseURL}/anfrage/${guest.token})`);
 
   // Downloading is not an invitation: the judge records it after sending the PDF.
   await expect(safeIdRow(page, safeId)).toContainText("Nicht eingeladen");

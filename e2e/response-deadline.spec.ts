@@ -122,7 +122,7 @@ test("a judge creates a Terminanfrage with a Rückmeldedatum, which the guests s
 
   // The guests see when they have to answer by.
   const guest = await browser.newPage();
-  await guest.goto(`${BASE_PATH}/umfrage/${appointment.universal_token}`);
+  await guest.goto(`${BASE_PATH}/anfrage/${appointment.universal_token}`);
   await expect(guest.getByText("Rückmeldung spätestens am")).toBeVisible();
   await expect(guest.getByText(/, 23:59 Uhr$/)).toBeVisible();
   await guest.close();

@@ -103,9 +103,9 @@ describe("CreateTerminCreated", () => {
     expect(
       within(step).getByText("Erwähnen Sie, bis wann Sie sich eine Rückmeldung wünschen."),
     ).toBeVisible();
-    expect(within(step).getByRole("link", { name: /umfrage\/tok1/ })).toHaveAttribute(
+    expect(within(step).getByRole("link", { name: /anfrage\/tok1/ })).toHaveAttribute(
       "href",
-      "http://localhost/verhandlungstermin-finder/umfrage/tok1",
+      "http://localhost/verhandlungstermin-finder/anfrage/tok1",
     );
     expect(
       within(step).getByRole("button", { name: "Link zur Terminanfrage kopieren" }),
@@ -137,7 +137,7 @@ describe("CreateTerminCreated", () => {
     );
     expect(within(step).getByRole("link", { name: "Termindatei herunterladen" })).toHaveAttribute(
       "href",
-      "/overview/a1/terminumfrage.ics",
+      "/overview/a1/terminanfrage.ics",
     );
   });
 

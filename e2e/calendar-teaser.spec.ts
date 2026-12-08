@@ -68,7 +68,7 @@ test("a judge saves the proposed time windows and later the Termin in the calend
   );
   const open = await download(page);
   expect(open.status()).toBe(200);
-  expect(open.headers()["content-disposition"]).toBe('attachment; filename="terminumfrage.ics"');
+  expect(open.headers()["content-disposition"]).toBe('attachment; filename="terminanfrage.ics"');
   expect(events(await open.text())).toEqual([
     { status: "TENTATIVE", start: "2099-11-09T14:30:00.000Z" },
     { status: "TENTATIVE", start: "2099-11-13T08:00:00.000Z" },
@@ -110,7 +110,7 @@ test("a judge cannot download the calendar file of another judge's Terminanfrage
   const { id } = await seedOpen(db, owner.id);
 
   await signIn(page, other);
-  const response = await page.request.get(`${BASE_PATH}/overview/${id}/terminumfrage.ics`);
+  const response = await page.request.get(`${BASE_PATH}/overview/${id}/terminanfrage.ics`);
   expect(response.status()).toBe(404);
 });
 
@@ -145,7 +145,7 @@ test("a guest saves the windows they gave, without any link to the judge", async
     })
     .execute();
 
-  await page.goto(`${BASE_PATH}/umfrage/${token}/naechste-schritte?teilnehmer=${participantId}`);
+  await page.goto(`${BASE_PATH}/anfrage/${token}/naechste-schritte?teilnehmer=${participantId}`);
   await expect(
     page.getByRole("heading", { name: "Terminblocker im Kalender speichern - Optional" }),
   ).toBeVisible();
@@ -163,12 +163,12 @@ test("a guest saves the windows they gave, without any link to the judge", async
   // Someone else's participant id, or none, does not open the file.
   for (const search of ["?teilnehmer=00000000-0000-0000-0000-000000000000", ""]) {
     const denied = await page.request.get(
-      `${BASE_PATH}/umfrage/${token}/terminblocker.ics${search}`,
+      `${BASE_PATH}/anfrage/${token}/terminblocker.ics${search}`,
     );
     expect(denied.status()).toBe(404);
   }
   const wrongToken = await page.request.get(
-    `${BASE_PATH}/umfrage/${randomUUID()}/terminblocker.ics?teilnehmer=${participantId}`,
+    `${BASE_PATH}/anfrage/${randomUUID()}/terminblocker.ics?teilnehmer=${participantId}`,
   );
   expect(wrongToken.status()).toBe(404);
 });

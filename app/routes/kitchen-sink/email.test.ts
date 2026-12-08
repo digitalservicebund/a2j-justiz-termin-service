@@ -36,7 +36,7 @@ describe("e-mail preview", () => {
       emailPreviewHtml({
         subject: "",
         html: '<img src="cid:other">',
-        attachments: [{ filename: "terminumfrage.ics", content: "BEGIN:VCALENDAR" }],
+        attachments: [{ filename: "terminanfrage.ics", content: "BEGIN:VCALENDAR" }],
       }),
     ).toBe('<img src="cid:other">');
   });

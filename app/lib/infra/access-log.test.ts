@@ -18,8 +18,8 @@ describe("routePatternMatcher", () => {
     ["/", `${BASE_PATH}/`],
     ["/?callbackURL=%2Fapi%2Fauth%2Fmagic-link%2Fverify%3Ftoken%3Dsecret", `${BASE_PATH}/`],
     ["/overview/a1#details", `${BASE_PATH}/overview/:appointmentId`],
-    ["/umfrage/secret-token", `${BASE_PATH}/umfrage/:token`],
-    ["/umfrage/secret-token/zeitfenster?slot=1", `${BASE_PATH}/umfrage/:token/zeitfenster`],
+    ["/anfrage/secret-token", `${BASE_PATH}/anfrage/:token`],
+    ["/anfrage/secret-token/zeitfenster?slot=1", `${BASE_PATH}/anfrage/:token/zeitfenster`],
     ["/api/calendars/secret-token/feed.ics", `${BASE_PATH}/api/calendars/:token/feed.ics`],
     ["/api/auth/magic-link/verify?token=secret", `${BASE_PATH}/api/auth/*`],
   ])("names %s by its route %s", (path, expected) => {
@@ -36,7 +36,7 @@ describe("routePatternMatcher", () => {
 const manifest = {
   root: { id: "root", path: "" },
   welcome: { id: "welcome", parentId: "root", index: true },
-  survey: { id: "survey", parentId: "root", path: "umfrage/:token" },
+  survey: { id: "survey", parentId: "root", path: "anfrage/:token" },
   health: { id: "health", parentId: "root", path: "health" },
   smtp: { id: "smtp", parentId: "root", path: "health/smtp" },
 };
@@ -75,7 +75,7 @@ describe("accessLog", () => {
   it("logs method, route, status, time and size, never the path or query", async () => {
     const { base, lines } = await serve(answer(200));
 
-    const response = await fetch(`${base}/umfrage/secret-token?x=secret-query`);
+    const response = await fetch(`${base}/anfrage/secret-token?x=secret-query`);
 
     await expect.poll(() => lines.length).toBe(1);
     expect(lines[0]).toEqual({
@@ -83,7 +83,7 @@ describe("accessLog", () => {
       time: expect.any(String),
       requestId: response.headers.get("X-Request-Id"),
       method: "GET",
-      route: `${BASE_PATH}/umfrage/:token`,
+      route: `${BASE_PATH}/anfrage/:token`,
       status: 200,
       responseTimeMs: expect.any(Number),
       contentLength: 2,

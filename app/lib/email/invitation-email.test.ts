@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { renderInvitationEmail } from "./invitation-email.ts";
 
-const surveyUrl = "http://localhost:3000/verhandlungstermin-finder/umfrage/tok-1";
+const surveyUrl = "http://localhost:3000/verhandlungstermin-finder/anfrage/tok-1";
 const email = {
   aktenzeichen: "574 C 65412/26",
   court: "Court X",

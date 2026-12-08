@@ -43,13 +43,13 @@ describe("sendTerminCreatedEmail", () => {
       "http://localhost:3000/verhandlungstermin-finder/overview/a%201",
     );
     expect(message.attachments.map(({ filename }: { filename: string }) => filename)).toContain(
-      "terminumfrage.ics",
+      "terminanfrage.ics",
     );
     expect(close).toHaveBeenCalledOnce();
 
     // The calendar names the sending address as organizer and carries the sequence it was given.
     const calendar = message.attachments.find(
-      ({ filename }: { filename: string }) => filename === "terminumfrage.ics",
+      ({ filename }: { filename: string }) => filename === "terminanfrage.ics",
     ).content;
     expect(calendar).toContain(
       'ORGANIZER;CN="Verhandlungstermin-Finder":mailto:sender@example.com',

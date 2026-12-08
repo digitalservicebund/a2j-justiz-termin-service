@@ -22,7 +22,7 @@ const HEADING = "Ihre Terminanfrage wurde erstellt. Wir warten auf die Rückmeld
 const BUTTON = "Termin öffnen";
 const CALENDAR_HINT =
   "Die vorgeschlagenen Zeitfenster sind als vorläufige Kalendereinträge angehängt, damit Sie sich diese Zeiten freihalten.";
-const CALENDAR_FILENAME = "terminumfrage.ics";
+const CALENDAR_FILENAME = "terminanfrage.ics";
 
 export type TerminCreatedEmail = {
   aktenzeichen: string;

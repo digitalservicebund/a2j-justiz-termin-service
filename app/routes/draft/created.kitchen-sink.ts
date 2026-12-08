@@ -12,8 +12,8 @@ const page = {
   windows: slotWindows(draftSlotInputs),
   responseDeadline,
   surveyUrl:
-    "http://localhost:3000/verhandlungstermin-finder/umfrage/kitchen-sink-token-0000000000000",
-  calendarPath: "/overview/kitchen-sink-appointment/terminumfrage.ics",
+    "http://localhost:3000/verhandlungstermin-finder/anfrage/kitchen-sink-token-0000000000000",
+  calendarPath: "/overview/kitchen-sink-appointment/terminanfrage.ics",
   canInvite: true,
 };
 
@@ -91,8 +91,8 @@ export const createdEntry = kitchenSinkEntry<typeof route>({
       loaderData: { ...page, guests },
       actionData: { notSent: "Person A" },
     },
-    "umfrage-geschlossen": {
-      title: "Umfrage nicht mehr offen",
+    "anfrage-geschlossen": {
+      title: "Anfrage nicht mehr offen",
       status: { kind: "needs-design" },
       loaderData: { ...page, guests, canInvite: false },
     },

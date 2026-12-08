@@ -13,7 +13,7 @@ import {
   type ErvInvitationPdf,
 } from "./erv-invitation-pdf.ts";
 
-const surveyUrl = "http://localhost:3000/verhandlungstermin-finder/umfrage/tok-1";
+const surveyUrl = "http://localhost:3000/verhandlungstermin-finder/anfrage/tok-1";
 
 // 09:00 to 10:30 Berlin time in summer.
 const invitation: ErvInvitationPdf = {

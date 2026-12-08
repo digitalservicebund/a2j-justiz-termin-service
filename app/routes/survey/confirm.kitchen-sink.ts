@@ -25,9 +25,9 @@ const review = {
 };
 
 export const surveyConfirmEntry = kitchenSinkEntry<typeof route>({
-  id: "umfrage-zusammenfassung",
-  title: "Umfrage: Zusammenfassung",
-  path: "/umfrage/:token/zusammenfassung",
+  id: "anfrage-zusammenfassung",
+  title: "Anfrage: Zusammenfassung",
+  path: "/anfrage/:token/zusammenfassung",
   figma: figma("2305-185906"),
   Component: SurveyConfirm,
   states: {

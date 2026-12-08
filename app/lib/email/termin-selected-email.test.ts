@@ -63,7 +63,7 @@ describe("renderTerminSelectedEmail", () => {
     const { html, text } = renderTerminSelectedEmail(email);
 
     expect(html).not.toContain("Termindetails öffnen");
-    expect(text).not.toContain("/umfrage/");
+    expect(text).not.toContain("/anfrage/");
     expect(text).not.toContain("/overview/");
     expect(html).not.toContain("verhandlungstermin-finder/");
   });

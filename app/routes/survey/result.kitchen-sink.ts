@@ -13,20 +13,20 @@ const windows = windowRows([
 
 // The sorry page, also shown on the survey form once no window is left.
 export const noOptionDiffers =
-  "Überschrift „…kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben“ wie in 2305-191779 statt „…, dass allen Verfahrensbeteiligten passt“; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); ohne „Terminblocker im Kalender speichern“, das Figma hier zeigt: die Seite hat keine Zeitfenster, die sich jemand freihalten müsste, und auf dem Umfrageformular gibt es noch keine Datei; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Hinweis „…eine neue Terminanfrage erstellen“ statt „…eine neue Zeitfenster vorschlagen“; Breadcrumb „Terminanfrage“ statt „Terminanfrage“";
+  "Überschrift „…kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben“ wie in 2305-191779 statt „…, dass allen Verfahrensbeteiligten passt“; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); ohne „Terminblocker im Kalender speichern“, das Figma hier zeigt: die Seite hat keine Zeitfenster, die sich jemand freihalten müsste, und auf dem Anfrageformular gibt es noch keine Datei; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Hinweis „…eine neue Terminanfrage erstellen“ statt „…eine neue Zeitfenster vorschlagen“; Breadcrumb „Terminanfrage“ statt „Terminanfrage“";
 
 const survey = {
   aktenzeichen: "574 C 2/99",
   court: "Court X",
   responseDeadline,
   proposedWindows: [],
-  calendarPath: "/umfrage/kitchen-sink-token/terminblocker.ics?teilnehmer=kitchen-sink-guest",
+  calendarPath: "/anfrage/kitchen-sink-token/terminblocker.ics?teilnehmer=kitchen-sink-guest",
 };
 
 export const surveyResultEntry = kitchenSinkEntry<typeof route>({
-  id: "umfrage-naechste-schritte",
-  title: "Umfrage: Nächste Schritte",
-  path: "/umfrage/:token/naechste-schritte",
+  id: "anfrage-naechste-schritte",
+  title: "Anfrage: Nächste Schritte",
+  path: "/anfrage/:token/naechste-schritte",
   figma: figma("2305-190340"),
   Component: SurveyResult,
   states: {

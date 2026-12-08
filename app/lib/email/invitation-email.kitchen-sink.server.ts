@@ -12,7 +12,7 @@ const invitation: InvitationEmail = {
     { id: "s1", start: new Date("2099-01-14T09:00:00Z"), end: new Date("2099-01-14T11:00:00Z") },
     { id: "s2", start: new Date("2099-01-19T13:00:00Z"), end: new Date("2099-01-19T15:00:00Z") },
   ],
-  surveyUrl: "https://example.com/verhandlungstermin-finder/umfrage/kitchen-sink",
+  surveyUrl: "https://example.com/verhandlungstermin-finder/anfrage/kitchen-sink",
 };
 
 export const invitationEmailEntry: KitchenSinkEmailEntry = {

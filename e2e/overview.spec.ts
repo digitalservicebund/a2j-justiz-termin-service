@@ -302,7 +302,7 @@ test("an open termin survey opens a detail page with its survey link", async ({
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
   const link = page.getByRole("textbox", { name: "Link zur Terminanfrage" });
-  await expect(link).toHaveValue(new RegExp(`/umfrage/${universal_token}$`));
+  await expect(link).toHaveValue(new RegExp(`/anfrage/${universal_token}$`));
   await expect(link).toHaveAttribute("readonly", "");
   await expect(link).toHaveAccessibleDescription(/Strg\+C/);
 

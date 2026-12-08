@@ -22,9 +22,9 @@ const page = {
 };
 
 export const surveyWindowEntry = kitchenSinkEntry<typeof route>({
-  id: "umfrage-zeitfenster",
-  title: "Umfrage: Kleineres Zeitfenster",
-  path: "/umfrage/:token/zeitfenster",
+  id: "anfrage-zeitfenster",
+  title: "Anfrage: Kleineres Zeitfenster",
+  path: "/anfrage/:token/zeitfenster",
   figma: figma("2491-260367"),
   Component: SurveyWindow,
   states: {

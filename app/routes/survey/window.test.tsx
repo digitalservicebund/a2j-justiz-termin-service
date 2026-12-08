@@ -14,7 +14,7 @@ vi.mock("~/adapters/appointments/survey.server", () => ({ findSurvey: vi.fn() })
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
 const params = { token: "t1" };
-const base = "http://localhost:3000/umfrage/t1/zeitfenster";
+const base = "http://localhost:3000/anfrage/t1/zeitfenster";
 
 // 14:00 to 17:00 Berlin time on 24 September 2026 is 12:00 to 15:00 UTC.
 const window = {
@@ -92,7 +92,7 @@ describe("survey window route", () => {
       responseDeadline: "2026-11-30",
       offer: "Donnerstag, 24. September 2026 von 14:00 bis 17:00",
       fields: times("14:00", "17:00"),
-      cancelHref: `/umfrage/t1?${draft}#zeitfenster-${offerKey}`,
+      cancelHref: `/anfrage/t1?${draft}#zeitfenster-${offerKey}`,
       editing: false,
     });
   });
@@ -120,7 +120,7 @@ describe("survey window route", () => {
   it("sends the guest back to the survey when the window is no longer offered", async () => {
     for (const search of [`${draft}&angebot=${other}`, draft]) {
       const thrown = await callLoader(loader, { request: new Request(url(search)), params });
-      expect(thrown).toMatchObject({ thrown: true, location: `/umfrage/t1?${draft}` });
+      expect(thrown).toMatchObject({ thrown: true, location: `/anfrage/t1?${draft}` });
     }
   });
 
@@ -135,7 +135,7 @@ describe("survey window route", () => {
       request: new Request(url(`angebot=${offerKey}`)),
       params,
     });
-    expect(thrown).toMatchObject({ thrown: true, location: "/umfrage/t1" });
+    expect(thrown).toMatchObject({ thrown: true, location: "/anfrage/t1" });
   });
 
   it("adds the window to the draft in place of the tick and goes back to the survey", async () => {
@@ -148,7 +148,7 @@ describe("survey window route", () => {
     });
 
     expect(response.location).toBe(
-      `/umfrage/t1?name=Guest+C&verfuegbar=${smallerKey}#zeitfenster-${offerKey}`,
+      `/anfrage/t1?name=Guest+C&verfuegbar=${smallerKey}#zeitfenster-${offerKey}`,
     );
   });
 
@@ -163,7 +163,7 @@ describe("survey window route", () => {
       start: new Date("2026-09-24T13:00:00Z"),
       end: window.end,
     });
-    expect(response.location).toBe(`/umfrage/t1?verfuegbar=${merged}#zeitfenster-${offerKey}`);
+    expect(response.location).toBe(`/anfrage/t1?verfuegbar=${merged}#zeitfenster-${offerKey}`);
   });
 
   it("accepts a short window that becomes long enough with one it touches", async () => {
@@ -178,7 +178,7 @@ describe("survey window route", () => {
       start: new Date("2026-09-24T13:00:00Z"),
       end: window.end,
     });
-    expect(response.location).toBe(`/umfrage/t1?verfuegbar=${merged}#zeitfenster-${offerKey}`);
+    expect(response.location).toBe(`/anfrage/t1?verfuegbar=${merged}#zeitfenster-${offerKey}`);
   });
 
   it("does not count a tick of the whole offered window towards the length", async () => {
@@ -216,7 +216,7 @@ describe("survey window route", () => {
       start: window.start,
       end: new Date("2026-09-24T13:00:00Z"),
     });
-    expect(response.location).toBe(`/umfrage/t1?verfuegbar=${changed}#zeitfenster-${offerKey}`);
+    expect(response.location).toBe(`/anfrage/t1?verfuegbar=${changed}#zeitfenster-${offerKey}`);
   });
 
   it("answers 400 with what was entered for a window that does not fit", async () => {
@@ -247,10 +247,10 @@ describe("survey window route", () => {
 function renderPage(search: string, features: PilotFeature[] = []) {
   const Stub = createRoutesStub(
     withPilotFeatures(features, [
-      { path: "/umfrage/:token/zeitfenster", Component: SurveyWindow, loader, action },
+      { path: "/anfrage/:token/zeitfenster", Component: SurveyWindow, loader, action },
     ]),
   );
-  render(<Stub initialEntries={[`/umfrage/t1/zeitfenster?${search}`]} />);
+  render(<Stub initialEntries={[`/anfrage/t1/zeitfenster?${search}`]} />);
 }
 
 describe("survey window page", () => {
@@ -284,7 +284,7 @@ describe("survey window page", () => {
     expect(endMinute).toHaveValue("00");
     expect(screen.getByRole("link", { name: "Abbrechen" })).toHaveAttribute(
       "href",
-      `/umfrage/t1#zeitfenster-${offerKey}`,
+      `/anfrage/t1#zeitfenster-${offerKey}`,
     );
   });
 

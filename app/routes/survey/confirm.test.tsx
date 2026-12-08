@@ -27,7 +27,7 @@ vi.mock("~/lib/email/send-survey-finished-email", () => ({ sendSurveyFinishedEma
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
 const params = { token: "t1" };
-const url = "http://localhost:3000/umfrage/t1/zusammenfassung";
+const url = "http://localhost:3000/anfrage/t1/zusammenfassung";
 
 // A window as the survey offers it: its id is the window key, which the form submits.
 const offer = (slotId: string, start: string, end: string) => {
@@ -160,10 +160,10 @@ describe("survey confirm route", () => {
       request: new Request(`${url}?name=Guest+C&keines=1`),
       params,
     });
-    expect(thrown).toMatchObject({ thrown: true, location: "/umfrage/t1" });
+    expect(thrown).toMatchObject({ thrown: true, location: "/anfrage/t1" });
 
     const response = await callAction(action, { request: postRequest(finish), params });
-    expect(response.location).toBe("/umfrage/t1");
+    expect(response.location).toBe("/anfrage/t1");
     expect(saveAnswer).not.toHaveBeenCalled();
   });
 
@@ -177,7 +177,7 @@ describe("survey confirm route", () => {
     ]) {
       const thrown = await callLoader(loader, { request: new Request(url + search), params });
       expect(thrown).toMatchObject({ thrown: true, status: 302 });
-      expect(thrown.location).toMatch(/^\/umfrage\/t1\?/);
+      expect(thrown.location).toMatch(/^\/anfrage\/t1\?/);
     }
   });
 
@@ -187,7 +187,7 @@ describe("survey confirm route", () => {
       params,
     });
 
-    expect(response.location).toBe(`/umfrage/t1?name=Guest+C&verfuegbar=${k1}&verfuegbar=${k3}`);
+    expect(response.location).toBe(`/anfrage/t1?name=Guest+C&verfuegbar=${k1}&verfuegbar=${k3}`);
     expect(saveAnswer).not.toHaveBeenCalled();
   });
 
@@ -209,7 +209,7 @@ describe("survey confirm route", () => {
         availability: [range(w1), range(w3)],
       },
     );
-    expect(response.location).toBe("/umfrage/t1/naechste-schritte?teilnehmer=p9");
+    expect(response.location).toBe("/anfrage/t1/naechste-schritte?teilnehmer=p9");
   });
 
   it("tells the judge about the answer after it is stored, under the entered name", async () => {
@@ -243,7 +243,7 @@ describe("survey confirm route", () => {
       expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
       expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
       expect(issueResponseOverview).not.toHaveBeenCalled();
-      expect(response.location).toBe("/umfrage/t1/naechste-schritte?teilnehmer=p9");
+      expect(response.location).toBe("/anfrage/t1/naechste-schritte?teilnehmer=p9");
     });
 
     it.each(["all-answered", "no-window"] as const)(
@@ -307,7 +307,7 @@ describe("survey confirm route", () => {
       const response = await callAction(action, { request: postRequest(finish), params });
 
       expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
-      expect(response.location).toBe("/umfrage/t1/naechste-schritte?teilnehmer=p9");
+      expect(response.location).toBe("/anfrage/t1/naechste-schritte?teilnehmer=p9");
     });
   });
 
@@ -317,7 +317,7 @@ describe("survey confirm route", () => {
     const response = await callAction(action, { request: postRequest(finish), params });
 
     expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
-    expect(response.location).toBe("/umfrage/t1/naechste-schritte?teilnehmer=p9");
+    expect(response.location).toBe("/anfrage/t1/naechste-schritte?teilnehmer=p9");
   });
 
   it("stores the answer of a personal link for its participant and ignores a submitted name", async () => {
@@ -364,7 +364,7 @@ describe("survey confirm route", () => {
     expect(saveAnswer).not.toHaveBeenCalled();
     expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
     expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
-    expect(response.location).toBe("/umfrage/t1?name=Guest+C");
+    expect(response.location).toBe("/anfrage/t1?name=Guest+C");
   });
 
   it.each(["closed", "answered", "unavailable"] as const)(
@@ -374,7 +374,7 @@ describe("survey confirm route", () => {
 
       const response = await callAction(action, { request: postRequest(finish), params });
 
-      expect(response.location).toBe(`/umfrage/t1?name=Guest+C&verfuegbar=${k1}&verfuegbar=${k3}`);
+      expect(response.location).toBe(`/anfrage/t1?name=Guest+C&verfuegbar=${k1}&verfuegbar=${k3}`);
       expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
       expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
     },
@@ -383,9 +383,9 @@ describe("survey confirm route", () => {
 
 function renderConfirm(search = query) {
   const Stub = createRoutesStub([
-    { path: "/umfrage/:token/zusammenfassung", Component: SurveyConfirm, loader, action },
+    { path: "/anfrage/:token/zusammenfassung", Component: SurveyConfirm, loader, action },
   ]);
-  render(<Stub initialEntries={[`/umfrage/t1/zusammenfassung${search}`]} />);
+  render(<Stub initialEntries={[`/anfrage/t1/zusammenfassung${search}`]} />);
 }
 
 describe("survey confirm page", () => {

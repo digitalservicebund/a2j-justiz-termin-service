@@ -43,7 +43,7 @@ const render = (reason: FinishedReason, court: string | null = "Court X") =>
   });
 
 function events(mail: ReturnType<typeof render>) {
-  const calendar = mail.attachments.find(({ filename }) => filename === "terminumfrage.ics")!;
+  const calendar = mail.attachments.find(({ filename }) => filename === "terminanfrage.ics")!;
   return new ICAL.Component(ICAL.parse(String(calendar.content))).getAllSubcomponents("vevent");
 }
 

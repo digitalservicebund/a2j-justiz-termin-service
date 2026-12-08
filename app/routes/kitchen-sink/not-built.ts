@@ -66,12 +66,12 @@ export const notBuiltScreens: readonly NotBuiltScreen[] = [
     figma: figma("2669-176765"),
   },
   {
-    title: "Umfrage: Abwesenheiten",
+    title: "Anfrage: Abwesenheiten",
     description: "Optionaler Schritt, in dem Gäste Abwesenheiten angeben",
     figma: figma("2680-115692"),
   },
   {
-    title: "Umfrage: Zusammenfassung mit Namen",
+    title: "Anfrage: Zusammenfassung mit Namen",
     description: "Zusammenfassung für einen persönlichen Link mit „Persönliche Daten“",
     figma: figma("2637-180460"),
   },

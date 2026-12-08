@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SurveyLinkField } from "~/components/shared/SurveyLinkField";
 
-const url = "https://example.com/umfrage/0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const url = "https://example.com/anfrage/0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
 function renderStatic() {
   const container = document.createElement("div");

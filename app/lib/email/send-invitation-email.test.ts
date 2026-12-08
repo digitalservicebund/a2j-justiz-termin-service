@@ -43,7 +43,7 @@ describe("sendInvitationEmail", () => {
       subject: "Einladung zur Terminanfrage",
     });
     expect(message.text).toContain(
-      "http://localhost:3000/verhandlungstermin-finder/umfrage/tok%2F1",
+      "http://localhost:3000/verhandlungstermin-finder/anfrage/tok%2F1",
     );
     expect(close).toHaveBeenCalledOnce();
   });

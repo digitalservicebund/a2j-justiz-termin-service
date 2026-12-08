@@ -22,7 +22,7 @@ import {
   textStyle,
 } from "./email-parts.ts";
 
-const CALENDAR_FILENAME = "terminumfrage.ics";
+const CALENDAR_FILENAME = "terminanfrage.ics";
 
 // KERN's warning colours, written out because mail clients do not support CSS variables.
 const WARNING = { border: "#d58100", background: "#ffe7b6", icon: "#925400" };

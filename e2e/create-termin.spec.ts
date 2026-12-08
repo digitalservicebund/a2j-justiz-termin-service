@@ -219,7 +219,7 @@ test("a richter creates a Terminanfrage with four time slots next week", async (
     .executeTakeFirstOrThrow();
   expect(universal_token).toBeTruthy();
   await expect(page.getByRole("textbox", { name: "Link zur Terminanfrage" })).toHaveValue(
-    new RegExp(`/umfrage/${universal_token}$`),
+    new RegExp(`/anfrage/${universal_token}$`),
   );
   // Copying by button needs JavaScript; without it the link is there to select by hand.
   await expect(page.getByRole("button", { name: /kopieren/ })).toHaveCount(0);
@@ -232,7 +232,7 @@ test("a richter creates a Terminanfrage with four time slots next week", async (
   );
   const terminUrl = new URL(`${BASE_PATH}/overview/${id}`, page.url()).href;
   expect(mail.text).toContain(terminUrl);
-  const calendar = mail.attachments["terminumfrage.ics"]!;
+  const calendar = mail.attachments["terminanfrage.ics"]!;
   expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(4);
   expect(calendar).toContain("STATUS:TENTATIVE");
   expect(calendar).toContain("SEQUENCE:1");
@@ -1055,7 +1055,7 @@ test("the people are reviewed, published with personal links and never e-mailed"
     .where("email", "=", judgeEmail)
     .executeTakeFirstOrThrow();
   await notifyOnEachAnswer(db, judgeId);
-  await page.goto(`${BASE_PATH}/umfrage/${stored[0]!.token}`);
+  await page.goto(`${BASE_PATH}/anfrage/${stored[0]!.token}`);
   await expect(page.getByRole("textbox", { name: "Ihr Name" })).toHaveCount(0);
   await page
     .getByRole("checkbox", { name: /^Verfügbar/ })

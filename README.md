@@ -5,7 +5,7 @@
 - **Richter** (judge): signs in, creates a Terminanfrage with time slots and a list of
   participants, shares the survey links, and confirms the final slot.
 - **Participants** (Kläger, Beklagter and other Verfahrensbeteiligte): do not sign in. They
-  answer each proposed time slot through a survey link (`/umfrage/:token`).
+  answer each proposed time slot through a survey link (`/anfrage/:token`).
 - **Administrator**: manages users and allowed domains.
 
 Login uses a single-use magic link sent by email through Better Auth. Only users
@@ -238,7 +238,7 @@ app/
 │   ├── welcome/            # Sign-in page
 │   ├── overview/           # The judge's Terminanfragen, details, choosing the Termin
 │   ├── draft/              # Drafting a Terminanfrage: data, time slots, participants, review
-│   ├── survey/             # The guests' survey (/umfrage/:token)
+│   ├── survey/             # The guests' survey (/anfrage/:token)
 │   ├── calendar/           # Calendar subscription page and iCalendar feed
 │   ├── admin/              # User and domain management
 │   ├── health/             # Readiness, database and SMTP checks
@@ -585,9 +585,9 @@ it without raising it.
 
 Besides the feed, the pages offer calendar files to download once ("Termindatei herunterladen"):
 
-- `/overview/:id/terminumfrage.ics` for the judge's own Terminanfrage: the events of the feed for it
+- `/overview/:id/terminanfrage.ics` for the judge's own Terminanfrage: the events of the feed for it
   (tentative slots while open, the Termin once confirmed). Other judges get `404`.
-- `/umfrage/:token/terminblocker.ics?teilnehmer=<id>` for a guest after answering: only the windows
+- `/anfrage/:token/terminblocker.ics?teilnehmer=<id>` for a guest after answering: only the windows
   the guest is available in, authorised like the page after answering. Guest files never contain
   the judge's link, a survey link or an organizer.
 
@@ -692,7 +692,7 @@ The app writes one JSON object per line to stdout with [pino](https://getpino.io
   "time": "2026-11-26T20:10:18.942Z",
   "requestId": "7c0e5a4e-…",
   "method": "GET",
-  "route": "/verhandlungstermin-finder/umfrage/:token/zeitfenster",
+  "route": "/verhandlungstermin-finder/anfrage/:token/zeitfenster",
   "status": 404,
   "responseTimeMs": 12,
   "msg": "request completed"
@@ -701,7 +701,7 @@ The app writes one JSON object per line to stdout with [pino](https://getpino.io
 
 - **Fields:** `level` (as a name), `time` (ISO-8601) and `msg` on every line. Ids are separate fields in camelCase (`appointmentId`, `participantId`, `userId`, `correlationId`), never part of `msg`.
 - **Request id:** every request gets the ingress's `X-Request-Id`, or a new UUID, and sends it back in the same header. Every line logged while a request is handled carries it as `requestId`, so `{app="…"} | json | requestId="…"` shows everything that happened in one request.
-- **Access log:** [pino-http](https://github.com/pinojs/pino-http) writes one line per request in production (`requestId`, `method`, `route`, `status`, `responseTimeMs`, `contentLength`). `route` is the matched React Router pattern (`/umfrage/:token`), never the path, so tokens, ids and query strings stay out; it is `null` for paths without a route. Successful health checks are left out.
+- **Access log:** [pino-http](https://github.com/pinojs/pino-http) writes one line per request in production (`requestId`, `method`, `route`, `status`, `responseTimeMs`, `contentLength`). `route` is the matched React Router pattern (`/anfrage/:token`), never the path, so tokens, ids and query strings stay out; it is `null` for paths without a route. Successful health checks are left out.
 - **Audit trail:** actions of users, administrators and the system are logged with `logAudit()` and carry `audit: true`, an `event` (`appointment.confirmed`, `user.deleted`, …) and an `actorId` (a user or participant id, `system` or `cli`). Query them with `| json | audit="true"`.
 - **Errors:** loaders, actions and rendering report errors through `handleError` in `app/entry.server.tsx`. Uncaught exceptions and unhandled rejections are logged as `fatal`, then the process exits and Kubernetes restarts the pod.
 - **No personal data:** logs hold opaque ids only, never e-mail addresses, names, SAFE-IDs, tokens, links, cookies or IP addresses. As a safety net, `logging.ts` redacts known keys (`email`, `token`, `safeId`, …), logs only the type, message, code, stack and cause of errors, and replaces e-mail addresses in them.

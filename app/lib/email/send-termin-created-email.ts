@@ -12,7 +12,7 @@ export function sendTerminCreatedEmail({ to, appointmentId, ...termin }: Notific
   return deliverEmail({
     to,
     link: (baseUrl) => appointmentUrl(baseUrl, appointmentId),
-    failure: "Failed to send Terminumfrage-created email",
+    failure: "Failed to send Terminanfrage-created email",
     render: ({ url, from }) =>
       renderTerminCreatedEmail({ ...termin, terminUrl: url, organizerEmail: from }),
   });

@@ -64,7 +64,7 @@ async function invite(db: Kysely<Database>, appointmentId: string, name: string)
 
 // Answers the survey behind the link with the given windows. The universal link needs a name.
 async function answer(page: Page, token: string, windows: string[], name?: string) {
-  await page.goto(`${BASE_PATH}/umfrage/${token}`);
+  await page.goto(`${BASE_PATH}/anfrage/${token}`);
   if (name) await page.getByRole("textbox", { name: "Ihr Name" }).fill(name);
   for (const window of windows) await page.getByRole("checkbox", { name: window }).check();
   await page.getByRole("button", { name: "Weiter" }).click();
@@ -107,7 +107,7 @@ test("with the defaults the judge gets one mail, when the last invited guest ans
   // Mailpit gives the text with CRLF line ends.
   expect(mail.text).toContain(`Zeitfenster überprüfen:\r\n${terminUrl}\r\n`);
   expect(mail.text).toContain("Gericht: Amtsgericht Biberach an der Riß");
-  expect(mail.attachments["terminumfrage.ics"]).toContain("STATUS:TENTATIVE");
+  expect(mail.attachments["terminanfrage.ics"]).toContain("STATUS:TENTATIVE");
   expect(await mailsWithSubject(page.request, judge.email, ANSWER_SUBJECT)).toEqual([]);
 
   // The survey stays open for the judge to choose.

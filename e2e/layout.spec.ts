@@ -67,7 +67,7 @@ for (const { name, width } of WIDTHS) {
       const { token } = await seedOpenTerminanfrage(db, judge.id);
       await useWidth(page, width);
 
-      for (const path of ["/", `/umfrage/${token}`, "/gibt-es-nicht"]) {
+      for (const path of ["/", `/anfrage/${token}`, "/gibt-es-nicht"]) {
         await page.goto(`${BASE_PATH}${path}`);
         await expectNoHorizontalScroll(page, path);
       }
@@ -163,7 +163,7 @@ test("the survey form stands beside the Aktenzeichen from lg and below it under 
 
   for (const width of [LG - 1, LG]) {
     await useWidth(page, width);
-    await page.goto(`${BASE_PATH}/umfrage/${token}`);
+    await page.goto(`${BASE_PATH}/anfrage/${token}`);
     const aktenzeichen = await box(page, "dl");
     const form = await box(page, "form");
 

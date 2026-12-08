@@ -47,7 +47,7 @@ describe("sendSurveyFinishedEmail", () => {
     );
     expect(message.text).toContain("http://localhost:3000/verhandlungstermin-finder/overview/new");
     expect(message.attachments.map(({ filename }: { filename: string }) => filename)).toContain(
-      "terminumfrage.ics",
+      "terminanfrage.ics",
     );
     expect(close).toHaveBeenCalledOnce();
   });

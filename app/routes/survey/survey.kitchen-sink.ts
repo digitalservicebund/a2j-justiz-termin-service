@@ -57,9 +57,9 @@ const personal = {
 const universal = { ...personal, needsName: true };
 
 export const surveyEntry = kitchenSinkEntry<typeof route>({
-  id: "umfrage",
-  title: "Umfrage: Verfügbarkeiten angeben",
-  path: "/umfrage/:token",
+  id: "anfrage",
+  title: "Anfrage: Verfügbarkeiten angeben",
+  path: "/anfrage/:token",
   figma: figma("2305-199551"),
   Component: Survey,
   states: {

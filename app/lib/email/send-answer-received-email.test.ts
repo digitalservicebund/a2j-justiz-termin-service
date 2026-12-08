@@ -43,7 +43,7 @@ describe("sendAnswerReceivedEmail", () => {
       "http://localhost:3000/verhandlungstermin-finder/overview/a%201",
     );
     expect(message.attachments.map(({ filename }: { filename: string }) => filename)).toContain(
-      "terminumfrage.ics",
+      "terminanfrage.ics",
     );
     expect(close).toHaveBeenCalledOnce();
   });

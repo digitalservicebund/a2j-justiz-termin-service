@@ -185,7 +185,7 @@ export function wrapCalendar(events: string[], header: string[] = []): string {
   return [
     "BEGIN:VCALENDAR",
     "VERSION:2.0",
-    "PRODID:-//Justiz Termin Service//Terminumfrage//DE",
+    "PRODID:-//Justiz Termin Service//Terminanfrage//DE",
     "CALSCALE:GREGORIAN",
     "METHOD:PUBLISH",
     ...header,

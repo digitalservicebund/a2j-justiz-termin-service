@@ -15,7 +15,7 @@ test("an unknown address answers 404 and explains it", async ({ page }) => {
 });
 
 test("an unknown survey link shows the same page", async ({ page }) => {
-  const response = await page.goto(`${BASE_PATH}/umfrage/00000000-0000-4000-8000-000000000000`);
+  const response = await page.goto(`${BASE_PATH}/anfrage/00000000-0000-4000-8000-000000000000`);
 
   expect(response?.status()).toBe(404);
   await expect(page.getByRole("heading", { level: 1, name: HEADING })).toBeVisible();

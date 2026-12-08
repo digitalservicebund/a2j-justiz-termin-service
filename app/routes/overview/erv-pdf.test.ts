@@ -66,7 +66,7 @@ describe("ERV PDF route", () => {
       name: "Person A",
       responseDeadline: "2026-09-10",
       slots,
-      surveyUrl: "http://localhost:3000/verhandlungstermin-finder/umfrage/tok-p1",
+      surveyUrl: "http://localhost:3000/verhandlungstermin-finder/anfrage/tok-p1",
     });
     expect(outcome.status).toBe(200);
     expect(outcome.headers.get("Content-Type")).toBe("application/pdf");
