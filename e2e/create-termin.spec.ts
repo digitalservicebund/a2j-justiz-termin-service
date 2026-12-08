@@ -918,6 +918,8 @@ test("a new person needs a known way in the URL", async ({ page }) => {
 
 test("people added with both ways or only a name keep working", async ({ page, db }) => {
   const id = await seedDraft(db, "574 C 65412/26", 0);
+  // The form lists people by created_at, then by their random id. Rows inserted together share
+  // created_at, so each gets its own to keep the order of the rows below.
   await db
     .insertInto("participant")
     .values([
@@ -928,12 +930,14 @@ test("people added with both ways or only a name keep working", async ({ page, d
         name: "Person A",
         type: "individual",
         token: `token-${id}-both`,
+        created_at: new Date("2026-01-01T09:00:00Z"),
       },
       {
         appointment_id: id,
         name: "Person B",
         type: "individual",
         token: `token-${id}-name`,
+        created_at: new Date("2026-01-01T09:01:00Z"),
       },
     ])
     .execute();
