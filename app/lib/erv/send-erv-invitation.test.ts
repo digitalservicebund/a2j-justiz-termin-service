@@ -3,7 +3,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { allLogged } from "~tests/logging";
 import { xjustizErrors } from "~tests/xjustiz";
 
-import type { ErvVersandClient } from "../infra/erv-versand/erv-versand-client.ts";
+import {
+  type ErvVersandClient,
+  ErvVersandUnroutableError,
+} from "../infra/erv-versand/erv-versand-client.ts";
 import { ervVersandClient } from "../infra/erv-versand/erv-versand-connection.ts";
 import { log } from "../infra/logging.ts";
 import { renderErvInvitationPdf } from "./erv-invitation-pdf.ts";
@@ -141,7 +144,10 @@ describe("sendErvInvitation", () => {
     await sendErvInvitation(invitation);
 
     expect(client.sendEgvpExampleMessage).not.toHaveBeenCalled();
-    expect(log.info).toHaveBeenCalledWith(ids, "ERV invitation handed over");
+    expect(vi.mocked(log.info).mock.calls).toEqual([
+      [ids, "ERV invitation handing over"],
+      [ids, "ERV invitation handed over"],
+    ]);
     expect(logged()).not.toContain(SAFE_ID);
     expect(logged()).not.toContain("tok-p1");
   });
@@ -192,5 +198,16 @@ describe("sendErvInvitation", () => {
     expect(await sendErvInvitation(invitation)).toBe(false);
 
     expect(log.error).toHaveBeenCalledWith({ ...ids, err: nacked }, "ERV invitation not sent");
+  });
+
+  it("returns false when the broker returns the request as unroutable", async () => {
+    const unroutable = new ErvVersandUnroutableError(312, "NO_ROUTE");
+    client.sendEgvpMessage.mockRejectedValue(unroutable);
+
+    expect(await sendErvInvitation(invitation)).toBe(false);
+
+    expect(log.info).toHaveBeenCalledWith(ids, "ERV invitation handing over");
+    expect(log.info).not.toHaveBeenCalledWith(ids, "ERV invitation handed over");
+    expect(log.error).toHaveBeenCalledWith({ ...ids, err: unroutable }, "ERV invitation not sent");
   });
 });

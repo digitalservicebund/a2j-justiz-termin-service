@@ -1,3 +1,4 @@
+import { log } from "../logging.ts";
 import type {
   EgvpMessageSent,
   SendEgvpExampleMessage,
@@ -27,9 +28,19 @@ export async function createErvVersandClient(
         onCancel?.();
         return;
       }
+      const reply = readReply(message);
+      log.info(
+        {
+          correlationId: reply.correlationId,
+          messageType: reply.messageType,
+          outcome: reply.outcome.kind,
+          problemType: reply.outcome.kind === "failed" ? reply.outcome.problem.type : undefined,
+        },
+        "ERV Versand reply received",
+      );
       // Acknowledged once handled. A reply that could not be handled is offered once more, then
       // dropped, so a reply that always fails cannot block the queue.
-      onReply(readReply(message)).then(
+      onReply(reply).then(
         () => channel.ack(message),
         () => channel.nack(message, false, !message.fields.redelivered),
       );
@@ -37,18 +48,70 @@ export async function createErvVersandClient(
     { noAck: false },
   );
 
+  // Requests waiting for their confirm, by correlation ID, with the broker's return if it could not
+  // route the request to any queue.
+  const awaitingConfirm = new Map<string, AmqpReturnedMessage["fields"] | undefined>();
+
+  // Ordering, checked in amqplib 2.4.3: RabbitMQ sends the basic.return of an unroutable mandatory
+  // publish before its basic.ack, and amqplib handles a channel's frames in the order they arrive.
+  // It emits `return` synchronously once the returned message's last frame is read
+  // (acceptDeliveryOrReturn in lib/channel.js), before it reads the ack. The ack then settles the
+  // promise of waitForConfirms(), which resumes publish() in a later microtask. So once the confirm
+  // has resolved, the return of the same request has always been recorded: no timeout is needed.
+  channel.on("return", ({ fields, properties }) => {
+    const { correlationId } = properties;
+    log.error(
+      {
+        correlationId,
+        replyCode: fields.replyCode,
+        replyText: fields.replyText,
+        exchange: fields.exchange,
+        routingKey: fields.routingKey,
+      },
+      "ERV Versand request returned as unroutable",
+    );
+    if (correlationId !== undefined && awaitingConfirm.has(correlationId)) {
+      awaitingConfirm.set(correlationId, fields);
+    }
+  });
+
   async function publish(messageType: string, payload: object, correlationId: string) {
-    channel.publish(REQUEST_EXCHANGE, REQUEST_ROUTING_KEY, Buffer.from(JSON.stringify(payload)), {
-      // Native AMQP properties, NOT headers. The specification documents them as headers only due
-      // to limitations of AsyncAPI.
-      correlationId,
-      userId,
-      type: messageType,
-      contentType: "application/json",
-      persistent: true,
-    });
-    // The broker has taken over the request, so it is not lost if this process stops.
-    await channel.waitForConfirms();
+    const content = Buffer.from(JSON.stringify(payload));
+    log.info(
+      {
+        correlationId,
+        messageType,
+        exchange: REQUEST_EXCHANGE,
+        routingKey: REQUEST_ROUTING_KEY,
+        bytes: content.byteLength,
+      },
+      "ERV Versand request publishing",
+    );
+    awaitingConfirm.set(correlationId, undefined);
+    try {
+      const publishedAt = performance.now();
+      channel.publish(REQUEST_EXCHANGE, REQUEST_ROUTING_KEY, content, {
+        // Native AMQP properties, NOT headers. The specification documents them as headers only
+        // due to limitations of AsyncAPI.
+        correlationId,
+        userId,
+        type: messageType,
+        contentType: "application/json",
+        persistent: true,
+        // The broker returns a request it cannot route to any queue, instead of dropping it.
+        mandatory: true,
+      });
+      // The broker has taken over the request, so it is not lost if this process stops.
+      await channel.waitForConfirms();
+      log.info(
+        { correlationId, confirmMs: Math.round(performance.now() - publishedAt) },
+        "ERV Versand request confirmed by the broker",
+      );
+      const returned = awaitingConfirm.get(correlationId);
+      if (returned) throw new ErvVersandUnroutableError(returned.replyCode, returned.replyText);
+    } finally {
+      awaitingConfirm.delete(correlationId);
+    }
   }
 
   return {
@@ -65,7 +128,8 @@ export async function createErvVersandClient(
 export type ErvVersandClient = {
   /**
    * Sends an EGVP message directly to a receiver. Resolves once the broker confirmed the request;
-   * the reply comes later through `onReply` with the same correlation ID.
+   * the reply comes later through `onReply` with the same correlation ID. Rejects with an
+   * `ErvVersandUnroutableError` when the broker could not route the request to any queue.
    */
   sendEgvpMessage(payload: SendEgvpMessage, correlationId: string): Promise<void>;
 
@@ -127,8 +191,10 @@ export type AmqpChannel = {
       type: string;
       contentType: string;
       persistent: boolean;
+      mandatory: boolean;
     },
   ): boolean;
+  on(event: "return", listener: (message: AmqpReturnedMessage) => void): unknown;
   waitForConfirms(): Promise<void>;
   consume(
     queue: string,
@@ -149,6 +215,28 @@ export type AmqpMessage = {
     contentType?: string;
   };
 };
+
+/** A request the broker returned because it could not route it to any queue (basic.return). */
+export type AmqpReturnedMessage = {
+  fields: { replyCode?: number; replyText?: string; exchange?: string; routingKey?: string };
+  properties: { correlationId?: string };
+};
+
+/**
+ * The broker confirmed the request but could not route it to any queue, so nobody processes it and
+ * no reply comes. Usually a missing binding of the exchange.
+ */
+export class ErvVersandUnroutableError extends Error {
+  readonly replyCode: number | undefined;
+  readonly replyText: string | undefined;
+
+  constructor(replyCode: number | undefined, replyText: string | undefined) {
+    super(`The broker returned the request as unroutable: ${replyCode} ${replyText}`);
+    this.name = "ErvVersandUnroutableError";
+    this.replyCode = replyCode;
+    this.replyText = replyText;
+  }
+}
 
 export const MESSAGE_TYPES = {
   sendEgvpMessage: "de.justiz.basisdienst.erv.send-egvp-message.v1",

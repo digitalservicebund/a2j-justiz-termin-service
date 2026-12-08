@@ -1,25 +1,42 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { allLogged } from "~tests/logging";
 
+import { log } from "../logging.ts";
 import {
   type AmqpChannel,
   type AmqpMessage,
+  type AmqpReturnedMessage,
   createErvVersandClient,
   type ErvVersandReply,
+  ErvVersandUnroutableError,
   MESSAGE_TYPES,
 } from "./erv-versand-client.ts";
 import { PAYLOAD_INVALID_TYPE, RECEIVER_UNKNOWN_TYPE } from "./erv-versand-messages.ts";
 
+vi.mock("../logging.ts", async () => (await import("~tests/logging")).loggingMock());
+
 const RECEIVER = "DE.Justiz.71051095-c471-46e3-1760-56d2229c3bb2.a740";
 const egvpMessage = { receiver: RECEIVER, xjustizMessage: { content: "PHhtbC8+" } } as const;
 
+const NO_ROUTE = {
+  replyCode: 312,
+  replyText: "NO_ROUTE",
+  exchange: "requests",
+  routingKey: "requests",
+};
+
 // An in-memory AMQP confirm channel: records what the client publishes and lets a test deliver
-// replies.
+// replies and return requests.
 function fakeChannel() {
   let onMessage: ((message: AmqpMessage | null) => void) | undefined;
+  let onReturn: ((message: AmqpReturnedMessage) => void) | undefined;
   const channel = {
     publish: vi.fn<AmqpChannel["publish"]>(() => true),
     waitForConfirms: vi.fn<AmqpChannel["waitForConfirms"]>(async () => {}),
+    on: vi.fn<AmqpChannel["on"]>((_event, listener) => {
+      onReturn = listener;
+    }),
     consume: vi.fn<AmqpChannel["consume"]>(async (_queue, handler) => {
       onMessage = handler;
       return { consumerTag: "consumer-1" };
@@ -43,7 +60,21 @@ function fakeChannel() {
     return message;
   }
 
-  return { channel, deliver, cancelByBroker: () => onMessage!(null) };
+  // Like the broker with an unroutable mandatory request: basic.return comes before basic.ack, so
+  // amqplib emits `return` before the confirm resolves.
+  function returnBeforeConfirm(correlationId: string, fields = NO_ROUTE) {
+    channel.waitForConfirms.mockImplementationOnce(async () => {
+      onReturn!({ fields, properties: { correlationId } });
+    });
+  }
+
+  return {
+    channel,
+    deliver,
+    returnBeforeConfirm,
+    returnRequest: (message: AmqpReturnedMessage) => onReturn!(message),
+    cancelByBroker: () => onMessage!(null),
+  };
 }
 
 async function setUp(onReply = vi.fn<(reply: ErvVersandReply) => Promise<void>>(async () => {})) {
@@ -70,6 +101,10 @@ function deferred() {
 // Lets the promise callbacks of a delivered reply run.
 const settle = () => new Promise((resolve) => setImmediate(resolve));
 
+afterEach(() => {
+  vi.clearAllMocks();
+});
+
 describe("createErvVersandClient", () => {
   it("consumes its own reply queue with manual acknowledgement", async () => {
     const { channel } = await setUp();
@@ -78,6 +113,12 @@ describe("createErvVersandClient", () => {
     expect(channel.consume).toHaveBeenCalledWith("replies.jts", expect.any(Function), {
       noAck: false,
     });
+  });
+
+  it("listens for requests the broker returns", async () => {
+    const { channel } = await setUp();
+
+    expect(channel.on).toHaveBeenCalledWith("return", expect.any(Function));
   });
 
   it("publishes a request with the given correlation ID as native AMQP properties", async () => {
@@ -95,7 +136,83 @@ describe("createErvVersandClient", () => {
       type: MESSAGE_TYPES.sendEgvpMessage,
       contentType: "application/json",
       persistent: true,
+      mandatory: true,
     });
+  });
+
+  it("logs the request before publishing it, without its content", async () => {
+    const { client, channel } = await setUp();
+
+    await client.sendEgvpMessage(egvpMessage, "c1");
+
+    const content = channel.publish.mock.lastCall![2];
+    expect(log.info).toHaveBeenCalledWith(
+      {
+        correlationId: "c1",
+        messageType: MESSAGE_TYPES.sendEgvpMessage,
+        exchange: "requests",
+        routingKey: "requests",
+        bytes: content.byteLength,
+      },
+      "ERV Versand request publishing",
+    );
+    expect(allLogged(log)).not.toContain(RECEIVER);
+    expect(allLogged(log)).not.toContain("PHhtbC8+");
+  });
+
+  it("logs how long the broker took to confirm the request", async () => {
+    const { client } = await setUp();
+
+    await client.sendEgvpMessage(egvpMessage, "c1");
+
+    expect(log.info).toHaveBeenCalledWith(
+      { correlationId: "c1", confirmMs: expect.any(Number) },
+      "ERV Versand request confirmed by the broker",
+    );
+  });
+
+  it("rejects a request the broker returned as unroutable, and logs the return", async () => {
+    const { client, returnBeforeConfirm } = await setUp();
+    returnBeforeConfirm("c1");
+
+    const sending = client.sendEgvpMessage(egvpMessage, "c1");
+
+    await expect(sending).rejects.toThrow(ErvVersandUnroutableError);
+    await expect(sending).rejects.toMatchObject({ replyCode: 312, replyText: "NO_ROUTE" });
+    expect(log.error).toHaveBeenCalledWith(
+      {
+        correlationId: "c1",
+        replyCode: 312,
+        replyText: "NO_ROUTE",
+        exchange: "requests",
+        routingKey: "requests",
+      },
+      "ERV Versand request returned as unroutable",
+    );
+  });
+
+  it("fails only the request that was returned", async () => {
+    const { client, returnBeforeConfirm } = await setUp();
+    returnBeforeConfirm("c1");
+    await expect(client.sendEgvpMessage(egvpMessage, "c1")).rejects.toThrow(
+      ErvVersandUnroutableError,
+    );
+
+    returnBeforeConfirm("other");
+    await expect(client.sendEgvpMessage(egvpMessage, "c2")).resolves.toBeUndefined();
+    // The return of c1 was not kept: sending with the same correlation ID again succeeds.
+    await expect(client.sendEgvpMessage(egvpMessage, "c1")).resolves.toBeUndefined();
+  });
+
+  it("logs a return that belongs to no pending request", async () => {
+    const { returnRequest } = await setUp();
+
+    returnRequest({ fields: NO_ROUTE, properties: {} });
+
+    expect(log.error).toHaveBeenCalledWith(
+      expect.objectContaining({ correlationId: undefined, replyCode: 312 }),
+      "ERV Versand request returned as unroutable",
+    );
   });
 
   it("sends the example message with its own message type", async () => {
@@ -143,6 +260,15 @@ describe("createErvVersandClient", () => {
       outcome: { kind: "sent", reply: {} },
     });
     expect(channel.ack).toHaveBeenCalledWith(message);
+    expect(log.info).toHaveBeenCalledWith(
+      {
+        correlationId: "c1",
+        messageType: MESSAGE_TYPES.egvpMessageSent,
+        outcome: "sent",
+        problemType: undefined,
+      },
+      "ERV Versand reply received",
+    );
   });
 
   it("acknowledges a reply only after onReply finished", async () => {
@@ -174,6 +300,17 @@ describe("createErvVersandClient", () => {
       messageType: MESSAGE_TYPES.sendEgvpMessageFailed,
       outcome: { kind: "failed", problem },
     });
+    expect(log.info).toHaveBeenCalledWith(
+      {
+        correlationId: "c1",
+        messageType: MESSAGE_TYPES.sendEgvpMessageFailed,
+        outcome: "failed",
+        problemType: PAYLOAD_INVALID_TYPE,
+      },
+      "ERV Versand reply received",
+    );
+    // The details of a problem may hold personal data.
+    expect(allLogged(log)).not.toContain("must match pattern");
   });
 
   it("treats any problem+json reply as a failure, whatever its message type", async () => {
