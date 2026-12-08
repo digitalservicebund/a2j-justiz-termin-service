@@ -12,19 +12,19 @@ import { notFound } from "../web/responses.ts";
 
 type AppointmentParams = { appointmentId?: string };
 
-// Which states a page is for, and where a Terminumfrage in any other state goes instead.
+// Which states a page is for, and where a Terminanfrage in any other state goes instead.
 type StatusGuard = {
   status: AppointmentStatus | readonly AppointmentStatus[];
   otherwise: string | ((id: string) => string);
 };
 
-// Every state but a draft: the Terminumfrage has been published.
+// Every state but a draft: the Terminanfrage has been published.
 export const PUBLISHED: readonly AppointmentStatus[] = ["open", "confirmed", "cancelled"];
 
-// The id of the Terminumfrage a page is about. A missing id matches no appointment.
+// The id of the Terminanfrage a page is about. A missing id matches no appointment.
 export const appointmentIdOf = (params: AppointmentParams) => params.appointmentId ?? "";
 
-// The user's own Terminumfrage. Unknown ones and those of other users are not found alike, so the
+// The user's own Terminanfrage. Unknown ones and those of other users are not found alike, so the
 // response does not tell whether an id exists.
 export async function getOwnAppointment(
   userId: string,
@@ -39,7 +39,7 @@ export async function getOwnAppointment(
   return appointment;
 }
 
-// For the pages of a Terminumfrage: only judges see them, and only their own.
+// For the pages of a Terminanfrage: only judges see them, and only their own.
 export async function requireOwnAppointment(
   request: Request,
   params: AppointmentParams,

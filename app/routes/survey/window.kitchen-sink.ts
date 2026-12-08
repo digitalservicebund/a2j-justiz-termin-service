@@ -22,9 +22,9 @@ const page = {
 };
 
 export const surveyWindowEntry = kitchenSinkEntry<typeof route>({
-  id: "umfrage-zeitfenster",
-  title: "Umfrage: Kleineres Zeitfenster",
-  path: "/umfrage/:token/zeitfenster",
+  id: "anfrage-zeitfenster",
+  title: "Anfrage: Kleineres Zeitfenster",
+  path: "/anfrage/:token/zeitfenster",
   figma: figma("2491-260367"),
   Component: SurveyWindow,
   states: {
@@ -32,7 +32,7 @@ export const surveyWindowEntry = kitchenSinkEntry<typeof route>({
       title: "Neues Zeitfenster",
       status: {
         kind: "differs",
-        reason: `Uhrzeit je in einem Feld statt Stunde und Minute getrennt; zusätzlich Legende „Kleineres Zeitfenster“ und Labels „Beginn“, „Ende“; Überzeile „Verfügbarkeit“ statt „Verfügbarkeiten“; ${deadlineDiffers}; Breadcrumb „Terminumfrage“ statt „Terminanfrage“`,
+        reason: `Uhrzeit je in einem Feld statt Stunde und Minute getrennt; zusätzlich Legende „Kleineres Zeitfenster“ und Labels „Beginn“, „Ende“; Überzeile „Verfügbarkeit“ statt „Verfügbarkeiten“; ${deadlineDiffers}`,
       },
       loaderData: page,
     },

@@ -75,7 +75,7 @@ export async function action({ request }: { request: Request }) {
 }
 
 const steps = [
-  "Das Gericht erstellt die Terminumfrage",
+  "Das Gericht erstellt die Terminanfrage",
   "Verfahrensbeteiligte teilen ihre Verfügbarkeiten",
   "Das Gericht wählt einen passenden Termin aus",
   "Die Servicestelle verschickt die Ladung",
@@ -152,7 +152,7 @@ export default function Welcome() {
             <div className="welcome__pilot-content kern-pt-sm">
               <KernBody>
                 Mit diesem Projekt wird ein Onlinedienst für die Terminabstimmung zwischen Gerichten
-                und Verfahrensbeteiligten erprobt. Die Erstellung einer Terminumfrage ist noch nicht
+                und Verfahrensbeteiligten erprobt. Die Erstellung einer Terminanfrage ist noch nicht
                 für alle Gerichte möglich. Verfahrensbeteiligte können den Onlinedienst aktuell nur
                 auf Einladung nutzen.
               </KernBody>

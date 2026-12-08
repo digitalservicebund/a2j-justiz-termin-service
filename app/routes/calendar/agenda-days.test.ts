@@ -34,7 +34,7 @@ const open = (id: string, aktenzeichen: string, slots: AnsweredSlot[]): FeedAppo
 });
 
 describe("buildAgenda", () => {
-  it("lists every slot of an open Terminumfrage as tentative, by day", () => {
+  it("lists every slot of an open Terminanfrage as tentative, by day", () => {
     const days = buildAgenda(
       [
         open("a1", "A 1/26", [
@@ -211,7 +211,7 @@ describe("buildAgenda", () => {
     expect(days.map(({ key }) => key)).toEqual(["2026-12-16"]);
   });
 
-  it("sorts the events of all Terminumfragen by start", () => {
+  it("sorts the events of all Terminanfragen by start", () => {
     const days = buildAgenda(
       [
         open("a1", "B 1/26", [slot("late", range("2026-12-15", "14:00", "15:00"))]),
@@ -224,7 +224,7 @@ describe("buildAgenda", () => {
     expect(days[0]?.entries.map(({ id }) => id)).toEqual(["early", "same", "late"]);
   });
 
-  it("is empty without any Terminumfrage", () => {
+  it("is empty without any Terminanfrage", () => {
     expect(buildAgenda([], now)).toEqual([]);
   });
 });

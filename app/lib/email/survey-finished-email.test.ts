@@ -43,7 +43,7 @@ const render = (reason: FinishedReason, court: string | null = "Court X") =>
   });
 
 function events(mail: ReturnType<typeof render>) {
-  const calendar = mail.attachments.find(({ filename }) => filename === "terminumfrage.ics")!;
+  const calendar = mail.attachments.find(({ filename }) => filename === "terminanfrage.ics")!;
   return new ICAL.Component(ICAL.parse(String(calendar.content))).getAllSubcomponents("vevent");
 }
 
@@ -63,7 +63,7 @@ describe("renderSurveyFinishedEmail", () => {
           "Wählen Sie jetzt einen Termin aus, um die blockierten Zeitfenster wieder freizugeben.",
         );
         expect(body).toContain("Zeitfenster überprüfen");
-        expect(body).not.toContain("Neue Terminumfrage starten");
+        expect(body).not.toContain("Neue Terminanfrage starten");
       }
       expect(html).toContain(`href="${terminUrl}"`);
       expect(text).toContain(`Zeitfenster überprüfen:\n${terminUrl}\n`);
@@ -84,17 +84,17 @@ describe("renderSurveyFinishedEmail", () => {
       );
     });
 
-    it("links to the Termin and to a new Terminumfrage", () => {
+    it("links to the Termin and to a new Terminanfrage", () => {
       const { html, text } = render("no-window");
       for (const body of [html, text]) {
         expect(body).toContain("Kein Zeitfenster passt.");
         expect(body).toContain("Termin öffnen");
-        expect(body).toContain("Neue Terminumfrage starten");
+        expect(body).toContain("Neue Terminanfrage starten");
         expect(body).not.toContain("Alle haben ihre Verfügbarkeiten angegeben.");
       }
       expect(html).toContain(`href="${terminUrl}"`);
       expect(html).toContain(`href="${newTerminUrl}"`);
-      expect(text).toContain(`Neue Terminumfrage starten:\n${newTerminUrl}\n`);
+      expect(text).toContain(`Neue Terminanfrage starten:\n${newTerminUrl}\n`);
     });
   });
 

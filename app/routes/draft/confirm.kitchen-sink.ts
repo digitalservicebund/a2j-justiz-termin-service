@@ -21,11 +21,11 @@ const page = {
 };
 
 const common =
-  "Ohne „Alle einblenden“ und „Alle ausblenden“; zusätzlich „Mindestdauer“ und „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte als Aufzählung mit SAFE-ID und Name, nicht fett; Datum mit Wochentag; Button „Terminumfrage erstellen“ statt „Terminanfrage erstellen“";
+  "Ohne „Alle einblenden“ und „Alle ausblenden“; zusätzlich „Mindestdauer“ und „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte als Aufzählung mit SAFE-ID und Name, nicht fett; Datum mit Wochentag";
 
 export const confirmEntry = kitchenSinkEntry<typeof route>({
-  id: "terminumfrage-pruefen",
-  title: "Terminumfrage erstellen: Angaben prüfen",
+  id: "terminanfrage-pruefen",
+  title: "Terminanfrage erstellen: Angaben prüfen",
   path: "/overview/:appointmentId/confirm",
   figma: figma("2305-182629"),
   Component: CreateTerminConfirm,

@@ -35,7 +35,7 @@ describe("ervInvitationMessage", () => {
       "Person &quot;B&quot; &amp; Söhne &lt;Kanzlei&gt; d&apos;Ä",
     );
     expect(text(xml, "kurzrubrum")).toEqual([
-      "Terminumfrage zum Aktenzeichen 1 &lt;A&gt; &amp; 2/26",
+      "Terminanfrage zum Aktenzeichen 1 &lt;A&gt; &amp; 2/26",
     ]);
   });
 
@@ -60,7 +60,7 @@ describe("ervInvitationMessage", () => {
 
   it("names the case by its Aktenzeichen", () => {
     expect(text(ervInvitationMessage(message), "kurzrubrum")).toEqual([
-      "Terminumfrage zum Aktenzeichen 574 C 7/26",
+      "Terminanfrage zum Aktenzeichen 574 C 7/26",
     ]);
   });
 

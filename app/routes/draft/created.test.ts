@@ -79,7 +79,7 @@ describe("create-termin created route", () => {
       ["Donnerstag, 24. September 2026", "14:00 bis 15:00"],
     ]);
     expect(result.responseDeadline).toBe("2026-09-10");
-    expect(result.surveyUrl).toBe("http://localhost:3000/verhandlungstermin-finder/umfrage/tok1");
+    expect(result.surveyUrl).toBe("http://localhost:3000/verhandlungstermin-finder/anfrage/tok1");
   });
 
   it("answers 404 for a published appointment without a survey token", async () => {

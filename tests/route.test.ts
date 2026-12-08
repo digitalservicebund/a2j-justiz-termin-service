@@ -54,13 +54,13 @@ describe("callLoader and callAction", () => {
 
   it("describe a thrown redirect and a thrown data() as thrown", async () => {
     const thrownRedirect = await callLoader(async () => {
-      throw redirect("/umfrage/t1");
+      throw redirect("/anfrage/t1");
     }, {});
     const thrownData = await callLoader(async () => {
       throw data(null, { status: 404 });
     }, {});
 
-    expect(thrownRedirect).toMatchObject({ thrown: true, status: 302, location: "/umfrage/t1" });
+    expect(thrownRedirect).toMatchObject({ thrown: true, status: 302, location: "/anfrage/t1" });
     expect(thrownData).toMatchObject({ thrown: true, status: 404, data: null });
   });
 

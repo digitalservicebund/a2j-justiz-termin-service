@@ -26,10 +26,10 @@ const email = {
 };
 
 describe("renderTerminCreatedEmail", () => {
-  it("says the Terminumfrage is created and waiting for responses", () => {
+  it("says the Terminanfrage is created and waiting for responses", () => {
     const mail = renderTerminCreatedEmail(email);
-    expect(mail.subject).toBe("Terminumfrage erstellt: Wir warten auf Rückmeldungen");
-    expect(mail.html).toContain("Ihre Terminumfrage wurde erstellt.");
+    expect(mail.subject).toBe("Terminanfrage erstellt: Wir warten auf Rückmeldungen");
+    expect(mail.html).toContain("Ihre Terminanfrage wurde erstellt.");
     expect(mail.text).toContain("Wir warten auf die Rückmeldungen.");
   });
 
@@ -46,7 +46,7 @@ describe("renderTerminCreatedEmail", () => {
     const mail = renderTerminCreatedEmail(email);
     expect(mail.html).toContain("Gericht: Court X");
     expect(mail.text).toContain("Aktenzeichen: 574 C 65412/26\nGericht: Court X\n");
-    const calendar = mail.attachments.find(({ filename }) => filename === "terminumfrage.ics");
+    const calendar = mail.attachments.find(({ filename }) => filename === "terminanfrage.ics");
     expect(String(calendar?.content)).toContain("LOCATION:Court X");
 
     const without = renderTerminCreatedEmail({ ...email, court: null });
@@ -73,7 +73,7 @@ describe("renderTerminCreatedEmail", () => {
     const { attachments } = renderTerminCreatedEmail(email);
     expect(attachments.map(({ filename }) => filename)).toEqual([
       "bmjv-logo.png",
-      "terminumfrage.ics",
+      "terminanfrage.ics",
     ]);
     const calendar = attachments[1]!;
     expect(calendar.contentType).toBe("text/calendar; charset=utf-8; method=PUBLISH");

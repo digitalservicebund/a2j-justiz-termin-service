@@ -25,7 +25,7 @@ const judge: AuthUser = {
 
 const params = { appointmentId: "a1" };
 const download = () =>
-  loader({ request: new Request("http://localhost:3000/overview/a1/terminumfrage.ics"), params });
+  loader({ request: new Request("http://localhost:3000/overview/a1/terminanfrage.ics"), params });
 
 const slot = (id: string, start: string, end: string) => ({
   id,
@@ -85,7 +85,7 @@ describe("judge's calendar file route", () => {
     vi.mocked(readFeedAppointments).mockResolvedValue([]);
 
     const outcome = await callLoader(loader, {
-      request: new Request("http://localhost:3000/overview/a1/terminumfrage.ics"),
+      request: new Request("http://localhost:3000/overview/a1/terminanfrage.ics"),
       params,
     });
 
@@ -94,14 +94,14 @@ describe("judge's calendar file route", () => {
     expect(readFeedAppointments).toHaveBeenCalledWith({ db: true }, "1", "a1");
   });
 
-  it("downloads every proposed slot of an open Terminumfrage as a tentative event", async () => {
+  it("downloads every proposed slot of an open Terminanfrage as a tentative event", async () => {
     const response = await download();
 
     expect(response.headers.get("Content-Type")).toBe(
       "text/calendar; charset=utf-8; method=PUBLISH",
     );
     expect(response.headers.get("Content-Disposition")).toBe(
-      'attachment; filename="terminumfrage.ics"',
+      'attachment; filename="terminanfrage.ics"',
     );
     expect(response.headers.get("Cache-Control")).toBe("no-store");
     expect(events(await response.text())).toEqual([
@@ -120,7 +120,7 @@ describe("judge's calendar file route", () => {
     ]);
   });
 
-  it("downloads only the Termin of a confirmed Terminumfrage", async () => {
+  it("downloads only the Termin of a confirmed Terminanfrage", async () => {
     vi.mocked(readFeedAppointments).mockResolvedValue([confirmed]);
 
     const body = await (await download()).text();

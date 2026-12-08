@@ -4,9 +4,9 @@ import { previewCourt, previewLinks, previewOverview } from "./email-fixtures.se
 import { renderSurveyFinishedEmail } from "./survey-finished-email.ts";
 
 export const surveyFinishedEmailEntry: KitchenSinkEmailEntry = {
-  id: "terminumfrage-abgeschlossen",
-  title: "E-Mail: Terminumfrage abgeschlossen",
-  sentWhen: "An die Richterin oder den Richter, sobald eine Terminumfrage abgeschlossen ist",
+  id: "terminanfrage-abgeschlossen",
+  title: "E-Mail: Terminanfrage abgeschlossen",
+  sentWhen: "An die Richterin oder den Richter, sobald eine Terminanfrage abgeschlossen ist",
   states: {
     "alle-geantwortet": {
       title: "Alle haben geantwortet",

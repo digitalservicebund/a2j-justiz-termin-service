@@ -19,7 +19,7 @@ vi.mock("~/adapters/appointments/survey.server", () => ({
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
 const params = { token: "t1" };
-const url = "http://localhost:3000/umfrage/t1/terminblocker.ics";
+const url = "http://localhost:3000/anfrage/t1/terminblocker.ics";
 const download = (search = "?teilnehmer=p1") =>
   loader({ request: new Request(`${url}${search}`), params });
 

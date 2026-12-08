@@ -7,12 +7,12 @@ type Notification = Omit<TerminCreatedEmail, "terminUrl" | "organizerEmail"> & {
   appointmentId: string;
 };
 
-// Tells the judge that the Terminumfrage is open and attaches the tentative time slots.
+// Tells the judge that the Terminanfrage is open and attaches the tentative time slots.
 export function sendTerminCreatedEmail({ to, appointmentId, ...termin }: Notification) {
   return deliverEmail({
     to,
     link: (baseUrl) => appointmentUrl(baseUrl, appointmentId),
-    failure: "Failed to send Terminumfrage-created email",
+    failure: "Failed to send Terminanfrage-created email",
     render: ({ url, from }) =>
       renderTerminCreatedEmail({ ...termin, terminUrl: url, organizerEmail: from }),
   });

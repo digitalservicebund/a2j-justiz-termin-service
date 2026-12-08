@@ -10,7 +10,7 @@ test("the calendar lists the judge's events from today on, by day, with cancelle
 }) => {
   const judge = await users.create({ roles: ["richter"] });
 
-  // An open Terminumfrage with two slots. A guest cannot attend the second one.
+  // An open Terminanfrage with two slots. A guest cannot attend the second one.
   const open = await db
     .insertInto("appointment")
     .values({

@@ -72,7 +72,7 @@ export default function Agenda() {
               Kalender
             </KernHeading>
             <KernBody className="kern-m-none">
-              Ihre bestätigten Termine und die vorläufigen Zeitfenster offener Terminumfragen ab
+              Ihre bestätigten Termine und die vorläufigen Zeitfenster offener Terminanfragen ab
               heute. Zeitfenster, die nicht mehr in Frage kommen, sind als abgesagt markiert. Sie
               stehen auch in Ihrem{" "}
               <KernLink as={Link} to={CALENDAR_SUBSCRIBE_PATH}>

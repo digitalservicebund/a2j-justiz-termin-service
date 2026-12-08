@@ -62,7 +62,7 @@ const confirmedAppointment: FeedAppointment = {
 function renderPage() {
   const Stub = createRoutesStub([
     { path: "/kalender", Component: Agenda, loader },
-    { path: "/overview/:appointmentId", Component: () => <h1>Terminumfrage</h1> },
+    { path: "/overview/:appointmentId", Component: () => <h1>Terminanfrage</h1> },
   ]);
   return render(<Stub initialEntries={["/kalender"]} />);
 }
@@ -91,7 +91,7 @@ describe("Agenda", () => {
     expect(readFeedAppointments).not.toHaveBeenCalled();
   });
 
-  it("lists the events by day, with their status, Terminumfrage and who is available, without the court", async () => {
+  it("lists the events by day, with their status, Terminanfrage and who is available, without the court", async () => {
     renderPage();
 
     expect(await screen.findByRole("heading", { level: 1, name: "Kalender" })).toBeVisible();

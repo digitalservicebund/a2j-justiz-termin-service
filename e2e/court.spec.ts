@@ -29,7 +29,7 @@ async function addSlot(page: Page, daysFromToday: number) {
 const draftCourt = (page: Page) =>
   page.locator(".create-termin__court .kern-description-list-item__value");
 
-test("an administrator assigns a judge's court, which the judge's Terminumfragen take", async ({
+test("an administrator assigns a judge's court, which the judge's Terminanfragen take", async ({
   page,
   browser,
   extraHTTPHeaders,
@@ -69,7 +69,7 @@ test("an administrator assigns a judge's court, which the judge's Terminumfragen
     ).toBeVisible();
     await expect(judgePage.getByRole("combobox")).toHaveCount(0);
 
-    // A new Terminumfrage names it, without a way to change it.
+    // A new Terminanfrage names it, without a way to change it.
     await judgePage.goto(`${BASE_PATH}/overview/new`);
     await expect(draftCourt(judgePage)).toHaveText("Amtsgericht Biberach an der Riß");
     await expect(judgePage.getByRole("combobox", { name: "Gericht" })).toHaveCount(0);
@@ -83,11 +83,11 @@ test("an administrator assigns a judge's court, which the judge's Terminumfragen
       exact: true,
     });
     await expect(verhandlungsdaten.getByText("Amtsgericht Biberach an der Riß")).toBeVisible();
-    await judgePage.getByRole("button", { name: "Terminumfrage erstellen" }).click();
+    await judgePage.getByRole("button", { name: "Terminanfrage erstellen" }).click();
     await expect(judgePage).toHaveURL(/\/overview\/[^/]+\/created$/);
     const sentId = new URL(judgePage.url()).pathname.split("/").at(-2)!;
 
-    // A second Terminumfrage stays a draft.
+    // A second Terminanfrage stays a draft.
     await judgePage.goto(`${BASE_PATH}/overview/new`);
     await judgePage.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 2/26");
     await judgePage.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
@@ -104,7 +104,7 @@ test("an administrator assigns a judge's court, which the judge's Terminumfragen
       "Oberlandesgericht München",
     );
 
-    // The draft moved with the judge; the sent Terminumfrage keeps its court.
+    // The draft moved with the judge; the sent Terminanfrage keeps its court.
     const courts = await db
       .selectFrom("appointment")
       .select(["id", "court_code"])

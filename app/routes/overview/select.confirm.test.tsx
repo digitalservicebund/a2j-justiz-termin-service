@@ -151,7 +151,7 @@ describe("overview select confirm route", () => {
     });
   });
 
-  it("returns the Rückmeldedatum for review, or none for an older Terminumfrage", async () => {
+  it("returns the Rückmeldedatum for review, or none for an older Terminanfrage", async () => {
     expect(await loader({ request: new Request(url + query), params })).toMatchObject({
       responseDeadline: "2026-11-02",
     });

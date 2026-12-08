@@ -66,12 +66,12 @@ describe("ERV PDF route", () => {
       name: "Person A",
       responseDeadline: "2026-09-10",
       slots,
-      surveyUrl: "http://localhost:3000/verhandlungstermin-finder/umfrage/tok-p1",
+      surveyUrl: "http://localhost:3000/verhandlungstermin-finder/anfrage/tok-p1",
     });
     expect(outcome.status).toBe(200);
     expect(outcome.headers.get("Content-Type")).toBe("application/pdf");
     expect(outcome.headers.get("Content-Disposition")).toBe(
-      'attachment; filename="Einladung-Terminumfrage-574-C-7-26-Person-A.pdf"',
+      'attachment; filename="Einladung-Terminanfrage-574-C-7-26-Person-A.pdf"',
     );
     expect(outcome.headers.get("Cache-Control")).toBe("no-store");
   });
@@ -96,7 +96,7 @@ describe("ERV PDF route", () => {
 
     expect(renderErvInvitationPdf).toHaveBeenCalledWith(expect.objectContaining({ name: null }));
     expect(outcome.headers.get("Content-Disposition")).toBe(
-      'attachment; filename="Einladung-Terminumfrage-574-C-7-26.pdf"',
+      'attachment; filename="Einladung-Terminanfrage-574-C-7-26.pdf"',
     );
   });
 
@@ -138,11 +138,11 @@ describe("ERV PDF route", () => {
 describe("ervPdfFileName", () => {
   it("keeps letters and digits, spells out umlauts and drops accents", () => {
     expect(ervPdfFileName("12 O 3456/26 (ä)", "Person Ü-Renée")).toBe(
-      "Einladung-Terminumfrage-12-O-3456-26-ae-Person-Ue-Renee.pdf",
+      "Einladung-Terminanfrage-12-O-3456-26-ae-Person-Ue-Renee.pdf",
     );
   });
 
   it("leaves out a missing name", () => {
-    expect(ervPdfFileName("574 C 7/26", null)).toBe("Einladung-Terminumfrage-574-C-7-26.pdf");
+    expect(ervPdfFileName("574 C 7/26", null)).toBe("Einladung-Terminanfrage-574-C-7-26.pdf");
   });
 });

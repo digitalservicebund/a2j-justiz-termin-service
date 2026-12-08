@@ -31,9 +31,9 @@ const fileNamePart = (value: string) =>
     .replaceAll(/^-|-$/g, "");
 
 export const ervPdfFileName = (aktenzeichen: string, name: string | null) =>
-  `${["Einladung-Terminumfrage", aktenzeichen, name ?? ""].map(fileNamePart).filter(Boolean).join("-")}.pdf`;
+  `${["Einladung-Terminanfrage", aktenzeichen, name ?? ""].map(fileNamePart).filter(Boolean).join("-")}.pdf`;
 
-// The invitation of one guest of the judge's own open Terminumfrage as a PDF, to send through the
+// The invitation of one guest of the judge's own open Terminanfrage as a PDF, to send through the
 // ERV. It contains the guest's personal survey link, so it is never cached. Downloading it does not
 // record an invitation: the judge does that once the PDF went out.
 export async function loader({

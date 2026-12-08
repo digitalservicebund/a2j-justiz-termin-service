@@ -33,7 +33,7 @@ const finished = (
 };
 
 describe("stateAfterAnswer", () => {
-  it("rejects an answer to a Terminumfrage that is not open", () => {
+  it("rejects an answer to a Terminanfrage that is not open", () => {
     expect(stateAfterAnswer(state({ open: false }), [window("s1", "11:00", "15:00")])).toEqual({
       ok: false,
       reason: "closed",
@@ -46,7 +46,7 @@ describe("stateAfterAnswer", () => {
     ).toEqual({ ok: false, reason: "answered" });
   });
 
-  it("checks that the Terminumfrage is open before anything else", () => {
+  it("checks that the Terminanfrage is open before anything else", () => {
     expect(stateAfterAnswer(state({ open: false, alreadyAnswered: true }), [])).toEqual({
       ok: false,
       reason: "closed",
@@ -109,7 +109,7 @@ describe("stateAfterAnswer", () => {
     expect(result.ok && result.answer.cancelled).toBe(false);
   });
 
-  it("cancels the Terminumfrage when the guest is available in none of the slots", () => {
+  it("cancels the Terminanfrage when the guest is available in none of the slots", () => {
     const result = stateAfterAnswer(state(), []);
 
     expect(result).toEqual({
@@ -127,7 +127,7 @@ describe("stateAfterAnswer", () => {
     });
   });
 
-  it("cancels the Terminumfrage when the last remaining window is ruled out", () => {
+  it("cancels the Terminanfrage when the last remaining window is ruled out", () => {
     const others = state({
       answers: [
         { slotId: "s1", windows: [range("11:00", "12:00")] },
@@ -140,7 +140,7 @@ describe("stateAfterAnswer", () => {
     expect(result.ok && result.answer.cancelled).toBe(true);
   });
 
-  it("keeps the Terminumfrage open while one slot is left", () => {
+  it("keeps the Terminanfrage open while one slot is left", () => {
     const result = stateAfterAnswer(state(), [window("s2", "16:00", "17:00")]);
 
     expect(result.ok && result.answer.remaining).toEqual([window("s2", "16:00", "17:00")]);

@@ -46,7 +46,7 @@ export function SuccessBanner({
           </a>
           {overviewLink && (
             <KernLinkButton style="secondary" to={OVERVIEW_PATH}>
-              <KernLabel>Zu den Terminumfragen</KernLabel>
+              <KernLabel>Zu den Terminanfragen</KernLabel>
               <KernIcon name="arrow-forward" />
             </KernLinkButton>
           )}

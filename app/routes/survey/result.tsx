@@ -143,7 +143,7 @@ export function NoOption({
               inline
               type="warning"
               title="Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben."
-              message="Das Gericht wird wahrscheinlich eine neue Terminumfrage erstellen."
+              message="Das Gericht wird wahrscheinlich eine neue Terminanfrage erstellen."
             />
             <KernStack as="section" gap="sm" aria-labelledby="no-match-verhandlungsdaten">
               <KernHeading size="medium" level={2} id="no-match-verhandlungsdaten">

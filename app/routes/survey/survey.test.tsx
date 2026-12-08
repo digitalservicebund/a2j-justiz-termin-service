@@ -13,7 +13,7 @@ vi.mock("~/adapters/appointments/survey.server", () => ({ findSurvey: vi.fn() })
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
 const params = { token: "t1" };
-const url = "http://localhost:3000/umfrage/t1";
+const url = "http://localhost:3000/anfrage/t1";
 
 // A window as the survey offers it: its id is the window key, which the form submits.
 const offer = (slotId: string, start: string, end: string) => {
@@ -106,7 +106,7 @@ describe("survey route", () => {
     expect(thrown).toMatchObject({
       thrown: true,
       status: 302,
-      location: "/umfrage/t1/naechste-schritte?teilnehmer=p1",
+      location: "/anfrage/t1/naechste-schritte?teilnehmer=p1",
     });
   });
 
@@ -122,7 +122,7 @@ describe("survey route", () => {
 
     expect(response.status).toBe(302);
     expect(response.location).toBe(
-      `/umfrage/t1/zusammenfassung?name=Guest+C&verfuegbar=${k1}&verfuegbar=${k3}`,
+      `/anfrage/t1/zusammenfassung?name=Guest+C&verfuegbar=${k1}&verfuegbar=${k3}`,
     );
   });
 
@@ -137,7 +137,7 @@ describe("survey route", () => {
       params,
     });
 
-    expect(response.location).toBe("/umfrage/t1");
+    expect(response.location).toBe("/anfrage/t1");
   });
 
   it("continues to the review when no window fits", async () => {
@@ -149,7 +149,7 @@ describe("survey route", () => {
       params,
     });
 
-    expect(response.location).toBe("/umfrage/t1/zusammenfassung?name=Guest+C&keines=1");
+    expect(response.location).toBe("/anfrage/t1/zusammenfassung?name=Guest+C&keines=1");
   });
 
   it("answers 400 with the entered values when the name is missing", async () => {
@@ -187,14 +187,14 @@ describe("survey route", () => {
       params,
     });
 
-    expect(response.location).toBe(`/umfrage/t1/zusammenfassung?verfuegbar=${k2}`);
+    expect(response.location).toBe(`/anfrage/t1/zusammenfassung?verfuegbar=${k2}`);
   });
 });
 
-function renderSurvey(initialEntries = ["/umfrage/t1"]) {
+function renderSurvey(initialEntries = ["/anfrage/t1"]) {
   const Stub = createRoutesStub([
-    { path: "/umfrage/:token", Component: SurveyPage, loader, action },
-    { path: "/umfrage/:token/zusammenfassung", Component: () => <h1>Review page</h1> },
+    { path: "/anfrage/:token", Component: SurveyPage, loader, action },
+    { path: "/anfrage/:token/zusammenfassung", Component: () => <h1>Review page</h1> },
   ]);
   render(<Stub initialEntries={initialEntries} />);
 }
@@ -230,7 +230,7 @@ describe("survey page", () => {
     ).toBeVisible();
   });
 
-  it("names no Rückmeldedatum for a Terminumfrage that has none", async () => {
+  it("names no Rückmeldedatum for a Terminanfrage that has none", async () => {
     vi.mocked(findSurvey).mockResolvedValue({ ...universal, responseDeadline: null });
     renderSurvey();
 
@@ -271,13 +271,13 @@ describe("survey page", () => {
       }),
     ).toBeVisible();
     expect(
-      screen.getByText("Das Gericht wird wahrscheinlich eine neue Terminumfrage erstellen."),
+      screen.getByText("Das Gericht wird wahrscheinlich eine neue Terminanfrage erstellen."),
     ).toBeVisible();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Weiter" })).not.toBeInTheDocument();
     // Guests have no sidebar and nothing to start; they can only report a problem.
     expect(screen.queryByRole("navigation", { name: "Bereiche" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Terminumfrage erstellen" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Terminanfrage erstellen" })).toBeNull();
     expect(screen.getByRole("button", { name: "Problem mit dieser Seite melden" })).toBeVisible();
 
     const facts = screen.getByRole("heading", { name: "Verhandlungsdaten" }).closest("section")!;
@@ -301,7 +301,7 @@ describe("survey page", () => {
       "Montag, 21. September 202615:30 bis 17:00",
     ]);
     expect(screen.getByRole("navigation", { name: "Brotkrumen" })).toHaveTextContent(
-      "Verhandlungstermin-FinderTerminumfrage",
+      "Verhandlungstermin-FinderTerminanfrage",
     );
   });
 
@@ -328,7 +328,7 @@ describe("survey page", () => {
   });
 
   it("keeps an earlier answer when the guest comes back from the review", async () => {
-    renderSurvey([`/umfrage/t1?name=Guest+C&verfuegbar=${k3}`]);
+    renderSurvey([`/anfrage/t1?name=Guest+C&verfuegbar=${k3}`]);
 
     expect(await screen.findByRole("textbox", { name: "Ihr Name" })).toHaveValue("Guest C");
     expect(
@@ -368,7 +368,7 @@ describe("smaller windows on the survey", () => {
 
     expect(response.status).toBe(302);
     expect(response.location).toBe(
-      `/umfrage/t1/zeitfenster?name=Guest+C&verfuegbar=${k2}&angebot=${k1}`,
+      `/anfrage/t1/zeitfenster?name=Guest+C&verfuegbar=${k2}&angebot=${k1}`,
     );
   });
 
@@ -376,7 +376,7 @@ describe("smaller windows on the survey", () => {
     const response = await submit(`edit:${k1}:${earlyKey}`, [["verfuegbar", earlyKey]]);
 
     expect(response.location).toBe(
-      `/umfrage/t1/zeitfenster?name=Guest+C&verfuegbar=${earlyKey}&angebot=${k1}&fenster=${earlyKey}`,
+      `/anfrage/t1/zeitfenster?name=Guest+C&verfuegbar=${earlyKey}&angebot=${k1}&fenster=${earlyKey}`,
     );
   });
 
@@ -386,7 +386,7 @@ describe("smaller windows on the survey", () => {
       ["verfuegbar", k3],
     ]);
 
-    expect(response.location).toBe(`/umfrage/t1?name=Guest+C&verfuegbar=${k3}#zeitfenster-${k1}`);
+    expect(response.location).toBe(`/anfrage/t1?name=Guest+C&verfuegbar=${k3}#zeitfenster-${k1}`);
   });
 
   it("checks the answer as before when the guest continues", async () => {
@@ -399,7 +399,7 @@ describe("smaller windows on the survey", () => {
   });
 
   it("shows a partly answered window with its smaller windows instead of the box", async () => {
-    renderSurvey([`/umfrage/t1?verfuegbar=${earlyKey}&verfuegbar=${k3}`]);
+    renderSurvey([`/anfrage/t1?verfuegbar=${earlyKey}&verfuegbar=${k3}`]);
 
     expect(await screen.findByText("Teilweise verfügbar")).toBeVisible();
     expect(screen.getByText("11:00 bis 12:30 – verfügbar")).toBeVisible();
@@ -427,7 +427,7 @@ describe("smaller windows on the survey", () => {
 
   it("ticks the box once the smaller windows cover the offered window", async () => {
     const before = { slotId: "s1", start: w1.start, end: late.start };
-    renderSurvey([`/umfrage/t1?verfuegbar=${windowKey(before)}&verfuegbar=${lateKey}`]);
+    renderSurvey([`/anfrage/t1?verfuegbar=${windowKey(before)}&verfuegbar=${lateKey}`]);
 
     expect(
       await screen.findByRole("checkbox", {
@@ -453,7 +453,7 @@ describe("smaller windows on the survey", () => {
     let submitted: FormData | undefined;
     const Stub = createRoutesStub([
       {
-        path: "/umfrage/:token",
+        path: "/anfrage/:token",
         Component: SurveyPage,
         loader,
         action: async ({ request }) => {
@@ -461,9 +461,9 @@ describe("smaller windows on the survey", () => {
           return action({ request, params });
         },
       },
-      { path: "/umfrage/:token/zusammenfassung", Component: () => <h1>Review page</h1> },
+      { path: "/anfrage/:token/zusammenfassung", Component: () => <h1>Review page</h1> },
     ]);
-    render(<Stub initialEntries={[`/umfrage/t1?name=Guest+C&verfuegbar=${earlyKey}`]} />);
+    render(<Stub initialEntries={[`/anfrage/t1?name=Guest+C&verfuegbar=${earlyKey}`]} />);
 
     await userEvent.click(await screen.findByRole("button", { name: "Weiter" }));
 
@@ -473,7 +473,7 @@ describe("smaller windows on the survey", () => {
   });
 
   it("continues, not adds, when the guest presses Enter in the name field", async () => {
-    renderSurvey(["/umfrage/t1"]);
+    renderSurvey(["/anfrage/t1"]);
 
     const name = await screen.findByRole("textbox", { name: "Ihr Name" });
     await userEvent.type(name, "Guest C{Enter}");

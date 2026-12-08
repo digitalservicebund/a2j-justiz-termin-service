@@ -30,7 +30,7 @@ type Situation = {
   // The invited guests, and how many of them other than the one answering have not answered.
   invited: number;
   waitingFor: number;
-  // When the judge was told that the Terminumfrage is finished.
+  // When the judge was told that the Terminanfrage is finished.
   notifiedAt?: Date | null;
   // How many rows the update of finished_notified_at changes: none when another answer was first.
   marked?: bigint;
@@ -67,7 +67,7 @@ describe("saveAnswer", () => {
     });
   });
 
-  it("does not finish the Terminumfrage while an invited guest has not answered", async () => {
+  it("does not finish the Terminanfrage while an invited guest has not answered", async () => {
     const { db, queries } = database({ invited: 2, waitingFor: 1 });
 
     expect(await saveAnswer(db, available)).toEqual({
@@ -124,7 +124,7 @@ describe("saveAnswer", () => {
     expect(marks(queries)).toHaveLength(1);
   });
 
-  it("never finishes a Terminumfrage with only guests of the universal link while a window is left", async () => {
+  it("never finishes a Terminanfrage with only guests of the universal link while a window is left", async () => {
     const { db } = database({ invited: 0, waitingFor: 0 });
 
     expect(await saveAnswer(db, { ...available, participantId: undefined })).toMatchObject({

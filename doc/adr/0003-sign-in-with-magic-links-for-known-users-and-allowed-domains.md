@@ -8,7 +8,7 @@ Accepted
 
 ## Context
 
-Judges need an account to create and manage a Terminumfrage. Administrators need one to manage users. The first prototype had no real authentication: a role picker on the login page and a development-secret cookie (replaced in [PR #17](https://github.com/digitalservicebund/a2j-justiz-termin-service/pull/17)).
+Judges need an account to create and manage a Terminanfrage. Administrators need one to manage users. The first prototype had no real authentication: a role picker on the login page and a development-secret cookie (replaced in [PR #17](https://github.com/digitalservicebund/a2j-justiz-termin-service/pull/17)).
 
 Recorded retroactively on 2026-11-08. The date is when the magic-link login was merged. Related: ADR 4 (participant tokens), because participants do not sign in at all.
 

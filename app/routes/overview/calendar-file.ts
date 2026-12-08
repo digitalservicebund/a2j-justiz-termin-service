@@ -9,11 +9,11 @@ import { TERMIN_CALENDAR_CONTENT_TYPE } from "~/lib/calendar/termin-calendar";
 import { requireEnv } from "~/lib/infra/env";
 import { notFound } from "~/lib/web/responses";
 
-export const APPOINTMENT_CALENDAR_FILENAME = "terminumfrage.ics";
+export const APPOINTMENT_CALENDAR_FILENAME = "terminanfrage.ics";
 
-// The calendar file of the judge's own Terminumfrage, with the events the mails attach and the feed
+// The calendar file of the judge's own Terminanfrage, with the events the mails attach and the feed
 // holds: a tentative event per proposed slot while it is open, the Termin once it is confirmed.
-// Drafts and cancelled Terminumfragen have none, and those of other judges are not found alike.
+// Drafts and cancelled Terminanfragen have none, and those of other judges are not found alike.
 export async function loader({
   request,
   params,

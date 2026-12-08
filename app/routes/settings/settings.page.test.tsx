@@ -50,7 +50,7 @@ const formOf = (element: HTMLElement) => {
 };
 
 const PILOT_LABEL = "Datum und Uhrzeit mit der Auswahl Ihres Browsers eingeben";
-const FINISHED_LABEL = "E-Mail, wenn eine Terminumfrage abgeschlossen ist";
+const FINISHED_LABEL = "E-Mail, wenn eine Terminanfrage abgeschlossen ist";
 const EACH_ANSWER_LABEL = "E-Mail bei jeder Antwort einer beteiligten Person";
 const FINISHED_HINT =
   "Alle Beteiligten haben geantwortet oder es gibt kein gemeinsames Zeitfenster mehr.";
@@ -222,7 +222,7 @@ describe("Settings", () => {
   });
 
   describe("e-mail notifications", () => {
-    it("offers the e-mail about finished Terminumfragen, checked by default, with what it means", async () => {
+    it("offers the e-mail about finished Terminanfragen, checked by default, with what it means", async () => {
       renderPage();
 
       expect(

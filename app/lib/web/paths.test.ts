@@ -25,7 +25,7 @@ import {
 } from "./paths.ts";
 
 describe("appointment paths", () => {
-  it("builds the pages of a Terminumfrage with an encoded id", () => {
+  it("builds the pages of a Terminanfrage with an encoded id", () => {
     expect(appointmentPath("a/1")).toBe("/overview/a%2F1");
     expect(confirmDraftPath("a/1")).toBe("/overview/a%2F1/confirm");
     expect(createdPath("a/1")).toBe("/overview/a%2F1/created");
@@ -62,7 +62,7 @@ describe("appointment paths", () => {
     expect(confirmSelectionPath("a1", "fenster=w1")).toBe("/overview/a1/select/confirm?fenster=w1");
   });
 
-  it("builds the full link of a Terminumfrage below the base path", () => {
+  it("builds the full link of a Terminanfrage below the base path", () => {
     expect(appointmentUrl("https://example.com", "a/1")).toBe(
       "https://example.com/verhandlungstermin-finder/overview/a%2F1",
     );
@@ -72,7 +72,7 @@ describe("appointment paths", () => {
     expect(kitchenSinkEmailPath("mail/a", "b c")).toBe("/kitchen-sink/e-mail/mail%2Fa/b%20c");
   });
 
-  it("builds the full link of a new Terminumfrage below the base path", () => {
+  it("builds the full link of a new Terminanfrage below the base path", () => {
     expect(newAppointmentUrl("https://example.com")).toBe(
       "https://example.com/verhandlungstermin-finder/overview/new",
     );
@@ -81,24 +81,24 @@ describe("appointment paths", () => {
 
 describe("survey paths", () => {
   it("builds survey paths with an encoded token", () => {
-    expect(surveyPath("a/b")).toBe("/umfrage/a%2Fb");
-    expect(surveyPath("a1", "name=Guest+C")).toBe("/umfrage/a1?name=Guest+C");
-    expect(surveyPath("a1", "")).toBe("/umfrage/a1?");
+    expect(surveyPath("a/b")).toBe("/anfrage/a%2Fb");
+    expect(surveyPath("a1", "name=Guest+C")).toBe("/anfrage/a1?name=Guest+C");
+    expect(surveyPath("a1", "")).toBe("/anfrage/a1?");
   });
 
   it("builds the pages of a survey", () => {
     expect(smallerWindowPagePath("a/b", "angebot=o1")).toBe(
-      "/umfrage/a%2Fb/zeitfenster?angebot=o1",
+      "/anfrage/a%2Fb/zeitfenster?angebot=o1",
     );
-    expect(surveySummaryPath("a/b", "keines=1")).toBe("/umfrage/a%2Fb/zusammenfassung?keines=1");
+    expect(surveySummaryPath("a/b", "keines=1")).toBe("/anfrage/a%2Fb/zusammenfassung?keines=1");
     expect(surveyResultPath("a/b", "p/1")).toBe(
-      "/umfrage/a%2Fb/naechste-schritte?teilnehmer=p%2F1",
+      "/anfrage/a%2Fb/naechste-schritte?teilnehmer=p%2F1",
     );
   });
 
   it("builds the full survey link below the base path", () => {
     expect(surveyUrl("https://example.com", "a/b")).toBe(
-      "https://example.com/verhandlungstermin-finder/umfrage/a%2Fb",
+      "https://example.com/verhandlungstermin-finder/anfrage/a%2Fb",
     );
   });
 });

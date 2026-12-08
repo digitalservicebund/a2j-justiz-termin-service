@@ -267,7 +267,7 @@ describe("create-termin confirm route", () => {
       expect(publishAppointment).not.toHaveBeenCalled();
     });
 
-    it("e-mails the judge the published Terminumfrage with its time slots", async () => {
+    it("e-mails the judge the published Terminanfrage with its time slots", async () => {
       await action({ request: postRequest("create"), params });
 
       expect(getAppointment).toHaveBeenCalledWith({ db: true }, "1", "d1");

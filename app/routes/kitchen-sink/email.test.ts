@@ -12,7 +12,7 @@ const preview = (entryId: string, stateId: string) =>
 describe("e-mail preview", () => {
   it("renders the template as an HTML page, with the logo inline", async () => {
     const response = loader({
-      params: { entryId: "terminumfrage-abgeschlossen", stateId: "alle-geantwortet" },
+      params: { entryId: "terminanfrage-abgeschlossen", stateId: "alle-geantwortet" },
     });
 
     expect(response.status).toBe(200);
@@ -26,7 +26,7 @@ describe("e-mail preview", () => {
 
   it.each([
     ["gibt-es-nicht", "alle-geantwortet"],
-    ["terminumfrage-abgeschlossen", "gibt-es-nicht"],
+    ["terminanfrage-abgeschlossen", "gibt-es-nicht"],
   ])("answers 404 for an unknown e-mail or variant: %s/%s", async (entryId, stateId) => {
     expect(await preview(entryId, stateId)).toMatchObject({ thrown: true, status: 404 });
   });
@@ -36,7 +36,7 @@ describe("e-mail preview", () => {
       emailPreviewHtml({
         subject: "",
         html: '<img src="cid:other">',
-        attachments: [{ filename: "terminumfrage.ics", content: "BEGIN:VCALENDAR" }],
+        attachments: [{ filename: "terminanfrage.ics", content: "BEGIN:VCALENDAR" }],
       }),
     ).toBe('<img src="cid:other">');
   });

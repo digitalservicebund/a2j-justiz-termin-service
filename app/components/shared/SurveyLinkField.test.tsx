@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { SurveyLinkField } from "~/components/shared/SurveyLinkField";
 
-const url = "https://example.com/umfrage/0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
+const url = "https://example.com/anfrage/0b1f2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d";
 
 function renderStatic() {
   const container = document.createElement("div");
@@ -23,7 +23,7 @@ describe("SurveyLinkField", () => {
     expect(html).not.toContain("<button");
 
     document.body.append(renderStatic());
-    const field = screen.getByRole("textbox", { name: "Link zur Terminumfrage" });
+    const field = screen.getByRole("textbox", { name: "Link zur Terminanfrage" });
     expect(field).toHaveValue(url);
     expect(field).toHaveAttribute("readonly");
     expect(field).toHaveAccessibleDescription(/Strg\+C/);
@@ -35,7 +35,7 @@ describe("SurveyLinkField", () => {
 
     expect(screen.getByRole("link", { name: /öffnet in neuem Tab/ })).toHaveAttribute("href", url);
     expect(
-      screen.getByRole("button", { name: "Link zur Terminumfrage kopieren" }),
+      screen.getByRole("button", { name: "Link zur Terminanfrage kopieren" }),
     ).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).toBeNull();
     expect(screen.getByRole("status")).toHaveTextContent("");
@@ -46,7 +46,7 @@ describe("SurveyLinkField", () => {
     const writeText = vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
     render(<SurveyLinkField id="link" url={url} />);
 
-    await user.click(screen.getByRole("button", { name: "Link zur Terminumfrage kopieren" }));
+    await user.click(screen.getByRole("button", { name: "Link zur Terminanfrage kopieren" }));
 
     expect(writeText).toHaveBeenCalledWith(url);
     expect(screen.getByRole("status")).toHaveTextContent("Link kopiert");
@@ -57,9 +57,9 @@ describe("SurveyLinkField", () => {
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));
     render(<SurveyLinkField id="link" url={url} />);
 
-    await user.click(screen.getByRole("button", { name: "Link zur Terminumfrage kopieren" }));
+    await user.click(screen.getByRole("button", { name: "Link zur Terminanfrage kopieren" }));
 
-    const field = screen.getByRole("textbox", { name: "Link zur Terminumfrage" });
+    const field = screen.getByRole("textbox", { name: "Link zur Terminanfrage" });
     expect(field).toHaveValue(url);
     expect(field).toHaveFocus();
     expect((field as HTMLTextAreaElement).selectionStart).toBe(0);
@@ -75,8 +75,8 @@ describe("SurveyLinkField", () => {
     render(<SurveyLinkField id="link" url={url} />);
     vi.spyOn(navigator, "clipboard", "get").mockReturnValue(undefined as unknown as Clipboard);
 
-    await user.click(screen.getByRole("button", { name: "Link zur Terminumfrage kopieren" }));
+    await user.click(screen.getByRole("button", { name: "Link zur Terminanfrage kopieren" }));
 
-    expect(screen.getByRole("textbox", { name: "Link zur Terminumfrage" })).toHaveFocus();
+    expect(screen.getByRole("textbox", { name: "Link zur Terminanfrage" })).toHaveFocus();
   });
 });

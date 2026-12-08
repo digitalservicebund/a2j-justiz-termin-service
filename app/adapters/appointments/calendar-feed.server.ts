@@ -29,7 +29,7 @@ export async function readCalendarFeed(
 export async function readFeedAppointments(
   db: Kysely<Database>,
   userId: string,
-  // Only this appointment, for the calendar file of one Terminumfrage.
+  // Only this appointment, for the calendar file of one Terminanfrage.
   appointmentId?: string,
 ): Promise<FeedAppointment[]> {
   const appointments = await db

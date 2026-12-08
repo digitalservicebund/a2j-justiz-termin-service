@@ -21,11 +21,11 @@ import { berlinDay } from "~/core/domain/time/time-zone";
 const formatTimes = ({ start, end }: TimeRange) => `${formatTime(start)} bis ${formatTime(end)}`;
 
 export const surveyBreadcrumbs = [
-  { label: "Beantworten der Terminumfrage" },
+  { label: "Beantworten der Terminanfrage" },
 ] satisfies BreadcrumbItem[];
 
-// The sorry page is the survey's "Terminumfrage" page for guests: no overview to go back to.
-export const noMatchBreadcrumbs = [{ label: "Terminumfrage" }] satisfies BreadcrumbItem[];
+// The sorry page is the survey's "Terminanfrage" page for guests: no overview to go back to.
+export const noMatchBreadcrumbs = [{ label: "Terminanfrage" }] satisfies BreadcrumbItem[];
 
 export const MAX_NAME_LENGTH = 200;
 

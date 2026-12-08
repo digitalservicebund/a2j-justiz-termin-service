@@ -33,7 +33,7 @@ describe("sendSurveyFinishedEmail", () => {
     sendMail.mockResolvedValue({});
   });
 
-  it("mails the judge with links to the Termin and to a new Terminumfrage", async () => {
+  it("mails the judge with links to the Termin and to a new Terminanfrage", async () => {
     expect(await sendSurveyFinishedEmail(overview, "no-window")).toBe(true);
 
     const message = sendMail.mock.calls[0]![0];
@@ -47,7 +47,7 @@ describe("sendSurveyFinishedEmail", () => {
     );
     expect(message.text).toContain("http://localhost:3000/verhandlungstermin-finder/overview/new");
     expect(message.attachments.map(({ filename }: { filename: string }) => filename)).toContain(
-      "terminumfrage.ics",
+      "terminanfrage.ics",
     );
     expect(close).toHaveBeenCalledOnce();
   });

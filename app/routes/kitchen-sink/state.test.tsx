@@ -58,7 +58,7 @@ describe("kitchen-sink state", () => {
 
   it("renders the page with the state's loader data", async () => {
     await renderState("uebersicht", "leer");
-    expect(screen.getByRole("cell", { name: "Sie haben keine Terminumfrage." })).toBeVisible();
+    expect(screen.getByRole("cell", { name: "Sie haben keine Terminanfrage." })).toBeVisible();
   });
 
   it("renders the page with the state's action data", async () => {

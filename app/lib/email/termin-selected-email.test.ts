@@ -23,7 +23,7 @@ describe("renderTerminSelectedEmail", () => {
     );
   });
 
-  it("speaks of the court without its name when the Terminumfrage has none", () => {
+  it("speaks of the court without its name when the Terminanfrage has none", () => {
     const mail = renderTerminSelectedEmail({ ...email, court: null });
 
     expect(mail.subject).toBe("Das Gericht hat einen Termin ausgewählt. 574 C 65412/26.");
@@ -63,7 +63,7 @@ describe("renderTerminSelectedEmail", () => {
     const { html, text } = renderTerminSelectedEmail(email);
 
     expect(html).not.toContain("Termindetails öffnen");
-    expect(text).not.toContain("/umfrage/");
+    expect(text).not.toContain("/anfrage/");
     expect(text).not.toContain("/overview/");
     expect(html).not.toContain("verhandlungstermin-finder/");
   });

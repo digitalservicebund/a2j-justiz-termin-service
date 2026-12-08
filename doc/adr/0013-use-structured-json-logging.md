@@ -39,7 +39,7 @@ JTS handles data of parties to court proceedings. Logs must not become a second,
 ### Personal data
 
 - Logs contain opaque IDs only: no e-mail addresses, names, SAFE-IDs, phone numbers, tokens, cookies or client IP addresses.
-- The access log names the matched route pattern (`/umfrage/:token/zeitfenster`) instead of the path, so tokens, ids and query strings never get in. No other line logs a path or URL.
+- The access log names the matched route pattern (`/anfrage/:token/zeitfenster`) instead of the path, so tokens, ids and query strings never get in. No other line logs a path or URL.
 - pino redacts known sensitive keys as a safety net.
 - Failed database queries log their SQL text, never their parameters.
 

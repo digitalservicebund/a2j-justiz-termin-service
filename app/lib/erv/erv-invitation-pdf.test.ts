@@ -13,7 +13,7 @@ import {
   type ErvInvitationPdf,
 } from "./erv-invitation-pdf.ts";
 
-const surveyUrl = "http://localhost:3000/verhandlungstermin-finder/umfrage/tok-1";
+const surveyUrl = "http://localhost:3000/verhandlungstermin-finder/anfrage/tok-1";
 
 // 09:00 to 10:30 Berlin time in summer.
 const invitation: ErvInvitationPdf = {
@@ -88,7 +88,7 @@ describe("renderErvInvitationPdf", () => {
     const { pdf, doc } = await render();
 
     const { info, metadata } = await getMeta(doc);
-    expect(info.Title).toBe("Einladung zur Terminumfrage");
+    expect(info.Title).toBe("Einladung zur Terminanfrage");
     expect(metadata?.get("pdfaid:part")).toBe("2");
     expect(metadata?.get("pdfaid:conformance")).toBe("B");
     const raw = pdf.toString("latin1");

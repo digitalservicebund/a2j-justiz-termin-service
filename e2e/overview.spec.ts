@@ -68,7 +68,7 @@ test("overview lists the user's termin surveys with their status, grouped by sta
   await page.goto(`${BASE_PATH}/overview`);
 
   await expect(page.getByRole("heading", { name: "Übersicht" })).toBeAttached();
-  await expect(page.getByRole("link", { name: "Terminumfrage erstellen" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Terminanfrage erstellen" })).toBeVisible();
   const rows = page.locator("tbody tr");
   await expect(rows).toHaveCount(5);
   await expect(rows.first()).toContainText("574 C 5/26");
@@ -94,7 +94,7 @@ test("overview lists the user's termin surveys with their status, grouped by sta
   await expect(page.getByText("574 C 9/26")).toHaveCount(0);
 
   // A draft may be incomplete, so it continues in the form.
-  await page.getByRole("link", { name: "Terminumfrage 574 C 5/26 öffnen" }).click();
+  await page.getByRole("link", { name: "Terminanfrage 574 C 5/26 öffnen" }).click();
   await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${draftId}$`));
 });
 
@@ -102,7 +102,7 @@ test("overview tells a user without appointments that there are none", async ({ 
   await signIn(page, await users.create());
   await page.goto(`${BASE_PATH}/overview`);
 
-  await expect(page.getByText("Sie haben keine Terminumfrage.")).toBeVisible();
+  await expect(page.getByText("Sie haben keine Terminanfrage.")).toBeVisible();
   await expect(page.getByRole("columnheader")).toHaveCount(3);
   await expect(page.getByRole("button", { name: "Problem mit dieser Seite melden" })).toBeVisible();
 });
@@ -131,7 +131,7 @@ test("overview sorts and filters the termin surveys", async ({ page, users, db }
 
   await page.getByLabel("Filter").selectOption("cancelled");
   await page.getByRole("button", { name: "Anwenden" }).click();
-  await expect(page.getByText("Keine Terminumfragen für diesen Filter.")).toBeVisible();
+  await expect(page.getByText("Keine Terminanfragen für diesen Filter.")).toBeVisible();
 });
 
 test("overview ignores an invalid sort and filter", async ({ page, users, db }) => {
@@ -169,7 +169,7 @@ test("a richter can open the create-termin page from the overview", async ({ pag
   await signIn(page, await users.create({ roles: ["richter"] }));
   await page.goto(`${BASE_PATH}/overview`);
 
-  await page.getByRole("link", { name: "Terminumfrage erstellen" }).click();
+  await page.getByRole("link", { name: "Terminanfrage erstellen" }).click();
 
   await expect(page).toHaveURL(/\/overview\/new$/);
   await expect(page.getByRole("heading", { name: "Verhandlungsdaten" })).toBeVisible();
@@ -194,13 +194,13 @@ test("a cancelled termin survey opens a detail page with its time windows", asyn
 
   await signIn(page, user);
   await page.goto(`${BASE_PATH}/overview`);
-  await page.getByRole("link", { name: "Terminumfrage 574 C 65412/26 öffnen" }).click();
+  await page.getByRole("link", { name: "Terminanfrage 574 C 65412/26 öffnen" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/overview/${id}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben.",
   );
-  await expect(page.getByText("Starten Sie eine neue Terminumfrage.")).toBeVisible();
+  await expect(page.getByText("Starten Sie eine neue Terminanfrage.")).toBeVisible();
   const sidebar = page.getByRole("navigation", { name: "Bereiche" });
   await expect(sidebar.getByRole("link", { name: "Übersicht" })).toHaveAttribute(
     "aria-current",
@@ -216,7 +216,7 @@ test("a cancelled termin survey opens a detail page with its time windows", asyn
   await expect(page).toHaveURL(/\/overview$/);
   await page.goBack();
 
-  await page.getByRole("link", { name: "Terminumfrage erstellen" }).click();
+  await page.getByRole("link", { name: "Terminanfrage erstellen" }).click();
   await expect(page).toHaveURL(/\/overview\/new$/);
 });
 
@@ -249,7 +249,7 @@ test("a confirmed termin survey opens a detail page announcing the date", async 
 
   await signIn(page, user);
   await page.goto(`${BASE_PATH}/overview`);
-  await page.getByRole("link", { name: "Terminumfrage 574 C 65412/26 öffnen" }).click();
+  await page.getByRole("link", { name: "Terminanfrage 574 C 65412/26 öffnen" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/overview/${id}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -258,7 +258,7 @@ test("a confirmed termin survey opens a detail page announcing the date", async 
   await expect(page.getByText(/^Termin ist \p{L}+, 9\. November 2099 um 15:30$/u)).toHaveCount(0);
   await expect(page.getByText("574 C 65412/26", { exact: true }).last()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Zeitfenster" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Zurück zu den Terminumfragen" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Zurück zu den Terminanfragen" })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Zur Übersicht" }).click();
   await expect(page).toHaveURL(/\/overview$/);
@@ -281,12 +281,12 @@ test("an open termin survey opens a detail page with its survey link", async ({
 
   await signIn(page, user);
   await page.goto(`${BASE_PATH}/overview`);
-  await page.getByRole("link", { name: "Terminumfrage 574 C 65412/26 öffnen" }).click();
+  await page.getByRole("link", { name: "Terminanfrage 574 C 65412/26 öffnen" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/overview/${id}$`));
   await expect(page.getByText("Offen für Rückmeldungen")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Die Terminumfrage ist aktiv und die Verfahrensbeteiligten können ihre Verfügbarkeiten teilen.",
+    "Die Terminanfrage ist aktiv und die Verfahrensbeteiligten können ihre Verfügbarkeiten teilen.",
   );
   const banner = page.locator(".kern-alert--info");
   await expect(banner.getByRole("link", { name: "Termin auswählen" })).toBeVisible();
@@ -301,8 +301,8 @@ test("an open termin survey opens a detail page with its survey link", async ({
     .select("universal_token")
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
-  const link = page.getByRole("textbox", { name: "Link zur Terminumfrage" });
-  await expect(link).toHaveValue(new RegExp(`/umfrage/${universal_token}$`));
+  const link = page.getByRole("textbox", { name: "Link zur Terminanfrage" });
+  await expect(link).toHaveValue(new RegExp(`/anfrage/${universal_token}$`));
   await expect(link).toHaveAttribute("readonly", "");
   await expect(link).toHaveAccessibleDescription(/Strg\+C/);
 

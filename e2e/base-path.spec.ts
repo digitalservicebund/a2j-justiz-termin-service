@@ -9,7 +9,7 @@ test("the bare host redirects to the app, everything else outside the base path 
 
   for (const path of [
     "/overview",
-    "/umfrage/token",
+    "/anfrage/token",
     "/api/auth/get-session",
     "/assets/missing.js",
   ]) {

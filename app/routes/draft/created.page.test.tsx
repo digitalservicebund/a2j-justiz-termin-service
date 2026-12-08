@@ -57,12 +57,12 @@ describe("CreateTerminCreated", () => {
     ]);
   });
 
-  it("confirms the Terminumfrage in an info banner, with the sidebar and a link to the overview", async () => {
+  it("confirms the Terminanfrage in an info banner, with the sidebar and a link to the overview", async () => {
     renderPage();
 
     const banner = await screen.findByRole("heading", {
       level: 1,
-      name: "Sie haben die Terminumfrage erstellt.",
+      name: "Sie haben die Terminanfrage erstellt.",
     });
     expect(banner.closest(".kern-alert")).toHaveClass("kern-alert--info");
     expect(screen.getByRole("navigation", { name: "Bereiche" })).toBeVisible();
@@ -84,7 +84,7 @@ describe("CreateTerminCreated", () => {
         .getAllByRole("heading", { level: 3 })
         .map((heading) => heading.textContent),
     ).toEqual([
-      "Optional: Teilen Sie den Link zur Terminumfrage mit Verfahrensbeteiligten ohne E-Mail-Adresse.",
+      "Optional: Teilen Sie den Link zur Terminanfrage mit Verfahrensbeteiligten ohne E-Mail-Adresse.",
       "Halten Sie sich die vorgeschlagenen Zeitfenster bis zum Rückmeldedatum am Montag, 30. November 2026, 23:59 Uhr frei.",
       "Sie erhalten eine Benachrichtigung, sobald alle Verfahrensbeteiligten geantwortet haben.",
       "Wählen Sie einen passenden Termin und informieren Sie alle Verfahrensbeteiligten ohne E-Mail-Adresse und Ihre Servicestelle.",
@@ -103,12 +103,12 @@ describe("CreateTerminCreated", () => {
     expect(
       within(step).getByText("Erwähnen Sie, bis wann Sie sich eine Rückmeldung wünschen."),
     ).toBeVisible();
-    expect(within(step).getByRole("link", { name: /umfrage\/tok1/ })).toHaveAttribute(
+    expect(within(step).getByRole("link", { name: /anfrage\/tok1/ })).toHaveAttribute(
       "href",
-      "http://localhost/verhandlungstermin-finder/umfrage/tok1",
+      "http://localhost/verhandlungstermin-finder/anfrage/tok1",
     );
     expect(
-      within(step).getByRole("button", { name: "Link zur Terminumfrage kopieren" }),
+      within(step).getByRole("button", { name: "Link zur Terminanfrage kopieren" }),
     ).toBeVisible();
   });
 
@@ -137,11 +137,11 @@ describe("CreateTerminCreated", () => {
     );
     expect(within(step).getByRole("link", { name: "Termindatei herunterladen" })).toHaveAttribute(
       "href",
-      "/overview/a1/terminumfrage.ics",
+      "/overview/a1/terminanfrage.ics",
     );
   });
 
-  it("asks only to keep the windows free when the Terminumfrage has no Rückmeldedatum", async () => {
+  it("asks only to keep the windows free when the Terminanfrage has no Rückmeldedatum", async () => {
     vi.mocked(getAppointment).mockResolvedValue({ ...appointment, responseDeadline: null });
 
     renderPage();

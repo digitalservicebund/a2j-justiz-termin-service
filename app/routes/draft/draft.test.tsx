@@ -268,7 +268,7 @@ describe("CreateTermin form", () => {
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Alternativ zur SAFE-ID oder E-Mail-Adresse können Sie den Link zur Terminumfrage später selbst versenden.",
+        "Alternativ zur SAFE-ID oder E-Mail-Adresse können Sie den Link zur Terminanfrage später selbst versenden.",
       ),
     ).toBeVisible();
     expect(screen.getByRole("heading", { level: 2, name: "Zeitfenster" })).toBeInTheDocument();
@@ -398,7 +398,7 @@ describe("CreateTermin public holidays", () => {
       "Ein Zeitfenster liegt auf einem Feiertag.",
     );
     expect(screen.getByText("Feiertag: Heilige Drei Könige")).toBeVisible();
-    expect(screen.getByRole("button", { name: "Terminumfrage erstellen" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Terminanfrage erstellen" })).toBeEnabled();
   });
 });
 
@@ -919,6 +919,6 @@ describe("CreateTermin Rückmeldedatum", () => {
     await screen.findByRole("heading", { name: "Bitte überprüfen Sie Ihre Angaben" });
     expect(screen.getByRole("alert")).toHaveTextContent(BEFORE_ALERT);
     expect(screen.getAllByText(BEFORE_NOTE)).toHaveLength(1);
-    expect(screen.getByRole("button", { name: "Terminumfrage erstellen" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Terminanfrage erstellen" })).toBeEnabled();
   });
 });

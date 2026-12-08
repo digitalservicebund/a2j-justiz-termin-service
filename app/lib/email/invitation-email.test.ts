@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 
 import { renderInvitationEmail } from "./invitation-email.ts";
 
-const surveyUrl = "http://localhost:3000/verhandlungstermin-finder/umfrage/tok-1";
+const surveyUrl = "http://localhost:3000/verhandlungstermin-finder/anfrage/tok-1";
 const email = {
   aktenzeichen: "574 C 65412/26",
   court: "Court X",
@@ -25,7 +25,7 @@ const email = {
 describe("renderInvitationEmail", () => {
   it("invites the guest to the survey", () => {
     const mail = renderInvitationEmail(email);
-    expect(mail.subject).toBe("Einladung zur Terminumfrage");
+    expect(mail.subject).toBe("Einladung zur Terminanfrage");
     expect(mail.html).toContain("Sie sind eingeladen");
     expect(mail.text).toContain("Sie sind eingeladen");
   });
@@ -56,7 +56,7 @@ describe("renderInvitationEmail", () => {
     );
   });
 
-  it("names no Rückmeldedatum for a Terminumfrage that has none", () => {
+  it("names no Rückmeldedatum for a Terminanfrage that has none", () => {
     const without = renderInvitationEmail({ ...email, responseDeadline: null });
     expect(without.html).not.toContain("Rückmeldung spätestens");
     expect(without.text).not.toContain("Rückmeldung spätestens");

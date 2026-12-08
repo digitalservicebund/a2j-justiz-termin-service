@@ -12,12 +12,12 @@ const invitation: InvitationEmail = {
     { id: "s1", start: new Date("2099-01-14T09:00:00Z"), end: new Date("2099-01-14T11:00:00Z") },
     { id: "s2", start: new Date("2099-01-19T13:00:00Z"), end: new Date("2099-01-19T15:00:00Z") },
   ],
-  surveyUrl: "https://example.com/verhandlungstermin-finder/umfrage/kitchen-sink",
+  surveyUrl: "https://example.com/verhandlungstermin-finder/anfrage/kitchen-sink",
 };
 
 export const invitationEmailEntry: KitchenSinkEmailEntry = {
   id: "einladung",
-  title: "E-Mail: Einladung zur Terminumfrage",
+  title: "E-Mail: Einladung zur Terminanfrage",
   sentWhen:
     "An eine verfahrensbeteiligte Person, wenn die Richterin oder der Richter sie per E-Mail einlädt",
   states: {
@@ -27,12 +27,12 @@ export const invitationEmailEntry: KitchenSinkEmailEntry = {
       status: {
         kind: "differs",
         reason:
-          "„Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich) als Textzeile statt Kasten; Überschrift „Sie sind eingeladen, …“ als Text statt Infokasten „Sie wurden zu einer Terminanfrage eingeladen.“; zusätzlich die vorgeschlagenen Zeitfenster und der Hinweis zum persönlichen Link; Button „Zur Terminumfrage“ statt Link „Verfügbarkeiten angeben“",
+          "„Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich) als Textzeile statt Kasten; Überschrift „Sie sind eingeladen, …“ als Text statt Infokasten „Sie wurden zu einer Terminanfrage eingeladen.“; zusätzlich die vorgeschlagenen Zeitfenster und der Hinweis zum persönlichen Link; Button „Zur Terminanfrage“ statt Link „Verfügbarkeiten angeben“",
       },
       render: () => renderInvitationEmail(invitation),
     },
     "ohne-rueckmeldedatum": {
-      title: "Ohne Rückmeldedatum (Terminumfrage von vor dem Rückmeldedatum)",
+      title: "Ohne Rückmeldedatum (Terminanfrage von vor dem Rückmeldedatum)",
       status: { kind: "needs-design" },
       render: () => renderInvitationEmail({ ...invitation, responseDeadline: null }),
     },

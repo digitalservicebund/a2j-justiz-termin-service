@@ -6,7 +6,7 @@ export const PRODUCT_NAME = "Verhandlungstermin-Finder";
 export const PAGE_TITLE = `${PRODUCT_NAME} | Justiz-Services`;
 
 export const PAGE_DESCRIPTION =
-  "Der Verhandlungstermin-Finder vereinfacht die Terminkoordination. Gerichte starten die Terminumfrage, Beteiligte teilen ihre Verfügbarkeiten und der passende Termin wird gewählt.";
+  "Der Verhandlungstermin-Finder vereinfacht die Terminkoordination. Gerichte starten die Terminanfrage, Beteiligte teilen ihre Verfügbarkeiten und der passende Termin wird gewählt.";
 
 // Link previews need an absolute image URL, so the meta tags are built from the public origin.
 export function pageMeta(baseUrl: string) {

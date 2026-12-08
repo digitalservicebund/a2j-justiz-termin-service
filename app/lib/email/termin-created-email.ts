@@ -17,16 +17,16 @@ import {
   renderHeaderText,
 } from "./email-parts.ts";
 
-const SUBJECT = "Terminumfrage erstellt: Wir warten auf Rückmeldungen";
-const HEADING = "Ihre Terminumfrage wurde erstellt. Wir warten auf die Rückmeldungen.";
+const SUBJECT = "Terminanfrage erstellt: Wir warten auf Rückmeldungen";
+const HEADING = "Ihre Terminanfrage wurde erstellt. Wir warten auf die Rückmeldungen.";
 const BUTTON = "Termin öffnen";
 const CALENDAR_HINT =
   "Die vorgeschlagenen Zeitfenster sind als vorläufige Kalendereinträge angehängt, damit Sie sich diese Zeiten freihalten.";
-const CALENDAR_FILENAME = "terminumfrage.ics";
+const CALENDAR_FILENAME = "terminanfrage.ics";
 
 export type TerminCreatedEmail = {
   aktenzeichen: string;
-  // The name of the court. Older Terminumfragen have none.
+  // The name of the court. Older Terminanfragen have none.
   court: string | null;
   slots: Slot[];
   terminUrl: string;

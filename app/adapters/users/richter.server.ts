@@ -18,7 +18,7 @@ export async function getCourt(db: Kysely<Database>, userId: string): Promise<st
 }
 
 // Sets the court of the user and moves the user's drafts to it, so a draft always belongs to the
-// court of its judge. Sent Terminumfragen keep the court they were sent with. Run it in the
+// court of its judge. Sent Terminanfragen keep the court they were sent with. Run it in the
 // transaction that changes the user. Returns the court the user had before.
 export async function setCourt(
   db: Kysely<Database>,

@@ -148,14 +148,14 @@ describe("Overview", () => {
       links.map((link) => [link.textContent, link.getAttribute("href")]),
     );
     expect(hrefs).toEqual({
-      "Terminumfrage 574 C 1/26 öffnen": "/overview/new?entwurf=a",
-      "Terminumfrage 574 C 2/26 öffnen": "/overview/b",
-      "Terminumfrage 574 C 3/26 öffnen": "/overview/c",
-      "Terminumfrage 574 C 4/26 öffnen": "/overview/d",
+      "Terminanfrage 574 C 1/26 öffnen": "/overview/new?entwurf=a",
+      "Terminanfrage 574 C 2/26 öffnen": "/overview/b",
+      "Terminanfrage 574 C 3/26 öffnen": "/overview/c",
+      "Terminanfrage 574 C 4/26 öffnen": "/overview/d",
     });
   });
 
-  it("names the court under the Aktenzeichen, when the Terminumfrage has one", async () => {
+  it("names the court under the Aktenzeichen, when the Terminanfrage has one", async () => {
     vi.mocked(listAppointments).mockResolvedValue([
       {
         id: "a",
@@ -197,7 +197,7 @@ describe("Overview", () => {
 
     renderPage();
 
-    const table = await screen.findByRole("table", { name: "Terminumfragen" });
+    const table = await screen.findByRole("table", { name: "Terminanfragen" });
     expect(table).toHaveClass("kern-table--striped");
     expect(
       within(table)
@@ -206,7 +206,7 @@ describe("Overview", () => {
     ).toEqual(["Aktenzeichen", "Status", "Aktionen"]);
     const row = within(table).getByRole("cell", { name: "574 C 1/26" }).closest("tr")!;
     expect(
-      within(row).getByRole("link", { name: "Terminumfrage 574 C 1/26 öffnen" }),
+      within(row).getByRole("link", { name: "Terminanfrage 574 C 1/26 öffnen" }),
     ).toBeVisible();
     // The Aktenzeichen itself is plain text, the button is the only way in.
     expect(within(row).getAllByRole("link")).toHaveLength(1);
@@ -218,10 +218,10 @@ describe("Overview", () => {
     renderPage();
 
     expect(
-      await screen.findByRole("cell", { name: "Sie haben keine Terminumfrage." }),
+      await screen.findByRole("cell", { name: "Sie haben keine Terminanfrage." }),
     ).toHaveAttribute("colspan", "3");
     expect(screen.getAllByRole("columnheader")).toHaveLength(3);
-    expect(screen.getByRole("link", { name: "Terminumfrage erstellen" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Terminanfrage erstellen" })).toBeVisible();
   });
 
   it("shows a different message when the filter matches nothing", async () => {
@@ -239,7 +239,7 @@ describe("Overview", () => {
     renderPage("/overview?filter=draft");
 
     expect(
-      await screen.findByRole("cell", { name: "Keine Terminumfragen für diesen Filter." }),
+      await screen.findByRole("cell", { name: "Keine Terminanfragen für diesen Filter." }),
     ).toBeVisible();
     expect(screen.queryByRole("cell", { name: "574 C 1/26" })).not.toBeInTheDocument();
   });
@@ -387,7 +387,7 @@ describe("Overview", () => {
       vi.useRealTimers();
     });
 
-    it("marks an open Terminumfrage whose Rückmeldedatum is over", async () => {
+    it("marks an open Terminanfrage whose Rückmeldedatum is over", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       // 00:00 on 1 December in Berlin.
       vi.setSystemTime(new Date("2026-11-30T23:00:00Z"));
@@ -404,7 +404,7 @@ describe("Overview", () => {
       expect(await statusOf("574 C 3/26")).toBe("Offen für Rückmeldungen");
     });
 
-    it("keeps an open Terminumfrage open until 23:59 on the Rückmeldedatum", async () => {
+    it("keeps an open Terminanfrage open until 23:59 on the Rückmeldedatum", async () => {
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-11-30T22:59:00Z"));
       vi.mocked(listAppointments).mockResolvedValue([summary("1", "open", "2026-11-30")]);

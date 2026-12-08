@@ -68,7 +68,7 @@ describe("overview selected route", () => {
       aktenzeichen: "574 C 65412/26",
       court: "Amtsgericht Biberach an der Riß",
       termin: expect.stringMatching(/^\p{L}+, 9\. November 2026 um 15:30$/u),
-      calendarPath: "/overview/a1/terminumfrage.ics",
+      calendarPath: "/overview/a1/terminanfrage.ics",
     });
   });
 
@@ -107,7 +107,7 @@ describe("OverviewSelected", () => {
         name: /^Der Termin ist am \p{L}+, 9\. November 2026 um 15:30\.$/u,
       }),
     ).toBeVisible();
-    expect(screen.getByRole("link", { name: /Zu den Terminumfragen/ })).toHaveAttribute(
+    expect(screen.getByRole("link", { name: /Zu den Terminanfragen/ })).toHaveAttribute(
       "href",
       "/overview",
     );
@@ -130,7 +130,7 @@ describe("OverviewSelected", () => {
     );
     expect(
       within(calendar).getByRole("link", { name: "Termindatei herunterladen" }),
-    ).toHaveAttribute("href", "/overview/a1/terminumfrage.ics");
+    ).toHaveAttribute("href", "/overview/a1/terminanfrage.ics");
     expect(
       screen.getByRole("heading", {
         name: "Informieren Sie alle Verfahrensbeteiligten und Ihre Servicestelle über den Termin.",

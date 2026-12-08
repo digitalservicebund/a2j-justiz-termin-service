@@ -17,7 +17,7 @@ const fixtureSafeId = "DE.Example.00000000-0000-4000-8000-000000000001.0001";
 
 export const participantSafeIdEntry = kitchenSinkEntry<typeof route>({
   id: "verfahrensbeteiligte-safe-id",
-  title: "Terminumfrage erstellen: Person mit SAFE-ID",
+  title: "Terminanfrage erstellen: Person mit SAFE-ID",
   path,
   figma: figma("2929-133340"),
   Component: CreateTerminParticipant,
@@ -69,7 +69,7 @@ const newEmail = { ...email, values: emptyParticipant };
 
 export const participantEmailEntry = kitchenSinkEntry<typeof route>({
   id: "verfahrensbeteiligte-e-mail",
-  title: "Terminumfrage erstellen: Person mit E-Mail-Adresse",
+  title: "Terminanfrage erstellen: Person mit E-Mail-Adresse",
   path,
   figma: figma("2486-252249"),
   Component: CreateTerminParticipant,

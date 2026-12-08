@@ -105,7 +105,7 @@ export function CreateTerminReview({
           ),
         },
       ]}
-      submit={{ label: "Terminumfrage erstellen", intent: "create" }}
+      submit={{ label: "Terminanfrage erstellen", intent: "create" }}
     />
   );
 }

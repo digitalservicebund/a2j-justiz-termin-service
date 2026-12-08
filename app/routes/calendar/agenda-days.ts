@@ -14,7 +14,7 @@ export type AgendaEntry = {
   aktenzeichen: string;
   // "09:00 bis 10:30"
   time: string;
-  // A confirmed hearing, a part of a slot of an open Terminumfrage that may still become one, or a
+  // A confirmed hearing, a part of a slot of an open Terminanfrage that may still become one, or a
   // part the answers ruled out.
   status: Status;
   // Who said they are available, for a tentative entry.
@@ -31,7 +31,7 @@ export type AgendaDay = {
 
 type Part = TimeRange & { status: Status };
 
-// A slot of an open Terminumfrage, cut into what the answers left of it and the gaps between,
+// A slot of an open Terminanfrage, cut into what the answers left of it and the gaps between,
 // before and after: 10:00 to 14:00 with 10:00 to 11:00 and 13:00 to 14:00 left becomes three parts,
 // the middle one cancelled. A slot without anything left is one cancelled part.
 function partsOf({ start, end, remaining }: AnsweredSlot): Part[] {
@@ -52,7 +52,7 @@ function partsOf({ start, end, remaining }: AnsweredSlot): Part[] {
 const times = ({ start, end }: TimeRange) => `${formatTime(start)} bis ${formatTime(end)}`;
 
 // The events of the judge's calendar from today on, by Berlin day, earliest first. A confirmed
-// Terminumfrage shows the chosen window. An open one shows each slot, split into what the answers
+// Terminanfrage shows the chosen window. An open one shows each slot, split into what the answers
 // left of it and, marked as cancelled, what they ruled out. An event that started on an earlier day
 // and has not ended yet is still shown, on the day it started.
 export function buildAgenda(appointments: readonly FeedAppointment[], now: Date): AgendaDay[] {

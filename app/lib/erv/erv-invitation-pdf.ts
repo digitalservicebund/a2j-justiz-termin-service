@@ -11,7 +11,7 @@ import { PRODUCT_NAME } from "../web/page-meta.ts";
 import fontRegular from "./fonts/FiraSans-Regular.ttf?inline";
 import fontBold from "./fonts/FiraSans-SemiBold.ttf?inline";
 
-export const TITLE = "Einladung zur Terminumfrage";
+export const TITLE = "Einladung zur Terminanfrage";
 export const HEADING =
   "Sie sind eingeladen, Ihre Verfügbarkeit für einen Verhandlungstermin anzugeben.";
 export const DESCRIPTION = `Bitte geben Sie im ${PRODUCT_NAME} an, zu welchen Zeitfenstern Sie teilnehmen können. Öffnen Sie dazu den folgenden Link oder scannen Sie den QR-Code mit Ihrem Smartphone.`;
@@ -20,15 +20,15 @@ export const LINK_HINT =
 export const NO_REPLY =
   "Bitte antworten Sie nicht über den elektronischen Rechtsverkehr (ERV) auf diese Nachricht. Antworten über das ERV können nicht berücksichtigt werden. Geben Sie Ihre Verfügbarkeit ausschließlich über den Link an.";
 export const LOGO_ALT = "Bundesministerium der Justiz und für Verbraucherschutz";
-export const QR_ALT = "QR-Code mit dem Link zur Terminumfrage";
+export const QR_ALT = "QR-Code mit dem Link zur Terminanfrage";
 
 export type ErvInvitationPdf = {
   aktenzeichen: string;
-  // The name of the court. Older Terminumfragen have none.
+  // The name of the court. Older Terminanfragen have none.
   court: string | null;
   // The guest's name, if the judge gave one. Never the SAFE-ID or e-mail address.
   name: string | null;
-  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminumfragen have none.
+  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminanfragen have none.
   responseDeadline: string | null;
   slots: Slot[];
   surveyUrl: string;
@@ -171,7 +171,7 @@ export function renderErvInvitationPdf({
       .font("bold")
       .fontSize(12)
       .fillColor(COLOR.text)
-      .text("Zur Terminumfrage:", left, blockTop, { width: linkWidth }),
+      .text("Zur Terminanfrage:", left, blockTop, { width: linkWidth }),
   );
   doc.moveDown(0.3);
   add("Link", () =>

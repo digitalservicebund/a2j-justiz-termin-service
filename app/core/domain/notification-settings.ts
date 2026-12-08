@@ -1,10 +1,10 @@
-// Which e-mails a judge gets about the answers to their Terminumfragen. The settings are read when
-// an e-mail would go out, so a change also applies to Terminumfragen that are already running.
+// Which e-mails a judge gets about the answers to their Terminanfragen. The settings are read when
+// an e-mail would go out, so a change also applies to Terminanfragen that are already running.
 
 export type NotificationSettings = {
-  // An e-mail when a Terminumfrage is finished: every invited guest answered, or no window is left.
+  // An e-mail when a Terminanfrage is finished: every invited guest answered, or no window is left.
   onFinished: boolean;
-  // An e-mail for every answer, except the one that finished the Terminumfrage.
+  // An e-mail for every answer, except the one that finished the Terminanfrage.
   onEachAnswer: boolean;
   // An e-mail on the day after the Rückmeldedatum. Stored only: the nightly job that sends it is
   // not built yet.
@@ -41,10 +41,10 @@ export function notificationSettings(row: NotificationRow | undefined): Notifica
   };
 }
 
-// Why a Terminumfrage is finished: every invited guest answered, or no window is left for all.
+// Why a Terminanfrage is finished: every invited guest answered, or no window is left for all.
 export type FinishedReason = "all-answered" | "no-window";
 
-// The e-mail the judge gets for an answer, if any. The answer that finished the Terminumfrage only
+// The e-mail the judge gets for an answer, if any. The answer that finished the Terminanfrage only
 // gets the e-mail about that, never the one about the answer as well.
 export function judgeEmailFor(
   settings: NotificationSettings,

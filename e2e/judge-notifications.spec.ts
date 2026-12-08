@@ -16,10 +16,10 @@ import {
 } from "./fixtures.ts";
 
 const AKTENZEICHEN = "574 C 65412/26";
-const ANSWER_SUBJECT = "Neue Antwort auf Ihre Terminumfrage";
+const ANSWER_SUBJECT = "Neue Antwort auf Ihre Terminanfrage";
 const FINISHED_SUBJECT = `Alle Verfahrensbeteiligten haben ihre Verfügbarkeiten angegeben. ${AKTENZEICHEN}.`;
 
-const FINISHED_LABEL = "E-Mail, wenn eine Terminumfrage abgeschlossen ist";
+const FINISHED_LABEL = "E-Mail, wenn eine Terminanfrage abgeschlossen ist";
 const EACH_ANSWER_LABEL = "E-Mail bei jeder Antwort einer beteiligten Person";
 const OFF_HINT = "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.";
 
@@ -64,11 +64,11 @@ async function invite(db: Kysely<Database>, appointmentId: string, name: string)
 
 // Answers the survey behind the link with the given windows. The universal link needs a name.
 async function answer(page: Page, token: string, windows: string[], name?: string) {
-  await page.goto(`${BASE_PATH}/umfrage/${token}`);
+  await page.goto(`${BASE_PATH}/anfrage/${token}`);
   if (name) await page.getByRole("textbox", { name: "Ihr Name" }).fill(name);
   for (const window of windows) await page.getByRole("checkbox", { name: window }).check();
   await page.getByRole("button", { name: "Weiter" }).click();
-  await page.getByRole("button", { name: "Terminumfrage abschließen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Danke für das Angeben Ihrer Verfügbarkeiten.",
   );
@@ -107,7 +107,7 @@ test("with the defaults the judge gets one mail, when the last invited guest ans
   // Mailpit gives the text with CRLF line ends.
   expect(mail.text).toContain(`Zeitfenster überprüfen:\r\n${terminUrl}\r\n`);
   expect(mail.text).toContain("Gericht: Amtsgericht Biberach an der Riß");
-  expect(mail.attachments["terminumfrage.ics"]).toContain("STATUS:TENTATIVE");
+  expect(mail.attachments["terminanfrage.ics"]).toContain("STATUS:TENTATIVE");
   expect(await mailsWithSubject(page.request, judge.email, ANSWER_SUBJECT)).toEqual([]);
 
   // The survey stays open for the judge to choose.
@@ -142,7 +142,7 @@ test("with the mail for every answer the judge gets it for each answer but the l
     .poll(async () => (await mailsWithSubject(page.request, judge.email, ANSWER_SUBJECT)).length)
     .toBe(2);
   expect((await readMail(page.request, judge.email, ANSWER_SUBJECT)).text).toContain(
-    "Guest D hat auf Ihre Terminumfrage geantwortet.",
+    "Guest D hat auf Ihre Terminanfrage geantwortet.",
   );
 
   // The last answer only gets the mail about the finished survey.

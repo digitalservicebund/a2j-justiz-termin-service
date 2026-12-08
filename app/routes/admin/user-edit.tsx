@@ -59,7 +59,7 @@ const valuesOf = (target: {
 type ActionResult = { values: UserFormValues; errors: UserFormErrors; error?: string };
 
 // "update" saves the form, "delete" removes the user. Changing the court moves the user's drafts
-// to it; sent Terminumfragen keep theirs.
+// to it; sent Terminanfragen keep theirs.
 export async function action({ request, params }: { request: Request } & Params) {
   const { actor, target } = await load(request, { params });
   const formData = await request.formData();
@@ -127,7 +127,7 @@ export default function EditUser() {
             )}
             <KernBody className="kern-m-none">
               Änderungen beenden bestehende Sitzungen der Person. Ein neues Gericht gilt auch für
-              ihre noch nicht versendeten Terminumfragen.
+              ihre noch nicht versendeten Terminanfragen.
             </KernBody>
             <UserFields
               values={result?.values ?? valuesOf(target)}

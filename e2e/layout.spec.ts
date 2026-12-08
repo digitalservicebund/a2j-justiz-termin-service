@@ -39,7 +39,7 @@ async function box(page: Page, selector: string, index = 0) {
   return (await target.boundingBox())!;
 }
 
-async function seedOpenTerminumfrage(db: Kysely<Database>, userId: string) {
+async function seedOpenTerminanfrage(db: Kysely<Database>, userId: string) {
   const { id, universal_token } = await db
     .insertInto("appointment")
     .values({
@@ -64,10 +64,10 @@ for (const { name, width } of WIDTHS) {
   test.describe(`at ${width}px (${name})`, () => {
     test("the public pages do not scroll sideways", async ({ page, users, db }) => {
       const judge = await users.create({ roles: ["richter"] });
-      const { token } = await seedOpenTerminumfrage(db, judge.id);
+      const { token } = await seedOpenTerminanfrage(db, judge.id);
       await useWidth(page, width);
 
-      for (const path of ["/", `/umfrage/${token}`, "/gibt-es-nicht"]) {
+      for (const path of ["/", `/anfrage/${token}`, "/gibt-es-nicht"]) {
         await page.goto(`${BASE_PATH}${path}`);
         await expectNoHorizontalScroll(page, path);
       }
@@ -75,7 +75,7 @@ for (const { name, width } of WIDTHS) {
 
     test("the signed-in pages do not scroll sideways", async ({ page, users, db }) => {
       const judge = await users.create({ roles: ["richter"] });
-      const { id } = await seedOpenTerminumfrage(db, judge.id);
+      const { id } = await seedOpenTerminanfrage(db, judge.id);
       await signIn(page, judge);
       await useWidth(page, width);
 
@@ -159,11 +159,11 @@ test("the survey form stands beside the Aktenzeichen from lg and below it under 
   users,
   db,
 }) => {
-  const { token } = await seedOpenTerminumfrage(db, (await users.create()).id);
+  const { token } = await seedOpenTerminanfrage(db, (await users.create()).id);
 
   for (const width of [LG - 1, LG]) {
     await useWidth(page, width);
-    await page.goto(`${BASE_PATH}/umfrage/${token}`);
+    await page.goto(`${BASE_PATH}/anfrage/${token}`);
     const aktenzeichen = await box(page, "dl");
     const form = await box(page, "form");
 

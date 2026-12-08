@@ -5,7 +5,7 @@ import { appointmentUrl, newAppointmentUrl } from "../web/paths.ts";
 import { deliverEmail } from "./deliver-email.ts";
 import { renderSurveyFinishedEmail } from "./survey-finished-email.ts";
 
-// Tells the judge that the Terminumfrage is finished and where it stands now.
+// Tells the judge that the Terminanfrage is finished and where it stands now.
 export function sendSurveyFinishedEmail(overview: ResponseOverview, reason: FinishedReason) {
   return deliverEmail({
     to: overview.judgeEmail,

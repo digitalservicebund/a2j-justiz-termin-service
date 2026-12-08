@@ -39,11 +39,11 @@ test("a judge is warned about a time slot on a public holiday at the court", asy
   await expect(rows.nth(1)).toContainText("Feiertag: Heilige Drei Könige");
   await expect(rows.nth(2)).toContainText("Feiertag: Augsburger Friedensfest");
 
-  // The review warns as well, and the Terminumfrage can still be created.
+  // The review warns as well, and the Terminanfrage can still be created.
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page).toHaveURL(/\/confirm$/);
   await expect(page.getByRole("alert")).toContainText("2 Zeitfenster liegen auf einem Feiertag.");
   await expect(page.getByText("Feiertag: Augsburger Friedensfest")).toBeVisible();
-  await page.getByRole("button", { name: "Terminumfrage erstellen" }).click();
+  await page.getByRole("button", { name: "Terminanfrage erstellen" }).click();
   await expect(page).toHaveURL(/\/created$/);
 });

@@ -74,7 +74,7 @@ function holidaysOf({ courtCode, slots }: CreateTerminValues): Record<string, Ho
   );
 }
 
-// Tells the judge that the Terminumfrage is open. The appointment is published either way.
+// Tells the judge that the Terminanfrage is open. The appointment is published either way.
 async function notifyJudge(userId: string, email: string, id: string) {
   const appointment = await getAppointment(getDb(), userId, id);
   const sequence = await nextCalendarSequence(getDb(), id);

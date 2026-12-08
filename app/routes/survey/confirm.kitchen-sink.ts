@@ -11,7 +11,7 @@ const values = filledValues("Guest C");
 const availability = values.available.map(parseWindowKey).filter((window) => window !== undefined);
 
 const differs =
-  "Ohne Abschnitt „Abwesenheiten“; zusätzlich „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Tage mit Wochentag; Button „Terminumfrage abschließen“ statt „Terminanfrage abschließen“; Breadcrumb „Terminumfrage“ statt „Terminanfrage“";
+  "Ohne Abschnitt „Abwesenheiten“; zusätzlich „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Tage mit Wochentag";
 
 const review = {
   values,
@@ -25,9 +25,9 @@ const review = {
 };
 
 export const surveyConfirmEntry = kitchenSinkEntry<typeof route>({
-  id: "umfrage-zusammenfassung",
-  title: "Umfrage: Zusammenfassung",
-  path: "/umfrage/:token/zusammenfassung",
+  id: "anfrage-zusammenfassung",
+  title: "Anfrage: Zusammenfassung",
+  path: "/anfrage/:token/zusammenfassung",
   figma: figma("2305-185906"),
   Component: SurveyConfirm,
   states: {
