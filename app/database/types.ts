@@ -126,8 +126,9 @@ type RichterTable = {
   notify_on_finished: Generated<boolean>;
   notify_on_each_answer: Generated<boolean>;
   notify_on_deadline_reached: Generated<boolean>;
-  // How many working days after today the draft page proposes as the Rückmeldedatum, 0 to 60.
-  // Read it with responseWorkingDays(), which knows the default for judges without a row.
+  // Which working day from today on the draft page proposes as the Rückmeldedatum, 1 to 60. Today
+  // counts if it is a working day. Read it with responseWorkingDays(), which knows the default for
+  // judges without a row.
   response_working_days: Generated<number>;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;

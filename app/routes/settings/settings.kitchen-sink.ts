@@ -21,7 +21,7 @@ const empty = {
   pilotSaved: false,
   notifications: { onFinished: true, onEachAnswer: false, onDeadlineReached: true },
   notificationsSaved: false,
-  responseWorkingDays: 5,
+  responseWorkingDays: 3,
   responseWorkingDaysSaved: false,
   rows: [],
 };
@@ -93,7 +93,7 @@ export const settingsEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "In den Einstellungen statt im Assistenten „Einrichtung“; „Gewünschte Rückmeldung in Werktagen“ statt „in Tagen“: Wochenenden und Feiertage am Gericht zählen nicht mit; Zahlenfeld ohne Buttons „−“ und „+“ (die Seite funktioniert ohne JavaScript); eigener Einleitungstext statt des Textes zu Erinnerungen und Benachrichtigungen, die noch nicht verschickt werden; Voreinstellung 5",
+          "In den Einstellungen statt im Assistenten „Einrichtung“; „Gewünschte Rückmeldung in Arbeitstagen“ statt „in Tagen“: Wochenenden und Feiertage am Gericht zählen nicht mit, heute zählt mit, wenn es ein Arbeitstag ist; Zahlenfeld ohne Buttons „−“ und „+“ (die Seite funktioniert ohne JavaScript); eigener Einleitungstext statt des Textes zu Erinnerungen und Benachrichtigungen, die noch nicht verschickt werden",
       },
       loaderData: filled,
     },

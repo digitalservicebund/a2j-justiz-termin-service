@@ -725,8 +725,9 @@ Use `log` and `logAudit` from `app/lib/infra/logging.ts`; oxlint rejects `consol
   whether a participant ruled a slot out or the participants have no time in common.
 - Every Terminanfrage has a Rückmeldedatum (`appointment.response_deadline`), a Berlin calendar
   day by which the guests are asked to answer. It ends at 23:59 Berlin time and is shown that way
-  everywhere ("Montag, 30. November 2026, 23:59 Uhr"). The draft page proposes the day that lies
-  the judge's number of working days after today (settings, default 5; weekends and the court's
+  everywhere ("Montag, 30. November 2026, 23:59 Uhr"). The draft page proposes the last of the
+  judge's number of working days (Arbeitstage), counting today if it is one: 1 is today, 3 from
+  Tuesday the 8th is Thursday the 10th (settings, 1 to 60, default 3; weekends and the court's
   public holidays, also uncertain ones, do not count). From 00:00 on the next day, an open
   Terminanfrage shows "Rückmeldedatum erreicht"; this is worked out from the date, no job sets it.
   Terminanfragen from before migration `0022` have none. Nothing sends e-mails about the deadline

@@ -112,7 +112,7 @@ describe("create-termin route", () => {
       slots: [stored("5"), stored("6")],
     });
     vi.mocked(getCourt).mockResolvedValue("B2402");
-    vi.mocked(getResponseWorkingDays).mockResolvedValue(5);
+    vi.mocked(getResponseWorkingDays).mockResolvedValue(3);
     vi.mocked(isPilotFeatureEnabled).mockResolvedValue(true);
   });
 
@@ -661,11 +661,12 @@ describe("create-termin route", () => {
         vi.setSystemTime(new Date("2026-12-07T10:00:00+01:00"));
       });
 
-      it("proposes the judge's working days after today for a new Terminanfrage", async () => {
+      it("proposes the judge's working days from today on for a new Terminanfrage", async () => {
         const result = await loadPage();
 
+        // Monday counts as the first of the 3 working days.
         expect(getResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "1");
-        expect(result.responseDeadline).toEqual({ day: "14", month: "12", year: "2026" });
+        expect(result.responseDeadline).toEqual({ day: "09", month: "12", year: "2026" });
         expect(result.note).toBeNull();
       });
 
@@ -673,14 +674,14 @@ describe("create-termin route", () => {
         vi.mocked(getResponseWorkingDays).mockResolvedValue(10);
 
         expect((await loadPage()).responseDeadline).toEqual({
-          day: "21",
+          day: "18",
           month: "12",
           year: "2026",
         });
       });
 
-      it("proposes today for 0 working days", async () => {
-        vi.mocked(getResponseWorkingDays).mockResolvedValue(0);
+      it("proposes today for 1 working day", async () => {
+        vi.mocked(getResponseWorkingDays).mockResolvedValue(1);
 
         expect((await loadPage()).responseDeadline).toEqual({
           day: "07",
@@ -691,7 +692,7 @@ describe("create-termin route", () => {
 
       it("skips the holidays at the court of the judge", async () => {
         vi.setSystemTime(new Date("2027-01-05T10:00:00+01:00"));
-        vi.mocked(getResponseWorkingDays).mockResolvedValue(1);
+        vi.mocked(getResponseWorkingDays).mockResolvedValue(2);
 
         // Heilige Drei Könige holds in Bayern, not in Berlin.
         vi.mocked(getCourt).mockResolvedValue("D2000");
@@ -712,7 +713,7 @@ describe("create-termin route", () => {
         draftWith(null);
 
         expect((await loadDraft()).responseDeadline).toEqual({
-          day: "14",
+          day: "09",
           month: "12",
           year: "2026",
         });

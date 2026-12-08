@@ -76,7 +76,7 @@ describe("settings route", () => {
       onEachAnswer: false,
       onDeadlineReached: true,
     });
-    vi.mocked(getResponseWorkingDays).mockResolvedValue(5);
+    vi.mocked(getResponseWorkingDays).mockResolvedValue(3);
   });
 
   it("requires the richter role to load and to submit", async () => {
@@ -392,24 +392,24 @@ describe("settings route", () => {
       expect(setResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "j1", 7);
       expect(logAudit).toHaveBeenCalledWith("response-working-days.changed", {
         actorId: "j1",
-        previous: 5,
+        previous: 3,
         days: 7,
       });
     });
 
-    it.each(["0", "60", " 12 "])("accepts %j", async (value) => {
+    it.each(["1", "60", " 12 "])("accepts %j", async (value) => {
       expect(await saveDays(value)).toMatchObject({ status: 302 });
       expect(setResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "j1", Number(value));
     });
 
     it("records nothing when the number did not change", async () => {
-      await saveDays("5");
+      await saveDays("3");
 
-      expect(setResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "j1", 5);
+      expect(setResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "j1", 3);
       expect(logAudit).not.toHaveBeenCalled();
     });
 
-    it.each(["-1", "61", "5.5", "", "abc", "1000"])(
+    it.each(["0", "-1", "61", "5.5", "", "abc", "1000"])(
       "answers 400 with the input and the problem for %j",
       async (value) => {
         expect(await saveDays(value)).toMatchObject({
@@ -417,7 +417,7 @@ describe("settings route", () => {
           data: {
             responseWorkingDays: {
               value,
-              problem: "Bitte geben Sie eine Zahl zwischen 0 und 60 ein.",
+              problem: "Bitte geben Sie eine Zahl zwischen 1 und 60 ein.",
             },
           },
         });

@@ -87,7 +87,8 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
   states: {
     leer: {
       title: "Leer",
-      figma: figma("2632-76039"),
+      // The design of the Rückmeldedatum, with the proposed date already filled in.
+      figma: figma("2929-134961"),
       status: {
         kind: "differs",
         reason:
@@ -97,6 +98,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
     },
     ausgefuellt: {
       title: "Ausgefüllt",
+      figma: figma("2972-159228"),
       status: {
         kind: "differs",
         reason:
@@ -106,7 +108,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
     },
     "ohne-mindestdauer": {
       title: "Ohne Pilotfunktion Mindestdauer",
-      figma: figma("2632-76039"),
+      figma: figma("2929-134961"),
       status: {
         kind: "differs",
         reason:
@@ -175,7 +177,12 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
     },
     "rueckmeldedatum-vergangenheit": {
       title: "Fehler: Rückmeldedatum in der Vergangenheit",
-      status: { kind: "needs-design" },
+      figma: figma("2972-159229"),
+      status: {
+        kind: "differs",
+        reason:
+          "Figma zeigt den Fehler zusammen mit den Fehlern zu Aktenzeichen und Zeitfenstern eines leeren Formulars, hier bei sonst ausgefülltem Formular; Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum",
+      },
       loaderData: filled,
       actionData: {
         aktenzeichen: "574 C 2/99",

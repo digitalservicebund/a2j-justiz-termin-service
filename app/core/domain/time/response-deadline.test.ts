@@ -2,12 +2,12 @@ import { describe, expect, it } from "vitest";
 
 import { holidayAt } from "../court/holidays.server.ts";
 import {
-  addWorkingDays,
   dayBeforeDeadlineEnds,
   isoWeekdayOf,
   isResponseDeadlineReached,
   isWeekend,
   nextDay,
+  nthWorkingDay,
   startsBeforeDeadlineEnds,
 } from "./response-deadline.ts";
 
@@ -48,58 +48,67 @@ describe("weekdays", () => {
   });
 });
 
-describe("addWorkingDays", () => {
-  it("returns the day itself for 0, also on a weekend", () => {
-    expect(addWorkingDays("2026-12-07", 0, noHolidays)).toBe("2026-12-07");
-    expect(addWorkingDays("2026-12-05", 0, noHolidays)).toBe("2026-12-05");
-  });
-
-  it("adds days within a week", () => {
-    expect(addWorkingDays("2026-12-07", 1, noHolidays)).toBe("2026-12-08");
-    expect(addWorkingDays("2026-12-07", 4, noHolidays)).toBe("2026-12-11");
-  });
-
-  it("skips the weekend", () => {
-    expect(addWorkingDays("2026-12-07", 5, noHolidays)).toBe("2026-12-14");
-    expect(addWorkingDays("2026-12-11", 1, noHolidays)).toBe("2026-12-14");
-    expect(addWorkingDays("2026-12-07", 10, noHolidays)).toBe("2026-12-21");
+// December 2026: Monday the 7th to Sunday the 13th.
+describe("nthWorkingDay", () => {
+  it("counts the day itself as the first working day", () => {
+    expect(nthWorkingDay("2026-12-08", 1, noHolidays)).toBe("2026-12-08");
+    // Tuesday the 8th with 3 working days is Thursday the 10th.
+    expect(nthWorkingDay("2026-12-08", 3, noHolidays)).toBe("2026-12-10");
+    // Monday with 5 working days is the Friday of the same week.
+    expect(nthWorkingDay("2026-12-07", 5, noHolidays)).toBe("2026-12-11");
   });
 
   it("starts on a weekend with the next Monday as the first working day", () => {
-    expect(addWorkingDays("2026-12-05", 1, noHolidays)).toBe("2026-12-07");
-    expect(addWorkingDays("2026-12-06", 1, noHolidays)).toBe("2026-12-07");
+    expect(nthWorkingDay("2026-12-05", 1, noHolidays)).toBe("2026-12-07");
+    expect(nthWorkingDay("2026-12-06", 1, noHolidays)).toBe("2026-12-07");
+    expect(nthWorkingDay("2026-12-05", 3, noHolidays)).toBe("2026-12-09");
+  });
+
+  it("does not count the day itself when it is a holiday", () => {
+    expect(nthWorkingDay("2026-12-09", 1, isDec9)).toBe("2026-12-10");
+    expect(nthWorkingDay("2026-12-09", 2, isDec9)).toBe("2026-12-11");
+  });
+
+  it("skips the weekend", () => {
+    expect(nthWorkingDay("2026-12-07", 6, noHolidays)).toBe("2026-12-14");
+    expect(nthWorkingDay("2026-12-11", 2, noHolidays)).toBe("2026-12-14");
+    expect(nthWorkingDay("2026-12-07", 10, noHolidays)).toBe("2026-12-18");
   });
 
   it("skips the days that are holidays", () => {
-    expect(addWorkingDays("2026-12-07", 3, isDec9)).toBe("2026-12-11");
+    expect(nthWorkingDay("2026-12-07", 3, isDec9)).toBe("2026-12-10");
   });
 
   it("skips a holiday together with the weekend next to it", () => {
-    expect(addWorkingDays("2026-12-11", 1, isDec14)).toBe("2026-12-15");
+    expect(nthWorkingDay("2026-12-11", 2, isDec14)).toBe("2026-12-15");
   });
 
   it("crosses the end of the year", () => {
     // 1 January 2027 is a Friday and a holiday everywhere.
-    expect(addWorkingDays("2026-12-30", 2, noHolidays)).toBe("2027-01-01");
-    expect(addWorkingDays("2026-12-30", 2, holidaysAt(BERLIN))).toBe("2027-01-04");
+    expect(nthWorkingDay("2026-12-30", 3, noHolidays)).toBe("2027-01-01");
+    expect(nthWorkingDay("2026-12-30", 3, holidaysAt(BERLIN))).toBe("2027-01-04");
   });
 
   it("is not moved by the clock change in Berlin", () => {
     // Summer time starts on Sunday 29 March 2026, winter time ends on Sunday 25 October 2026.
-    expect(addWorkingDays("2026-03-27", 1, noHolidays)).toBe("2026-03-30");
-    expect(addWorkingDays("2026-10-23", 1, noHolidays)).toBe("2026-10-26");
-    expect(addWorkingDays("2026-03-23", 5, noHolidays)).toBe("2026-03-30");
+    expect(nthWorkingDay("2026-03-27", 2, noHolidays)).toBe("2026-03-30");
+    expect(nthWorkingDay("2026-10-23", 2, noHolidays)).toBe("2026-10-26");
+    expect(nthWorkingDay("2026-03-23", 6, noHolidays)).toBe("2026-03-30");
   });
 
   it("skips the Christmas holidays, which hold in every Bundesland", () => {
-    // Fri 25 and Sat 26 December 2026 are holidays; the weekend follows.
-    expect(addWorkingDays("2026-12-23", 3, holidaysAt(BERLIN))).toBe("2026-12-29");
+    // Fri 25 and Sat 26 December 2026 are holidays; the weekend follows. Wed 23 and Thu 24 count.
+    expect(nthWorkingDay("2026-12-23", 3, holidaysAt(BERLIN))).toBe("2026-12-28");
   });
 
   it("skips a holiday of one Bundesland only for its courts", () => {
     // Heilige Drei Könige, Wednesday 6 January 2027, holds in Bayern but not in Berlin.
-    expect(addWorkingDays("2027-01-05", 1, holidaysAt(BAYERN))).toBe("2027-01-07");
-    expect(addWorkingDays("2027-01-05", 1, holidaysAt(BERLIN))).toBe("2027-01-06");
+    expect(nthWorkingDay("2027-01-05", 2, holidaysAt(BAYERN))).toBe("2027-01-07");
+    expect(nthWorkingDay("2027-01-05", 2, holidaysAt(BERLIN))).toBe("2027-01-06");
+  });
+
+  it.each([0, -1, 1.5, Number.NaN])("rejects %s working days", (count) => {
+    expect(() => nthWorkingDay("2026-12-08", count, noHolidays)).toThrow(RangeError);
   });
 });
 

@@ -55,7 +55,7 @@ const EACH_ANSWER_LABEL = "E-Mail bei jeder Antwort einer beteiligten Person";
 const FINISHED_HINT =
   "Alle Beteiligten haben geantwortet oder es gibt kein gemeinsames Zeitfenster mehr.";
 const DEADLINE_LABEL = "Benachrichtigung, wenn das Rückmeldedatum erreicht wurde";
-const WORKING_DAYS_LABEL = "Gewünschte Rückmeldung in Werktagen";
+const WORKING_DAYS_LABEL = "Gewünschte Rückmeldung in Arbeitstagen";
 const OFF_HINT = "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.";
 
 const saveButtonOf = (field: HTMLElement) =>
@@ -82,7 +82,7 @@ describe("Settings", () => {
       onEachAnswer: false,
       onDeadlineReached: true,
     });
-    vi.mocked(getResponseWorkingDays).mockResolvedValue(5);
+    vi.mocked(getResponseWorkingDays).mockResolvedValue(3);
   });
 
   it("shows the Sitzungstage in a table with their times", async () => {
@@ -283,6 +283,11 @@ describe("Settings", () => {
         await screen.findByRole("heading", { level: 2, name: "Rückmeldedatum" }),
       ).toBeVisible();
       expect(screen.getByRole("textbox", { name: WORKING_DAYS_LABEL })).toHaveValue("8");
+      expect(
+        screen.getByText(
+          /Heute zählt mit, wenn heute ein Arbeitstag ist\. Bei 1 ist es also heute\./,
+        ),
+      ).toBeVisible();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
@@ -311,7 +316,7 @@ describe("Settings", () => {
       await userEvent.click(saveButtonOf(field));
 
       expect(
-        await screen.findByText("Bitte geben Sie eine Zahl zwischen 0 und 60 ein."),
+        await screen.findByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein."),
       ).toBeVisible();
       const again = screen.getByRole("textbox", { name: WORKING_DAYS_LABEL });
       expect(again).toHaveValue("61");

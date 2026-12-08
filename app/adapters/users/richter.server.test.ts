@@ -108,16 +108,16 @@ describe("setNotificationSettings", () => {
 });
 
 describe("getResponseWorkingDays", () => {
-  it("has the default of 5 for a user without a richter row", async () => {
+  it("has the default of 3 for a user without a richter row", async () => {
     const { db } = fakeDb(() => ({ rows: [] }));
 
-    expect(await getResponseWorkingDays(db, "j1")).toBe(5);
+    expect(await getResponseWorkingDays(db, "j1")).toBe(3);
   });
 
-  it("reads what the user chose, also 0", async () => {
-    const { db, queries } = fakeDb(() => ({ rows: [{ response_working_days: 0 }] }));
+  it("reads what the user chose", async () => {
+    const { db, queries } = fakeDb(() => ({ rows: [{ response_working_days: 1 }] }));
 
-    expect(await getResponseWorkingDays(db, "j1")).toBe(0);
+    expect(await getResponseWorkingDays(db, "j1")).toBe(1);
     expect(queries[0]!.parameters).toContain("j1");
   });
 });

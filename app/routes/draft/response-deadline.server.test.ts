@@ -11,45 +11,64 @@ const UNPLACED = "D9999";
 describe("proposeResponseDeadline", () => {
   const monday = new Date("2026-12-07T10:00:00+01:00");
 
-  it("adds the working days to today", () => {
-    expect(proposeResponseDeadline(BERLIN, 5, monday)).toBe("2026-12-14");
-    expect(proposeResponseDeadline(BERLIN, 1, monday)).toBe("2026-12-08");
+  it("counts today as the first working day", () => {
+    expect(proposeResponseDeadline(BERLIN, 1, monday)).toBe("2026-12-07");
+    expect(proposeResponseDeadline(BERLIN, 5, monday)).toBe("2026-12-11");
+    // Tuesday the 8th with 3 working days is Thursday the 10th.
+    const tuesday = new Date("2026-12-08T10:00:00+01:00");
+    expect(proposeResponseDeadline(BERLIN, 3, tuesday)).toBe("2026-12-10");
   });
 
-  it("is today for 0 working days", () => {
-    expect(proposeResponseDeadline(BERLIN, 0, monday)).toBe("2026-12-07");
+  it("counts today whatever the time of day", () => {
+    const evening = new Date("2026-12-07T19:00:00+01:00");
+    expect(proposeResponseDeadline(BERLIN, 1, evening)).toBe("2026-12-07");
   });
 
   it("starts from today in Berlin, not in UTC", () => {
     // 00:30 on Tuesday 8 December in Berlin is still Monday 7 December in UTC.
     const afterMidnight = new Date("2026-12-07T23:30:00Z");
-    expect(proposeResponseDeadline(BERLIN, 1, afterMidnight)).toBe("2026-12-09");
+    expect(proposeResponseDeadline(BERLIN, 1, afterMidnight)).toBe("2026-12-08");
+  });
+
+  it("does not count today on a weekend", () => {
+    const saturday = new Date("2026-12-05T10:00:00+01:00");
+    expect(proposeResponseDeadline(BERLIN, 1, saturday)).toBe("2026-12-07");
+  });
+
+  it("does not count today on a holiday at the court", () => {
+    // Heilige Drei Könige, Wednesday 6 January 2027, holds in Bayern but not in Berlin.
+    const wednesday = new Date("2027-01-06T10:00:00+01:00");
+    expect(proposeResponseDeadline(BAYERN, 1, wednesday)).toBe("2027-01-07");
+    expect(proposeResponseDeadline(BERLIN, 1, wednesday)).toBe("2027-01-06");
   });
 
   it("skips the holidays that hold in every Bundesland", () => {
-    const tuesday = new Date("2026-12-22T10:00:00+01:00");
-    // Fri 25, Sat 26 (both holidays) and the weekend are skipped.
-    expect(proposeResponseDeadline(BERLIN, 3, tuesday)).toBe("2026-12-28");
+    const wednesday = new Date("2026-12-23T10:00:00+01:00");
+    // Wed 23 and Thu 24 count; Fri 25, Sat 26 (both holidays) and the weekend are skipped.
+    expect(proposeResponseDeadline(BERLIN, 3, wednesday)).toBe("2026-12-28");
   });
 
   it("skips a holiday of the Bundesland of the court only", () => {
-    // Heilige Drei Könige, Wednesday 6 January 2027, holds in Bayern.
     const tuesday = new Date("2027-01-05T10:00:00+01:00");
-    expect(proposeResponseDeadline(BAYERN, 1, tuesday)).toBe("2027-01-07");
-    expect(proposeResponseDeadline(BERLIN, 1, tuesday)).toBe("2027-01-06");
+    expect(proposeResponseDeadline(BAYERN, 2, tuesday)).toBe("2027-01-07");
+    expect(proposeResponseDeadline(BERLIN, 2, tuesday)).toBe("2027-01-06");
   });
 
   it("counts only the nationwide holidays without a court", () => {
     const tuesday = new Date("2027-01-05T10:00:00+01:00");
-    expect(proposeResponseDeadline(null, 1, tuesday)).toBe("2027-01-06");
-    expect(proposeResponseDeadline(undefined, 1, tuesday)).toBe("2027-01-06");
+    expect(proposeResponseDeadline(null, 2, tuesday)).toBe("2027-01-06");
+    expect(proposeResponseDeadline(undefined, 2, tuesday)).toBe("2027-01-06");
   });
 
   it("counts a holiday that only possibly holds at the court as one", () => {
     // Mariä Himmelfahrt, Tuesday 15 August 2028.
     const monday = new Date("2028-08-14T10:00:00+02:00");
-    expect(proposeResponseDeadline(UNPLACED, 1, monday)).toBe("2028-08-16");
-    expect(proposeResponseDeadline(BERLIN, 1, monday)).toBe("2028-08-15");
+    expect(proposeResponseDeadline(UNPLACED, 2, monday)).toBe("2028-08-16");
+    expect(proposeResponseDeadline(BERLIN, 2, monday)).toBe("2028-08-15");
+  });
+
+  it("refuses 0 working days", () => {
+    expect(() => proposeResponseDeadline(BERLIN, 0, monday)).toThrow(RangeError);
   });
 });
 

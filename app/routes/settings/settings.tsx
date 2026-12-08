@@ -331,14 +331,15 @@ export default function Settings() {
                 <KernAlert type="success" title="Ihr Rückmeldedatum wurde gespeichert." />
               )}
               <KernBody className="kern-m-none">
-                Wenn Sie eine Terminanfrage erstellen, schlagen wir als Rückmeldedatum den Tag vor,
-                der so viele Werktage nach dem heutigen Tag liegt. Wochenenden und Feiertage am
-                Gericht zählen nicht mit. Sie können das Datum in jeder Terminanfrage ändern.
+                Wenn Sie eine Terminanfrage erstellen, schlagen wir als Rückmeldedatum den letzten
+                von so vielen Arbeitstagen vor. Heute zählt mit, wenn heute ein Arbeitstag ist. Bei
+                1 ist es also heute. Wochenenden und Feiertage am Gericht zählen nicht mit. Sie
+                können das Datum in jeder Terminanfrage ändern.
               </KernBody>
               <KernFormInput
                 id={RESPONSE_FIELD}
                 name={RESPONSE_FIELD}
-                label="Gewünschte Rückmeldung in Werktagen"
+                label="Gewünschte Rückmeldung in Arbeitstagen"
                 error={rejected?.problem}
                 defaultValue={rejected?.value ?? String(responseWorkingDays)}
                 // Remounts when a rejected submit brings back what was typed.
