@@ -35,7 +35,7 @@ type Details = {
 
 const drafts = vi.hoisted(() => new Map<string, Draft>());
 // The judge's court, as the fake of the richter adapter keeps it. Only administrators change it.
-const richter = vi.hoisted(() => ({ court: "B2402" as string | null, workingDays: 5 }));
+const richter = vi.hoisted(() => ({ court: "B2402" as string | null, workingDays: 3 }));
 // Whether the judge switched on the pilot feature "min-duration".
 const pilot = vi.hoisted(() => ({ minDuration: true }));
 
@@ -193,7 +193,7 @@ function seedDraft(
 beforeEach(() => {
   drafts.clear();
   richter.court = "B2402";
-  richter.workingDays = 5;
+  richter.workingDays = 3;
   pilot.minDuration = true;
   vi.clearAllMocks();
 });
@@ -747,14 +747,14 @@ describe("CreateTermin Rückmeldedatum", () => {
     vi.useRealTimers();
   });
 
-  it("proposes the working days of the judge after today and says it ends at 23:59", async () => {
-    // A Monday; five working days later is the Monday after.
+  it("proposes the working days of the judge from today on and says it ends at 23:59", async () => {
+    // A Monday, which counts as the first of 3 working days: Wednesday.
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date("2026-12-07T10:00:00+01:00"));
     renderPage();
 
     expect(await screen.findByRole("heading", { level: 2, name: "Rückmeldedatum" })).toBeVisible();
-    expect(part("Tag")).toHaveValue("14");
+    expect(part("Tag")).toHaveValue("09");
     expect(part("Monat")).toHaveValue("12");
     expect(part("Jahr")).toHaveValue("2026");
     expect(deadlineGroup()).toHaveAccessibleDescription(
@@ -769,8 +769,9 @@ describe("CreateTermin Rückmeldedatum", () => {
     richter.workingDays = 1;
     renderPage();
 
+    // 1 working day is today.
     await screen.findByRole("group", { name: "Rückmeldedatum" });
-    expect(part("Tag")).toHaveValue("08");
+    expect(part("Tag")).toHaveValue("07");
   });
 
   it("shows the Rückmeldedatum saved with the draft instead of a proposal", async () => {

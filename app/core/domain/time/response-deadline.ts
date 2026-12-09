@@ -29,18 +29,24 @@ export function isoWeekdayOf(day: string): number {
 // Saturday or Sunday.
 export const isWeekend = (day: string): boolean => isoWeekdayOf(day) >= 6;
 
-// The day `count` working days after `day`. Working days are Monday to Friday, except the days
-// `isHoliday` names. With 0 it is `day` itself, whatever day that is.
-export function addWorkingDays(
+// The `count`th working day from `day` on, counting `day` itself if it is a working day. Working
+// days (Arbeitstage) are Monday to Friday, except the days `isHoliday` names. So 1 is `day` itself
+// on a working day and the next working day otherwise; 3 from Tuesday the 8th is Thursday the 10th.
+// `count` is at least 1: there is no 0th working day.
+export function nthWorkingDay(
   day: string,
   count: number,
   isHoliday: (day: string) => boolean,
 ): string {
+  if (!Number.isInteger(count) || count < 1) {
+    throw new RangeError(`The count of working days must be a whole number from 1, got ${count}`);
+  }
+  const isWorkingDay = (candidate: string) => !isWeekend(candidate) && !isHoliday(candidate);
   let result = day;
-  let left = count;
+  let left = isWorkingDay(day) ? count - 1 : count;
   while (left > 0) {
     result = nextDay(result);
-    if (!isWeekend(result) && !isHoliday(result)) left -= 1;
+    if (isWorkingDay(result)) left -= 1;
   }
   return result;
 }

@@ -1,9 +1,9 @@
 import { holidayAt } from "~/core/domain/court/holidays.server";
 import { formatIsoWeekday } from "~/core/domain/time/format";
 import {
-  addWorkingDays,
   isoWeekdayOf,
   isWeekend,
+  nthWorkingDay,
   startsBeforeDeadlineEnds,
 } from "~/core/domain/time/response-deadline";
 import { berlinDay } from "~/core/domain/time/time-zone";
@@ -16,13 +16,14 @@ import type { DeadlineDay } from "./deadline-note";
 const isHolidayAt = (courtCode: string | null | undefined) => (day: string) =>
   holidayAt(courtCode, day) !== undefined;
 
-// The Rückmeldedatum the draft page proposes: `workingDays` working days after today.
+// The Rückmeldedatum the draft page proposes: the `workingDays`th working day at the court from
+// today in Berlin on. Today counts if it is a working day, whatever the time: 1 proposes today.
 export function proposeResponseDeadline(
   courtCode: string | null | undefined,
   workingDays: number,
   now: Date,
 ): string {
-  return addWorkingDays(berlinDay(now), workingDays, isHolidayAt(courtCode));
+  return nthWorkingDay(berlinDay(now), workingDays, isHolidayAt(courtCode));
 }
 
 // Why the Rückmeldedatum is not a working day at the court, if it is not. Such a day is allowed;

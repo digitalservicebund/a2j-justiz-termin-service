@@ -1,15 +1,22 @@
 import { randomUUID } from "node:crypto";
 
 import type { Page } from "@playwright/test";
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 
-import { isWeekend } from "../app/core/domain/time/response-deadline.ts";
+import { holidayAt } from "../app/core/domain/court/holidays.server.ts";
+import { isWeekend, nthWorkingDay } from "../app/core/domain/time/response-deadline.ts";
 import { berlinDay } from "../app/core/domain/time/time-zone.ts";
+import { moveToArbeitstage } from "../app/database/migrations/0023-response-working-days-arbeitstage.ts";
 import type { Database } from "../app/database/types.ts";
 import { BASE_PATH, expect, signIn, test } from "./fixtures.ts";
 
 // The Berlin day `days` days from today, "YYYY-MM-DD", as a native date input takes it.
 const inDays = (days: number) => berlinDay(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
+
+// The `count`th working day at the court from today on, today included if it is one. Without a
+// court only the nationwide holidays count.
+const workingDay = (count: number, courtCode: string | null = null) =>
+  nthWorkingDay(inDays(0), count, (day) => holidayAt(courtCode, day) !== undefined);
 
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 // The native date input, not the section it sits in, which has the same name.
@@ -68,13 +75,14 @@ test("a judge creates a Terminanfrage with a Rückmeldedatum, which the guests s
   await signIn(page, judge);
   await page.goto(`${BASE_PATH}/overview/new`);
 
-  // Proposed: five working days after today, so at least a week ahead and never on a weekend.
+  // Proposed: the third working day at the court, today included if it is one, never a weekend.
   await expect(page.getByRole("heading", { name: "Rückmeldedatum" })).toBeVisible();
   await expect(
     page.getByText("Verfahrensbeteiligte können bis 23:59 Uhr an diesem Tag antworten."),
   ).toBeVisible();
   const proposed = await deadlineField(page).inputValue();
-  expect(proposed >= inDays(7)).toBe(true);
+  expect(proposed).toBe(workingDay(3, "B2402"));
+  expect(proposed >= inDays(2)).toBe(true);
   expect(isWeekend(proposed)).toBe(false);
 
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 8/99");
@@ -190,25 +198,31 @@ test("the working days in the settings decide the proposed Rückmeldedatum", asy
   const judge = await users.create({ roles: ["richter"] });
   await signIn(page, judge);
   await page.goto(`${BASE_PATH}/einstellungen`);
-  const days = page.getByRole("textbox", { name: "Gewünschte Rückmeldung in Werktagen" });
+  const days = page.getByRole("textbox", { name: "Gewünschte Rückmeldung in Tagen" });
   const section = page
     .locator("form")
     .filter({ has: page.getByRole("heading", { name: "Rückmeldedatum" }) });
-  await expect(days).toHaveValue("5");
+  await expect(days).toHaveValue("3");
 
   await days.fill("61");
   await section.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Bitte geben Sie eine Zahl zwischen 0 und 60 ein.")).toBeVisible();
+  await expect(page.getByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein.")).toBeVisible();
   await expect(days).toHaveValue("61");
 
+  // 0 working days mean nothing.
   await days.fill("0");
   await section.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Ihr Rückmeldedatum wurde gespeichert.")).toBeVisible();
+  await expect(page.getByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein.")).toBeVisible();
   await expect(days).toHaveValue("0");
 
-  // 0 working days: today.
+  await days.fill("1");
+  await section.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Ihr Rückmeldedatum wurde gespeichert.")).toBeVisible();
+  await expect(days).toHaveValue("1");
+
+  // 1 working day: today if it is one, else the next one.
   await page.goto(`${BASE_PATH}/overview/new`);
-  await expect(deadlineField(page)).toHaveValue(inDays(0));
+  await expect(deadlineField(page)).toHaveValue(workingDay(1));
 
   // The e-mail once the deadline is reached is on by default and can be switched off.
   await page.goto(`${BASE_PATH}/einstellungen`);
@@ -229,5 +243,85 @@ test("the working days in the settings decide the proposed Rückmeldedatum", asy
       .select(["response_working_days", "notify_on_deadline_reached"])
       .where("user_id", "=", judge.id)
       .executeTakeFirstOrThrow(),
-  ).toEqual({ response_working_days: 0, notify_on_deadline_reached: false });
+  ).toEqual({ response_working_days: 1, notify_on_deadline_reached: false });
+});
+
+test("the migration to Arbeitstage moves 5 to 3 and 0 to 1 and keeps the other numbers", async ({
+  users,
+  db,
+}) => {
+  const judges = await Promise.all(
+    [0, 1, 3, 5, 10].map(async (days) => ({
+      days,
+      id: (await users.create({ roles: ["richter"] })).id,
+    })),
+  );
+
+  // The move runs in a transaction that is rolled back, so it leaves the judges of other specs as
+  // they are. The old range allowed 0, so the transaction lifts the new constraint to store one.
+  class Rollback {
+    constructor(readonly rows: Array<{ user_id: string; response_working_days: number }>) {}
+  }
+  const moved = await db
+    .transaction()
+    .execute(async (trx) => {
+      await trx.schema
+        .alterTable("richter")
+        .dropConstraint("chk_richter_response_working_days")
+        .execute();
+      for (const { id, days } of judges) {
+        await trx
+          .insertInto("richter")
+          .values({ user_id: id, court_code: null, response_working_days: days })
+          .onConflict((oc) => oc.column("user_id").doUpdateSet({ response_working_days: days }))
+          .execute();
+      }
+      await moveToArbeitstage(trx);
+      throw new Rollback(
+        await trx
+          .selectFrom("richter")
+          .select(["user_id", "response_working_days"])
+          .where(
+            "user_id",
+            "in",
+            judges.map(({ id }) => id),
+          )
+          .execute(),
+      );
+    })
+    .catch((error: unknown) => {
+      if (error instanceof Rollback) return error.rows;
+      throw error;
+    });
+
+  const after = new Map(moved.map((row) => [row.user_id, row.response_working_days]));
+  expect(judges.map(({ id, days }) => [days, after.get(id)])).toEqual([
+    [0, 1],
+    [1, 1],
+    [3, 3],
+    [5, 3],
+    [10, 10],
+  ]);
+});
+
+test("a new judge gets 3 working days from the database default", async ({ users, db }) => {
+  const judge = await users.create({ roles: ["richter"] });
+  await db
+    .insertInto("richter")
+    .values({ user_id: judge.id, court_code: null })
+    .onConflict((oc) => oc.column("user_id").doNothing())
+    .execute();
+  await db
+    .updateTable("richter")
+    .set({ response_working_days: sql`default` })
+    .where("user_id", "=", judge.id)
+    .execute();
+
+  expect(
+    await db
+      .selectFrom("richter")
+      .select("response_working_days")
+      .where("user_id", "=", judge.id)
+      .executeTakeFirstOrThrow(),
+  ).toEqual({ response_working_days: 3 });
 });

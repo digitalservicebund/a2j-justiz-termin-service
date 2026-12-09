@@ -1,6 +1,6 @@
 import { easterSunday } from "../time/easter.server.ts";
-import courtSeats from "./court-seats.json";
-import localHolidays from "./local-holidays.json";
+import courtSeats from "./court-seats.json" with { type: "json" };
+import localHolidays from "./local-holidays.json" with { type: "json" };
 
 // The public holidays at a court. Uses Temporal, so it must only run on the server.
 //
