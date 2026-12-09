@@ -1,7 +1,3 @@
-.page-shell.welcome {
-  background-color: var(--kern-color-layout-background-default-surface);
-}
-
 .welcome__hero {
   background-color: var(--app-color-layout-band);
 }
@@ -34,10 +30,10 @@
   padding-block: calc(var(--kern-metric-space-2x-large) + var(--kern-metric-space-large));
 }
 
-/* The page background shows between this section and the footer. */
+/* White down to the footer, as in the design: the space below the notice is part of the section. */
 .welcome__participation {
-  margin-bottom: var(--kern-metric-space-6x-large);
-  padding-block: var(--kern-metric-space-2x-large);
+  padding-block: var(--kern-metric-space-2x-large)
+    calc(var(--kern-metric-space-2x-large) + var(--kern-metric-space-6x-large));
   background-color: var(--kern-color-layout-background-default);
 }
 
