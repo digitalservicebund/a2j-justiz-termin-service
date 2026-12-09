@@ -11,16 +11,20 @@ import {
   KernTableBody,
   KernTableHead,
 } from "~/components/shared/kern/KernTable";
+import { windowKey } from "~/core/domain/availability";
 import { courtName } from "~/core/domain/court/court";
 import { formatRangeLong } from "~/core/domain/time/format";
+import type { TimeRange } from "~/core/domain/time/time-range";
 import { PUBLISHED, requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
-import { confirmDraftPath, selectSlotPath } from "~/lib/web/paths";
+import { confirmDraftPath, startTimePath } from "~/lib/web/paths";
 import { notFound } from "~/lib/web/responses";
 
 import { peopleOf, personAnswers } from "./answers";
 import { AnswersPage } from "./answers-page";
 import { loadAnswers } from "./answers.server";
 import { Contact } from "./people";
+import { defaultQuery } from "./review.schema";
+import { windowSearch } from "./select.schema";
 
 type Params = { params: { appointmentId?: string; slotId?: string } };
 
@@ -44,10 +48,18 @@ export async function loader({ request, params }: { request: Request } & Params)
     },
     title: formatRangeLong(slot),
     people: personAnswers(slot, peopleOf(guests, slots)),
-    // While the survey is open, the Termin can be chosen in what the answers left of the window.
-    // A window nobody else can make any more is not offered there.
-    select: !open ? "closed" : slot.remaining.length > 0 ? selectSlotPath(id, slot.id) : "ruledOut",
+    // While the survey is open, the Termin can be chosen in what the answers left of the window:
+    // "Termin auswählen" opens the Startzeit of the first window that is left, with everyone required
+    // and on any weekday, so the Sitzungstage do not hide it. A window nobody else can make any more
+    // is not offered there.
+    select: !open ? "closed" : (firstWindowPath(id, slot.id, slot.remaining[0]) ?? "ruledOut"),
   };
+}
+
+function firstWindowPath(id: string, slotId: string, first: TimeRange | undefined) {
+  if (!first) return undefined;
+  const key = windowKey({ slotId, ...first });
+  return startTimePath(id, windowSearch(key, { ...defaultQuery, sitzungstageOnly: false }));
 }
 
 export default function SlotAnswers() {

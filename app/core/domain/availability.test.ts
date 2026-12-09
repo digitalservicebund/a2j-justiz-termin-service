@@ -9,7 +9,10 @@ import {
   mergeRanges,
   mergeWindows,
   parseWindowKey,
+  remainingFor,
+  remainingOf,
   remainingWindows,
+  toAnsweredSlot,
   windowKey,
 } from "./availability.ts";
 
@@ -258,5 +261,35 @@ describe("windowKey", () => {
     for (const key of ["", "s1", `s1_${start}`, `s1_${start}_${start}`, `s1_${start}_x`, `_1_2`]) {
       expect(parseWindowKey(key)).toBeUndefined();
     }
+  });
+});
+
+const response = (participantId: string, ...windows: Array<[string, string]>) => ({
+  participantId,
+  name: participantId,
+  available: windows.length > 0,
+  windows: windows.map(([start, end]) => range(start, end)),
+});
+
+describe("remainingFor", () => {
+  const slots = [
+    toAnsweredSlot(slot, [response("a", ["11:00", "12:00"]), response("b", ["13:00", "15:00"])]),
+  ];
+
+  it("counts everyone with all, like remainingOf", () => {
+    expect(remainingFor(slots, "all")).toEqual(remainingOf({ slots }));
+    expect(remainingFor(slots, "all")).toEqual([]);
+  });
+
+  it("counts only the answers of the required participants", () => {
+    expect(remainingFor(slots, new Set(["a"]))).toEqual([window("s1", "11:00", "12:00")]);
+    expect(remainingFor(slots, new Set(["b", "someone-without-an-answer"]))).toEqual([
+      window("s1", "13:00", "15:00"),
+    ]);
+    expect(remainingFor(slots, new Set())).toEqual([window("s1", "11:00", "15:00")]);
+  });
+
+  it("drops what is shorter than the minimum duration", () => {
+    expect(remainingFor(slots, new Set(["a"]), 90)).toEqual([]);
   });
 });

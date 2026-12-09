@@ -8,6 +8,7 @@ import { confirmAppointment, getAppointment } from "~/adapters/appointments/appo
 import { readAvailability } from "~/adapters/appointments/availability.server";
 import { listGuests, type Guest } from "~/adapters/appointments/invitations.server";
 import { requireRole } from "~/adapters/session/session";
+import { getHearingSchedule } from "~/adapters/users/sitzungstage.server";
 import { toAnsweredSlot } from "~/core/domain/availability";
 import { windowKey } from "~/core/domain/availability";
 import type { AuthUser } from "~/core/domain/user";
@@ -23,6 +24,7 @@ vi.mock("~/adapters/appointments/appointments.server", () => ({
 }));
 vi.mock("~/adapters/appointments/availability.server", () => ({ readAvailability: vi.fn() }));
 vi.mock("~/adapters/appointments/invitations.server", () => ({ listGuests: vi.fn() }));
+vi.mock("~/adapters/users/sitzungstage.server", () => ({ getHearingSchedule: vi.fn() }));
 vi.mock("~/lib/email/send-termin-selected-email", () => ({ sendTerminSelectedEmail: vi.fn() }));
 vi.mock("~/lib/infra/logging", async () => (await import("~tests/logging")).loggingMock());
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
@@ -114,6 +116,7 @@ describe("overview select confirm route", () => {
     vi.mocked(readAvailability).mockResolvedValue(availability);
     vi.mocked(confirmAppointment).mockResolvedValue(true);
     vi.mocked(listGuests).mockResolvedValue(guests);
+    vi.mocked(getHearingSchedule).mockResolvedValue({ hours: null, sitzungstage: [] });
     vi.mocked(sendTerminSelectedEmail).mockResolvedValue(true);
   });
 
@@ -170,16 +173,33 @@ describe("overview select confirm route", () => {
     expect(thrown).toMatchObject({ thrown: true, location: "/overview/a1" });
   });
 
-  it("sends the judge back to the choice when the query is missing or out of bounds", async () => {
-    for (const search of [
-      "",
-      `?fenster=${K0}&stunde=18&minute=0`,
-      "?fenster=3&stunde=16&minute=0",
+  it("sends the judge back to the Startzeit when the query is out of bounds", async () => {
+    for (const search of [`fenster=${K0}&stunde=18&minute=0`, "fenster=3&stunde=16&minute=0"]) {
+      const thrown = await callLoader(loader, { request: new Request(`${url}?${search}`), params });
+      expect(thrown).toMatchObject({
+        thrown: true,
+        location: `/overview/a1/select/startzeit?${search}`,
+      });
+    }
+  });
+
+  it("sends the judge to the windows without a window, with the filters", async () => {
+    for (const [search, location] of [
+      ["", "/overview/a1/select"],
+      ["?zeit=vormittags", "/overview/a1/select?zeit=vormittags"],
     ]) {
       const thrown = await callLoader(loader, { request: new Request(url + search), params });
-      expect(thrown.thrown).toBe(true);
-      expect(thrown.location).toMatch(/^\/overview\/a1\/select\?fenster=/);
+      expect(thrown).toMatchObject({ thrown: true, location });
     }
+  });
+
+  it("carries the filters through the review", async () => {
+    const result = await loader({ request: new Request(`${url}${query}&pflicht=`), params });
+
+    expect(result).toMatchObject({
+      hidden: `fenster=${K0}&stunde=16&minute=30&pflicht=`,
+      overviewSearch: "pflicht=",
+    });
   });
 
   it("goes back to the choice and keeps it", async () => {
@@ -188,7 +208,9 @@ describe("overview select confirm route", () => {
       params,
     });
 
-    expect(response.location).toBe(`/overview/a1/select?fenster=${K0}&stunde=16&minute=30`);
+    expect(response.location).toBe(
+      `/overview/a1/select/startzeit?fenster=${K0}&stunde=16&minute=30`,
+    );
     expect(confirmAppointment).not.toHaveBeenCalled();
   });
 
@@ -198,11 +220,57 @@ describe("overview select confirm route", () => {
       params,
     });
 
-    expect(confirmAppointment).toHaveBeenCalledWith({ db: true }, "1", "a1", {
-      start: new Date("2026-11-09T15:30:00Z"),
-      end: new Date("2026-11-09T17:00:00Z"),
-    });
+    expect(confirmAppointment).toHaveBeenCalledWith(
+      { db: true },
+      "1",
+      "a1",
+      { start: new Date("2026-11-09T15:30:00Z"), end: new Date("2026-11-09T17:00:00Z") },
+      "all",
+    );
     expect(response.location).toBe("/overview/a1/selected");
+  });
+
+  it("confirms in what the ticked people leave, and requires only them", async () => {
+    // Person A can make 15:30 to 16:30 only; Person B can make the whole slot.
+    const slot = open.slots[0]!;
+    const partOf = { start: slot.start, end: new Date("2026-11-09T15:30:00Z") };
+    vi.mocked(readAvailability).mockResolvedValue({
+      minDurationMinutes: null,
+      slots: [
+        toAnsweredSlot(slot, [
+          { participantId: "p1", name: "Person A", available: true, windows: [partOf] },
+          { participantId: "p2", name: "Person B", available: true, windows: [slot] },
+        ]),
+      ],
+    });
+
+    // Everyone required: the whole slot is gone, so the judge picks again.
+    const everyone = await callAction(action, {
+      request: postRequest({ intent: "confirm", ...choice }),
+      params,
+    });
+    expect(everyone.location).toBe(
+      `/overview/a1/select/startzeit?fenster=${K0}&stunde=16&minute=30`,
+    );
+    expect(confirmAppointment).not.toHaveBeenCalled();
+
+    // Only Person B ticked: the whole slot is left.
+    const form = new FormData();
+    for (const [key, value] of Object.entries({ intent: "confirm", ...choice }))
+      form.set(key, value);
+    form.append("pflicht", "p2");
+    const ticked = await callAction(action, {
+      request: new Request(url, { method: "POST", body: form }),
+      params,
+    });
+    expect(ticked.location).toBe("/overview/a1/selected");
+    expect(confirmAppointment).toHaveBeenCalledWith(
+      { db: true },
+      "1",
+      "a1",
+      { start: new Date("2026-11-09T15:30:00Z"), end: new Date("2026-11-09T17:00:00Z") },
+      new Set(["p2"]),
+    );
   });
 
   it("mails the chosen Termin to every guest the app invited by e-mail, and to no one else", async () => {
@@ -238,7 +306,8 @@ describe("overview select confirm route", () => {
 
     await callAction(action, { request: postRequest({ intent: "confirm", ...choice }), params });
 
-    expect(listGuests).not.toHaveBeenCalled();
+    // Only to know who can be ticked.
+    expect(listGuests).toHaveBeenCalledTimes(1);
     expect(sendTerminSelectedEmail).not.toHaveBeenCalled();
   });
 
@@ -256,7 +325,8 @@ describe("overview select confirm route", () => {
 
   it("still shows the confirmation when the guests cannot be read, and logs ids only", async () => {
     const failure = new Error("database down");
-    vi.mocked(listGuests).mockRejectedValue(failure);
+    // The guests are read for the choice, then fail for the mails.
+    vi.mocked(listGuests).mockResolvedValueOnce(guests).mockRejectedValueOnce(failure);
 
     const response = await callAction(action, {
       request: postRequest({ intent: "confirm", ...choice }),
@@ -277,7 +347,9 @@ describe("overview select confirm route", () => {
     });
 
     expect(confirmAppointment).not.toHaveBeenCalled();
-    expect(response.location).toBe(`/overview/a1/select?fenster=${K0}&stunde=14&minute=0`);
+    expect(response.location).toBe(
+      `/overview/a1/select/startzeit?fenster=${K0}&stunde=14&minute=0`,
+    );
   });
 
   it("shows the detail page when the appointment was confirmed in the meantime", async () => {
@@ -312,7 +384,7 @@ function renderPage() {
       loader,
       action,
     },
-    { path: "/overview/:appointmentId/select", Component: () => <h1>Auswahl</h1> },
+    { path: "/overview/:appointmentId/select/startzeit", Component: () => <h1>Auswahl</h1> },
     { path: "/overview/:appointmentId/selected", Component: () => <h1>Bestätigt</h1> },
   ]);
   render(<Stub initialEntries={[`/overview/a1/select/confirm${query}`]} />);

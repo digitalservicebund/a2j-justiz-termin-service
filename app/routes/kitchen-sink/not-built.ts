@@ -34,23 +34,6 @@ export const notBuiltScreens: readonly NotBuiltScreen[] = [
     description: "Status „Alle haben ihre Verfügbarkeiten angegeben“ in der Übersicht",
     figma: figma("2637-189192"),
   },
-
-  {
-    title: "Verfügbarkeiten ansehen",
-    description: "Übersicht der Verfügbarkeiten aller Verfahrensbeteiligten",
-    figma: figma("2669-173461"),
-  },
-  {
-    title: "Verfügbarkeiten ansehen: Filter",
-    description: "Verfügbarkeiten nach Personen filtern",
-    figma: figma("2687-254815"),
-  },
-
-  {
-    title: "Termin auswählen: ein Zeitfenster",
-    description: "Nur ein Zeitfenster übrig, als Text statt Auswahl; nur die Startzeit eingeben",
-    figma: figma("2669-176765"),
-  },
   {
     title: "Anfrage: Zusammenfassung mit Namen",
     description: "Zusammenfassung für einen persönlichen Link mit „Persönliche Daten“",

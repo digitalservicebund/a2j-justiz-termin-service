@@ -127,12 +127,13 @@ test("the judge follows the answers from the Terminanfrage to a person and to a 
     "Keine Rückmeldung",
   );
 
-  // Termin auswählen opens the choice with this Zeitfenster picked.
+  // Termin auswählen opens the Startzeit of what is left of this Zeitfenster, on any weekday.
   await page.getByRole("link", { name: "Termin auswählen" }).click();
-  await expect(page).toHaveURL(`${baseURL}/overview/${id}/select?zeitfenster=${first}`);
-  await expect(
-    page.getByRole("radio", { name: /^\p{L}+, 9\. November 2099 von 10:00 bis 14:00$/u }),
-  ).toBeChecked();
+  await expect(page).toHaveURL(new RegExp(`/overview/${id}/select/startzeit\\?fenster=${first}_`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wählen Sie eine Startzeit aus");
+  await expect(page.getByText(/^\p{L}+, 9\. November 2099$/u)).toBeVisible();
+  await expect(page.getByText("10:00 bis 14:00", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Uhrzeit", { exact: true })).toHaveValue("10:00");
   await page.getByLabel("Uhrzeit", { exact: true }).fill("10:30");
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page).toHaveURL(new RegExp(`/overview/${id}/select/confirm`));

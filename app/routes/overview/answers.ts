@@ -43,7 +43,10 @@ export function answerLabel({ state, windows }: SlotAnswerOfPerson): string {
 }
 
 // The guests, then the people who answered behind the general link, in the order of their answers.
-export function peopleOf(guests: GuestRow[], slots: AnsweredSlot[]): Person[] {
+export function peopleOf(
+  guests: Array<Pick<GuestRow, "id" | "email" | "safeId" | "name">>,
+  slots: AnsweredSlot[],
+): Person[] {
   const listed = new Set(guests.map(({ id }) => id));
   const viaLink = new Map<string, Person>();
   for (const { responses } of slots) {

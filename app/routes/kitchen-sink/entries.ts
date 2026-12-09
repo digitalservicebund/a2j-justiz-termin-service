@@ -19,7 +19,9 @@ import { overviewDetailEntry } from "~/routes/overview/detail.kitchen-sink";
 import { overviewEntry } from "~/routes/overview/overview.kitchen-sink";
 import { personAnswersEntry } from "~/routes/overview/person.kitchen-sink";
 import { overviewSelectConfirmEntry } from "~/routes/overview/select.confirm.kitchen-sink";
-import { overviewSelectEntry } from "~/routes/overview/select.kitchen-sink";
+import { reviewFiltersEntry } from "~/routes/overview/select.filter.kitchen-sink";
+import { reviewWindowsEntry } from "~/routes/overview/select.kitchen-sink";
+import { startTimeEntry } from "~/routes/overview/select.start.kitchen-sink";
 import { overviewSelectedEntry } from "~/routes/overview/selected.kitchen-sink";
 import { slotAnswersEntry } from "~/routes/overview/slot-answers.kitchen-sink";
 import { settingsEntry } from "~/routes/settings/settings.kitchen-sink";
@@ -53,7 +55,9 @@ export const kitchenSinkEntries: readonly KitchenSinkEntry[] = [
   overviewDetailEntry,
   personAnswersEntry,
   slotAnswersEntry,
-  overviewSelectEntry,
+  reviewWindowsEntry,
+  reviewFiltersEntry,
+  startTimeEntry,
   overviewSelectConfirmEntry,
   overviewSelectedEntry,
   agendaEntry,

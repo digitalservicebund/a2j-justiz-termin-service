@@ -3,3 +3,25 @@
     var(--kern-color-feedback-danger-contextual);
   padding-left: var(--kern-metric-space-default);
 }
+
+/* The windows of "Zeitfenster überprüfen" take the width of their column and scroll sideways on a
+   narrow screen instead of widening the page. */
+.review-windows {
+  overflow-x: auto;
+  width: 100%;
+}
+
+.review-windows__empty {
+  padding-block: var(--kern-metric-space-x-large);
+  text-align: center;
+}
+
+/* The colon between hours and minutes of the Mindestdauer sits at the middle of the 48px inputs. */
+.overview-select__colon {
+  height: 3rem;
+}
+
+.overview-select__optional {
+  color: var(--kern-color-layout-text-muted);
+  font-weight: var(--kern-typography-font-weight-regular);
+}

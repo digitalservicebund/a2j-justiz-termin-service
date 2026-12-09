@@ -83,7 +83,7 @@ test("a judge saves the proposed time windows and later the Termin in the calend
 
   // After choosing the Termin, the file holds only the Termin.
   await page.goto(`${BASE_PATH}/overview/${id}/select`);
-  await page.getByRole("radio", { name: /9\. November 2099/ }).check();
+  await page.getByRole("link", { name: /^Termin auswählen: .*9\. November 2099/ }).click();
   await page.getByLabel("Uhrzeit", { exact: true }).fill("16:00");
   await page.getByRole("button", { name: "Weiter" }).click();
   await page.getByRole("button", { name: "Termin bestätigen" }).click();
@@ -229,7 +229,7 @@ test("choosing the Termin mails it to the guests invited by e-mail, and only to 
 
   await signIn(page, judge);
   await page.goto(`${BASE_PATH}/overview/${id}/select`);
-  await page.getByRole("radio", { name: /9\. November 2099/ }).check();
+  await page.getByRole("link", { name: /^Termin auswählen: .*9\. November 2099/ }).click();
   await page.getByLabel("Uhrzeit", { exact: true }).fill("16:00");
   await page.getByRole("button", { name: "Weiter" }).click();
   await page.getByRole("button", { name: "Termin bestätigen" }).click();

@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 
 import { windowKey } from "~/core/domain/availability";
 
-import { messages, preselectSlot, readValues, selectionSearch } from "./select.schema";
+import { defaultQuery } from "./review.schema";
+import { messages, readValues, selectionSearch, windowSearch } from "./select.schema";
 import { validateSelection } from "./select.validate.server";
 
 // 15:30 to 18:00 and 09:00 to 13:00 Berlin time in September are 13:30 to 16:00 and 07:00 to 11:00 UTC.
@@ -182,33 +183,18 @@ describe("readValues and selectionSearch", () => {
     expect(selectionSearch(values)).toBe("fenster=1&stunde=09&minute=30");
   });
 
+  it("carries the filters along", () => {
+    const query = { ...defaultQuery, required: ["p1"], timeOfDay: "morning" as const };
+    expect(selectionSearch({ slot: "1", hour: "9", minute: "30" }, query)).toBe(
+      "fenster=1&stunde=9&minute=30&pflicht=p1&zeit=vormittags",
+    );
+    expect(windowSearch("1", query)).toBe("fenster=1&pflicht=p1&zeit=vormittags");
+    expect(windowSearch("1", defaultQuery)).toBe("fenster=1");
+  });
+
   it("reads form data and falls back to empty values", () => {
     const form = new FormData();
     form.set("fenster", "0");
     expect(readValues(form)).toEqual({ slot: "0", hour: "", minute: "" });
-  });
-});
-
-const at = (hour: number) => new Date(Date.UTC(2099, 10, 9, hour));
-
-describe("preselectSlot", () => {
-  const remaining = [
-    { slotId: "s1", start: at(9), end: at(10) },
-    { slotId: "s2", start: at(11), end: at(12) },
-    { slotId: "s2", start: at(13), end: at(14) },
-  ];
-  const empty = { slot: "", hour: "", minute: "" };
-
-  it("picks the first window left of the named Zeitfenster", () => {
-    expect(preselectSlot(empty, remaining, "s2")).toEqual({
-      ...empty,
-      slot: windowKey(remaining[1]!),
-    });
-  });
-
-  it("keeps an earlier choice and picks nothing for a Zeitfenster without windows", () => {
-    expect(preselectSlot({ ...empty, slot: "x" }, remaining, "s2").slot).toBe("x");
-    expect(preselectSlot(empty, remaining, "s9")).toEqual(empty);
-    expect(preselectSlot(empty, remaining, null)).toEqual(empty);
   });
 });

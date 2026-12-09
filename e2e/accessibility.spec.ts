@@ -234,6 +234,8 @@ for (const colorScheme of ["light", "dark"] as const) {
         .returning("id")
         .executeTakeFirstOrThrow();
       await signIn(page, judge);
+      // The first slot of the open Terminanfrage, on any weekday: nobody has answered for it.
+      const firstWindow = `fenster=${open.slotIds[0]}_${Date.parse("2099-11-09T14:30:00Z")}_${Date.parse("2099-11-09T17:00:00Z")}&wochentag=alle`;
 
       const pages = [
         ["/overview", "the overview"],
@@ -262,9 +264,13 @@ for (const colorScheme of ["light", "dark"] as const) {
         [`/overview/${draft.id}/confirm`, "the review of a draft"],
         [`/overview/${open.id}/created`, "the created page"],
         [`/overview/${open.id}`, "an open Terminanfrage"],
-        [`/overview/${open.id}/select`, "the choice of a Termin"],
+        [`/overview/${open.id}/select`, "the windows without any on a Sitzungstag"],
+        [`/overview/${open.id}/select?wochentag=alle`, "the windows to choose a Termin from"],
+        [`/overview/${open.id}/select/filter`, "the filters of the windows"],
+        [`/overview/${open.id}/select/filter?minuten=75`, "the filters with an error"],
+        [`/overview/${open.id}/select/startzeit?${firstWindow}`, "the Startzeit"],
         [
-          `/overview/${open.id}/select/confirm?fenster=0&stunde=16&minute=0`,
+          `/overview/${open.id}/select/confirm?${firstWindow}&stunde=16&minute=0`,
           "the review of a Termin",
         ],
         [`/overview/${confirmed.id}/selected`, "the confirmed Termin"],

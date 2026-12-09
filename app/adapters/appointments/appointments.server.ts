@@ -2,7 +2,13 @@ import { randomBytes } from "node:crypto";
 
 import { sql, type Kysely } from "kysely";
 
-import { contains, isLongEnough, remainingOf, type Slot } from "../../core/domain/availability.ts";
+import {
+  contains,
+  isLongEnough,
+  remainingFor,
+  type RequiredParticipants,
+  type Slot,
+} from "../../core/domain/availability.ts";
 import { confirmedWindow, rowToRange, type TimeRange } from "../../core/domain/time/time-range.ts";
 import type { AppointmentStatus, Database } from "../../database/types.ts";
 import { logAudit } from "../../lib/infra/logging.ts";
@@ -229,13 +235,15 @@ export async function getAppointment(
 }
 
 // Confirms the window for an open appointment. The window has to lie within a remaining window, so
-// that every participant who answered is available, and be long enough for the appointment.
-// Returns false when the user has no such open appointment or the window does not fit.
+// that every required participant who answered is available, and be long enough for the
+// appointment. The judge decides whose attendance is required (Teilnahmepflicht); by default it is
+// everyone. Returns false when the user has no such open appointment or the window does not fit.
 export async function confirmAppointment(
   db: Kysely<Database>,
   userId: string,
   id: string,
   window: TimeRange,
+  required: RequiredParticipants = "all",
 ): Promise<boolean> {
   const { start, end } = window;
   const confirmed = await db.transaction().execute(async (trx) => {
@@ -252,7 +260,9 @@ export async function confirmAppointment(
     if (!open) return false;
 
     const availability = await readAvailability(trx, id);
-    const slot = remainingOf(availability).find((remaining) => contains(remaining, window));
+    const slot = remainingFor(availability.slots, required, availability.minDurationMinutes).find(
+      (remaining) => contains(remaining, window),
+    );
     if (!slot || !isLongEnough(window, availability.minDurationMinutes)) return false;
 
     const updated = await trx

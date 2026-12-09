@@ -1,5 +1,5 @@
 import { formatRangeLong } from "~/core/domain/time/format";
-import { selectSlotPath } from "~/lib/web/paths";
+import { startTimePath } from "~/lib/web/paths";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
 import { deadlineDiffers, figma } from "~/routes/kitchen-sink/fixtures";
 
@@ -28,12 +28,12 @@ const base = {
     { ...guestC, status: "Nicht verfügbar" },
     { ...personD, status: "Verfügbar" },
   ],
-  select: selectSlotPath(appointmentId, first.id),
+  select: startTimePath(appointmentId, `fenster=${first.id}&wochentag=alle`),
 };
 
 const reason = [
   "Keine Unterteilung (Sub-Slots); Dauer entfernt; offene Frage an das Design",
-  "Eine Tabelle für das ganze Zeitfenster mit einem Button „Termin auswählen“, der die Auswahl des Termins mit diesem Zeitfenster öffnet",
+  "Eine Tabelle für das ganze Zeitfenster mit einem Button „Termin auswählen“, der die Startzeit des ersten übrigen Zeitraums in diesem Zeitfenster öffnet",
   "Spalte „SAFE-ID / E-Mail-Adresse“ statt „E-Mail-Adresse“, da Verfahrensbeteiligte auch eine SAFE-ID haben können",
   deadlineDiffers,
 ].join("; ");

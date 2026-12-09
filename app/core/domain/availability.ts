@@ -168,6 +168,26 @@ export type Availability = {
 export const remainingOf = ({ slots }: Pick<Availability, "slots">): SlotWindow[] =>
   slots.flatMap(({ id, remaining }) => remaining.map((range) => ({ slotId: id, ...range })));
 
+// Whose answers count when what is left of the slots is worked out: everyone, or only some
+// participants by id. A participant without an answer for a slot never narrows it.
+export type RequiredParticipants = ReadonlySet<string> | "all";
+
+// The remaining windows of all slots when only the answers of the required participants count,
+// sorted by start. With "all" this is remainingOf().
+export function remainingFor(
+  slots: AnsweredSlot[],
+  required: RequiredParticipants,
+  minDurationMinutes: number | null = null,
+): SlotWindow[] {
+  if (required === "all") return remainingOf({ slots });
+  const answers = slots.flatMap(({ id, responses }) =>
+    responses
+      .filter(({ participantId }) => required.has(participantId))
+      .map(({ windows }) => ({ slotId: id, windows })),
+  );
+  return remainingWindows(slots, answers, minDurationMinutes);
+}
+
 export function toAnsweredSlot(
   slot: Slot,
   responses: SlotResponse[],

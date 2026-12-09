@@ -37,6 +37,9 @@ const slot = {
   end: new Date("2027-01-14T13:00:00Z"),
 };
 
+// "Termin auswählen" opens the Startzeit of the whole Zeitfenster, on any weekday.
+const START_TIME_PATH = `/overview/a1/select/startzeit?fenster=s1_${slot.start.getTime()}_${slot.end.getTime()}&wochentag=alle`;
+
 const open = {
   id: "a1",
   status: "open" as const,
@@ -99,12 +102,12 @@ describe("Zeitfenster page loader", () => {
     expect(result).toMatchObject({ thrown: true, status: 404 });
   });
 
-  it("returns everyone's answer and the choice of the Termin with this Zeitfenster", async () => {
+  it("returns everyone's answer and the Startzeit of this Zeitfenster", async () => {
     const result = await loader({ request: new Request(url), params });
 
     expect(result).toMatchObject({
       title: "Donnerstag, 14. Januar 2027 von 10:00 bis 14:00",
-      select: "/overview/a1/select?zeitfenster=s1",
+      select: START_TIME_PATH,
     });
     expect(result.people.map(({ id, status }) => [id, status])).toEqual([
       ["p1", "Verfügbar"],
@@ -157,7 +160,7 @@ describe("SlotAnswers", () => {
     );
     expect(screen.getByRole("link", { name: "Termin auswählen" })).toHaveAttribute(
       "href",
-      "/overview/a1/select?zeitfenster=s1",
+      START_TIME_PATH,
     );
     const tables = screen.getAllByRole("table");
     expect(tables).toHaveLength(1);

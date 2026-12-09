@@ -60,9 +60,12 @@ export const slotAnswersPath = (id: string, slotId: string) =>
 // choice can start with a Zeitfenster picked, named by the query parameter "zeitfenster".
 export const selectPath = (id: string, search?: string) =>
   withSearch(`${appointmentPath(id)}/select`, search);
-export const SELECT_SLOT_PARAM = "zeitfenster";
-export const selectSlotPath = (id: string, slotId: string) =>
-  selectPath(id, `${SELECT_SLOT_PARAM}=${segment(slotId)}`);
+// The filters of "Zeitfenster überprüfen" and the Startzeit of one window. Both carry the filters
+// in the search, see review.schema.ts.
+export const reviewFilterPath = (id: string, search?: string) =>
+  withSearch(`${appointmentPath(id)}/select/filter`, search);
+export const startTimePath = (id: string, search: string) =>
+  withSearch(`${appointmentPath(id)}/select/startzeit`, search);
 export const confirmSelectionPath = (id: string, search: string) =>
   withSearch(`${appointmentPath(id)}/select/confirm`, search);
 export const selectedPath = (id: string) => `${appointmentPath(id)}/selected`;

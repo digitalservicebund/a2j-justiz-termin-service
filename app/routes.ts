@@ -8,6 +8,8 @@ export default [
   route("overview/new", "routes/draft/draft.tsx"),
   route("overview/:appointmentId", "routes/overview/detail.tsx"),
   route("overview/:appointmentId/select", "routes/overview/select.tsx"),
+  route("overview/:appointmentId/select/filter", "routes/overview/select.filter.tsx"),
+  route("overview/:appointmentId/select/startzeit", "routes/overview/select.start.tsx"),
   route("overview/:appointmentId/select/confirm", "routes/overview/select.confirm.tsx"),
   route("overview/:appointmentId/selected", "routes/overview/selected.tsx"),
   route("overview/:appointmentId/zeitfenster/:slotId", "routes/draft/slot.tsx"),

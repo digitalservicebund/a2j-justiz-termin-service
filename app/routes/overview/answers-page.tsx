@@ -25,13 +25,15 @@ export type AppointmentFacts = {
   responseDeadline: string | null;
 };
 
-// A page below a published Terminanfrage that shows answers: of one person, or of everyone for one
-// Zeitfenster. The facts of the Terminanfrage sit in a sidebar; the content has a kicker that names
-// what the page is about, the heading, and a link back to the Terminanfrage.
+// A page below a published Terminanfrage that shows answers: of one person, of everyone for one
+// Zeitfenster, or what they leave of the Zeitfenster. The facts of the Terminanfrage sit in a
+// sidebar; the content has a kicker that names what the page is about, the heading, and a link back
+// to the Terminanfrage. Without a kicker, the link stands above the heading.
 export function AnswersPage({
   user,
   appointment,
   kicker,
+  crumb = kicker,
   title,
   subtitle,
   children,
@@ -39,7 +41,9 @@ export function AnswersPage({
   user: AuthUser;
   appointment: AppointmentFacts;
   // "Verfahrensbeteiligte" or "Zeitfenster", also the last crumb of the breadcrumb.
-  kicker: string;
+  kicker?: string;
+  // The last crumb of the breadcrumb, when the page has no kicker.
+  crumb?: string;
   title: string;
   // A line below the heading, such as the person's contact.
   subtitle?: ReactNode;
@@ -52,7 +56,7 @@ export function AnswersPage({
       breadcrumbs={[
         { label: "Übersicht", href: OVERVIEW_PATH },
         { label: "Terminanfrage", href: back },
-        { label: kicker },
+        { label: crumb ?? "" },
       ]}
     >
       <div className="kern-container answers-page kern-pt-xl">
@@ -72,18 +76,28 @@ export function AnswersPage({
           </KernGridCol>
           <KernGridCol lg={7}>
             <KernStack gap="xl" align="start">
-              <KernStack gap="lg" align="start">
-                <KernStack gap="sm">
-                  <KernBody size="small" bold muted className="kern-m-none">
-                    {kicker}
-                  </KernBody>
+              {kicker ? (
+                <KernStack gap="lg" align="start">
+                  <KernStack gap="sm">
+                    <KernBody size="small" bold muted className="kern-m-none">
+                      {kicker}
+                    </KernBody>
+                    <KernHeading size="large" level={1}>
+                      {title}
+                    </KernHeading>
+                  </KernStack>
+                  {subtitle}
+                  <BackLink to={back}>Zur Terminanfrage</BackLink>
+                </KernStack>
+              ) : (
+                <KernStack gap="sm" align="start">
+                  <BackLink to={back}>Zur Terminanfrage</BackLink>
                   <KernHeading size="large" level={1}>
                     {title}
                   </KernHeading>
+                  {subtitle}
                 </KernStack>
-                {subtitle}
-                <BackLink to={back}>Zur Terminanfrage</BackLink>
-              </KernStack>
+              )}
               {children}
             </KernStack>
             <ReportProblemButton />
