@@ -175,6 +175,34 @@ describe("overview select route", () => {
     });
   });
 
+  it("picks the Zeitfenster the page of a Zeitfenster names", async () => {
+    const result = await loader({ request: new Request(`${url}?zeitfenster=s2`), params });
+
+    expect(result.values).toEqual({ slot: K1, hour: "", minute: "" });
+  });
+
+  it("picks nothing for an unknown Zeitfenster or one with nothing left, and keeps an earlier choice", async () => {
+    vi.mocked(readAvailability).mockResolvedValue({
+      minDurationMinutes: null,
+      slots: [
+        toAnsweredSlot(open.slots[0]!, []),
+        toAnsweredSlot(open.slots[1]!, [
+          { participantId: "p1", name: "Guest A", available: false, windows: [] },
+        ]),
+      ],
+    });
+
+    for (const search of ["zeitfenster=s9", "zeitfenster=s2"]) {
+      const result = await loader({ request: new Request(`${url}?${search}`), params });
+      expect(result.values.slot).toBe("");
+    }
+    const earlier = await loader({
+      request: new Request(`${url}?fenster=${K0}&zeitfenster=s2`),
+      params,
+    });
+    expect(earlier.values.slot).toBe(K0);
+  });
+
   it("continues to the review with a valid choice", async () => {
     const response = await callAction(action, {
       request: postRequest({ fenster: K0, stunde: "16", minute: "30" }),
@@ -253,6 +281,17 @@ describe("OverviewSelect", () => {
     ).toBeChecked();
     expect(screen.getByRole("textbox", { name: "Stunde" })).toHaveValue("10");
     expect(screen.getByRole("textbox", { name: "Minute" })).toHaveValue("15");
+  });
+
+  it("opens with the Zeitfenster of the page it came from picked", async () => {
+    renderPage("/overview/a1/select?zeitfenster=s2");
+
+    expect(
+      await screen.findByRole("radio", { name: "Montag, 21. September 2026 von 09:00 bis 13:00" }),
+    ).toBeChecked();
+    expect(
+      screen.getByRole("radio", { name: "Donnerstag, 17. September 2026 von 15:30 bis 18:00" }),
+    ).not.toBeChecked();
   });
 
   it("asks for a window and a start time when nothing is entered", async () => {

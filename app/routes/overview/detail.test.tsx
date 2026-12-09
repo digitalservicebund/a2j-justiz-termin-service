@@ -5,6 +5,7 @@ import { callAction, callLoader } from "~tests/route";
 
 import { listAppointmentAbsences } from "~/adapters/appointments/absences.server";
 import { getAppointment } from "~/adapters/appointments/appointments.server";
+import { readAvailability } from "~/adapters/appointments/availability.server";
 import {
   findInvitee,
   listGuests,
@@ -14,16 +15,19 @@ import {
   type Invitee,
 } from "~/adapters/appointments/invitations.server";
 import { requireRole } from "~/adapters/session/session";
+import { toAnsweredSlot, type SlotResponse } from "~/core/domain/availability";
 import { ERV_REPLY_TIMEOUT_MS } from "~/core/domain/invitation";
 import type { AuthUser } from "~/core/domain/user";
 import { sendInvitationEmail } from "~/lib/email/send-invitation-email";
 import { sendErvInvitation } from "~/lib/erv/send-erv-invitation";
 
 import OverviewDetail, { action, loader } from "./detail";
+import { loadGuestRows } from "./invite.server";
 
 vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
 vi.mock("~/adapters/appointments/appointments.server", () => ({ getAppointment: vi.fn() }));
 vi.mock("~/adapters/appointments/absences.server", () => ({ listAppointmentAbsences: vi.fn() }));
+vi.mock("~/adapters/appointments/availability.server", () => ({ readAvailability: vi.fn() }));
 vi.mock("~/adapters/appointments/invitations.server", () => ({
   listGuests: vi.fn(),
   findInvitee: vi.fn(),
@@ -53,11 +57,33 @@ const slots = [
   { id: "s3", start: new Date("2026-09-24T07:00:00Z"), end: new Date("2026-09-24T09:00:00Z") },
 ];
 
+// The answers per slot, by slot id. Without any, nobody has answered.
+function answering(responses: Record<string, SlotResponse[]> = {}) {
+  vi.mocked(readAvailability).mockResolvedValue({
+    minDurationMinutes: null,
+    slots: slots.map((slot) => toAnsweredSlot(slot, responses[slot.id] ?? [])),
+  });
+}
+
+const yes = (participantId: string, name: string, slot = slots[0]!): SlotResponse => ({
+  participantId,
+  name,
+  available: true,
+  windows: [{ start: slot.start, end: slot.end }],
+});
+const no = (participantId: string, name: string): SlotResponse => ({
+  participantId,
+  name,
+  available: false,
+  windows: [],
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireRole).mockResolvedValue(judge);
   vi.mocked(listGuests).mockResolvedValue([]);
   vi.mocked(listAppointmentAbsences).mockResolvedValue([]);
+  answering();
 });
 
 const openAppointment = (responseDeadline?: string | null) => ({
@@ -144,7 +170,7 @@ describe("overview detail route", () => {
       expect(await loader({ request: request(), params })).toMatchObject({
         state: "open",
         responseDeadline: "2026-11-30",
-        deadlineReached: reached,
+        progress: reached ? "deadlineReached" : "noAnswers",
       });
     });
 
@@ -153,11 +179,11 @@ describe("overview detail route", () => {
 
       expect(await loader({ request: request(), params })).toMatchObject({
         responseDeadline: null,
-        deadlineReached: false,
+        progress: "noAnswers",
       });
     });
 
-    it("returns the Rückmeldedatum of confirmed and cancelled appointments without a reached flag", async () => {
+    it("returns the Rückmeldedatum of confirmed and cancelled appointments without a progress", async () => {
       vi.mocked(getAppointment).mockResolvedValue({
         id: "a1",
         status: "cancelled",
@@ -169,7 +195,7 @@ describe("overview detail route", () => {
       const result = await loader({ request: request(), params });
 
       expect(result).toMatchObject({ state: "cancelled", responseDeadline: "2026-11-30" });
-      expect(result).not.toHaveProperty("deadlineReached");
+      expect(result).not.toHaveProperty("progress");
     });
   });
 
@@ -261,65 +287,113 @@ describe("overview detail route", () => {
     const result = await loader({ request: request(), params });
 
     expect(result).toMatchObject({ state: "cancelled", aktenzeichen: "574 C 65412/26" });
-    expect(result.windows.map(({ date, time }) => [date, time])).toEqual([
-      ["Donnerstag, 17. September 2026", "10:00 bis 14:00"],
-      ["Donnerstag, 24. September 2026", "09:00 bis 11:00"],
-      ["Donnerstag, 24. September 2026", "14:00 bis 17:00"],
+    expect(result.windows).toEqual([
+      {
+        key: "s2",
+        date: "Donnerstag, 17. September 2026",
+        time: "10:00 bis 14:00",
+        href: "/overview/a1/zeitfenster/s2/rueckmeldungen",
+      },
+      {
+        key: "s3",
+        date: "Donnerstag, 24. September 2026",
+        time: "09:00 bis 11:00",
+        href: "/overview/a1/zeitfenster/s3/rueckmeldungen",
+      },
+      {
+        key: "s1",
+        date: "Donnerstag, 24. September 2026",
+        time: "14:00 bis 17:00",
+        href: "/overview/a1/zeitfenster/s1/rueckmeldungen",
+      },
     ]);
   });
 });
 
-describe("shared Abwesenheiten", () => {
-  const absences = [
-    {
-      participantId: "p1",
-      name: "Person A",
-      absences: [
-        { id: "x1", start: "2026-12-22", end: "2027-01-10" },
-        { id: "x2", start: "2027-02-19", end: "2027-02-19" },
-      ],
-    },
+describe("people and their answers", () => {
+  const listed: Guest[] = [
+    { id: "p1", email: "person.a@example.com", safeId: null, name: "Person A", invitations: [] },
+    { id: "p2", email: null, safeId: SAFE_ID, name: null, invitations: [] },
+    { id: "p3", email: "guest.c@example.com", safeId: null, name: null, invitations: [] },
   ];
 
-  it("returns the Abwesenheiten of the appointment, worded, in every state", async () => {
-    vi.mocked(listAppointmentAbsences).mockResolvedValue(absences);
-    for (const status of ["open", "cancelled"] as const) {
-      vi.mocked(getAppointment).mockResolvedValue({ ...openAppointment(), status });
-
-      const result = await loader({ request: request(), params });
-
-      expect(listAppointmentAbsences).toHaveBeenCalledWith({ db: true }, "a1");
-      expect(result.absences).toEqual([
-        {
-          participantId: "p1",
-          name: "Person A",
-          absences: ["22. Dezember 2026 bis 10. Januar 2027", "19. Februar 2027"],
-        },
-      ]);
-    }
+  beforeEach(() => {
+    vi.mocked(listGuests).mockResolvedValue(listed);
+    vi.mocked(getAppointment).mockResolvedValue(openAppointment());
   });
 
-  it("leaves the section out while nobody shared any", async () => {
-    vi.mocked(getAppointment).mockResolvedValue(openAppointment());
-    renderDetail();
-    await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("heading", { name: "Abwesenheiten" })).toBeNull();
-  });
+  it("says what each person shared, and lists who answered behind the general link last", async () => {
+    answering({ s1: [yes("p1", "Person A"), no("p2", SAFE_ID), yes("u1", "Person D")] });
+    vi.mocked(listAppointmentAbsences).mockResolvedValue([
+      { participantId: "p1", name: "Person A", absences: [] },
+    ]);
 
-  it("shows the Abwesenheiten each person shared", async () => {
-    vi.mocked(getAppointment).mockResolvedValue(openAppointment());
-    vi.mocked(listAppointmentAbsences).mockResolvedValue(absences);
-    renderDetail();
+    const result = await loader({ request: request(), params });
 
-    const section = (await screen.findByRole("heading", { name: "Abwesenheiten" })).closest(
-      "section",
-    )!;
-    expect(within(section).getByText("Person A", { selector: "dt" })).toBeVisible();
+    expect(readAvailability).toHaveBeenCalledWith({ db: true }, "a1");
+    expect(listAppointmentAbsences).toHaveBeenCalledWith({ db: true }, "a1");
     expect(
-      within(section)
-        .getAllByRole("listitem")
-        .map((item) => item.textContent),
-    ).toEqual(["22. Dezember 2026 bis 10. Januar 2027", "19. Februar 2027"]);
+      result.people.map(({ id, shared, href, viaGeneralLink }) => [
+        id,
+        shared,
+        href,
+        viaGeneralLink,
+      ]),
+    ).toEqual([
+      [
+        "p1",
+        "Verfügbarkeiten, Abwesenheiten",
+        "/overview/a1/verfahrensbeteiligte/p1/angaben",
+        false,
+      ],
+      ["p2", "Keine Angaben geteilt", "/overview/a1/verfahrensbeteiligte/p2/angaben", false],
+      ["p3", "Keine Rückmeldung", "/overview/a1/verfahrensbeteiligte/p3/angaben", false],
+      ["u1", "Verfügbarkeiten", "/overview/a1/verfahrensbeteiligte/u1/angaben", true],
+    ]);
+    expect(result).toMatchObject({ progress: "waiting" });
+  });
+
+  it("knows when everyone listed has answered, also past the Rückmeldedatum", async () => {
+    vi.mocked(getAppointment).mockResolvedValue(openAppointment("2000-01-03"));
+    answering({ s1: [yes("p1", "Person A"), no("p2", SAFE_ID)], s2: [no("p3", "guest.c")] });
+
+    expect(await loader({ request: request(), params })).toMatchObject({ progress: "allShared" });
+  });
+
+  it("does not wait for people behind the general link alone", async () => {
+    vi.mocked(listGuests).mockResolvedValue([]);
+    answering({ s1: [yes("u1", "Person D")] });
+
+    expect(await loader({ request: request(), params })).toMatchObject({ progress: "waiting" });
+  });
+
+  it("shows the table with what each shared, and arrows to their pages", async () => {
+    answering({ s1: [yes("p1", "Person A"), no("p2", SAFE_ID), yes("u1", "Person D")] });
+    renderDetail();
+
+    const table = await screen.findByRole("table", { name: "Verfahrensbeteiligte" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((th) => th.textContent),
+    ).toEqual(["SAFE-ID / E-Mail-Adresse", "Name", "Geteilte Angaben", "Aktionen"]);
+    const row = (text: string) =>
+      within(table)
+        .getAllByRole("row")
+        .find((candidate) => candidate.textContent?.includes(text))!;
+    expect(row("Person A")).toHaveTextContent("Verfügbarkeiten");
+    expect(row(SAFE_ID)).toHaveTextContent("Keine Angaben geteilt");
+    expect(row("guest.c@example.com")).toHaveTextContent("Keine Rückmeldung");
+    expect(row("Person D")).toHaveTextContent("Allgemeiner Link");
+    expect(screen.getByRole("link", { name: "Angaben von Person A ansehen" })).toHaveAttribute(
+      "href",
+      "/overview/a1/verfahrensbeteiligte/p1/angaben",
+    );
+    expect(
+      screen.getByRole("link", { name: "Angaben von guest.c@example.com ansehen" }),
+    ).toHaveAttribute("href", "/overview/a1/verfahrensbeteiligte/p3/angaben");
+    // The Abwesenheiten are on the page of the person, not in a section of their own.
+    expect(screen.queryByRole("heading", { name: "Abwesenheiten" })).toBeNull();
   });
 });
 
@@ -389,20 +463,63 @@ describe("OverviewDetail", () => {
     },
   );
 
-  it("offers an open appointment the choice of the Termin and, with JavaScript, copying the link", async () => {
+  it("asks an open appointment without answers to pass on the link, in the banner", async () => {
     vi.mocked(getAppointment).mockResolvedValue(open);
 
     renderDetail();
 
-    expect(await screen.findByRole("link", { name: "Termin auswählen" })).toHaveAttribute(
-      "href",
-      "/overview/a1/select",
+    const heading = await screen.findByRole("heading", {
+      level: 1,
+      name: "Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.",
+    });
+    const banner = document.querySelector(".kern-alert--info")!;
+    expect(banner).toContainElement(heading);
+    expect(
+      within(banner as HTMLElement).getByRole("link", { name: "Zeitfenster überprüfen" }),
+    ).toHaveAttribute("href", "/overview/a1/select");
+    expect(
+      within(banner as HTMLElement).getByRole("button", {
+        name: "Link zur Terminanfrage kopieren",
+      }),
+    ).toBeVisible();
+    expect(screen.getAllByRole("button", { name: "Link zur Terminanfrage kopieren" })).toHaveLength(
+      1,
     );
-    expect(screen.getByRole("button", { name: "Link zur Terminanfrage kopieren" })).toBeVisible();
     expect(screen.getByText("Amtsgericht Biberach an der Riß", { selector: "dd" })).toBeVisible();
   });
 
-  it("names the confirmed Termin in a sentence, with „dem“ before the date", async () => {
+  it("tells an open appointment that everyone shared, in a warning, with the link below", async () => {
+    vi.mocked(listGuests).mockResolvedValue([
+      { id: "p1", email: "person.a@example.com", safeId: null, name: "Person A", invitations: [] },
+    ]);
+    answering({ s1: [yes("p1", "Person A")] });
+    vi.mocked(getAppointment).mockResolvedValue(open);
+
+    renderDetail();
+
+    const heading = await screen.findByRole("heading", {
+      level: 1,
+      name: "Alle erwähnten Verfahrensbeteiligten haben ihre Verfügbarkeiten geteilt.",
+    });
+    const banner = document.querySelector(".kern-alert--warning")!;
+    expect(banner).toContainElement(heading);
+    expect(
+      screen.getByText(
+        "Wählen Sie jetzt einen Termin aus, um die blockierten Zeitfenster für alle wieder freizugeben.",
+      ),
+    ).toBeVisible();
+    expect(
+      within(banner as HTMLElement).getByRole("link", { name: "Zeitfenster überprüfen" }),
+    ).toHaveAttribute("href", "/overview/a1/select");
+    expect(
+      within(banner as HTMLElement).queryByRole("button", {
+        name: "Link zur Terminanfrage kopieren",
+      }),
+    ).toBeNull();
+    expect(screen.getByRole("button", { name: "Link zur Terminanfrage kopieren" })).toBeVisible();
+  });
+
+  it("names the confirmed Termin in a sentence, with „dem“ before the date, and in the facts", async () => {
     vi.mocked(getAppointment).mockResolvedValue(confirmed);
 
     renderDetail();
@@ -413,6 +530,8 @@ describe("OverviewDetail", () => {
         name: "Der Termin ist am Montag, dem 9. November 2099 um 15:30.",
       }),
     ).toBeVisible();
+    expect(screen.getByText("Termin am", { selector: "dt" })).toBeVisible();
+    expect(screen.getByText("Montag, 9. November 2099 um 15:30", { selector: "dd" })).toBeVisible();
   });
 
   it("tells a cancelled appointment that no window suits everyone", async () => {
@@ -428,18 +547,30 @@ describe("OverviewDetail", () => {
     ).toBeVisible();
   });
 
-  it("lists the time windows in a table, one row per window", async () => {
+  it("lists the time windows in a table, one row per window, with an arrow to each", async () => {
     vi.mocked(getAppointment).mockResolvedValue(open);
 
     renderDetail();
 
     const table = await screen.findByRole("table", { name: "Zeitfenster" });
     const rows = within(table).getAllByRole("row").slice(1);
-    expect(rows.map((row) => row.textContent)).toEqual([
-      "Donnerstag, 17. September 202610:00 bis 14:00",
-      "Donnerstag, 24. September 202609:00 bis 11:00",
-      "Donnerstag, 24. September 202614:00 bis 17:00",
+    expect(
+      rows.map((row) =>
+        within(row)
+          .getAllByRole("cell")
+          .slice(0, 2)
+          .map((cell) => cell.textContent),
+      ),
+    ).toEqual([
+      ["Donnerstag, 17. September 2026", "10:00 bis 14:00"],
+      ["Donnerstag, 24. September 2026", "09:00 bis 11:00"],
+      ["Donnerstag, 24. September 2026", "14:00 bis 17:00"],
     ]);
+    expect(
+      within(table).getByRole("link", {
+        name: "Zeitfenster Donnerstag, 17. September 2026, 10:00 bis 14:00 ansehen",
+      }),
+    ).toHaveAttribute("href", "/overview/a1/zeitfenster/s2/rueckmeldungen");
   });
 
   it.each([
@@ -482,6 +613,7 @@ describe("OverviewDetail", () => {
 
   describe("Rückmeldedatum", () => {
     const REACHED = "Das Rückmeldedatum wurde erreicht.";
+    const NO_ANSWERS = "Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.";
     const ACTIVE =
       "Die Terminanfrage ist aktiv und die Verfahrensbeteiligten können ihre Verfügbarkeiten teilen.";
 
@@ -522,23 +654,21 @@ describe("OverviewDetail", () => {
         "href",
         "/overview/a1/select",
       );
-      expect(screen.queryByRole("heading", { name: ACTIVE })).not.toBeInTheDocument();
-      expect(screen.queryByRole("link", { name: "Termin auswählen" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("heading", { name: NO_ANSWERS })).not.toBeInTheDocument();
     });
 
     it("shows the usual banner until the Rückmeldedatum is over", async () => {
       vi.mocked(getAppointment).mockResolvedValue({ ...open, responseDeadline: "2026-11-30" });
+      answering({ s1: [yes("u1", "Person D")] });
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-11-30T23:59:00+01:00"));
 
       renderDetail();
 
-      expect(await screen.findByRole("heading", { level: 1, name: ACTIVE })).toBeVisible();
-      expect(screen.getByRole("link", { name: "Termin auswählen" })).toBeVisible();
+      const heading = await screen.findByRole("heading", { level: 1, name: ACTIVE });
+      expect(document.querySelector(".kern-alert--info")).toContainElement(heading);
+      expect(screen.getByRole("link", { name: "Zeitfenster überprüfen" })).toBeVisible();
       expect(screen.queryByRole("heading", { name: REACHED })).not.toBeInTheDocument();
-      expect(
-        screen.queryByRole("link", { name: "Zeitfenster überprüfen" }),
-      ).not.toBeInTheDocument();
     });
 
     it("shows neither a date nor a warning for a Terminanfrage without one", async () => {
@@ -546,7 +676,7 @@ describe("OverviewDetail", () => {
 
       renderDetail();
 
-      expect(await screen.findByRole("heading", { level: 1, name: ACTIVE })).toBeVisible();
+      expect(await screen.findByRole("heading", { level: 1, name: NO_ANSWERS })).toBeVisible();
       expect(screen.queryByText("Rückmeldung spätestens am")).not.toBeInTheDocument();
       expect(screen.queryByRole("heading", { name: REACHED })).not.toBeInTheDocument();
     });
@@ -642,25 +772,20 @@ describe("guest invitations", () => {
     vi.mocked(sendErvInvitation).mockResolvedValue(true);
   });
 
-  it("lists the guests with every invitation and its time, in every state", async () => {
+  it("words every invitation of the guests with its time", async () => {
     vi.mocked(listGuests).mockResolvedValue(guests);
-    vi.mocked(getAppointment).mockResolvedValue({
-      id: "a1",
-      status: "cancelled",
-      aktenzeichen: "574 C 65412/26",
-      slots,
-    });
 
-    const result = await loader({ request: request(), params });
+    const result = await loadGuestRows("1", "a1", new Date());
 
     expect(listGuests).toHaveBeenCalledWith({ db: true }, "1", "a1");
-    expect(result.guests).toEqual([
+    expect(result).toEqual([
       {
         id: "p1",
         email: "person.a@example.com",
         safeId: null,
         name: "Person A",
         ervPdf: null,
+        failed: false,
         invitations: [
           {
             label: "Manuell eingeladen",
@@ -680,6 +805,7 @@ describe("guest invitations", () => {
         safeId: SAFE_ID,
         name: null,
         ervPdf: "/overview/a1/verfahrensbeteiligte/p2/erv.pdf",
+        failed: false,
         invitations: [],
       },
     ]);
@@ -711,13 +837,25 @@ describe("guest invitations", () => {
         ],
       },
     ]);
+
+    const result = await loadGuestRows("1", "a1", new Date(), { canResend: true });
+
+    expect(result.map(({ invitations }) => invitations.map((i) => i.resend))).toEqual([
+      ["email", "erv", undefined],
+      [undefined, undefined],
+    ]);
+    expect(result.map(({ failed }) => failed)).toEqual([true, false]);
+  });
+
+  it("marks a guest whose invitation did not go out in the table and offers to send it again", async () => {
+    vi.mocked(listGuests).mockResolvedValue([ervGuest("failed", new Date()), guests[1]!]);
     openWith();
 
     const result = await loader({ request: request(), params });
 
-    expect(result.guests.map(({ invitations }) => invitations.map((i) => i.resend))).toEqual([
-      ["email", "erv", undefined],
-      [undefined, undefined],
+    expect(result.people.map(({ invitation, resend }) => [invitation, resend])).toEqual([
+      ["failed", ["erv"]],
+      ["none", []],
     ]);
   });
 
@@ -732,7 +870,7 @@ describe("guest invitations", () => {
 
     const result = await loader({ request: request(), params });
 
-    expect(result.guests[0]!.invitations[0]!.resend).toBeUndefined();
+    expect(result.people[0]).toMatchObject({ invitation: "failed", resend: [] });
   });
 
   it("requires the richter role", async () => {
@@ -877,11 +1015,10 @@ describe("guest invitations", () => {
     "shows an ERV invitation that is %s after %d ms as %s",
     async (status, age, label, state) => {
       vi.mocked(listGuests).mockResolvedValue([ervGuest(status, new Date(Date.now() - age))]);
-      openWith();
 
-      const result = await loader({ request: request(), params });
+      const [result] = await loadGuestRows("1", "a1", new Date(), { canResend: true });
 
-      expect(result.guests[0]!.invitations).toEqual([
+      expect(result!.invitations).toEqual([
         { label, state, at: expect.any(String), ...(state === "failed" && { resend: "erv" }) },
       ]);
     },
@@ -897,17 +1034,20 @@ describe("guest invitations", () => {
     expect(screen.queryByRole("table", { name: "Verfahrensbeteiligte" })).toBeNull();
   });
 
-  it("offers no buttons to invite or to mark as invited, only the ERV PDF", async () => {
+  it("offers no buttons to invite or to mark as invited, and says who was not invited", async () => {
     vi.mocked(listGuests).mockResolvedValue(guests);
     openWith();
     renderDetail();
 
     const table = await screen.findByRole("table", { name: "Verfahrensbeteiligte" });
     expect(within(table).queryByRole("button")).toBeNull();
-    expect(within(table).getByRole("link", { name: `PDF für ERV für ${SAFE_ID}` })).toHaveAttribute(
-      "href",
-      "/overview/a1/verfahrensbeteiligte/p2/erv.pdf",
-    );
+    // The invitations in detail and the ERV PDF are on the page of the person.
+    expect(within(table).queryByText("Manuell eingeladen")).toBeNull();
+    expect(within(table).queryByRole("link", { name: /PDF für ERV/ })).toBeNull();
+    const notInvited = within(table)
+      .getAllByRole("row")
+      .find((row) => row.textContent?.includes(SAFE_ID))!;
+    expect(within(notInvited).getByText("Nicht eingeladen")).toBeVisible();
   });
 
   it("sends a failed invitation again and reports when that fails too", async () => {
@@ -927,7 +1067,7 @@ describe("guest invitations", () => {
     ]);
 
     render(<Stub initialEntries={["/overview/a1"]} />);
-    expect(await screen.findByText("Per E-Mail: nicht gesendet")).toBeVisible();
+    expect(await screen.findByText("Einladung nicht gesendet")).toBeVisible();
     const button = screen.getByRole("button", {
       name: "Erneut senden per E-Mail an Person A",
     });

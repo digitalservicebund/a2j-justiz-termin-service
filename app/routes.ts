@@ -12,8 +12,16 @@ export default [
   route("overview/:appointmentId/selected", "routes/overview/selected.tsx"),
   route("overview/:appointmentId/zeitfenster/:slotId", "routes/draft/slot.tsx"),
   route(
+    "overview/:appointmentId/zeitfenster/:slotId/rueckmeldungen",
+    "routes/overview/slot-answers.tsx",
+  ),
+  route(
     "overview/:appointmentId/verfahrensbeteiligte/:participantId",
     "routes/draft/participant.tsx",
+  ),
+  route(
+    "overview/:appointmentId/verfahrensbeteiligte/:participantId/angaben",
+    "routes/overview/person.tsx",
   ),
   route(
     "overview/:appointmentId/verfahrensbeteiligte/:participantId/erv.pdf",

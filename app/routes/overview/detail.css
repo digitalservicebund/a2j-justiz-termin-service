@@ -3,10 +3,3 @@
 .overview-detail {
   padding-block-end: var(--kern-metric-space-6x-large);
 }
-
-/* The Abwesenheiten of one guest, one per line, without bullets. */
-.shared-absences__list {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}

@@ -963,11 +963,13 @@ test("a guest shares Abwesenheiten after answering, and the judge sees them", as
     .execute();
   expect(stored).toEqual([{ name: "Guest C", start_day: "2099-11-11", end_day: "2099-11-11" }]);
 
-  // The judge sees who is away when.
+  // The judge sees who shared Abwesenheiten, and on the page of the person, when.
   await signIn(page, judge);
   await page.goto(`${BASE_PATH}/overview/${id}`);
+  await expect(page.getByRole("row").filter({ hasText: "Guest C" })).toContainText("Abwesenheiten");
+  await page.getByRole("link", { name: "Angaben von Guest C ansehen" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Guest C");
   const section = page.getByRole("region", { name: "Abwesenheiten" });
-  await expect(section.getByText("Guest C")).toBeVisible();
   await expect(section.getByText("11. November 2099")).toBeVisible();
 });
 

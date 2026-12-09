@@ -120,3 +120,33 @@ export async function deleteDraftParticipant(
   }
   return deleted;
 }
+
+// A person of the user's own appointment as the court sees them: one the judge listed, or one who
+// answered behind the general link.
+export type AppointmentParticipant = DraftParticipant & { viaGeneralLink: boolean };
+
+// Undefined for an unknown person, or one of another appointment or of another user's appointment.
+export async function findAppointmentParticipant(
+  db: Kysely<Database>,
+  userId: string,
+  appointmentId: string,
+  participantId: string,
+): Promise<AppointmentParticipant | undefined> {
+  const row = await db
+    .selectFrom("participant")
+    .innerJoin("appointment", "appointment.id", "participant.appointment_id")
+    .select([
+      "participant.id",
+      "participant.email",
+      "participant.safe_id as safeId",
+      "participant.name",
+      "participant.type",
+    ])
+    .where("participant.id", "=", participantId)
+    .where("appointment.id", "=", appointmentId)
+    .where("appointment.user_id", "=", userId)
+    .executeTakeFirst();
+  if (!row) return undefined;
+  const { type, ...participant } = row;
+  return { ...participant, viaGeneralLink: type === "universal" };
+}

@@ -17,9 +17,11 @@ import {
 import { slotEntry } from "~/routes/draft/slot.kitchen-sink";
 import { overviewDetailEntry } from "~/routes/overview/detail.kitchen-sink";
 import { overviewEntry } from "~/routes/overview/overview.kitchen-sink";
+import { personAnswersEntry } from "~/routes/overview/person.kitchen-sink";
 import { overviewSelectConfirmEntry } from "~/routes/overview/select.confirm.kitchen-sink";
 import { overviewSelectEntry } from "~/routes/overview/select.kitchen-sink";
 import { overviewSelectedEntry } from "~/routes/overview/selected.kitchen-sink";
+import { slotAnswersEntry } from "~/routes/overview/slot-answers.kitchen-sink";
 import { settingsEntry } from "~/routes/settings/settings.kitchen-sink";
 import {
   setupSitzungstagEntry,
@@ -49,6 +51,8 @@ export const kitchenSinkEntries: readonly KitchenSinkEntry[] = [
   confirmEntry,
   createdEntry,
   overviewDetailEntry,
+  personAnswersEntry,
+  slotAnswersEntry,
   overviewSelectEntry,
   overviewSelectConfirmEntry,
   overviewSelectedEntry,

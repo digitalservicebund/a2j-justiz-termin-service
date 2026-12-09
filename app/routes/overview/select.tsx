@@ -23,9 +23,20 @@ import { courtName } from "~/core/domain/court/court";
 import { formatRangeLong } from "~/core/domain/time/format";
 import { getDb } from "~/database/database";
 import { requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
-import { appointmentPath, confirmSelectionPath, OVERVIEW_PATH } from "~/lib/web/paths";
+import {
+  appointmentPath,
+  confirmSelectionPath,
+  OVERVIEW_PATH,
+  SELECT_SLOT_PARAM,
+} from "~/lib/web/paths";
 
-import { readValues, selectBreadcrumbs, selectionSearch, startTimeNames } from "./select.schema";
+import {
+  preselectSlot,
+  readValues,
+  selectBreadcrumbs,
+  selectionSearch,
+  startTimeNames,
+} from "./select.schema";
 import { validateSelection } from "./select.validate.server";
 
 import "./select.css";
@@ -51,6 +62,7 @@ async function loadOpenAppointment(request: Request, { params }: Params) {
 
 export async function loader({ request, params }: { request: Request } & Params) {
   const { user, appointment, remaining } = await loadOpenAppointment(request, { params });
+  const search = new URL(request.url).searchParams;
   return {
     user,
     aktenzeichen: appointment.aktenzeichen,
@@ -60,8 +72,9 @@ export async function loader({ request, params }: { request: Request } & Params)
       key: windowKey(window),
       label: formatRangeLong(window),
     })),
-    // Going back from the review brings the earlier choice along.
-    values: readValues(new URL(request.url).searchParams),
+    // Going back from the review brings the earlier choice along; the page of a Zeitfenster brings
+    // the Zeitfenster.
+    values: preselectSlot(readValues(search), remaining, search.get(SELECT_SLOT_PARAM)),
   };
 }
 

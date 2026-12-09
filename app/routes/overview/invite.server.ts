@@ -23,7 +23,7 @@ import { log } from "~/lib/infra/logging";
 import { ervInvitationPdfPath } from "~/lib/web/paths";
 import { badRequest, notFound } from "~/lib/web/responses";
 
-import { GUESTS_ANCHOR, type GuestRow } from "./guests";
+import type { GuestRow } from "./guests";
 import { invitationLabel, parseResendIntent, type SendChannel } from "./invitation";
 
 // The guests of the user's own Terminanfrage as the guest list shows them.
@@ -39,22 +39,26 @@ export async function loadGuestRows(
   return guests.map(({ invitations, ...guest }) => {
     // Newest first, so the first of a channel is the one that counts.
     const seen = new Set<string>();
+    let failed = false;
+    const rows = invitations.map(({ channel, at, status }) => {
+      const state = invitationState({ status, at }, now);
+      const newest = !seen.has(channel);
+      seen.add(channel);
+      if (newest && state === "failed") failed = true;
+      const resend =
+        canResend && newest && state === "failed" && channel !== "manual" ? channel : undefined;
+      return {
+        label: invitationLabel(channel, state),
+        state,
+        at: formatInstant(at),
+        ...(resend && { resend }),
+      };
+    });
     return {
       ...guest,
       ervPdf: guest.safeId ? ervInvitationPdfPath(appointmentId, guest.id) : null,
-      invitations: invitations.map(({ channel, at, status }) => {
-        const state = invitationState({ status, at }, now);
-        const newest = !seen.has(channel);
-        seen.add(channel);
-        const resend =
-          canResend && newest && state === "failed" && channel !== "manual" ? channel : undefined;
-        return {
-          label: invitationLabel(channel, state),
-          state,
-          at: formatInstant(at),
-          ...(resend && { resend }),
-        };
-      }),
+      failed,
+      invitations: rows,
     };
   });
 }
@@ -149,11 +153,12 @@ export async function inviteAllGuests(userId: string, appointmentId: string): Pr
 
 type ResendArgs = { request: Request; params: { appointmentId?: string } };
 
-// The action of the detail page: sends an invitation of an open Terminanfrage again, by e-mail or
-// through the ERV. Afterwards the page shows again, at the guest list.
+// The action of the pages that list invitations: sends an invitation of an open Terminanfrage
+// again, by e-mail or through the ERV. Afterwards the page shows again where `back` says, at the
+// guest.
 export async function resendInvitation(
   { request, params }: ResendArgs,
-  back: (id: string) => string,
+  back: (id: string, participantId: string) => string,
 ) {
   const user = await requireRole(request, "richter");
   const id = appointmentIdOf(params);
@@ -167,5 +172,5 @@ export async function resendInvitation(
   const sent = await send(user.id, id, invitee, resend.channel);
   if (sent === "gone") throw notFound();
   if (sent === "failed") return data({ notSent: invitee.name }, { status: 502 });
-  return redirect(`${back(id)}#${GUESTS_ANCHOR}`);
+  return redirect(back(id, invitee.id));
 }

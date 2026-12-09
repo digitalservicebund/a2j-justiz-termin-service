@@ -34,12 +34,7 @@ export const notBuiltScreens: readonly NotBuiltScreen[] = [
     description: "Status „Alle haben ihre Verfügbarkeiten angegeben“ in der Übersicht",
     figma: figma("2637-189192"),
   },
-  {
-    title: "Details: Alle haben geantwortet",
-    description:
-      "Hinweis, dass alle Verfahrensbeteiligten ihre Verfügbarkeiten geteilt haben; mit Akkordeon „Terminblocker im Kalender speichern“ (CalendarTeaser, Figma 2829-131281)",
-    figma: figma("2637-204755"),
-  },
+
   {
     title: "Verfügbarkeiten ansehen",
     description: "Übersicht der Verfügbarkeiten aller Verfahrensbeteiligten",
@@ -50,16 +45,7 @@ export const notBuiltScreens: readonly NotBuiltScreen[] = [
     description: "Verfügbarkeiten nach Personen filtern",
     figma: figma("2687-254815"),
   },
-  {
-    title: "Verfügbarkeiten: Person",
-    description: "Angaben einer Person im Detail",
-    figma: figma("2685-127462"),
-  },
-  {
-    title: "Verfügbarkeiten: Zeitfenster",
-    description: "Ein Zeitfenster mit den Angaben aller Personen",
-    figma: figma("2899-84149"),
-  },
+
   {
     title: "Termin auswählen: ein Zeitfenster",
     description: "Nur ein Zeitfenster übrig, als Text statt Auswahl; nur die Startzeit eingeben",

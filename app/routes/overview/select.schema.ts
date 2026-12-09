@@ -1,5 +1,6 @@
 import type { BreadcrumbItem } from "~/components/shared/Breadcrumb";
 import { readTimeField, type TimeFieldNames } from "~/components/shared/date-time-field";
+import { windowKey, type SlotWindow } from "~/core/domain/availability";
 import { OVERVIEW_PATH } from "~/lib/web/paths";
 
 export const selectBreadcrumbs = [
@@ -43,4 +44,16 @@ export function readValues(source: URLSearchParams | FormData): SelectValues {
 
 export function selectionSearch({ slot, hour, minute }: SelectValues): string {
   return new URLSearchParams({ fenster: slot, stunde: hour, minute }).toString();
+}
+
+// The page of a Zeitfenster opens the choice with it picked: the first window the answers left of
+// it. An earlier choice wins, and a Zeitfenster with nothing left picks nothing.
+export function preselectSlot(
+  values: SelectValues,
+  remaining: SlotWindow[],
+  slotId: string | null,
+): SelectValues {
+  if (values.slot || !slotId) return values;
+  const window = remaining.find((candidate) => candidate.slotId === slotId);
+  return window ? { ...values, slot: windowKey(window) } : values;
 }

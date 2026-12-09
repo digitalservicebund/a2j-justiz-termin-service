@@ -49,7 +49,7 @@ test("a judge chooses a shorter window, reviews it and confirms the Termin", asy
 
   await signIn(page, user);
   await page.goto(`${BASE_PATH}/overview/${id}`);
-  await page.getByRole("link", { name: "Termin auswählen" }).click();
+  await page.getByRole("link", { name: "Zeitfenster überprüfen" }).click();
 
   await expect(page).toHaveURL(new RegExp(`/overview/${id}/select$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(

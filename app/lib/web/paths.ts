@@ -49,9 +49,20 @@ export const ervInvitationPdfPath = (id: string, participantId: string) =>
 export const confirmDraftPath = (id: string) => `${appointmentPath(id)}/confirm`;
 export const createdPath = (id: string) => `${appointmentPath(id)}/created`;
 
-// Choosing the Termin of an open Terminanfrage, reviewing the choice, and the page after it.
+// What one person of a published Terminanfrage shared, and how everyone answered for one
+// Zeitfenster. They sit below the pages that edit a person or a Zeitfenster of a draft.
+export const personAnswersPath = (id: string, participantId: string) =>
+  `${participantPath(id, participantId)}/angaben`;
+export const slotAnswersPath = (id: string, slotId: string) =>
+  `${appointmentPath(id)}/zeitfenster/${segment(slotId)}/rueckmeldungen`;
+
+// Choosing the Termin of an open Terminanfrage, reviewing the choice, and the page after it. The
+// choice can start with a Zeitfenster picked, named by the query parameter "zeitfenster".
 export const selectPath = (id: string, search?: string) =>
   withSearch(`${appointmentPath(id)}/select`, search);
+export const SELECT_SLOT_PARAM = "zeitfenster";
+export const selectSlotPath = (id: string, slotId: string) =>
+  selectPath(id, `${SELECT_SLOT_PARAM}=${segment(slotId)}`);
 export const confirmSelectionPath = (id: string, search: string) =>
   withSearch(`${appointmentPath(id)}/select/confirm`, search);
 export const selectedPath = (id: string) => `${appointmentPath(id)}/selected`;

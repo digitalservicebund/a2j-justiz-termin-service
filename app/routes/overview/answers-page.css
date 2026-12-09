@@ -1,0 +1,33 @@
+/* The space below the page is beyond the largest spacing helper. */
+.answers-page {
+  padding-block-end: var(--kern-metric-space-6x-large);
+}
+
+/* A table takes the width of its column and scrolls sideways on a narrow screen. */
+.answers-page__table {
+  overflow-x: auto;
+  width: 100%;
+}
+
+/* The Abwesenheiten of a person, one per row, without bullets. */
+.answers-page__list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  width: 100%;
+}
+
+/* Each Abwesenheit is a row, striped like the table above it. */
+.answers-page__list-item {
+  padding: var(--kern-metric-space-small);
+  border-block-end: 1px solid var(--kern-color-layout-border);
+}
+
+.answers-page__list-item:nth-child(odd) {
+  background-color: var(--kern-color-layout-background-hued);
+}
+
+/* The contact below the name is an address without spaces, which may break anywhere. */
+.answers-page__contact {
+  overflow-wrap: anywhere;
+}

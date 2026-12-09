@@ -1,93 +1,28 @@
 import { formatInstant } from "~/core/domain/time/format";
-import {
-  appointmentCalendarPath,
-  ervInvitationPdfPath,
-  selectPath,
-  surveyUrl,
-} from "~/lib/web/paths";
-import { slotWindows } from "~/routes/draft/slot-days";
+import { appointmentCalendarPath, selectPath, surveyUrl } from "~/lib/web/paths";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
-import { figma, judge, responseDeadline } from "~/routes/kitchen-sink/fixtures";
+import { deadlineDiffers, figma } from "~/routes/kitchen-sink/fixtures";
 
+import {
+  appointment,
+  appointmentId as id,
+  judge,
+  peopleAllShared,
+  peopleWaiting,
+  peopleWithInvitationProblems,
+  peopleWithoutAnswers,
+  windows,
+} from "./answers.kitchen-sink-fixtures";
 import type * as route from "./detail";
 import OverviewDetail from "./detail";
-import type { GuestRow } from "./guests";
-import { invitationLabel } from "./invitation";
 import { describeStatus } from "./status";
-
-const id = "kitchen-sink-appointment";
-
-// Berlin wall-clock time, as the loader's rangeToSlot() gives it. That function needs Temporal, which
-// is server-only, so the kitchen sink cannot call it in the browser.
-const slot = (day: string, startHour: string, endHour: string) => ({
-  day,
-  month: "11",
-  year: "2099",
-  startHour,
-  startMinute: "00",
-  endHour,
-  endMinute: "00",
-});
-
-const windows = slotWindows([
-  slot("09", "10", "14"),
-  slot("11", "09", "11"),
-  slot("11", "14", "17"),
-]);
-
-const invitedAt = formatInstant(new Date("2099-10-01T08:15:00Z"));
-
-const notInvited: GuestRow[] = [
-  {
-    id: "g1",
-    email: "person.a@example.com",
-    safeId: null,
-    name: "Person A",
-    ervPdf: null,
-    invitations: [],
-  },
-  {
-    id: "g2",
-    email: null,
-    safeId: "DE.Justiz.00000000-0000-0000-0000-000000000000.0000",
-    name: "Person B",
-    ervPdf: ervInvitationPdfPath(id, "g2"),
-    invitations: [],
-  },
-  {
-    id: "g3",
-    email: "guest.c@example.com",
-    safeId: null,
-    name: null,
-    ervPdf: null,
-    invitations: [],
-  },
-];
-
-const invited: GuestRow[] = notInvited.map((guest, index) => ({
-  ...guest,
-  invitations: [
-    index === 1
-      ? { label: invitationLabel("erv", "failed"), state: "failed" as const, at: invitedAt }
-      : { label: invitationLabel("email", "sent"), state: "sent" as const, at: invitedAt },
-  ],
-}));
-
-// While the survey is open, the invitation that did not go out can be sent again.
-const invitedOpen: GuestRow[] = invited.map((guest) => ({
-  ...guest,
-  invitations: guest.invitations.map((invitation) =>
-    invitation.state === "failed" ? { ...invitation, resend: "erv" as const } : invitation,
-  ),
-}));
 
 const base = {
   user: judge,
-  aktenzeichen: "574 C 2/99",
-  court: "Court X",
-  responseDeadline,
+  aktenzeichen: appointment.aktenzeichen,
+  court: appointment.court,
+  responseDeadline: appointment.responseDeadline,
   windows,
-  absences: [],
 };
 
 const calendarPath = appointmentCalendarPath(id);
@@ -95,124 +30,121 @@ const calendarPath = appointmentCalendarPath(id);
 const open = {
   ...base,
   state: "open" as const,
-  deadlineReached: false,
+  progress: "noAnswers" as const,
   calendarPath,
   selectUrl: selectPath(id),
   surveyUrl: surveyUrl("https://example.com", "kitchen-sink-token"),
+  people: peopleWithoutAnswers,
 };
 
 const upcomingSlot = {
-  start: new Date("2099-11-11T13:30:00Z"),
-  end: new Date("2099-11-11T16:00:00Z"),
+  start: new Date("2099-11-13T14:30:00Z"),
+  end: new Date("2099-11-13T16:00:00Z"),
 };
 const pastSlot = {
   start: new Date("2001-11-12T12:30:00Z"),
   end: new Date("2001-11-12T14:00:00Z"),
 };
 
-const confirmed = {
-  ...base,
-  state: "confirmed" as const,
-  calendarPath,
-  past: false,
-  badge: describeStatus({ status: "confirmed", confirmedSlot: upcomingSlot }),
-  termin: formatInstant(upcomingSlot.start),
-  guests: invited,
-};
+// What every state of the page has in common that differs from Figma.
+const common = [
+  deadlineDiffers,
+  "Zeitfenster-Tabelle mit Wochentag im Datum",
+  "Seitenleiste mit zusätzlichem Punkt „Kalender“",
+  "„Keine Rückmeldung“ großgeschrieben",
+].join("; ");
 
-const openDiffers =
-  "Banner „Die Terminanfrage ist aktiv …“ statt „Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.“; Button „Termin auswählen“ statt „Zeitfenster überprüfen“; Anfrage-Link mit Button „Link zur Terminanfrage kopieren“ unter dem Banner statt im Banner (ohne JavaScript als Textfeld mit Kopier-Hinweis); Verhandlungsdaten untereinander statt zweispaltig; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung, „Erneut senden“ bei nicht gesendeten Einladungen und „PDF für ERV“ statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“";
-
-const confirmedDiffers =
-  "Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“";
-
-const dateSelectedText =
-  "Termin steht fest: Text nennt keine vorgeschlagenen Zeitfenster (bewusste Abweichung von Figma)";
+// The survey link sits below the banner in every open state but the first, where Figma has it in
+// the banner.
+const linkBelowBanner =
+  "Anfrage-Link mit Button „Link zur Terminanfrage kopieren“ unter dem Banner (Figma zeigt ihn nicht)";
 
 export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
   id: "terminanfrage",
   title: "Terminanfrage",
   path: "/overview/:appointmentId",
-  figma: figma("2305-194496"),
+  figma: figma("2874-128502"),
   Component: OverviewDetail,
   states: {
     offen: {
-      title: "Offen für Rückmeldungen",
-      figma: figma("2829-131274"),
-      status: { kind: "differs", reason: openDiffers },
-      loaderData: { ...open, guests: invitedOpen },
+      title: "Offen, noch keine Rückmeldung",
+      figma: figma("2874-128502"),
+      status: {
+        kind: "differs",
+        reason: `„Verfügbarkeiten“ statt des Tippfehlers „Verfügbarkeitenen“; „Keine Rückmeldung“ statt „Keine Verfügbarkeiten geteilt“ für Personen, die noch nicht geantwortet haben (wie in den Frames mit Termin); ohne JavaScript ist der Anfrage-Link ein Textfeld mit Kopier-Hinweis; ${common}`,
+      },
+      loaderData: open,
+    },
+    "offen-teilweise": {
+      title: "Offen, einige haben geantwortet",
+      status: {
+        kind: "needs-design",
+        reason:
+          "Figma hat keinen Frame, in dem nur einige geantwortet haben: Banner „Die Terminanfrage ist aktiv …“ mit „Zeitfenster überprüfen“",
+      },
+      loaderData: { ...open, progress: "waiting", people: peopleWaiting },
     },
     "rueckmeldedatum-erreicht": {
       title: "Rückmeldedatum erreicht",
-      figma: figma("2508-148669"),
+      figma: figma("2874-128517"),
+      status: { kind: "differs", reason: `${linkBelowBanner}; ${common}` },
+      loaderData: { ...open, progress: "deadlineReached", people: peopleWaiting },
+    },
+    "alle-geteilt": {
+      title: "Alle haben ihre Verfügbarkeiten geteilt",
+      figma: figma("2874-128539"),
       status: {
         kind: "differs",
-        reason:
-          "Warnung als Banner der Seite wie die anderen Zustände (Überschrift „Das Rückmeldedatum wurde erreicht.“ als Überschrift der Seite); Anfrage-Link mit Kopier-Button unter dem Banner (Figma zeigt ihn nicht); „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); „Zeitfenster überprüfen“ führt zu „Termin auswählen“; Verhandlungsdaten untereinander statt zweispaltig; Verfahrensbeteiligte mit Spalten Person/Einladung, „Erneut senden“ und „PDF für ERV“; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design)",
+        reason: `Hat Vorrang vor „Rückmeldedatum erreicht“, da auf niemanden mehr gewartet wird; Personen über den allgemeinen Link zählen nicht mit; ${linkBelowBanner}; ${common}`,
       },
-      loaderData: { ...open, deadlineReached: true, guests: invitedOpen },
+      loaderData: { ...open, progress: "allShared", people: peopleAllShared },
     },
     "offen-ohne-rueckmeldedatum": {
       title: "Offen, ohne Rückmeldedatum (Terminanfrage von vor dem Rückmeldedatum)",
       status: { kind: "needs-design" },
-      loaderData: { ...open, responseDeadline: null, guests: invitedOpen },
+      loaderData: { ...open, responseDeadline: null },
     },
-    "offen-eingeladen": {
-      title: "Offen, Verfahrensbeteiligte ohne E-Mail-Adresse und SAFE-ID nicht eingeladen",
-      status: { kind: "needs-design" },
-      loaderData: {
-        ...open,
-        guests: notInvited.slice(0, 1).map((guest) => ({ ...guest, email: null })),
+    "einladung-problem": {
+      title: "Einladung nicht gesendet, Person nicht eingeladen",
+      status: {
+        kind: "differs",
+        reason:
+          "Figma hat keine Spalte für die Einladung: Badge „Einladung nicht gesendet“ oder „Nicht eingeladen“ unter der Adresse, „Erneut senden“ in der Spalte „Aktionen“; der Verlauf der Einladungen und „PDF für ERV“ stehen auf der Seite der Person",
       },
+      loaderData: { ...open, people: peopleWithInvitationProblems },
     },
     "einladung-fehlgeschlagen": {
       title: "Erneut senden fehlgeschlagen",
       status: { kind: "needs-design" },
-      loaderData: { ...open, guests: invitedOpen },
-      actionData: { notSent: "Person A" },
-    },
-    abwesenheiten: {
-      title: "Offen, mit geteilten Abwesenheiten",
-      status: {
-        kind: "needs-design",
-        reason:
-          "Vorläufig: Abschnitt „Abwesenheiten“ mit den Abwesenheiten je Person; Figma zeigt sie in der Spalte „Geteilte Angaben“ und auf der Seite der Person",
-      },
-      loaderData: {
-        ...open,
-        guests: invited,
-        absences: [
-          {
-            participantId: "g1",
-            name: "Person A",
-            absences: ["22. Dezember 2099 bis 10. Januar 2100", "1. bis 7. Februar 2100"],
-          },
-          { participantId: "g3", name: "Guest C", absences: ["19. Februar 2100"] },
-        ],
-      },
+      loaderData: { ...open, people: peopleWithInvitationProblems },
+      actionData: { notSent: "Person B" },
     },
     "ohne-verfahrensbeteiligte": {
       title: "Offen, ohne Verfahrensbeteiligte",
       status: { kind: "needs-design" },
-      loaderData: { ...open, guests: [] },
+      loaderData: { ...open, people: [] },
     },
     termin: {
       title: "Termin bestätigt",
-      figma: figma("2829-131279"),
+      figma: figma("2874-128507"),
       status: {
         kind: "differs",
-        reason: `${confirmedDiffers}; ${dateSelectedText}`,
+        reason: `Termin steht fest: Text des Kalender-Akkordeons nennt keine vorgeschlagenen Zeitfenster; ${common}`,
       },
-      loaderData: confirmed,
+      loaderData: {
+        ...base,
+        state: "confirmed",
+        calendarPath,
+        past: false,
+        badge: describeStatus({ status: "confirmed", confirmedSlot: upcomingSlot }),
+        termin: formatInstant(upcomingSlot.start),
+        people: peopleWaiting,
+      },
     },
     "termin-vergangen": {
       title: "Termin vorbei",
-      figma: figma("2327-67960"),
-      status: {
-        kind: "differs",
-        reason:
-          "Verhandlungsdaten untereinander statt zweispaltig, ohne „Termin am“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte mit Spalten Person/Einladung statt E-Mail-Adresse/Name/Geteilte Angaben/Aktionen; Zeitfenster-Tabelle mit Wochentag im Datum und ohne Spalte „Aktionen“ (offene Frage an das Design); Seitenleiste mit zusätzlichem Punkt „Kalender“",
-      },
+      figma: figma("2874-128512"),
+      status: { kind: "differs", reason: common },
       loaderData: {
         ...base,
         state: "confirmed",
@@ -220,13 +152,13 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
         past: true,
         badge: describeStatus({ status: "confirmed", confirmedSlot: pastSlot }),
         termin: formatInstant(pastSlot.start),
-        guests: invited,
+        people: peopleWaiting,
       },
     },
     "kein-zeitfenster": {
       title: "Kein Zeitfenster passt",
       status: { kind: "needs-design" },
-      loaderData: { ...base, state: "cancelled", guests: invited },
+      loaderData: { ...base, state: "cancelled", people: peopleAllShared },
     },
   },
 });
