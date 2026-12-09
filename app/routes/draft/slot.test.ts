@@ -8,6 +8,8 @@ import {
   updateDraftSlot,
 } from "~/adapters/appointments/appointments.server";
 import { requireRole } from "~/adapters/session/session";
+import { getCourt } from "~/adapters/users/richter.server";
+import { getHearingHours, listSitzungstage } from "~/adapters/users/sitzungstage.server";
 import type { AuthUser } from "~/core/domain/user";
 
 import { MAX_SLOTS } from "./schema";
@@ -18,6 +20,11 @@ vi.mock("~/adapters/appointments/appointments.server", () => ({
   addDraftSlot: vi.fn(),
   getAppointment: vi.fn(),
   updateDraftSlot: vi.fn(),
+}));
+vi.mock("~/adapters/users/richter.server", () => ({ getCourt: vi.fn() }));
+vi.mock("~/adapters/users/sitzungstage.server", () => ({
+  getHearingHours: vi.fn(),
+  listSitzungstage: vi.fn(),
 }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
@@ -73,6 +80,9 @@ describe("create-termin slot route", () => {
     vi.mocked(getAppointment).mockResolvedValue(draft());
     vi.mocked(addDraftSlot).mockResolvedValue(true);
     vi.mocked(updateDraftSlot).mockResolvedValue(true);
+    vi.mocked(getCourt).mockResolvedValue(null);
+    vi.mocked(getHearingHours).mockResolvedValue(null);
+    vi.mocked(listSitzungstage).mockResolvedValue([]);
   });
 
   describe("access control", () => {
@@ -116,6 +126,30 @@ describe("create-termin slot route", () => {
         cancelHref: "/overview/new?entwurf=d1",
         values: { day: "", month: "", year: "", startHour: "", endMinute: "" },
       });
+    });
+
+    it("starts a new slot with the judge's general Verhandlungszeiten, but no date", async () => {
+      vi.mocked(getHearingHours).mockResolvedValue({ start: 8 * 60 + 30, end: 16 * 60 });
+
+      const result = await loader(get("neu"));
+
+      expect(getHearingHours).toHaveBeenCalledWith({ db: true }, "1");
+      expect(result.values).toEqual({
+        day: "",
+        month: "",
+        year: "",
+        startHour: "08",
+        startMinute: "30",
+        endHour: "16",
+        endMinute: "00",
+      });
+    });
+
+    it("keeps the values of a copied or an edited slot over the Verhandlungszeiten", async () => {
+      vi.mocked(getHearingHours).mockResolvedValue({ start: 8 * 60 + 30, end: 16 * 60 });
+
+      expect((await loader(get("neu", "?kopie=s6"))).values.startHour).toBe("09");
+      expect((await loader(get("s5"))).values.startHour).toBe("09");
     });
 
     it("starts a copy with the values of the slot it copies", async () => {
@@ -316,6 +350,107 @@ describe("create-termin slot route", () => {
       await expect(action(post("nope", fields("8")))).rejects.toMatchObject({
         init: { status: 404 },
       });
+      expect(updateDraftSlot).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("warnings", () => {
+    // 25 and 26 December are nationwide holidays. 2099-01-05 is a Monday.
+    const christmas = fields("25", { month: "12" });
+    const christmasAcknowledged = "2099-12-25T11:00/12:30";
+
+    it("shows the warnings with the typed values and an acknowledgement, saving nothing", async () => {
+      const response = await callAction(action, post("neu", christmas));
+
+      expect(response).toMatchObject({
+        status: 200,
+        data: {
+          values: christmas,
+          errors: {},
+          warnings: ["Am 25. Dezember 2099 ist bundesweiter Feiertag (1. Weihnachtstag)."],
+          acknowledgement: christmasAcknowledged,
+        },
+      });
+      expect(addDraftSlot).not.toHaveBeenCalled();
+    });
+
+    it("saves the slot on the second Speichern with the same values", async () => {
+      const response = await callAction(
+        action,
+        post("neu", { ...christmas, bestaetigt: christmasAcknowledged }),
+      );
+
+      expect(addDraftSlot).toHaveBeenCalledWith({ db: true }, "1", "d1", {
+        start: new Date("2099-12-25T10:00:00Z"),
+        end: new Date("2099-12-25T11:30:00Z"),
+      });
+      expect(response.location).toBe("/overview/new?entwurf=d1");
+    });
+
+    it("warns again when the date or a time changed after the warning", async () => {
+      const otherDay = await callAction(
+        action,
+        post("neu", { ...fields("26", { month: "12" }), bestaetigt: christmasAcknowledged }),
+      );
+      expect(otherDay.data).toMatchObject({
+        warnings: ["Am 26. Dezember 2099 ist bundesweiter Feiertag (2. Weihnachtstag)."],
+        acknowledgement: "2099-12-26T11:00/12:30",
+      });
+
+      const otherTime = await callAction(
+        action,
+        post("neu", { ...christmas, endHour: "13", bestaetigt: christmasAcknowledged }),
+      );
+      expect(otherTime.data).toMatchObject({ acknowledgement: "2099-12-25T11:00/13:30" });
+      expect(addDraftSlot).not.toHaveBeenCalled();
+    });
+
+    it("shows errors instead of warnings", async () => {
+      const response = await callAction(action, post("neu", { ...christmas, endHour: "9" }));
+
+      expect(response).toMatchObject({
+        status: 400,
+        data: { errors: { range: "Die Endzeit muss nach der Startzeit liegen." } },
+      });
+      expect(response.data).not.toHaveProperty("warnings");
+      expect(addDraftSlot).not.toHaveBeenCalled();
+    });
+
+    it("names a holiday of the judge's court", async () => {
+      // Amtsgericht Augsburg, in Bayern: Heilige Drei Könige.
+      vi.mocked(getCourt).mockResolvedValue("D2102");
+
+      const response = await callAction(action, post("neu", fields("6")));
+
+      expect(response.data).toMatchObject({
+        warnings: ["Am 6. Januar 2099 ist Feiertag am Gericht (Heilige Drei Könige)."],
+      });
+    });
+
+    it("warns about a day that is not one of the judge's Sitzungstage", async () => {
+      vi.mocked(listSitzungstage).mockResolvedValue([{ id: "t1", weekday: 1, hours: null }]);
+
+      const response = await callAction(action, post("neu", fields("7")));
+
+      expect(listSitzungstage).toHaveBeenCalledWith({ db: true }, "1");
+      expect(response.data).toMatchObject({
+        warnings: ["Der 7. Januar 2099 ist ein Mittwoch. Ihr Sitzungstag ist der Montag."],
+      });
+      expect(addDraftSlot).not.toHaveBeenCalled();
+    });
+
+    it("saves a slot on a Sitzungstag that is no holiday right away", async () => {
+      vi.mocked(listSitzungstage).mockResolvedValue([{ id: "t1", weekday: 1, hours: null }]);
+
+      const response = await callAction(action, post("neu", fields("12")));
+
+      expect(response.location).toBe("/overview/new?entwurf=d1");
+    });
+
+    it("warns when an existing slot is moved to a holiday", async () => {
+      const response = await callAction(action, post("s5", christmas));
+
+      expect(response.data).toMatchObject({ acknowledgement: christmasAcknowledged });
       expect(updateDraftSlot).not.toHaveBeenCalled();
     });
   });

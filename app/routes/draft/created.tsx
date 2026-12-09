@@ -1,8 +1,11 @@
-import { useActionData, useLoaderData } from "react-router";
+import { Link, useLoaderData } from "react-router";
 
+import { listGuests } from "~/adapters/appointments/invitations.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { CalendarTeaser } from "~/components/shared/CalendarTeaser";
+import { KernAlert } from "~/components/shared/kern/KernAlert";
 import { KernBody } from "~/components/shared/kern/KernBody";
+import { KernLink } from "~/components/shared/kern/KernLink";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { NextStepsSection, Step } from "~/components/shared/NextSteps";
 import { OverviewLink } from "~/components/shared/OverviewLink";
@@ -10,14 +13,21 @@ import { ResultBanner } from "~/components/shared/ResultBanner";
 import { SidebarPage } from "~/components/shared/SidebarPage";
 import { SurveyLinkField } from "~/components/shared/SurveyLinkField";
 import { TimeWindowTable } from "~/components/shared/TimeWindowTable";
+import { invitationSummary } from "~/core/domain/invitation";
 import { formatResponseDeadline } from "~/core/domain/time/format";
+import { getDb } from "~/database/database";
 import { PUBLISHED, requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
-import { appointmentCalendarPath, confirmDraftPath, createdPath, surveyUrl } from "~/lib/web/paths";
+import {
+  appointmentCalendarPath,
+  appointmentPath,
+  confirmDraftPath,
+  surveyUrl,
+} from "~/lib/web/paths";
 import { notFound } from "~/lib/web/responses";
-import { Guests } from "~/routes/overview/guests";
-import { inviteGuest, loadGuestRows } from "~/routes/overview/invite.server";
+import { GUESTS_ANCHOR } from "~/routes/overview/guests";
 
 import { createTerminBreadcrumbs } from "./breadcrumbs";
+import { createdTitle } from "./created-title";
 import { slotWindows } from "./slot-days";
 import { rangeToSlot } from "./slots";
 
@@ -36,6 +46,11 @@ export async function loader({ request, params }: { request: Request } & Params)
   if (!appointment.universalToken) throw notFound();
 
   const { origin } = new URL(request.url);
+  // The app invited the guests when the Terminanfrage was published.
+  const { email, erv, notSent } = invitationSummary(
+    await listGuests(getDb(), user.id, id),
+    new Date(),
+  );
   return {
     user,
     windows: slotWindows(appointment.slots.map(rangeToSlot)),
@@ -43,14 +58,10 @@ export async function loader({ request, params }: { request: Request } & Params)
     responseDeadline: appointment.responseDeadline ?? null,
     surveyUrl: surveyUrl(origin, appointment.universalToken),
     calendarPath: appointmentCalendarPath(id),
-    guests: await loadGuestRows(user.id, id, new Date()),
-    // Guests can only be invited while the survey is open.
-    canInvite: appointment.status === "open",
+    invited: { email, erv },
+    notSent,
+    guestsPath: `${appointmentPath(id)}#${GUESTS_ANCHOR}`,
   };
-}
-
-export function action(args: { request: Request } & Params) {
-  return inviteGuest(args, createdPath);
 }
 
 function keepFreeTitle(responseDeadline: string | null) {
@@ -59,42 +70,39 @@ function keepFreeTitle(responseDeadline: string | null) {
     : "Halten Sie sich die vorgeschlagenen Zeitfenster frei.";
 }
 
+// The guests whose invitation did not go out, with the way to send it again.
+function NotSent({ names, guestsPath }: Readonly<{ names: string[]; guestsPath: string }>) {
+  return (
+    <KernAlert
+      type="warning"
+      title={
+        names.length === 1
+          ? `Die Einladung an ${names[0]} konnte nicht gesendet werden.`
+          : `Die Einladungen an ${names.join(", ")} konnten nicht gesendet werden.`
+      }
+    >
+      <KernBody className="kern-m-none">
+        Sie können sie in der Terminanfrage erneut senden.{" "}
+        <KernLink as={Link} to={guestsPath}>
+          Zur Terminanfrage
+        </KernLink>
+      </KernBody>
+    </KernAlert>
+  );
+}
+
 export default function CreateTerminCreated() {
-  const { user, windows, responseDeadline, surveyUrl, calendarPath, guests, canInvite } =
+  const { user, windows, responseDeadline, surveyUrl, calendarPath, invited, notSent, guestsPath } =
     useLoaderData<typeof loader>();
-  const result = useActionData<typeof action>();
   return (
     <AppShell user={user} breadcrumbs={createTerminBreadcrumbs}>
       <SidebarPage current="overview" user={user}>
         <KernStack gap="xl" className="created">
-          <ResultBanner inline type="info" title="Sie haben die Terminanfrage erstellt." />
+          <ResultBanner inline type="info" title={createdTitle(invited)} />
+          {notSent.length > 0 && <NotSent names={notSent} guestsPath={guestsPath} />}
           <OverviewLink />
 
-          {/* The app does not invite anyone by itself: the judge sends each invitation from here. */}
-          {guests.length > 0 && (
-            <Guests
-              guests={guests}
-              canInvite={canInvite}
-              intro={
-                canInvite && (
-                  <KernBody>
-                    Senden Sie jeder Person ihren persönlichen Link per E-Mail oder über den
-                    elektronischen Rechtsverkehr (ERV). Haben Sie eine Person auf anderem Weg
-                    eingeladen, markieren Sie sie als eingeladen.
-                  </KernBody>
-                )
-              }
-              notSent={result?.notSent}
-            />
-          )}
-
           <NextStepsSection>
-            <Step title="Optional: Teilen Sie den Link zur Terminanfrage mit Verfahrensbeteiligten ohne E-Mail-Adresse.">
-              <KernBody className="kern-m-none">
-                Erwähnen Sie, bis wann Sie sich eine Rückmeldung wünschen.
-              </KernBody>
-              <SurveyLinkField id="survey-link" url={surveyUrl} />
-            </Step>
             <Step title={keepFreeTitle(responseDeadline)}>
               <TimeWindowTable windows={windows} />
               <CalendarTeaser
@@ -104,8 +112,14 @@ export default function CreateTerminCreated() {
                 variant="prominent"
               />
             </Step>
-            <Step title="Sie erhalten eine Benachrichtigung, sobald alle Verfahrensbeteiligten geantwortet haben." />
-            <Step title="Wählen Sie einen passenden Termin und informieren Sie alle Verfahrensbeteiligten ohne E-Mail-Adresse und Ihre Servicestelle.">
+            <Step title="Optional: Teilen Sie den Link zur Terminanfrage mit Verfahrensbeteiligten ohne E-Mail-Adresse.">
+              <KernBody className="kern-m-none">
+                Erwähnen Sie, bis wann Sie sich eine Rückmeldung wünschen.
+              </KernBody>
+              <SurveyLinkField id="survey-link" url={surveyUrl} />
+            </Step>
+            <Step title="Sie erhalten eine Benachrichtigung, sobald alle Ihre Anfrage beantwortet haben." />
+            <Step title="Wählen Sie einen passenden Termin und informieren Sie alle Verfahrensbeteiligten und Ihre Servicestelle.">
               <KernBody className="kern-m-none">
                 Der Verhandlungstermin-Finder enthält keine formelle Ladung.
               </KernBody>

@@ -48,23 +48,36 @@ class Users {
 
   // A judge gets DEFAULT_COURT unless the test passes another court, or null for a judge without
   // one, as judges from before courts can be. The app refuses to create those, so the role is
-  // given afterwards.
-  async create(input: Partial<NewUser> & { courtCode?: string | null } = {}): Promise<AuthUser> {
-    const email = input.email ?? this.email();
+  // given afterwards. A judge has finished the setup (Einrichtung) unless the test passes
+  // `setupCompleted: false`, so that signing in leads to the overview.
+  async create(
+    input: Partial<NewUser> & { courtCode?: string | null; setupCompleted?: boolean } = {},
+  ): Promise<AuthUser> {
+    const { setupCompleted = true, ...userInput } = input;
+    const email = userInput.email ?? this.email();
     this.emails.add(email);
-    const roles = input.roles ?? ["klaeger"];
+    const roles = userInput.roles ?? ["klaeger"];
     const courtCode =
-      input.courtCode === undefined && roles.includes("richter") ? DEFAULT_COURT : input.courtCode;
+      userInput.courtCode === undefined && roles.includes("richter")
+        ? DEFAULT_COURT
+        : userInput.courtCode;
     const withoutCourt = !courtCode && roles.includes("richter");
     const { id, name } = await insertUser(getDb(), SYSTEM_ACTOR, {
       email,
       name: "E2E user",
-      ...input,
+      ...userInput,
       roles: withoutCourt ? ["klaeger"] : roles,
       courtCode: courtCode ?? null,
     });
     if (withoutCourt)
       await getDb().updateTable("user").set({ roles }).where("id", "=", id).execute();
+    if (roles.includes("richter") && setupCompleted) {
+      await getDb()
+        .insertInto("richter")
+        .values({ user_id: id, setup_completed_at: new Date() })
+        .onConflict((oc) => oc.column("user_id").doUpdateSet({ setup_completed_at: new Date() }))
+        .execute();
+    }
     return { id, name, email, roles };
   }
 
@@ -205,7 +218,33 @@ export async function issueMagicLink(request: APIRequestContext, email: string):
   return readMagicLink(request, email.toLowerCase());
 }
 
-export async function signIn(page: Page, user: AuthUser, options = { uppercase: false }) {
+// Clicks "Speichern" on the page of a time slot and waits for the draft. A slot on a public holiday
+// or outside the judge's Sitzungstage is only saved by a second "Speichern" after the warning. For
+// specs whose dates move with today and may hit a holiday; holidays.spec.ts checks the warning.
+export async function saveSlot(page: Page) {
+  const save = page.getByRole("button", { name: "Speichern" });
+  await save.click();
+  const warning = page
+    .getByRole("alert")
+    .filter({ hasText: "Bitte überprüfen Sie das Zeitfenster." });
+  const draft = page.getByRole("heading", {
+    level: 1,
+    name: "Geben Sie die Verhandlungsdaten an",
+  });
+  await expect(warning.or(draft)).toBeVisible();
+  if (await warning.isVisible()) {
+    await save.click();
+    await expect(draft).toBeVisible();
+  }
+}
+
+// Signs the user in and lands on the overview, or with `landing` on another page, such as the setup
+// (Einrichtung) of a judge who has not finished it.
+export async function signIn(
+  page: Page,
+  user: AuthUser,
+  options: { uppercase?: boolean; landing?: string } = {},
+) {
   await page.goto(`${BASE_PATH}/`);
   await page
     .getByRole("textbox", { name: "E‑Mail-Adresse" })
@@ -214,7 +253,7 @@ export async function signIn(page: Page, user: AuthUser, options = { uppercase: 
   await expect(page.getByRole("status")).toContainText("Ihr Anmelde-Link wurde versendet");
   const link = await readMagicLink(page.request, user.email);
   await page.goto(link);
-  await expect(page).toHaveURL(`${baseURL}/overview`);
+  await expect(page).toHaveURL(`${baseURL}${options.landing ?? "/overview"}`);
   await expect(page.getByText(user.email)).toBeVisible();
   return link;
 }

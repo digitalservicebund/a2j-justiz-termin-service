@@ -19,14 +19,6 @@
   overflow-wrap: anywhere;
 }
 
-/* The invite buttons of a guest are a fieldset for its name, without a fieldset's frame. */
-.guests__invite {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  min-inline-size: 0;
-}
-
 .guests__invitations {
   margin: 0;
   padding: 0;

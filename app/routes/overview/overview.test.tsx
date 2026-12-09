@@ -4,11 +4,14 @@ import { createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { listAppointments } from "~/adapters/appointments/appointments.server";
+import { requireUser } from "~/adapters/session/session";
+import { hasCompletedSetup } from "~/adapters/users/richter.server";
 
 import Overview, { loader } from "./overview";
 
 vi.mock("~/adapters/appointments/appointments.server", () => ({ listAppointments: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
+vi.mock("~/adapters/users/richter.server", () => ({ hasCompletedSetup: vi.fn() }));
 vi.mock("~/adapters/session/session", () => ({
   requireUser: vi.fn().mockResolvedValue({
     id: "u1",
@@ -23,6 +26,7 @@ function renderPage(url = "/overview") {
     { path: "/overview", Component: Overview, loader },
     { path: "/overview/:appointmentId/confirm", Component: () => <h1>Bestätigung</h1> },
     { path: "/overview/new", Component: () => <h1>Neu</h1> },
+    { path: "/einrichtung", Component: () => <h1>Einrichtung</h1> },
   ]);
   return render(<Stub initialEntries={[url]} />);
 }
@@ -49,6 +53,41 @@ const statusOf = async (aktenzeichen: string) => {
 describe("Overview", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(hasCompletedSetup).mockResolvedValue(true);
+  });
+
+  describe("setup", () => {
+    it("sends a judge who has not finished the setup there", async () => {
+      vi.mocked(hasCompletedSetup).mockResolvedValue(false);
+      vi.mocked(listAppointments).mockResolvedValue([]);
+      renderPage();
+
+      expect(await screen.findByRole("heading", { name: "Einrichtung" })).toBeVisible();
+      expect(hasCompletedSetup).toHaveBeenCalledWith({ db: true }, "u1");
+      expect(listAppointments).not.toHaveBeenCalled();
+    });
+
+    it("shows the overview to a judge who finished it", async () => {
+      vi.mocked(listAppointments).mockResolvedValue([]);
+      renderPage();
+
+      expect(await screen.findByRole("link", { name: /Terminanfrage erstellen/ })).toBeVisible();
+    });
+
+    it("does not send users without the role richter, such as an administrator", async () => {
+      vi.mocked(hasCompletedSetup).mockResolvedValue(false);
+      vi.mocked(requireUser).mockResolvedValueOnce({
+        id: "a1",
+        name: "Admin A",
+        email: "admin.a@example.com",
+        roles: ["admin"],
+      });
+      vi.mocked(listAppointments).mockResolvedValue([]);
+      renderPage();
+
+      expect(await screen.findByRole("link", { name: /Terminanfrage erstellen/ })).toBeVisible();
+      expect(hasCompletedSetup).not.toHaveBeenCalled();
+    });
   });
 
   it("lists the user's appointments with their status, in the given order", async () => {

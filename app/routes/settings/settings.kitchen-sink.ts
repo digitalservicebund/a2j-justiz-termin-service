@@ -1,24 +1,16 @@
 import { responseWorkingDaysMessage } from "~/core/domain/response-deadline";
-import type { SitzungstagTimes } from "~/core/domain/sitzungstag";
-import { formatIsoWeekday, formatTimeOfDay } from "~/core/domain/time/format";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
 import { figma, judge } from "~/routes/kitchen-sink/fixtures";
 
+import { toSitzungstagRow } from "./hearing-schedule";
+import { emptyHours, messages, toHoursInput } from "./schema";
 import type * as route from "./settings";
 import Settings from "./settings";
 
-// The rows as the loader builds them.
-const row = (id: string, { weekday, start, end }: SitzungstagTimes) => ({
-  id,
-  weekday: formatIsoWeekday(weekday),
-  times: `${formatTimeOfDay(start)} bis ${formatTimeOfDay(end)}`,
-});
-
 const empty = {
   user: judge,
-  court: null,
-  pilotFeatures: [],
-  pilotSaved: false,
+  hours: emptyHours,
+  hoursSaved: false,
   notifications: { onFinished: true, onEachAnswer: false, onDeadlineReached: true },
   notificationsSaved: false,
   responseWorkingDays: 3,
@@ -28,16 +20,17 @@ const empty = {
 
 const filled = {
   ...empty,
-  court: "Court X",
-  pilotFeatures: ["native-date-time" as const],
+  hours: toHoursInput({ start: 8 * 60 + 30, end: 16 * 60 }),
   rows: [
-    row("s1", { weekday: 2, start: 8 * 60 + 30, end: 16 * 60 }),
-    row("s2", { weekday: 4, start: 10 * 60, end: 15 * 60 + 30 }),
+    toSitzungstagRow({ id: "s1", weekday: 2, hours: null }),
+    toSitzungstagRow({ id: "s2", weekday: 4, hours: { start: 10 * 60, end: 15 * 60 + 30 } }),
   ],
 };
 
+// What the page has that the design leaves out. The sections other than the Verhandlungszeiten
+// and Sitzungstage are the app's own.
 const reason =
-  "Überschrift „Verhandlungszeiten und Sitzungstage“ und Einleitungstext fehlen; zusätzliche Abschnitte „Gericht“ (nur Anzeige), „Rückmeldedatum“, „E-Mail-Benachrichtigungen“ und „Pilotfunktionen“ mit eigenem „Speichern“; keine allgemeinen Verhandlungszeiten (Stunde/Minute) über der Tabelle; Spalte „Reguläre Verhandlungszeiten“ statt „Abweichende Verhandlungszeiten“; Überschrift „Sitzungstage und reguläre Verhandlungszeiten“ statt „Sitzungstage - Optional“";
+  "„Speichern“ unter den Verhandlungszeiten, da die Seite ohne JavaScript funktioniert; zusätzliche Abschnitte „Rückmeldedatum“ und „E-Mail-Benachrichtigungen“ mit eigenem „Speichern“; Uhrzeitfelder des Browsers „Beginn“ und „Ende“ statt Stunde und Minute";
 
 export const settingsEntry = kitchenSinkEntry<typeof route>({
   id: "einstellungen",
@@ -47,25 +40,35 @@ export const settingsEntry = kitchenSinkEntry<typeof route>({
   Component: Settings,
   states: {
     leer: {
-      title: "Ohne Sitzungstage",
+      title: "Ohne Verhandlungszeiten und Sitzungstage",
       figma: figma("2649-213329"),
       status: { kind: "differs", reason },
       loaderData: empty,
     },
     ausgefuellt: {
-      title: "Mit Sitzungstagen und Gericht",
+      title: "Mit Verhandlungszeiten und Sitzungstagen",
       status: { kind: "differs", reason },
       loaderData: filled,
     },
-    "ohne-gericht": {
-      title: "Kein Gericht zugeordnet",
+    "verhandlungszeiten-gespeichert": {
+      title: "Verhandlungszeiten gespeichert",
       status: { kind: "needs-design" },
-      loaderData: { ...filled, court: null },
+      loaderData: { ...filled, hoursSaved: true },
     },
-    "pilotfunktionen-gespeichert": {
-      title: "Pilotfunktionen gespeichert",
-      status: { kind: "needs-design" },
-      loaderData: { ...filled, pilotSaved: true },
+    "verhandlungszeiten-fehler": {
+      title: "Verhandlungszeiten: Endzeit vor Startzeit",
+      status: {
+        kind: "needs-design",
+        reason:
+          "Fehlerdarstellung wie im Formular eines Sitzungstags (Figma 2814-165848); eigener Text „Die Endzeit muss nach der Startzeit liegen.“",
+      },
+      loaderData: filled,
+      actionData: {
+        hours: {
+          values: { startHour: "16", startMinute: "00", endHour: "08", endMinute: "30" },
+          errors: { range: messages.range },
+        },
+      },
     },
     benachrichtigungen: {
       title: "E-Mail-Benachrichtigungen: Voreinstellung",
@@ -88,12 +91,12 @@ export const settingsEntry = kitchenSinkEntry<typeof route>({
     },
     rueckmeldedatum: {
       title: "Rückmeldedatum: Voreinstellung",
-      // Figma designs the number for the "Einrichtung" wizard, which the app does not have yet.
+      // Figma designs the number stepper for the setup (Einrichtung).
       figma: figma("2973-140921"),
       status: {
         kind: "differs",
         reason:
-          "In den Einstellungen statt im Assistenten „Einrichtung“, mit der Überschrift „Rückmeldedatum“ statt der Frage; Zahlenfeld ohne Buttons „−“ und „+“ (die Seite funktioniert ohne JavaScript); eigener Text, wie das Datum berechnet wird, statt des Textes zu Erinnerungen und Benachrichtigungen, die noch nicht verschickt werden",
+          "In den Einstellungen mit eigenem „Speichern“; „Gewünschte Rückmeldung in Werktagen“ statt „in Tagen“: Wochenenden und Feiertage am Gericht zählen nicht mit; Buttons „−“ und „+“ erst mit JavaScript, ohne ist es ein Zahlenfeld; eigener Text, wie das Datum berechnet wird, statt des Textes zu Erinnerungen und Benachrichtigungen, die noch nicht verschickt werden",
       },
       loaderData: filled,
     },

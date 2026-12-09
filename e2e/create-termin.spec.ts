@@ -1,13 +1,16 @@
+import { randomUUID } from "node:crypto";
+
 import type { Locator, Page } from "@playwright/test";
 import type { Kysely } from "kysely";
 
 import type { Database } from "../app/database/types.ts";
 import {
   BASE_PATH,
+  readErvMessage,
   expect,
-  messages,
   notifyOnEachAnswer,
   readMail,
+  saveSlot,
   signIn,
   test,
 } from "./fixtures.ts";
@@ -70,7 +73,7 @@ test.beforeEach(async ({ page, users }) => {
   ).toBeVisible();
 });
 
-// Only asked for with the pilot feature "min-duration", which is off by default.
+// Only asked for with the pilot feature "min-duration", which is switched off in code.
 const minDuration = (page: Page) =>
   page.getByRole("textbox", { name: "Mindestdauer der Verhandlung in Minuten" });
 
@@ -89,7 +92,7 @@ async function addSlot(page: Page, window: Window) {
   await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
   await expect(page).toHaveURL(/\/zeitfenster\/neu$/);
   await fillSlotPage(page, window);
-  await page.getByRole("button", { name: "Speichern" }).click();
+  await saveSlot(page);
   await expect(page).toHaveURL(/\/overview\/new\?entwurf=/);
 }
 
@@ -351,114 +354,6 @@ test("without the pilot feature the form does not ask for a minimum duration, bu
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
   expect(min_duration_minutes).toBe(90);
-});
-
-test.describe("with the pilot feature for the minimum duration", () => {
-  test.beforeEach(async ({ page, db }) => {
-    await db
-      .insertInto("pilot_feature")
-      .values({ user_id: judgeId, feature: "min-duration", enabled: true })
-      .execute();
-    await page.reload();
-    await expect(minDuration(page)).toBeVisible();
-  });
-
-  test("the minimum duration is needed to continue and keeps what was typed", async ({ page }) => {
-    await page.getByRole("button", { name: "Weiter" }).click();
-
-    await expect(page.getByText("Geben Sie eine Mindestdauer an.")).toBeVisible();
-    await expect(minDuration(page)).toHaveAttribute("aria-invalid", "true");
-
-    await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-    await minDuration(page).fill("60");
-    await page.getByRole("button", { name: "Weiter" }).click();
-
-    await expect(page.getByText(TOO_FEW)).toBeVisible();
-    await expect(minDuration(page)).toHaveValue("60");
-    await expect(page.getByText("Geben Sie eine Mindestdauer an.")).toBeHidden();
-  });
-
-  test("a minimum duration that is not a whole number of minutes is refused and nothing is saved", async ({
-    page,
-    db,
-  }) => {
-    await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 1/26");
-    await minDuration(page).fill("1,5");
-
-    await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
-
-    await expect(
-      page.getByText("Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30."),
-    ).toBeVisible();
-    await expect(page).toHaveURL(/\/overview\/new$/);
-    await expect(minDuration(page)).toHaveValue("1,5");
-    await expect(page.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("574 C 1/26");
-    const drafts = await db
-      .selectFrom("appointment")
-      .select("id")
-      .where("user_id", "=", judgeId)
-      .execute();
-    expect(drafts).toEqual([]);
-
-    await minDuration(page).fill("1440");
-    await page.getByRole("button", { name: "Weiter" }).click();
-    await expect(
-      page.getByText("Die Mindestdauer darf höchstens 1439 Minuten betragen."),
-    ).toBeVisible();
-  });
-
-  test("no time slot can be shorter than the minimum duration", async ({ page, db }) => {
-    await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 1/26");
-    await minDuration(page).fill("90");
-    await addSlot(page, nextWeek[0]!);
-
-    // An hour is too short for a slot of its own page.
-    await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
-    await expect(page.getByText("Mindestdauer der Verhandlung: 90 Minuten")).toBeVisible();
-    await fillSlotPage(page, nextWeek[1]!);
-    await page.getByRole("button", { name: "Speichern" }).click();
-
-    await expect(
-      page.getByText("Das Zeitfenster muss mindestens 90 Minuten lang sein."),
-    ).toBeVisible();
-    await expect(page).toHaveURL(/\/zeitfenster\/neu$/);
-    await expect(field(page, "Ende")).toHaveValue("12:00");
-    await expect(field(page, "Ende")).toHaveAttribute("aria-invalid", "true");
-    const id = appointmentId(page);
-    expect(await slotCount(db, id)).toBe(1);
-
-    // Exactly the minimum is long enough.
-    await field(page, "Ende").fill("12:30");
-    await page.getByRole("button", { name: "Speichern" }).click();
-    await expect(slotRows(page)).toHaveCount(2);
-
-    // Raising the minimum afterwards flags the slots that are too short now, and does not continue.
-    await minDuration(page).fill("120");
-    await page.getByRole("button", { name: "Weiter" }).click();
-    await expect(page).toHaveURL(/\/overview\/new/);
-    for (const index of [0, 1]) {
-      await expect(slotRows(page).nth(index)).toContainText(
-        "Das Zeitfenster muss mindestens 120 Minuten lang sein.",
-      );
-    }
-    await expect(minDuration(page)).toHaveValue("120");
-
-    // A hand-made request for the review is sent back too, and nothing is published.
-    await page.goto(`${BASE_PATH}/overview/${id}/confirm`);
-    await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));
-
-    await minDuration(page).fill("90");
-    await page.getByRole("button", { name: "Weiter" }).click();
-    await expect(page).toHaveURL(/\/confirm$/);
-    const data = page.getByRole("group", { name: "Verhandlungsdaten", exact: true });
-    await expect(data.getByText("90 Minuten")).toBeVisible();
-    const { min_duration_minutes } = await db
-      .selectFrom("appointment")
-      .select("min_duration_minutes")
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow();
-    expect(min_duration_minutes).toBe(90);
-  });
 });
 
 test("one time slot is not enough", async ({ page }) => {
@@ -1009,15 +904,18 @@ test("the form stops offering people at twenty", async ({ page, db }) => {
   await expect(page.getByText("Sie können höchstens 20 Personen angeben.")).toBeVisible();
 });
 
-test("the people are reviewed, published with personal links and never e-mailed", async ({
+test("the people are reviewed, published with personal links and invited right away", async ({
   page,
   db,
   users,
 }) => {
   const personEmail = users.email();
+  // A SAFE-ID of its own, so the fake ERV Versand's messages to it are this test's.
+  const safeId = `DE.Example.${randomUUID()}.0001`;
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
   await addPerson(page, { email: personEmail });
-  await addPerson(page, { safeId: safeIdOf("b"), name: "Person B" });
+  await addPerson(page, { safeId, name: "Person B" });
+  await addPerson(page, { email: users.email(), name: "Person C" });
   await addSlot(page, nextWeek[0]!);
   await addSlot(page, nextWeek[1]!);
   const id = appointmentId(page);
@@ -1026,10 +924,18 @@ test("the people are reviewed, published with personal links and never e-mailed"
   const people = page.getByRole("group", { name: "Verfahrensbeteiligte", exact: true });
   await expect(people.getByRole("listitem")).toHaveText([
     personEmail,
-    `SAFE-ID: ${safeIdOf("b")}, Person B`,
+    `SAFE-ID: ${safeId}, Person B`,
+    /Person C/,
   ]);
   await page.getByRole("button", { name: "Terminanfrage erstellen" }).click();
   await expect(page).toHaveURL(new RegExp(`/overview/${id}/created$`));
+  await expect(
+    page.getByRole("heading", {
+      level: 1,
+      name: "Sie haben die Terminanfrage erstellt und zwei Verfahrensbeteiligte wurden per E-Mail und eine über das ERV eingeladen.",
+    }),
+  ).toBeVisible();
+  await expect(page.getByRole("alert")).toHaveCount(0);
 
   const stored = await db
     .selectFrom("participant")
@@ -1040,12 +946,19 @@ test("the people are reviewed, published with personal links and never e-mailed"
   expect(stored.map(({ email, type }) => ({ email, type }))).toEqual([
     { email: personEmail, type: "individual" },
     { email: null, type: "individual" },
+    { email: expect.any(String), type: "individual" },
   ]);
-  expect(new Set(stored.map(({ token }) => token)).size).toBe(2);
+  expect(new Set(stored.map(({ token }) => token)).size).toBe(3);
 
-  // Only the judge is told; the people get no e-mail (the invitations are not sent yet).
+  // The judge is told, and each person gets their personal link: by e-mail or through the ERV.
   await readMail(page.request, judgeEmail, "Terminanfrage erstellt: Wir warten auf Rückmeldungen");
-  expect(await messages(page.request, personEmail)).toEqual([]);
+  const invitation = await readMail(page.request, personEmail, "Einladung zur Terminanfrage");
+  expect(invitation.text).toContain(`/anfrage/${stored[0]!.token}`);
+  const erv = await readErvMessage(page.request, safeId);
+  expect(erv.reply).toBe("de.justiz.basisdienst.erv.egvp-message-sent.v1");
+  expect(erv.attachments["Nachrichtentext.pdf"]!.toString("latin1")).toContain(
+    `/anfrage/${stored[1]!.token}`,
+  );
 
   // The personal link of a person who only has an address knows them, so the judge is told by
   // that address.

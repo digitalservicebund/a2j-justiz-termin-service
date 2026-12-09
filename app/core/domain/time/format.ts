@@ -44,6 +44,13 @@ const calendarDate = new Intl.DateTimeFormat("de-DE", {
   timeZone: "UTC",
 });
 
+const calendarDateWithoutWeekday = new Intl.DateTimeFormat("de-DE", {
+  day: "numeric",
+  month: "long",
+  year: "numeric",
+  timeZone: "UTC",
+});
+
 const weekdayOfCalendarDate = new Intl.DateTimeFormat("de-DE", {
   weekday: "long",
   timeZone: "UTC",
@@ -75,6 +82,20 @@ export const formatInstant = (instant: Date) =>
 // "Donnerstag, 17. September 2026" for a date that is not tied to an instant, such as one typed into a form.
 export const formatCalendarDate = (year: number, month: number, day: number) =>
   calendarDate.format(new Date(Date.UTC(year, month - 1, day)));
+
+const calendarDayToDate = (day: string) => {
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  return new Date(Date.UTC(year, month - 1, date));
+};
+
+// "25. Dezember 2026" for a Berlin day "2026-12-25". Only where the weekday is not needed or is
+// named separately.
+export const formatCalendarDay = (day: string) =>
+  calendarDateWithoutWeekday.format(calendarDayToDate(day));
+
+// "Freitag" for a Berlin day "2026-12-25".
+export const formatWeekdayOfCalendarDay = (day: string) =>
+  weekdayOfCalendarDate.format(calendarDayToDate(day));
 
 // "Montag, 30. November 2026, 23:59 Uhr" for a Rückmeldedatum "2026-11-30". The deadline ends with
 // the day, and the time says so, so nobody reads it as the start of the day.

@@ -8,6 +8,7 @@ export type A2JIconName =
   | "event"
   | "history"
   | "link"
+  | "remove"
   | "remove-circle"
   | "settings";
 

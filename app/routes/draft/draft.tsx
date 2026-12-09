@@ -23,16 +23,11 @@ import { FieldColumn, FormActions, FormStack } from "~/components/shared/FormLay
 import { KernAlert } from "~/components/shared/kern/KernAlert";
 import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernButton } from "~/components/shared/kern/KernButton";
-import {
-  KernDescriptionList,
-  KernDescriptionListItem,
-} from "~/components/shared/kern/KernDescriptionList";
 import { KernFormInput } from "~/components/shared/kern/KernFormInput";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { KernCell } from "~/components/shared/kern/KernTable";
-import { courtName } from "~/core/domain/court/court";
 import { holidayAt } from "~/core/domain/court/holidays.server";
 import { berlinDay } from "~/core/domain/time/time-zone";
 import { getDb } from "~/database/database";
@@ -77,10 +72,6 @@ import { describeSlot, rangeToSlot } from "./slots";
 
 import "./draft.css";
 
-// A Terminanfrage belongs to the court of its judge, which only administrators assign. The page
-// names it; a judge without one is told to ask the administration and cannot go on.
-const courtOf = (code: string | null) => (code ? { code, name: courtName(code) ?? code } : null);
-
 // The Rückmeldedatum the page shows: the one of the draft, else the judge's number of working
 // days after today. With the reason it is not a working day, if it is not.
 async function responseDeadlineOf(
@@ -96,13 +87,15 @@ async function responseDeadlineOf(
 
 export async function loader({ request }: { request: Request }) {
   const user = await requireRole(request, "richter");
-  const court = courtOf(await getCourt(getDb(), user.id));
-  // Only judges who switched on the pilot feature are asked for a minimum duration.
+  // A Terminanfrage belongs to the court of its judge, which only administrators assign. The page
+  // does not show it, but the holidays and the Rückmeldedatum depend on it.
+  const judgeCourt = await getCourt(getDb(), user.id);
+  // Only while the pilot feature is on is the judge asked for a minimum duration.
   const minDurationEnabled = await isPilotFeatureEnabled(getDb(), user.id, "min-duration");
   const draftId = new URL(request.url).searchParams.get("entwurf");
   if (!draftId) {
-    const { input, note } = await responseDeadlineOf(user.id, court?.code, null);
-    return { user, minDurationEnabled, draft: null, court, responseDeadline: input, note };
+    const { input, note } = await responseDeadlineOf(user.id, judgeCourt, null);
+    return { user, minDurationEnabled, draft: null, responseDeadline: input, note };
   }
 
   // The draft is the only place the entered data lives, so every visit reads it from there.
@@ -112,12 +105,11 @@ export async function loader({ request }: { request: Request }) {
   });
   // A draft takes the court of its judge every time it is saved, so that court counts, also for a
   // draft that still has another one. Without one, the draft's own.
-  const courtCode = court?.code ?? appointment.courtCode;
+  const courtCode = judgeCourt ?? appointment.courtCode;
   const deadline = await responseDeadlineOf(user.id, courtCode, appointment.responseDeadline);
   return {
     user,
     minDurationEnabled,
-    court,
     responseDeadline: deadline.input,
     note: deadline.note,
     draft: {
@@ -276,7 +268,6 @@ export default function CreateTermin() {
     user,
     minDurationEnabled,
     draft,
-    court,
     responseDeadline: savedDeadline,
     note,
   } = useLoaderData<typeof loader>();
@@ -339,14 +330,10 @@ export default function CreateTermin() {
                 />
               </FieldColumn>
             )}
-            {court ? (
-              <KernDescriptionList column className="create-termin__court">
-                <KernDescriptionListItem label="Gericht">{court.name}</KernDescriptionListItem>
-              </KernDescriptionList>
-            ) : (
-              // An error once the judge tried to go on, a warning before.
+            {errors?.court && (
+              // The court is not shown. Only a judge without one, who cannot go on, hears of it.
               <KernAlert
-                type={errors?.court ? "error" : "warning"}
+                type="error"
                 title="Kein Gericht zugeordnet"
                 message={courtMessages.none}
               />

@@ -35,7 +35,7 @@ import { slotWindows } from "~/routes/draft/slot-days";
 import { rangeToSlot } from "~/routes/draft/slots";
 
 import { Guests, type GuestRow } from "./guests";
-import { inviteGuest, loadGuestRows } from "./invite.server";
+import { loadGuestRows, resendInvitation } from "./invite.server";
 import { describeStatus } from "./status";
 
 import "./detail.css";
@@ -53,7 +53,10 @@ export async function loader({ request, params }: { request: Request } & Params)
   const responseDeadline = appointment.responseDeadline ?? null;
   const windows = slotWindows(appointment.slots.map(rangeToSlot));
   const now = new Date();
-  const guests = await loadGuestRows(user.id, id, now);
+  // Invitations can only be sent again while the survey is open.
+  const guests = await loadGuestRows(user.id, id, now, {
+    canResend: appointment.status === "open",
+  });
 
   if (appointment.status === "confirmed") {
     // A confirmed appointment always has its slot; without it there is nothing to show.
@@ -106,7 +109,7 @@ export async function loader({ request, params }: { request: Request } & Params)
 }
 
 export function action(args: { request: Request } & Params) {
-  return inviteGuest(args, appointmentPath);
+  return resendInvitation(args, appointmentPath);
 }
 
 // "Montag, 3. August 2026 um 13:30" becomes "Montag, dem 3. August 2026 um 13:30" for the sentence.
@@ -173,7 +176,7 @@ export default function OverviewDetail() {
                 court={court}
                 responseDeadline={responseDeadline}
               />
-              <Guests guests={guests} canInvite={false} />
+              <Guests guests={guests} />
               <Zeitfenster windows={detail.windows} />
             </>
           ) : detail.state === "confirmed" ? (
@@ -189,7 +192,7 @@ export default function OverviewDetail() {
                 court={court}
                 responseDeadline={responseDeadline}
               />
-              <Guests guests={guests} canInvite={false} />
+              <Guests guests={guests} />
               <Zeitfenster windows={detail.windows} />
               <CalendarTeaser
                 audience="judge"
@@ -289,7 +292,7 @@ function OpenForReplies({
         court={court}
         responseDeadline={responseDeadline}
       />
-      <Guests guests={guests} canInvite notSent={notSent} />
+      <Guests guests={guests} ervPdf notSent={notSent} />
       <Zeitfenster windows={windows} />
       <CalendarTeaser
         audience="judge"
@@ -335,7 +338,7 @@ function NoOptionWorks({
         court={court}
         responseDeadline={responseDeadline}
       />
-      <Guests guests={guests} canInvite={false} />
+      <Guests guests={guests} />
       <Zeitfenster windows={windows} />
     </>
   );

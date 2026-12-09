@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import {
   formatCalendarDate,
+  formatCalendarDay,
   formatDayWithoutWeekday,
   formatDayWithWeekday,
   formatInstant,
@@ -13,6 +14,7 @@ import {
   formatSynchronizedAt,
   formatTime,
   formatWeekday,
+  formatWeekdayOfCalendarDay,
 } from "./format.ts";
 
 // 15:30 to 18:00 Berlin time in September.
@@ -69,6 +71,12 @@ describe("formatters", () => {
   it("keep a calendar date on its day", () => {
     expect(formatCalendarDate(2026, 9, 17)).toBe("Donnerstag, 17. September 2026");
     expect(formatCalendarDate(2027, 1, 1)).toBe("Freitag, 1. Januar 2027");
+  });
+
+  it("name a Berlin day and its weekday without moving it to another day", () => {
+    expect(formatCalendarDay("2026-12-25")).toBe("25. Dezember 2026");
+    expect(formatWeekdayOfCalendarDay("2026-12-25")).toBe("Freitag");
+    expect(formatCalendarDay("2027-01-01")).toBe("1. Januar 2027");
   });
 });
 

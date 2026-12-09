@@ -2,3 +2,12 @@
 .create-termin-slot__word {
   padding-bottom: var(--kern-metric-space-x-small);
 }
+
+/* The reasons of the warning, one per line, as in the design. */
+.create-termin-slot__warnings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kern-metric-space-x-small);
+  margin: 0;
+  padding-left: var(--kern-metric-space-large);
+}

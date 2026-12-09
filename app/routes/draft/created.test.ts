@@ -1,27 +1,17 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { callAction, callLoader } from "~tests/route";
+import { callLoader } from "~tests/route";
 
 import { getAppointment } from "~/adapters/appointments/appointments.server";
-import {
-  findInvitee,
-  listGuests,
-  recordInvitation,
-} from "~/adapters/appointments/invitations.server";
+import { listGuests } from "~/adapters/appointments/invitations.server";
 import { requireRole } from "~/adapters/session/session";
 import type { AuthUser } from "~/core/domain/user";
 
-import { action, loader } from "./created";
+import { loader } from "./created";
 
 vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
 vi.mock("~/adapters/appointments/appointments.server", () => ({ getAppointment: vi.fn() }));
-vi.mock("~/adapters/appointments/invitations.server", () => ({
-  listGuests: vi.fn(),
-  findInvitee: vi.fn(),
-  recordInvitation: vi.fn(),
-}));
-vi.mock("~/lib/email/send-invitation-email", () => ({ sendInvitationEmail: vi.fn() }));
-vi.mock("~/lib/erv/send-erv-invitation", () => ({ sendErvInvitation: vi.fn() }));
+vi.mock("~/adapters/appointments/invitations.server", () => ({ listGuests: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
 const judge: AuthUser = {
@@ -119,15 +109,29 @@ describe("create-termin created route", () => {
     });
   });
 
-  it("lists the guests with their invitations and lets an open survey invite them", async () => {
+  it("counts the guests the app invited and names those whose invitation failed", async () => {
+    const at = new Date();
     vi.mocked(listGuests).mockResolvedValue([
       {
         id: "p1",
         email: "person.a@example.com",
         safeId: null,
         name: "Person A",
-        // 10:15 Berlin time in November is 09:15 UTC.
-        invitations: [{ channel: "erv", at: new Date("2026-11-20T09:15:00Z"), status: "sent" }],
+        invitations: [{ channel: "email", at, status: "sent" }],
+      },
+      {
+        id: "p2",
+        email: null,
+        safeId: "DE.Example.00000000-0000-4000-8000-000000000001.0001",
+        name: "Person B",
+        invitations: [{ channel: "erv", at, status: "pending" }],
+      },
+      {
+        id: "p3",
+        email: "person.c@example.com",
+        safeId: null,
+        name: "Person C",
+        invitations: [{ channel: "email", at, status: "failed" }],
       },
     ]);
     vi.mocked(getAppointment).mockResolvedValue({
@@ -141,81 +145,23 @@ describe("create-termin created route", () => {
     const result = await loader({ request: request(), params });
 
     expect(listGuests).toHaveBeenCalledWith({ db: true }, "1", "a1");
-    expect(result.canInvite).toBe(true);
-    expect(result.guests).toEqual([
-      {
-        id: "p1",
-        email: "person.a@example.com",
-        safeId: null,
-        name: "Person A",
-        ervPdf: null,
-        invitations: [
-          {
-            label: "Per ERV eingeladen",
-            state: "sent",
-            at: expect.stringMatching(/^\p{L}+, 20\. November 2026 um 10:15$/u),
-          },
-        ],
-      },
-    ]);
+    expect(result.invited).toEqual({ email: 1, erv: 1 });
+    expect(result.notSent).toEqual(["Person C"]);
+    expect(result.guestsPath).toBe("/overview/a1#verfahrensbeteiligte");
   });
 
-  it("does not offer invitations once the survey is closed", async () => {
+  it("counts no invitations when no guest was invited", async () => {
     vi.mocked(getAppointment).mockResolvedValue({
       id: "a1",
-      status: "cancelled",
+      status: "open",
       universalToken: "tok1",
       aktenzeichen: "574 C 65412/26",
       slots: [],
     });
 
-    expect((await loader({ request: request(), params })).canInvite).toBe(false);
-  });
+    const result = await loader({ request: request(), params });
 
-  it("records an invitation and comes back to the guest list of this page", async () => {
-    vi.mocked(findInvitee).mockResolvedValue({
-      id: "p1",
-      name: "Person A",
-      email: null,
-      safeId: null,
-      token: "tok-p1",
-      aktenzeichen: "574 C 65412/26",
-      courtCode: null,
-      responseDeadline: null,
-      slots: [],
-    });
-    vi.mocked(recordInvitation).mockResolvedValue(true);
-
-    const response = await callAction(action, {
-      request: new Request("http://localhost:3000/overview/a1/created", {
-        method: "POST",
-        body: new URLSearchParams({ intent: "invite-manual:p1" }),
-      }),
-      params,
-    });
-
-    expect(recordInvitation).toHaveBeenCalledWith({ db: true }, "1", "a1", "p1", {
-      channel: "manual",
-    });
-    expect(response).toMatchObject({
-      thrown: false,
-      status: 302,
-      location: "/overview/a1/created#verfahrensbeteiligte",
-    });
-  });
-
-  it("answers 404 for a guest who cannot be invited", async () => {
-    vi.mocked(findInvitee).mockResolvedValue(undefined);
-
-    await expect(
-      action({
-        request: new Request("http://localhost:3000/overview/a1/created", {
-          method: "POST",
-          body: new URLSearchParams({ intent: "invite-manual:p9" }),
-        }),
-        params,
-      }),
-    ).rejects.toMatchObject({ init: { status: 404 } });
-    expect(recordInvitation).not.toHaveBeenCalled();
+    expect(result.invited).toEqual({ email: 0, erv: 0 });
+    expect(result.notSent).toEqual([]);
   });
 });

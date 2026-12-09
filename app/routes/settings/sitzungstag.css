@@ -1,9 +1,0 @@
-/* The form ends well above the report-problem button, as in the design. */
-.sitzungstag {
-  padding-block-end: var(--kern-metric-space-x-large);
-}
-
-/* The inputs are 48px tall. "bis" sits near their bottom. */
-.sitzungstag__word {
-  padding-bottom: var(--kern-metric-space-small);
-}

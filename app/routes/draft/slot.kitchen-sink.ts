@@ -5,17 +5,37 @@ import { slotInput } from "./draft.kitchen-sink";
 import { emptySlot, messages } from "./schema";
 import type * as route from "./slot";
 import CreateTerminSlot from "./slot";
+import { slotWarnings, type SlotHoliday } from "./slot-warnings";
 
+// The pilot feature "min-duration" is off for everyone, so a new Terminanfrage has no Mindestdauer.
 const page = {
   user: judge,
   cancelHref: "/overview/new?entwurf=kitchen-sink-draft",
-  minDurationMinutes: 30,
+  minDurationMinutes: null,
 };
 const add = { ...page, isNew: true, values: emptySlot };
 
-// The heading and the hint on the minimum duration differ in every state.
+// The sample of the design: 25 December 2026, a Friday and a nationwide holiday, 08:00 to 17:00,
+// for a judge whose Sitzungstage are Tuesday and Thursday.
+const christmas = "2026-12-25";
+const weihnachtstag: SlotHoliday = { name: "1. Weihnachtstag", certain: true, nationwide: true };
+const tuesdayAndThursday = [
+  { weekday: 2, hours: null },
+  { weekday: 4, hours: null },
+] as const;
+// What the page shows after the first "Speichern" of a slot from 08:00 to 17:00 on the day.
+const warned = (day: string, warnings: string[]) => ({
+  values: slotInput(day, "08:00", "17:00"),
+  errors: {},
+  warnings,
+  acknowledgement: `${day}T08:00/17:00`,
+});
+
+// The heading and the inputs differ in every state.
 const common =
-  "Überschrift „Geben Sie Ihr verfügbares Zeitfenster an“ statt „Geben Sie ein Zeitfenster an“; zusätzlicher Hinweis „Mindestdauer der Verhandlung“; Datum und Uhrzeit als native Eingabefelder statt getrennter Felder für Tag, Monat, Jahr, Stunde und Minute; Beschriftungen „Beginn“ und „Ende“; Uhrzeit nicht „Optional“; Fehler ohne roten Balken links";
+  "Überschrift „Geben Sie Ihr verfügbares Zeitfenster an“ statt „Geben Sie ein Zeitfenster an“; Datum und Uhrzeit als native Eingabefelder statt getrennter Felder für Tag, Monat, Jahr, Stunde und Minute; Beschriftungen „Beginn“ und „Ende“; Uhrzeit nicht „Optional“; Fehler ohne roten Balken links";
+
+const warningDiffers = `${common}; der Feiertag heißt in unseren Daten „1. Weihnachtstag“ statt „1. Weihnachtsfeiertag“; keine Hinweise auf Abwesenheiten von Beteiligten und Schulferien (offene Fragen an das Design)`;
 
 export const slotEntry = kitchenSinkEntry<typeof route>({
   id: "zeitfenster",
@@ -28,6 +48,47 @@ export const slotEntry = kitchenSinkEntry<typeof route>({
       title: "Neues Zeitfenster",
       status: { kind: "differs", reason: common },
       loaderData: add,
+    },
+    verhandlungszeiten: {
+      title: "Neues Zeitfenster, Uhrzeit aus den Verhandlungszeiten",
+      status: {
+        kind: "differs",
+        reason: `${common}; Beginn und Ende sind mit den allgemeinen Verhandlungszeiten der Richterin oder des Richters vorbelegt, das Datum bleibt leer`,
+      },
+      loaderData: {
+        ...add,
+        values: { ...slotInput("", "08:30", "16:00"), day: "", month: "", year: "" },
+      },
+    },
+    "warnung-feiertag": {
+      title: "Warnung: Feiertag",
+      figma: figma("2981-83488"),
+      status: { kind: "differs", reason: warningDiffers },
+      loaderData: add,
+      actionData: warned(
+        christmas,
+        slotWarnings(christmas, { holiday: weihnachtstag, sitzungstage: [] }),
+      ),
+    },
+    "warnung-kein-sitzungstag": {
+      title: "Warnung: Kein Sitzungstag",
+      figma: figma("2981-83488"),
+      status: { kind: "differs", reason: warningDiffers },
+      loaderData: add,
+      actionData: warned(
+        "2026-12-28",
+        slotWarnings("2026-12-28", { holiday: undefined, sitzungstage: tuesdayAndThursday }),
+      ),
+    },
+    "warnung-beide": {
+      title: "Warnung: Feiertag und kein Sitzungstag",
+      figma: figma("2981-83488"),
+      status: { kind: "differs", reason: warningDiffers },
+      loaderData: add,
+      actionData: warned(
+        christmas,
+        slotWarnings(christmas, { holiday: weihnachtstag, sitzungstage: tuesdayAndThursday }),
+      ),
     },
     aendern: {
       title: "Zeitfenster ändern",
@@ -85,9 +146,14 @@ export const slotEntry = kitchenSinkEntry<typeof route>({
       },
     },
     "zu-kurz": {
-      title: "Fehler: Kürzer als die Mindestdauer",
-      status: { kind: "needs-design" },
-      loaderData: add,
+      title:
+        "Fehler: Kürzer als die Mindestdauer (nur bei einer früher gespeicherten Mindestdauer)",
+      status: {
+        kind: "needs-design",
+        reason:
+          "Die Mindestdauer ist eine Pilotfunktion, die im Code ausgeschaltet ist: Nur eine Terminanfrage, die sie schon hat, zeigt den Hinweis „Mindestdauer der Verhandlung“ und prüft sie",
+      },
+      loaderData: { ...add, minDurationMinutes: 30 },
       actionData: {
         values: slotInput("2099-01-14", "10:00", "10:15"),
         errors: { range: messages.tooShort(30) },

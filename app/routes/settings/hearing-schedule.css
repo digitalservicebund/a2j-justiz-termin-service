@@ -1,0 +1,43 @@
+/* "- Optional" after a label: in body weight, muted, as KERN marks optional fields. */
+.hearing-schedule__optional {
+  color: var(--kern-color-layout-text-muted);
+  font-weight: var(--kern-typography-font-weight-regular);
+  white-space: nowrap;
+}
+
+/* The inputs are 48px tall. "bis" sits near their bottom. */
+.hearing-schedule__word {
+  padding-bottom: var(--kern-metric-space-small);
+}
+
+/* The action column is only as wide as its buttons, which sit at its right edge with its title. */
+.hearing-schedule__table .kern-table__header--action,
+.hearing-schedule__table .kern-table__cell--action {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+/* The weekday and the times share the width equally, as in the design. */
+.hearing-schedule__table .kern-table__header:first-child {
+  width: 50%;
+}
+
+/* The rows are white on the grey of the page, as in the design. */
+.hearing-schedule__table .kern-table__body .kern-table__cell {
+  background-color: var(--kern-color-layout-background-default);
+}
+
+/* An empty table says so, centered and muted, as in the design. KERN draws the line under a row
+   as a shadow. */
+.hearing-schedule__table .kern-table__row .kern-table__cell.hearing-schedule__empty {
+  padding-block: var(--kern-metric-space-4x-large);
+  box-shadow: none;
+  color: var(--kern-color-layout-text-muted);
+  text-align: center;
+}
+
+/* The times line up from row to row. */
+.hearing-schedule__times {
+  font-variant-numeric: tabular-nums;
+}

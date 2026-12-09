@@ -92,6 +92,13 @@ export const kitchenSinkEmailPath = (entryId: string, stateId: string) =>
 export const SETTINGS_PATH = "/einstellungen";
 export const sitzungstagPath = (id: string) => `${SETTINGS_PATH}/sitzungstage/${segment(id)}`;
 
+// The setup (Einrichtung) a judge goes through after the first sign-in: the Verhandlungszeiten and
+// Sitzungstage, the page of one Sitzungstag, the Rückmeldedatum, and the page at the end.
+export const SETUP_PATH = "/einrichtung";
+export const setupSitzungstagPath = (id: string) => `${SETUP_PATH}/sitzungstage/${segment(id)}`;
+export const SETUP_RESPONSE_PATH = `${SETUP_PATH}/rueckmeldedatum`;
+export const SETUP_DONE_PATH = `${SETUP_PATH}/abgeschlossen`;
+
 // The administration: the users and the allowed domains, with a page for each one and for a new one.
 export const ADMIN_USERS_PATH = "/admin/users";
 export const adminUserPath = (id: string) => `${ADMIN_USERS_PATH}/${segment(id)}`;

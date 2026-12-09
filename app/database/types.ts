@@ -102,15 +102,16 @@ type ParticipantInvitationsTable = {
   created_at: Generated<Date>;
 };
 
-// A regular court day of a judge. The times are Berlin wall-clock times without a date, which
-// Postgres returns as "HH:MM:SS". Read them with fromSqlTime().
+// A regular court day of a judge, at most one per weekday. The times are the "Abweichende
+// Verhandlungszeiten" of that weekday, both or neither: Berlin wall-clock times without a date,
+// which Postgres returns as "HH:MM:SS". Read them with fromSqlTime().
 type SitzungstagTable = {
   id: Generated<string>;
   user_id: string;
   // ISO weekday, 1 (Monday) to 5 (Friday).
   weekday: number;
-  start_time: string;
-  end_time: string;
+  start_time: string | null;
+  end_time: string | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 };
@@ -130,6 +131,12 @@ type RichterTable = {
   // counts if it is a working day. Read it with responseWorkingDays(), which knows the default for
   // judges without a row.
   response_working_days: Generated<number>;
+  // The judge's general Verhandlungszeiten, both or neither, as Berlin wall-clock times like the
+  // ones of a Sitzungstag.
+  hearing_start_time: string | null;
+  hearing_end_time: string | null;
+  // When the judge finished the setup (Einrichtung). Null until then.
+  setup_completed_at: Date | null;
   created_at: Generated<Date>;
   updated_at: Generated<Date>;
 };

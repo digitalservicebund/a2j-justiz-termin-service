@@ -12,6 +12,7 @@ import { requireRole } from "~/adapters/session/session";
 import { isPilotFeatureEnabled } from "~/adapters/users/pilot-features.server";
 import type { AuthUser } from "~/core/domain/user";
 import { sendTerminCreatedEmail } from "~/lib/email/send-termin-created-email";
+import { inviteAllGuests } from "~/routes/overview/invite.server";
 
 import { action, loader } from "./confirm";
 
@@ -24,6 +25,7 @@ vi.mock("~/adapters/appointments/appointments.server", () => ({
 vi.mock("~/adapters/appointments/participants.server", () => ({ listParticipants: vi.fn() }));
 vi.mock("~/adapters/users/pilot-features.server", () => ({ isPilotFeatureEnabled: vi.fn() }));
 vi.mock("~/lib/email/send-termin-created-email", () => ({ sendTerminCreatedEmail: vi.fn() }));
+vi.mock("~/routes/overview/invite.server", () => ({ inviteAllGuests: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
 const judge: AuthUser = {
@@ -222,6 +224,31 @@ describe("create-termin confirm route", () => {
 
       expect(publishAppointment).toHaveBeenCalledWith({ db: true }, "1", "d1");
       expect(response).toMatchObject({ status: 302, location: "/overview/d1/created" });
+    });
+
+    it("invites every guest once the draft is published", async () => {
+      vi.mocked(getAppointment).mockResolvedValue(completeDraft);
+
+      await callAction(action, { request: postRequest("create"), params });
+
+      expect(inviteAllGuests).toHaveBeenCalledWith("1", "d1");
+      // Only a published Terminanfrage can be answered.
+      expect(vi.mocked(publishAppointment).mock.invocationCallOrder[0]).toBeLessThan(
+        vi.mocked(inviteAllGuests).mock.invocationCallOrder[0]!,
+      );
+    });
+
+    it("invites no one when the draft is sent back or not published", async () => {
+      vi.mocked(getAppointment).mockResolvedValue({ ...completeDraft, slots: [] });
+      await callAction(action, { request: postRequest("create"), params });
+
+      vi.mocked(getAppointment).mockResolvedValue(completeDraft);
+      vi.mocked(publishAppointment).mockResolvedValue(false);
+      await callAction(action, { request: postRequest("create"), params });
+
+      await callAction(action, { request: postRequest("back"), params });
+
+      expect(inviteAllGuests).not.toHaveBeenCalled();
     });
 
     it("does not publish a draft that is no longer complete, but sends it back to the form", async () => {

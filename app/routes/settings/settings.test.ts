@@ -3,23 +3,26 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { callAction, callLoader } from "~tests/route";
 
 import { requireRole } from "~/adapters/session/session";
-import { listPilotFeatures, setPilotFeatures } from "~/adapters/users/pilot-features.server";
 import {
-  getCourt,
   getNotificationSettings,
   getResponseWorkingDays,
   setNotificationSettings,
   setResponseWorkingDays,
 } from "~/adapters/users/richter.server";
-import { deleteSitzungstag, listSitzungstage } from "~/adapters/users/sitzungstage.server";
+import {
+  deleteSitzungstag,
+  getHearingHours,
+  listSitzungstage,
+  setHearingHours,
+} from "~/adapters/users/sitzungstage.server";
 import type { AuthUser } from "~/core/domain/user";
 import { logAudit } from "~/lib/infra/logging";
 
+import { messages } from "./schema";
 import { action, loader } from "./settings";
 
 vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
 vi.mock("~/adapters/users/richter.server", () => ({
-  getCourt: vi.fn(),
   getNotificationSettings: vi.fn(),
   setNotificationSettings: vi.fn(),
   getResponseWorkingDays: vi.fn(),
@@ -28,10 +31,8 @@ vi.mock("~/adapters/users/richter.server", () => ({
 vi.mock("~/adapters/users/sitzungstage.server", () => ({
   listSitzungstage: vi.fn(),
   deleteSitzungstag: vi.fn(),
-}));
-vi.mock("~/adapters/users/pilot-features.server", () => ({
-  listPilotFeatures: vi.fn(),
-  setPilotFeatures: vi.fn(),
+  getHearingHours: vi.fn(),
+  setHearingHours: vi.fn(),
 }));
 vi.mock("~/lib/infra/logging", async () => (await import("~tests/logging")).loggingMock());
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
@@ -60,6 +61,9 @@ const save = (...checked: string[]) =>
     ]),
   );
 
+const saveHours = (body: Record<string, string>) =>
+  callAction(action, post({ intent: "verhandlungszeiten", ...body }));
+
 const saveDays = (werktage: string) =>
   callAction(action, post({ intent: "rueckmeldung", werktage }));
 
@@ -69,8 +73,7 @@ describe("settings route", () => {
     vi.mocked(requireRole).mockResolvedValue(judge);
     vi.mocked(listSitzungstage).mockResolvedValue([]);
     vi.mocked(deleteSitzungstag).mockResolvedValue(true);
-    vi.mocked(getCourt).mockResolvedValue(null);
-    vi.mocked(listPilotFeatures).mockResolvedValue([]);
+    vi.mocked(getHearingHours).mockResolvedValue(null);
     vi.mocked(getNotificationSettings).mockResolvedValue({
       onFinished: true,
       onEachAnswer: false,
@@ -91,10 +94,10 @@ describe("settings route", () => {
     expect(deleteSitzungstag).not.toHaveBeenCalled();
   });
 
-  it("lists the judge's Sitzungstage with weekday and times", async () => {
+  it("lists the judge's Sitzungstage with weekday and Abweichende Verhandlungszeiten", async () => {
     vi.mocked(listSitzungstage).mockResolvedValue([
-      { id: "s1", weekday: 2, start: 10 * 60, end: 17 * 60 },
-      { id: "s2", weekday: 4, start: 9 * 60, end: 16 * 60 },
+      { id: "s1", weekday: 2, hours: null },
+      { id: "s2", weekday: 4, hours: { start: 9 * 60, end: 16 * 60 } },
     ]);
 
     const outcome = await callLoader(loader, get());
@@ -104,28 +107,78 @@ describe("settings route", () => {
       data: {
         user: judge,
         rows: [
-          { id: "s1", weekday: "Dienstag", times: "10:00 bis 17:00" },
-          { id: "s2", weekday: "Donnerstag", times: "09:00 bis 16:00" },
+          { id: "s1", weekday: "Dienstag", hours: null },
+          { id: "s2", weekday: "Donnerstag", hours: "09:00 bis 16:00" },
         ],
       },
     });
     expect(listSitzungstage).toHaveBeenCalledWith({ db: true }, "j1");
   });
 
-  it("names the court the administration assigned to the judge", async () => {
-    vi.mocked(getCourt).mockResolvedValue("B2402");
+  describe("Verhandlungszeiten", () => {
+    it("loads the judge's general Verhandlungszeiten into the fields", async () => {
+      vi.mocked(getHearingHours).mockResolvedValue({ start: 8 * 60 + 30, end: 16 * 60 });
 
-    const outcome = await callLoader(loader, get());
-
-    expect(outcome).toMatchObject({
-      thrown: false,
-      data: { court: "Amtsgericht Biberach an der Riß" },
+      expect(await callLoader(loader, get())).toMatchObject({
+        data: {
+          hours: { startHour: "08", startMinute: "30", endHour: "16", endMinute: "00" },
+          hoursSaved: false,
+        },
+      });
+      expect(getHearingHours).toHaveBeenCalledWith({ db: true }, "j1");
     });
-    expect(getCourt).toHaveBeenCalledWith({ db: true }, "j1");
+
+    it("leaves the fields empty without Verhandlungszeiten", async () => {
+      expect(await callLoader(loader, get())).toMatchObject({
+        data: { hours: { startHour: "", startMinute: "", endHour: "", endMinute: "" } },
+      });
+    });
+
+    it("stores them and says so on the page", async () => {
+      const outcome = await saveHours({
+        startHour: "08",
+        startMinute: "30",
+        endHour: "16",
+        endMinute: "00",
+      });
+
+      expect(outcome).toMatchObject({
+        status: 302,
+        location: "/einstellungen?verhandlungszeiten-gespeichert",
+      });
+      expect(setHearingHours).toHaveBeenCalledWith({ db: true }, "j1", {
+        start: 8 * 60 + 30,
+        end: 16 * 60,
+      });
+      const after = await callLoader(loader, {
+        request: new Request("http://localhost/einstellungen?verhandlungszeiten-gespeichert"),
+      });
+      expect(after).toMatchObject({ data: { hoursSaved: true } });
+    });
+
+    it("removes them when the fields are empty", async () => {
+      await saveHours({});
+
+      expect(setHearingHours).toHaveBeenCalledWith({ db: true }, "j1", null);
+    });
+
+    it("rejects an end before the start and keeps what was typed", async () => {
+      const typed = { startHour: "16", startMinute: "00", endHour: "08", endMinute: "00" };
+
+      expect(await saveHours(typed)).toMatchObject({
+        thrown: false,
+        status: 400,
+        data: { hours: { values: typed, errors: { range: messages.range } } },
+      });
+      expect(setHearingHours).not.toHaveBeenCalled();
+    });
   });
 
-  it("has no court for a judge without one", async () => {
-    expect(await callLoader(loader, get())).toMatchObject({ data: { court: null } });
+  it("does not load the court, which the page no longer shows", async () => {
+    const outcome = await callLoader(loader, get());
+
+    expect(outcome).toMatchObject({ thrown: false });
+    expect(outcome.data).not.toHaveProperty("court");
   });
 
   it("no longer lets the judge change the court", async () => {
@@ -161,85 +214,17 @@ describe("settings route", () => {
     expect(deleteSitzungstag).not.toHaveBeenCalled();
   });
 
-  describe("pilot features", () => {
-    it("loads the features the judge switched on", async () => {
-      vi.mocked(listPilotFeatures).mockResolvedValue(["native-date-time"]);
-
-      const outcome = await callLoader(loader, get());
-
-      expect(outcome).toMatchObject({
-        data: { pilotFeatures: ["native-date-time"], pilotSaved: false },
-      });
-      expect(listPilotFeatures).toHaveBeenCalledWith({ db: true }, "j1");
-    });
-
-    it("switches on the checked features, records the change and says so on the page", async () => {
-      const outcome = await callAction(
-        action,
-        post([
-          ["intent", "pilot"],
-          ["pilotfunktion", "native-date-time"],
-        ]),
-      );
-
-      expect(outcome).toMatchObject({
-        status: 302,
-        location: "/einstellungen?pilotfunktionen-gespeichert",
-      });
-      expect(setPilotFeatures).toHaveBeenCalledWith({ db: true }, "j1", ["native-date-time"]);
-      expect(logAudit).toHaveBeenCalledWith("pilot-feature.changed", {
-        actorId: "j1",
-        feature: "native-date-time",
-        enabled: true,
-      });
-      const after = await callLoader(loader, {
-        request: new Request("http://localhost/einstellungen?pilotfunktionen-gespeichert"),
-      });
-      expect(after).toMatchObject({ data: { pilotSaved: true } });
-    });
-
-    it("switches off the features that are not checked", async () => {
-      vi.mocked(listPilotFeatures).mockResolvedValue(["native-date-time"]);
-
-      await callAction(action, post({ intent: "pilot" }));
-
-      expect(setPilotFeatures).toHaveBeenCalledWith({ db: true }, "j1", []);
-      expect(logAudit).toHaveBeenCalledWith("pilot-feature.changed", {
-        actorId: "j1",
-        feature: "native-date-time",
-        enabled: false,
-      });
-    });
-
-    it("records nothing when no feature changed", async () => {
-      vi.mocked(listPilotFeatures).mockResolvedValue(["native-date-time"]);
-
+  it("no longer takes pilot features from the settings", async () => {
+    expect(
       await callAction(
         action,
         post([
           ["intent", "pilot"],
           ["pilotfunktion", "native-date-time"],
         ]),
-      );
-
-      expect(setPilotFeatures).toHaveBeenCalledWith({ db: true }, "j1", ["native-date-time"]);
-      expect(logAudit).not.toHaveBeenCalled();
-    });
-
-    it("answers 400 to a feature that does not exist", async () => {
-      const outcome = await callAction(
-        action,
-        post([
-          ["intent", "pilot"],
-          ["pilotfunktion", "native-date-time"],
-          ["pilotfunktion", "time-travel"],
-        ]),
-      );
-
-      expect(outcome).toMatchObject({ thrown: true, status: 400 });
-      expect(setPilotFeatures).not.toHaveBeenCalled();
-      expect(logAudit).not.toHaveBeenCalled();
-    });
+      ),
+    ).toMatchObject({ thrown: true, status: 400 });
+    expect(logAudit).not.toHaveBeenCalled();
   });
 
   describe("e-mail notifications", () => {

@@ -1,14 +1,29 @@
 import { describe, expect, it } from "vitest";
 
-import { compareSitzungstage, findOverlap, isWeekday, overlaps, WEEKDAYS } from "./sitzungstag.ts";
+import {
+  compareSitzungstage,
+  findSameWeekday,
+  hearingHoursOn,
+  isSitzungstag,
+  isWeekday,
+  WEEKDAYS,
+  type SitzungstagEntry,
+} from "./sitzungstag.ts";
 
-const at = (hour: number) => hour * 60;
-const day = (weekday: 1 | 2 | 3 | 4 | 5, start: number, end: number, id = "x") => ({
-  id,
-  weekday,
-  start: at(start),
-  end: at(end),
-});
+const at = (hour: number, minute = 0) => hour * 60 + minute;
+const general = { start: at(8, 30), end: at(16) };
+const thursdayHours = { start: at(10), end: at(15, 30) };
+// Tuesday with the general hours, Thursday with hours of its own.
+const sitzungstage: SitzungstagEntry[] = [
+  { weekday: 2, hours: null },
+  { weekday: 4, hours: thursdayHours },
+];
+
+// 8 December 2026 is a Tuesday.
+const TUESDAY = "2026-12-08";
+const WEDNESDAY = "2026-12-09";
+const THURSDAY = "2026-12-10";
+const SATURDAY = "2026-12-12";
 
 describe("weekdays", () => {
   it("are Monday to Friday", () => {
@@ -21,45 +36,69 @@ describe("weekdays", () => {
   });
 });
 
-describe("overlaps", () => {
-  it("is true when two on the same weekday share some time", () => {
-    expect(overlaps(day(2, 9, 12), day(2, 11, 14))).toBe(true);
-    expect(overlaps(day(2, 9, 17), day(2, 10, 11))).toBe(true);
-    expect(overlaps(day(2, 9, 12), day(2, 9, 12))).toBe(true);
-  });
-
-  it("is false when they only touch", () => {
-    expect(overlaps(day(2, 9, 12), day(2, 12, 14))).toBe(false);
-    expect(overlaps(day(2, 12, 14), day(2, 9, 12))).toBe(false);
-  });
-
-  it("is false on different weekdays", () => {
-    expect(overlaps(day(2, 9, 12), day(3, 9, 12))).toBe(false);
-  });
-});
-
-describe("findOverlap", () => {
-  it("finds the earliest one that overlaps", () => {
-    const others = [day(2, 13, 15, "late"), day(2, 8, 10, "early"), day(4, 9, 17, "other")];
-    expect(findOverlap(day(2, 9, 14), others)?.id).toBe("early");
-  });
-
-  it("finds none when nothing overlaps", () => {
-    expect(findOverlap(day(2, 9, 12), [day(2, 12, 14), day(3, 9, 12)])).toBeUndefined();
-    expect(findOverlap(day(2, 9, 12), [])).toBeUndefined();
-  });
-});
-
 describe("compareSitzungstage", () => {
-  it("sorts by weekday, then by start", () => {
+  it("sorts by weekday", () => {
     const sorted = [
-      day(4, 9, 16, "d"),
-      day(2, 14, 17, "b2"),
-      day(2, 9, 12, "b1"),
-      day(1, 9, 10, "a"),
-    ]
-      .sort(compareSitzungstage)
-      .map(({ id }) => id);
-    expect(sorted).toEqual(["a", "b1", "b2", "d"]);
+      { weekday: 5 as const, hours: null },
+      { weekday: 1 as const, hours: thursdayHours },
+      { weekday: 3 as const, hours: null },
+    ].sort(compareSitzungstage);
+    expect(sorted.map(({ weekday }) => weekday)).toEqual([1, 3, 5]);
+  });
+});
+
+describe("findSameWeekday", () => {
+  const others = [
+    { id: "a", weekday: 2 as const, hours: null },
+    { id: "b", weekday: 4 as const, hours: thursdayHours },
+  ];
+
+  it("finds the entry on the same weekday, whatever its hours", () => {
+    expect(findSameWeekday({ weekday: 4, hours: null }, others)?.id).toBe("b");
+    expect(findSameWeekday({ weekday: 2, hours: general }, others)?.id).toBe("a");
+  });
+
+  it("finds nothing on a free weekday", () => {
+    expect(findSameWeekday({ weekday: 1, hours: null }, others)).toBeUndefined();
+    expect(findSameWeekday({ weekday: 1, hours: null }, [])).toBeUndefined();
+  });
+});
+
+describe("isSitzungstag", () => {
+  it("is true on the weekdays of the Sitzungstage", () => {
+    expect(isSitzungstag(TUESDAY, sitzungstage)).toBe(true);
+    expect(isSitzungstag(THURSDAY, sitzungstage)).toBe(true);
+    expect(isSitzungstag("2026-12-15", sitzungstage)).toBe(true);
+  });
+
+  it("is false on other weekdays and on weekends", () => {
+    expect(isSitzungstag(WEDNESDAY, sitzungstage)).toBe(false);
+    expect(isSitzungstag(SATURDAY, sitzungstage)).toBe(false);
+    expect(isSitzungstag("2026-12-13", sitzungstage)).toBe(false);
+  });
+
+  it("is false on every day without Sitzungstage", () => {
+    expect(isSitzungstag(TUESDAY, [])).toBe(false);
+  });
+});
+
+describe("hearingHoursOn", () => {
+  it("takes the Abweichende Verhandlungszeiten of the Sitzungstag", () => {
+    expect(hearingHoursOn(THURSDAY, { hours: general, sitzungstage })).toEqual(thursdayHours);
+    expect(hearingHoursOn(THURSDAY, { hours: null, sitzungstage })).toEqual(thursdayHours);
+  });
+
+  it("takes the general Verhandlungszeiten on a Sitzungstag without its own", () => {
+    expect(hearingHoursOn(TUESDAY, { hours: general, sitzungstage })).toEqual(general);
+  });
+
+  it("takes the general Verhandlungszeiten on a day that is not a Sitzungstag", () => {
+    expect(hearingHoursOn(WEDNESDAY, { hours: general, sitzungstage })).toEqual(general);
+    expect(hearingHoursOn(SATURDAY, { hours: general, sitzungstage: [] })).toEqual(general);
+  });
+
+  it("is null without any hours", () => {
+    expect(hearingHoursOn(TUESDAY, { hours: null, sitzungstage })).toBeNull();
+    expect(hearingHoursOn(WEDNESDAY, { hours: null, sitzungstage: [] })).toBeNull();
   });
 });

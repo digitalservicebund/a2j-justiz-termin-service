@@ -1,17 +1,15 @@
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
 import { figma, judge } from "~/routes/kitchen-sink/fixtures";
 
-import {
-  describeSitzungstag,
-  emptySitzungstag,
-  messages,
-  toSitzungstagInput,
-  type SitzungstagInput,
-} from "./schema";
+import { emptySitzungstag, messages, toSitzungstagInput, type SitzungstagInput } from "./schema";
 import type * as route from "./sitzungstag";
 import SitzungstagPage from "./sitzungstag";
+import type { SitzungstagContext } from "./sitzungstag-page";
 
-const tuesday = toSitzungstagInput({ weekday: 2, start: 8 * 60 + 30, end: 16 * 60 });
+const thursday = toSitzungstagInput({
+  weekday: 4,
+  hours: { start: 10 * 60, end: 15 * 60 + 30 },
+});
 
 const invalidTimes: SitzungstagInput = {
   weekday: "",
@@ -21,34 +19,35 @@ const invalidTimes: SitzungstagInput = {
   endMinute: "99",
 };
 
-const layout =
-  "Mit Seitenleiste und Breadcrumb „Einstellungen“ statt „Einrichtung“; Kicker „Sitzungstage“ statt „Einrichtung“; Überschrift „Wann ist Ihr Sitzungstag und wann sind Ihre reguläre Verhandlungszeiten?“ statt „An welchem Tag und zu welchen Zeiten verhandeln Sie üblicherweise?“; Einleitungstext kürzer; „Reguläre Verhandlungszeiten“ als Pflichtfeld statt „Abweichende Verhandlungszeiten - Optional“; Feldbeschriftungen „Beginn“/„Ende“ über Stunde/Minute";
+const labels =
+  "Uhrzeitfelder des Browsers „Beginn“ und „Ende“ statt Stunde und Minute (Pilotfunktion „native-date-time“)";
 
-export const sitzungstagEntry = kitchenSinkEntry<typeof route>({
-  id: "sitzungstag",
-  title: "Sitzungstag",
-  path: "/einstellungen/sitzungstage/:sitzungstagId",
-  figma: figma("2814-165482"),
-  Component: SitzungstagPage,
-  states: {
+// The states of the page, in the settings or in the setup (Einrichtung).
+function states(context: SitzungstagContext) {
+  const layout =
+    context === "settings"
+      ? `Mit Seitenleiste, Breadcrumb und Kicker „Einstellungen“ statt „Einrichtung“; ${labels}`
+      : labels;
+  const page = { user: judge, context };
+  return {
     neu: {
       title: "Neuer Sitzungstag",
-      status: { kind: "differs", reason: layout },
-      loaderData: { user: judge, values: emptySitzungstag },
+      status: { kind: "differs" as const, reason: layout },
+      loaderData: { ...page, values: emptySitzungstag },
     },
     bearbeiten: {
-      title: "Sitzungstag bearbeiten",
-      status: { kind: "differs", reason: layout },
-      loaderData: { user: judge, values: tuesday },
+      title: "Sitzungstag mit abweichenden Verhandlungszeiten bearbeiten",
+      status: { kind: "differs" as const, reason: layout },
+      loaderData: { ...page, values: thursday },
     },
     "fehler-angaben": {
-      title: "Wochentag und Zeiten fehlen oder ungültig",
+      title: "Wochentag fehlt, Zeiten ungültig",
       figma: figma("2814-165848"),
       status: {
-        kind: "differs",
+        kind: "differs" as const,
         reason: `${layout}; je eine Meldung für Start- und Endzeit („Geben Sie eine gültige Startzeit an.“, „… Endzeit an.“) statt „Geben Sie gültige Verhandlungszeiten an.“`,
       },
-      loaderData: { user: judge, values: emptySitzungstag },
+      loaderData: { ...page, values: emptySitzungstag },
       actionData: {
         values: invalidTimes,
         errors: { weekday: messages.weekday, start: messages.start, end: messages.end },
@@ -58,31 +57,45 @@ export const sitzungstagEntry = kitchenSinkEntry<typeof route>({
       title: "Endzeit vor Startzeit",
       figma: figma("2814-165848"),
       status: {
-        kind: "differs",
-        reason: `${layout}; Meldung „Die Endzeit muss nach der Startzeit liegen.“ hat im Design keine Entsprechung`,
+        kind: "differs" as const,
+        reason: `${layout}; eigener Text „Die Endzeit muss nach der Startzeit liegen.“ statt des Platzhalters „[Die Verhandlungszeit überschneidet sich .]“`,
       },
-      loaderData: { user: judge, values: emptySitzungstag },
+      loaderData: { ...page, values: emptySitzungstag },
       actionData: {
-        values: { ...tuesday, startHour: "16", endHour: "08" },
+        values: { ...thursday, startHour: "16", endHour: "08" },
         errors: { range: messages.range },
       },
     },
-    "fehler-ueberschneidung": {
-      title: "Überschneidung mit anderem Sitzungstag",
+    "fehler-wochentag-vergeben": {
+      title: "Wochentag ist schon ein Sitzungstag",
       figma: figma("2814-165848"),
       status: {
-        kind: "differs",
-        reason: `${layout}; Meldung nennt den überschneidenden Sitzungstag („Dieser Sitzungstag überschneidet sich mit …“)`,
+        kind: "differs" as const,
+        reason: `${layout}; eigener Text „Donnerstag ist schon ein Sitzungstag. …“ unter dem Wochentag statt des Platzhalters „[Die Verhandlungszeit überschneidet sich .]“: jeder Wochentag ist höchstens einmal ein Sitzungstag`,
       },
-      loaderData: { user: judge, values: emptySitzungstag },
+      loaderData: { ...page, values: emptySitzungstag },
       actionData: {
-        values: { ...tuesday, startHour: "10" },
-        errors: {
-          overlap: messages.overlap(
-            describeSitzungstag({ weekday: 2, start: 9 * 60, end: 12 * 60 }),
-          ),
-        },
+        values: { ...emptySitzungstag, weekday: "4" },
+        errors: { sameWeekday: messages.sameWeekday("Donnerstag") },
       },
     },
-  },
+  };
+}
+
+export const sitzungstagEntry = kitchenSinkEntry<typeof route>({
+  id: "sitzungstag",
+  title: "Sitzungstag (Einstellungen)",
+  path: "/einstellungen/sitzungstage/:sitzungstagId",
+  figma: figma("2814-165482"),
+  Component: SitzungstagPage,
+  states: states("settings"),
+});
+
+export const setupSitzungstagEntry = kitchenSinkEntry<typeof route>({
+  id: "einrichtung-sitzungstag",
+  title: "Sitzungstag (Einrichtung)",
+  path: "/einrichtung/sitzungstage/:sitzungstagId",
+  figma: figma("2814-165482"),
+  Component: SitzungstagPage,
+  states: states("setup"),
 });

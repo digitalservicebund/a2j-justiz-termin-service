@@ -3,15 +3,12 @@ import { createRoutesStub, data, useRouteError } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 
 import { getSessionUser } from "~/adapters/session/session";
-import { listPilotFeatures } from "~/adapters/users/pilot-features.server";
 import { NOT_FOUND_TITLE } from "~/components/shared/NotFoundPage";
 import { PAGE_TITLE } from "~/lib/web/page-meta";
 
 import { ErrorBoundary, Layout, loader } from "./root";
 
 vi.mock("~/adapters/session/session", () => ({ getSessionUser: vi.fn() }));
-vi.mock("~/adapters/users/pilot-features.server", () => ({ listPilotFeatures: vi.fn() }));
-vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 vi.mock("~/lib/infra/env", () => ({ requireEnv: () => "http://localhost:3000" }));
 
 // The router hands the thrown value to the boundary; the stub does the same through the hook.
@@ -102,24 +99,20 @@ describe("root loader", () => {
     context: {},
   } as Parameters<typeof loader>[0];
 
-  it("loads the pilot features of the signed-in user", async () => {
+  it("gives a signed-in user the pilot features that are switched on in code", async () => {
     vi.mocked(getSessionUser).mockResolvedValue({
       id: "j1",
       name: "Judge A",
       email: "judge.a@example.com",
       roles: ["richter"],
     });
-    vi.mocked(listPilotFeatures).mockResolvedValue(["native-date-time"]);
 
     expect(await loader(args)).toMatchObject({ pilotFeatures: ["native-date-time"] });
-    expect(listPilotFeatures).toHaveBeenCalledWith({ db: true }, "j1");
   });
 
-  it("gives a guest the default features, without asking the database", async () => {
+  it("gives a guest the same pilot features", async () => {
     vi.mocked(getSessionUser).mockResolvedValue(null);
-    vi.mocked(listPilotFeatures).mockClear();
 
     expect(await loader(args)).toMatchObject({ user: null, pilotFeatures: ["native-date-time"] });
-    expect(listPilotFeatures).not.toHaveBeenCalled();
   });
 });

@@ -1,31 +1,6 @@
-import type { Page } from "@playwright/test";
-import type { Kysely } from "kysely";
-
-import type { Database } from "../app/database/types.ts";
 import { BASE_PATH, expect, signIn, test } from "./fixtures.ts";
 
-const SETTINGS = `${BASE_PATH}/einstellungen`;
-const NATIVE_DATE_TIME = "Datum und Uhrzeit mit der Auswahl Ihres Browsers eingeben";
-
-const pilotCheckbox = (page: Page) => page.getByRole("checkbox", { name: NATIVE_DATE_TIME });
-
-async function savePilotFeatures(page: Page) {
-  await page
-    .locator("form")
-    .filter({ has: pilotCheckbox(page) })
-    .getByRole("button", { name: "Speichern" })
-    .click();
-  await expect(page.getByText("Ihre Pilotfunktionen wurden gespeichert.")).toBeVisible();
-}
-
-const choices = (db: Kysely<Database>, userId: string) =>
-  db
-    .selectFrom("pilot_feature")
-    .select(["feature", "enabled"])
-    .where("user_id", "=", userId)
-    .execute();
-
-test("a judge has native date and time inputs by default and switches them off and on", async ({
+test("a judge has native date and time inputs, and no setting to change that", async ({
   page,
   users,
   db,
@@ -42,12 +17,21 @@ test("a judge has native date and time inputs by default and switches them off a
     })
     .returning("id")
     .executeTakeFirstOrThrow();
-  const newSlot = `${BASE_PATH}/overview/${id}/zeitfenster/neu`;
   await signIn(page, judge);
 
-  // On by default, without a choice: one native input each for the date and the times. 09:00 to
-  // 10:30 Berlin time in January is 08:00 to 09:30 UTC.
-  await page.goto(newSlot);
+  // Pilot features are switched in code, so the settings do not offer them.
+  await page.goto(`${BASE_PATH}/einstellungen`);
+  await expect(page.getByRole("heading", { level: 2, name: "Rückmeldedatum" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Pilotfunktionen" })).toHaveCount(0);
+  await expect(
+    page.getByRole("checkbox", {
+      name: "Datum und Uhrzeit mit der Auswahl Ihres Browsers eingeben",
+    }),
+  ).toHaveCount(0);
+
+  // One native input each for the date and the times. 09:00 to 10:30 Berlin time in January is
+  // 08:00 to 09:30 UTC.
+  await page.goto(`${BASE_PATH}/overview/${id}/zeitfenster/neu`);
   await expect(page.getByRole("textbox", { name: "Tag" })).toHaveCount(0);
   await page.getByLabel("Datum", { exact: true }).fill("2099-01-07");
   await page.getByLabel("Beginn", { exact: true }).fill("09:00");
@@ -73,36 +57,22 @@ test("a judge has native date and time inputs by default and switches them off a
       end_time: new Date("2099-01-07T09:30:00Z"),
     },
   ]);
-  expect(await choices(db, judge.id)).toEqual([]);
+});
 
-  // Off: the separate fields, and the choice is kept against the default.
-  await page.goto(SETTINGS);
-  await expect(pilotCheckbox(page)).toBeChecked();
-  await pilotCheckbox(page).uncheck();
-  await savePilotFeatures(page);
-  await expect(pilotCheckbox(page)).not.toBeChecked();
-  expect(await choices(db, judge.id)).toEqual(
-    expect.arrayContaining([
-      { feature: "native-date-time", enabled: false },
-      { feature: "min-duration", enabled: false },
-    ]),
-  );
-  await page.goto(newSlot);
+test("a choice stored earlier does not change the pilot features", async ({ page, users, db }) => {
+  const judge = await users.create({ roles: ["richter"] });
+  await db
+    .insertInto("pilot_feature")
+    .values([
+      { user_id: judge.id, feature: "native-date-time", enabled: false },
+      { user_id: judge.id, feature: "min-duration", enabled: true },
+    ])
+    .execute();
+  await signIn(page, judge);
+
+  await page.goto(`${BASE_PATH}/overview/new`);
+  await expect(page.getByRole("textbox", { name: "Aktenzeichen" })).toBeVisible();
   await expect(
-    page.getByRole("group", { name: "Datum" }).getByRole("textbox", { name: "Tag" }),
-  ).toBeVisible();
-
-  // On again: back to the native inputs.
-  await page.goto(SETTINGS);
-  await pilotCheckbox(page).check();
-  await savePilotFeatures(page);
-  expect(await choices(db, judge.id)).toEqual(
-    expect.arrayContaining([
-      { feature: "native-date-time", enabled: true },
-      { feature: "min-duration", enabled: false },
-    ]),
-  );
-  await page.goto(newSlot);
-  await expect(page.getByLabel("Datum", { exact: true })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Tag" })).toHaveCount(0);
+    page.getByRole("textbox", { name: "Mindestdauer der Verhandlung in Minuten" }),
+  ).toHaveCount(0);
 });

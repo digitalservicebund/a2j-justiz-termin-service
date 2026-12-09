@@ -139,6 +139,10 @@ vi.mock("~/adapters/users/richter.server", () => ({
   getCourt: vi.fn(async () => richter.court),
   getResponseWorkingDays: vi.fn(async () => richter.workingDays),
 }));
+vi.mock("~/adapters/users/sitzungstage.server", () => ({
+  getHearingHours: vi.fn(async () => null),
+  listSitzungstage: vi.fn(async () => []),
+}));
 vi.mock("~/adapters/users/pilot-features.server", () => ({
   isPilotFeatureEnabled: vi.fn(async () => pilot.minDuration),
 }));
@@ -539,11 +543,12 @@ describe("CreateTermin participants", () => {
 });
 
 describe("CreateTermin court", () => {
-  it("names the judge's court without a way to change it", async () => {
+  it("does not show the court, nor a way to change it", async () => {
     renderPage();
 
-    expect(await screen.findByText("Amtsgericht Biberach an der Riß")).toBeVisible();
-    expect(screen.getByText("Gericht")).toBeVisible();
+    expect(await screen.findByRole("textbox", { name: "Aktenzeichen" })).toBeVisible();
+    expect(screen.queryByText("Amtsgericht Biberach an der Riß")).not.toBeInTheDocument();
+    expect(screen.queryByText("Gericht")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Gericht ändern" })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Gericht" })).not.toBeInTheDocument();
     expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
@@ -565,25 +570,21 @@ describe("CreateTermin court", () => {
     seedDraft("A 1", [], [], 60, "D2000");
     renderPage("/overview/new?entwurf=abc");
 
-    expect(await screen.findByText("Amtsgericht Biberach an der Riß")).toBeVisible();
     await user().click(
-      screen.getByRole("button", { name: "Person mit E-Mail-Adresse hinzufügen" }),
+      await screen.findByRole("button", { name: "Person mit E-Mail-Adresse hinzufügen" }),
     );
     await screen.findByRole("heading", { name: "Wie lautet die E-Mail-Adresse der Person?" });
 
     expect(drafts.get("abc")?.courtCode).toBe("B2402");
   });
 
-  it("tells a judge without a court to ask the administration", async () => {
+  it("says nothing about a missing court before the judge tries to go on", async () => {
     richter.court = null;
     renderPage();
 
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Kein Gericht zugeordnet");
-    expect(alert).toHaveTextContent(
-      "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.",
-    );
-    expect(alert).toHaveClass("kern-alert--warning");
+    expect(await screen.findByRole("textbox", { name: "Aktenzeichen" })).toBeVisible();
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText("Kein Gericht zugeordnet")).not.toBeInTheDocument();
   });
 
   it("keeps a judge without a court from going on to the review", async () => {
@@ -602,7 +603,12 @@ describe("CreateTermin court", () => {
 
     await user().click(await screen.findByRole("button", { name: "Weiter" }));
 
-    await vi.waitFor(() => expect(screen.getByRole("alert")).toHaveClass("kern-alert--danger"));
+    const alert = await screen.findByRole("alert");
+    expect(alert).toHaveTextContent("Kein Gericht zugeordnet");
+    expect(alert).toHaveTextContent(
+      "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.",
+    );
+    expect(alert).toHaveClass("kern-alert--danger");
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
       "Geben Sie die Verhandlungsdaten an",
     );

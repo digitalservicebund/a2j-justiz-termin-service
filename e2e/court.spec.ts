@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { BASE_PATH, expect, signIn, test } from "./fixtures.ts";
+import { BASE_PATH, expect, signIn, test, saveSlot } from "./fixtures.ts";
 
 // Dates relative to today so the "no past dates" rule never makes this test age badly, in the
 // form of a native date input.
@@ -19,15 +19,11 @@ async function addSlot(page: Page, daysFromToday: number) {
   await field(page, "Datum").fill(inDays(daysFromToday));
   await field(page, "Beginn").fill("09:00");
   await field(page, "Ende").fill("11:00");
-  await page.getByRole("button", { name: "Speichern" }).click();
+  await saveSlot(page);
   await expect(
     page.getByRole("heading", { level: 1, name: "Geben Sie die Verhandlungsdaten an" }),
   ).toBeVisible();
 }
-
-// The court of the draft, as the form names it.
-const draftCourt = (page: Page) =>
-  page.locator(".create-termin__court .kern-description-list-item__value");
 
 test("an administrator assigns a judge's court, which the judge's Terminanfragen take", async ({
   page,
@@ -58,20 +54,18 @@ test("an administrator assigns a judge's court, which the judge's Terminanfragen
   const judgeContext = await browser.newContext({ extraHTTPHeaders });
   try {
     const judgePage = await judgeContext.newPage();
-    await signIn(judgePage, judge);
+    // A new judge starts with the setup (Einrichtung).
+    await signIn(judgePage, judge, { landing: "/einrichtung" });
 
-    // The settings name the court and offer no way to change it.
+    // The settings do not show the court, and offer no way to change it.
     await judgePage.goto(`${BASE_PATH}/einstellungen`);
-    await expect(
-      judgePage.getByText(
-        "Ihr Gericht: Amtsgericht Biberach an der Riß. Änderungen nimmt die Administration vor.",
-      ),
-    ).toBeVisible();
+    await expect(judgePage.getByText(/Ihr Gericht/)).toHaveCount(0);
     await expect(judgePage.getByRole("combobox")).toHaveCount(0);
 
-    // A new Terminanfrage names it, without a way to change it.
+    // A new Terminanfrage does not show it either.
     await judgePage.goto(`${BASE_PATH}/overview/new`);
-    await expect(draftCourt(judgePage)).toHaveText("Amtsgericht Biberach an der Riß");
+    await expect(judgePage.getByRole("textbox", { name: "Aktenzeichen" })).toBeVisible();
+    await expect(judgePage.getByText("Amtsgericht Biberach an der Riß")).toHaveCount(0);
     await expect(judgePage.getByRole("combobox", { name: "Gericht" })).toHaveCount(0);
     await expect(judgePage.getByRole("button", { name: "Gericht ändern" })).toHaveCount(0);
     await judgePage.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 1/26");
@@ -153,7 +147,8 @@ test("a judge without a court cannot go on to the review", async ({ page, users 
   await page.goto(`${BASE_PATH}/overview/new`);
   const notice =
     "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.";
-  await expect(page.getByRole("alert")).toContainText(notice);
+  // Nothing is said before the judge tries to go on.
+  await expect(page.getByRole("alert")).toHaveCount(0);
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 3/26");
   await addSlot(page, 7);
   await addSlot(page, 8);
@@ -169,7 +164,7 @@ test("a judge without a court cannot go on to the review", async ({ page, users 
   await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));
 
   await page.goto(`${BASE_PATH}/einstellungen`);
-  await expect(page.getByText(notice)).toBeVisible();
+  await expect(page.getByText(notice)).toHaveCount(0);
 });
 
 test("the page to change the court of a draft is gone", async ({ page, users, db }) => {

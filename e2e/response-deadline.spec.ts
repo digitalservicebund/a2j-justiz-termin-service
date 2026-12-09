@@ -8,7 +8,7 @@ import { isWeekend, nthWorkingDay } from "../app/core/domain/time/response-deadl
 import { berlinDay } from "../app/core/domain/time/time-zone.ts";
 import { moveToArbeitstage } from "../app/database/migrations/0023-response-working-days-arbeitstage.ts";
 import type { Database } from "../app/database/types.ts";
-import { BASE_PATH, expect, signIn, test } from "./fixtures.ts";
+import { BASE_PATH, expect, signIn, test, saveSlot } from "./fixtures.ts";
 
 // The Berlin day `days` days from today, "YYYY-MM-DD", as a native date input takes it.
 const inDays = (days: number) => berlinDay(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
@@ -32,7 +32,7 @@ async function addSlot(page: Page, day: string) {
   await field(page, "Datum").fill(day);
   await field(page, "Beginn").fill("09:00");
   await field(page, "Ende").fill("11:00");
-  await page.getByRole("button", { name: "Speichern" }).click();
+  await saveSlot(page);
   await expect(page).toHaveURL(/\/overview\/new\?entwurf=/);
 }
 
@@ -198,7 +198,9 @@ test("the working days in the settings decide the proposed Rückmeldedatum", asy
   const judge = await users.create({ roles: ["richter"] });
   await signIn(page, judge);
   await page.goto(`${BASE_PATH}/einstellungen`);
-  const days = page.getByRole("textbox", { name: "Gewünschte Rückmeldung in Tagen" });
+  // Without JavaScript the number stepper is a plain number field, without its buttons.
+  const days = page.getByRole("spinbutton", { name: "Gewünschte Rückmeldung in Werktagen" });
+  await expect(page.getByRole("button", { name: "Einen Werktag mehr" })).toHaveCount(0);
   const section = page
     .locator("form")
     .filter({ has: page.getByRole("heading", { name: "Rückmeldedatum" }) });
