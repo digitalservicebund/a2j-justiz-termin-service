@@ -106,6 +106,13 @@ Log with `log` and `logAudit` from `app/lib/infra/logging.ts`, never with `conso
 - Record what a user, administrator or the system did with `logAudit(event, { actorId, … })`. Add new event names to the `AuditEvent` type.
 - In tests that check logging, mock the module with `loggingMock()` from `~tests/logging` and assert on `log.*` and `logAudit`.
 
+## Personal data
+
+`doc/datenfluss.md` describes which personal data the app collects, where it goes and when it is deleted. It is written in German on purpose; keep it in German.
+
+- When a change adds, sends or deletes personal data, or changes how long it is kept, update `doc/datenfluss.md` in the same pull request.
+- Such a change may also affect the privacy policy or other data protection documents. Say so in the pull request description, so the team can check them.
+
 ## Git hooks
 
 `lefthook.yml` defines pre-commit and pre-push hooks, but they are not installed automatically. Run `lefthook install` once per clone. Running `lefthook run` also installs the git hooks into `.git/hooks` as a side effect.

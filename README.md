@@ -259,7 +259,11 @@ app/
 ├── app.css                 # KERN Native/font imports + global defaults
 └── root.tsx                # Root layout
 doc/adr/                    # Architecture decision records
+doc/datenfluss.md           # Data flow: which data the app collects, where it goes, when it is deleted
 ```
+
+Keep `doc/datenfluss.md` up to date: update it in the same pull request whenever a change adds,
+sends or deletes personal data, or changes how long it is kept.
 
 Imports point one way. `core` imports no other layer. `adapters` use `core`, `database` and
 `lib/infra`; the session adapter also uses `lib/auth`. `lib/calendar`, `lib/email` and `lib/erv`
