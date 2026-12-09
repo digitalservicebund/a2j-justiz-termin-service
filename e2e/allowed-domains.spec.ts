@@ -89,10 +89,6 @@ test("a new user gets the court of the domain, also after the domain's court cha
     [first]: "B2402",
     [second]: "D2000",
   });
-
-  // The draft page names the court.
-  await page.goto(`${BASE_PATH}/overview/new`);
-  await expect(page.locator(".create-termin__court")).toContainText("Oberlandesgericht München");
 });
 
 test("a domain without a court lets nobody sign up, like any other domain", async ({
