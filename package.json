@@ -37,7 +37,7 @@
     "html-template-tag": "5.0.0",
     "isbot": "5.2.5",
     "kysely": "0.29.9",
-    "nodemailer": "10.6.3",
+    "nodemailer": "10.6.4",
     "pdfkit": "0.21.0",
     "pg": "8.23.1",
     "pino": "10.4.0",
