@@ -209,7 +209,7 @@ describe("survey confirm route", () => {
         availability: [range(w1), range(w3)],
       },
     );
-    expect(response.location).toBe("/anfrage/t1/naechste-schritte?teilnehmer=p9");
+    expect(response.location).toBe("/anfrage/t1/abwesenheiten?teilnehmer=p9");
   });
 
   it("tells the judge about the answer after it is stored, under the entered name", async () => {
@@ -243,7 +243,7 @@ describe("survey confirm route", () => {
       expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
       expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
       expect(issueResponseOverview).not.toHaveBeenCalled();
-      expect(response.location).toBe("/anfrage/t1/naechste-schritte?teilnehmer=p9");
+      expect(response.location).toBe("/anfrage/t1/abwesenheiten?teilnehmer=p9");
     });
 
     it.each(["all-answered", "no-window"] as const)(
@@ -307,7 +307,7 @@ describe("survey confirm route", () => {
       const response = await callAction(action, { request: postRequest(finish), params });
 
       expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
-      expect(response.location).toBe("/anfrage/t1/naechste-schritte?teilnehmer=p9");
+      expect(response.location).toBe("/anfrage/t1/abwesenheiten?teilnehmer=p9");
     });
   });
 
@@ -317,7 +317,7 @@ describe("survey confirm route", () => {
     const response = await callAction(action, { request: postRequest(finish), params });
 
     expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
-    expect(response.location).toBe("/anfrage/t1/naechste-schritte?teilnehmer=p9");
+    expect(response.location).toBe("/anfrage/t1/abwesenheiten?teilnehmer=p9");
   });
 
   it("stores the answer of a personal link for its participant and ignores a submitted name", async () => {

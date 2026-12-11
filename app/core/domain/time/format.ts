@@ -104,6 +104,26 @@ export function formatResponseDeadline(day: string): string {
   return `${formatCalendarDate(year, month, date)}, 23:59 Uhr`;
 }
 
+// Calendar days "YYYY-MM-DD" from start to end, both included, the way people write them:
+// "19. Februar 2027" for a single day, "1. bis 7. Februar 2027" within a month,
+// "27. Januar bis 3. Februar 2027" within a year, else "22. Dezember 2026 bis 10. Januar 2027".
+export function formatDaySpan(start: string, end: string): string {
+  const [from, to] = [calendarDayToDate(start), calendarDayToDate(end)];
+  const last = calendarDateWithoutWeekday.format(to);
+  if (start === end) return last;
+  const sameYear = from.getUTCFullYear() === to.getUTCFullYear();
+  const sameMonth = sameYear && from.getUTCMonth() === to.getUTCMonth();
+  const first = sameMonth
+    ? `${from.getUTCDate()}.`
+    : sameYear
+      ? calendarDateWithoutWeekday.format(from).replace(/ \d{4}$/, "")
+      : calendarDateWithoutWeekday.format(from);
+  return `${first} bis ${last}`;
+}
+
+// "Dienstags" for 2: what happens on every such weekday.
+export const formatIsoWeekdays = (isoWeekday: number) => `${formatIsoWeekday(isoWeekday)}s`;
+
 // "17. September 2026 um 09:00:00 MESZ"
 export const formatSynchronizedAt = (instant: Date) => synchronizedAt.format(instant);
 

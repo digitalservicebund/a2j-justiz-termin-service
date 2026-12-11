@@ -8,12 +8,22 @@ export default [
   route("overview/new", "routes/draft/draft.tsx"),
   route("overview/:appointmentId", "routes/overview/detail.tsx"),
   route("overview/:appointmentId/select", "routes/overview/select.tsx"),
+  route("overview/:appointmentId/select/filter", "routes/overview/select.filter.tsx"),
+  route("overview/:appointmentId/select/startzeit", "routes/overview/select.start.tsx"),
   route("overview/:appointmentId/select/confirm", "routes/overview/select.confirm.tsx"),
   route("overview/:appointmentId/selected", "routes/overview/selected.tsx"),
   route("overview/:appointmentId/zeitfenster/:slotId", "routes/draft/slot.tsx"),
   route(
+    "overview/:appointmentId/zeitfenster/:slotId/rueckmeldungen",
+    "routes/overview/slot-answers.tsx",
+  ),
+  route(
     "overview/:appointmentId/verfahrensbeteiligte/:participantId",
     "routes/draft/participant.tsx",
+  ),
+  route(
+    "overview/:appointmentId/verfahrensbeteiligte/:participantId/angaben",
+    "routes/overview/person.tsx",
   ),
   route(
     "overview/:appointmentId/verfahrensbeteiligte/:participantId/erv.pdf",
@@ -31,6 +41,8 @@ export default [
   route("anfrage/:token", "routes/survey/survey.tsx"),
   route("anfrage/:token/zeitfenster", "routes/survey/window.tsx"),
   route("anfrage/:token/zusammenfassung", "routes/survey/confirm.tsx"),
+  route("anfrage/:token/abwesenheiten", "routes/survey/absences.tsx"),
+  route("anfrage/:token/abwesenheiten/:absenceId", "routes/survey/absence.tsx"),
   route("anfrage/:token/naechste-schritte", "routes/survey/result.tsx"),
   route("anfrage/:token/terminblocker.ics", "routes/survey/calendar-file.ts"),
   route("admin/users", "routes/admin/users.tsx"),

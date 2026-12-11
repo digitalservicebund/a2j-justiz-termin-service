@@ -258,6 +258,13 @@ export async function signIn(
   return link;
 }
 
+// After a guest finished the survey comes the optional step to share Abwesenheiten. Goes on
+// without sharing any.
+export async function skipAbsences(page: Page) {
+  await expect(page).toHaveURL(/\/abwesenheiten\?teilnehmer=/);
+  await page.getByRole("link", { name: "Weiter" }).click();
+}
+
 export const test = base.extend<{ users: Users }, { db: Kysely<Database> }>({
   db: [
     // Playwright requires destructuring even for dependency-free fixtures.

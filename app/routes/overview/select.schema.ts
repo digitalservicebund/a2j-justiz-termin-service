@@ -2,6 +2,9 @@ import type { BreadcrumbItem } from "~/components/shared/Breadcrumb";
 import { readTimeField, type TimeFieldNames } from "~/components/shared/date-time-field";
 import { OVERVIEW_PATH } from "~/lib/web/paths";
 
+import { defaultQuery, reviewSearch, type ReviewQuery } from "./review.schema";
+
+// The page after the choice, once the Termin is confirmed.
 export const selectBreadcrumbs = [
   { label: "Übersicht", href: OVERVIEW_PATH },
   { label: "Auswahl des Termins" },
@@ -10,6 +13,7 @@ export const selectBreadcrumbs = [
 export const messages = {
   slot: "Wählen Sie ein Zeitfenster aus.",
   start: "Geben Sie eine gültige Startzeit an.",
+  hint: (from: string, to: string) => `Startzeit zwischen ${from} und ${to}`,
   notExactlyOnce:
     "Diese Uhrzeit gibt es wegen der Zeitumstellung nicht oder zweimal. Wählen Sie eine andere.",
   outside: (from: string, to: string) => `Die Startzeit muss zwischen ${from} und ${to} liegen.`,
@@ -41,6 +45,19 @@ export function readValues(source: URLSearchParams | FormData): SelectValues {
   };
 }
 
-export function selectionSearch({ slot, hour, minute }: SelectValues): string {
-  return new URLSearchParams({ fenster: slot, stunde: hour, minute }).toString();
+// The choice and the filters it was made under, for the next page of the choice.
+export function selectionSearch(
+  { slot, hour, minute }: SelectValues,
+  query: ReviewQuery = defaultQuery,
+): string {
+  const search = new URLSearchParams({ fenster: slot, stunde: hour, minute });
+  for (const [key, value] of new URLSearchParams(reviewSearch(query))) search.append(key, value);
+  return search.toString();
+}
+
+// The window to start in and the filters it was found under, for the Startzeit page.
+export function windowSearch(slot: string, query: ReviewQuery): string {
+  const search = new URLSearchParams({ fenster: slot });
+  for (const [key, value] of new URLSearchParams(reviewSearch(query))) search.append(key, value);
+  return search.toString();
 }

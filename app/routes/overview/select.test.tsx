@@ -1,21 +1,23 @@
-import { render, screen } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
+import { render, screen, within } from "@testing-library/react";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { callAction, callLoader } from "~tests/route";
+import { callLoader } from "~tests/route";
 
 import { getAppointment } from "~/adapters/appointments/appointments.server";
 import { readAvailability } from "~/adapters/appointments/availability.server";
+import { listGuests } from "~/adapters/appointments/invitations.server";
 import { requireRole } from "~/adapters/session/session";
-import { toAnsweredSlot } from "~/core/domain/availability";
-import { windowKey } from "~/core/domain/availability";
+import { getHearingSchedule } from "~/adapters/users/sitzungstage.server";
+import { toAnsweredSlot, windowKey, type SlotResponse } from "~/core/domain/availability";
 import type { AuthUser } from "~/core/domain/user";
 
-import OverviewSelect, { action, loader } from "./select";
+import ReviewWindows, { loader } from "./select";
 
 vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
 vi.mock("~/adapters/appointments/appointments.server", () => ({ getAppointment: vi.fn() }));
 vi.mock("~/adapters/appointments/availability.server", () => ({ readAvailability: vi.fn() }));
+vi.mock("~/adapters/appointments/invitations.server", () => ({ listGuests: vi.fn() }));
+vi.mock("~/adapters/users/sitzungstage.server", () => ({ getHearingSchedule: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
 const judge: AuthUser = {
@@ -28,58 +30,85 @@ const judge: AuthUser = {
 const params = { appointmentId: "a1" };
 const url = "http://localhost:3000/overview/a1/select";
 
-// 15:30 to 18:00 and 09:00 to 13:00 Berlin time in September are 13:30 to 16:00 and 07:00 to 11:00 UTC.
+// 15:30 to 18:00 Berlin time on Thursday 17 September 2026 and 09:00 to 13:00 on Monday
+// 21 September 2026 are 13:30 to 16:00 and 07:00 to 11:00 UTC.
+const s1 = {
+  id: "s1",
+  start: new Date("2026-09-17T13:30:00Z"),
+  end: new Date("2026-09-17T16:00:00Z"),
+};
+const s2 = {
+  id: "s2",
+  start: new Date("2026-09-21T07:00:00Z"),
+  end: new Date("2026-09-21T11:00:00Z"),
+};
+
 const open = {
   id: "a1",
   status: "open" as const,
   aktenzeichen: "574 C 65412/26",
-  courtCode: "B2402",
-  // A Thursday.
+  courtCode: null,
   responseDeadline: "2026-09-10" as string | null,
+  slots: [s1, s2],
+};
+
+const guests = [
+  { id: "p1", email: "person.a@example.com", safeId: null, name: "Person A", invitations: [] },
+  { id: "p2", email: "person.b@example.com", safeId: null, name: "Person B", invitations: [] },
+];
+
+const answer = (participantId: string, windows: SlotResponse["windows"]): SlotResponse => ({
+  participantId,
+  name: participantId === "u1" ? "Guest C" : participantId,
+  available: windows.length > 0,
+  windows,
+});
+
+// Person A can make the first slot from 16:00 to 17:00 only and the second not at all. Guest C
+// answered behind the general link and can make both whole. Person B has not answered.
+const narrowed = { start: new Date("2026-09-17T14:00:00Z"), end: new Date("2026-09-17T15:00:00Z") };
+const availability = {
+  minDurationMinutes: null,
   slots: [
-    { id: "s1", start: new Date("2026-09-17T13:30:00Z"), end: new Date("2026-09-17T16:00:00Z") },
-    { id: "s2", start: new Date("2026-09-21T07:00:00Z"), end: new Date("2026-09-21T11:00:00Z") },
+    toAnsweredSlot(s1, [answer("p1", [narrowed]), answer("u1", [s1])]),
+    toAnsweredSlot(s2, [answer("p1", []), answer("u1", [s2])]),
   ],
 };
 
-// Nobody has answered yet, so every slot is left whole.
-const availability = {
-  minDurationMinutes: null,
-  slots: open.slots.map((slot) => toAnsweredSlot(slot, [])),
-};
-const [K0, K1] = open.slots.map(({ id, start, end }) => windowKey({ slotId: id, start, end }));
+const K_NARROWED = windowKey({ slotId: "s1", ...narrowed });
+const K_S1 = windowKey({ slotId: "s1", ...s1 });
+const K_S2 = windowKey({ slotId: "s2", ...s2 });
 
-function postRequest(fields: Record<string, string>) {
-  const form = new FormData();
-  for (const [key, value] of Object.entries(fields)) form.set(key, value);
-  return new Request(url, { method: "POST", body: form });
-}
+const load = (search = "") =>
+  loader({ request: new Request(`${url}${search ? `?${search}` : ""}`), params });
 
-describe("overview select route", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-    vi.mocked(requireRole).mockResolvedValue(judge);
-    vi.mocked(getAppointment).mockResolvedValue(open);
-    vi.mocked(readAvailability).mockResolvedValue(availability);
-  });
+// A Sitzungstag on Monday.
+const monday = { id: "st1", weekday: 1 as const, hours: null };
 
-  it("requires the richter role to load and to submit", async () => {
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.mocked(requireRole).mockResolvedValue(judge);
+  vi.mocked(getAppointment).mockResolvedValue(open);
+  vi.mocked(readAvailability).mockResolvedValue(availability);
+  vi.mocked(listGuests).mockResolvedValue(guests);
+  vi.mocked(getHearingSchedule).mockResolvedValue({ hours: null, sitzungstage: [] });
+});
+
+describe("Zeitfenster überprüfen loader", () => {
+  it("requires the richter role", async () => {
     const forbidden = new Response("Forbidden", { status: 403 });
     vi.mocked(requireRole).mockRejectedValue(forbidden);
 
-    await expect(loader({ request: new Request(url), params })).rejects.toBe(forbidden);
-    await expect(action({ request: postRequest({}), params })).rejects.toBe(forbidden);
+    await expect(load()).rejects.toBe(forbidden);
     expect(getAppointment).not.toHaveBeenCalled();
   });
 
-  it("answers 404 for an unknown appointment or one of another user", async () => {
+  it("answers 404 for an unknown appointment or one of another judge", async () => {
     vi.mocked(getAppointment).mockResolvedValue(undefined);
 
-    await expect(loader({ request: new Request(url), params })).rejects.toMatchObject({
-      init: { status: 404 },
-    });
-    await expect(action({ request: postRequest({}), params })).rejects.toMatchObject({
-      init: { status: 404 },
+    expect(await callLoader(loader, { request: new Request(url), params })).toMatchObject({
+      thrown: true,
+      status: 404,
     });
     expect(getAppointment).toHaveBeenCalledWith({ db: true }, "1", "a1");
   });
@@ -89,215 +118,165 @@ describe("overview select route", () => {
     async (status) => {
       vi.mocked(getAppointment).mockResolvedValue({ ...open, status });
 
-      for (const run of [
-        () => callLoader(loader, { request: new Request(url), params }),
-        () =>
-          callAction(action, {
-            request: postRequest({ fenster: K0, stunde: "16", minute: "0" }),
-            params,
-          }),
-      ]) {
-        const thrown = await run();
-        expect(thrown).toMatchObject({ thrown: true, location: "/overview/a1" });
-      }
+      expect(await callLoader(loader, { request: new Request(url), params })).toMatchObject({
+        thrown: true,
+        location: "/overview/a1",
+      });
     },
   );
 
-  it("offers only what the answers left of the slots", async () => {
-    // A guest can attend the first slot from 16:00 to 17:30 only and the second not at all.
-    const smaller = {
-      start: new Date("2026-09-17T14:00:00Z"),
-      end: new Date("2026-09-17T15:30:00Z"),
-    };
-    const guest = { participantId: "p1", name: "Guest A" };
-    vi.mocked(readAvailability).mockResolvedValue({
-      minDurationMinutes: 60,
-      slots: [
-        toAnsweredSlot(open.slots[0]!, [{ ...guest, available: true, windows: [smaller] }], 60),
-        toAnsweredSlot(open.slots[1]!, [{ ...guest, available: false, windows: [] }], 60),
-      ],
-    });
-    const key = windowKey({ slotId: "s1", ...smaller });
+  it("lists what the answers of everyone leave, each row leading to its Startzeit", async () => {
+    const result = await load();
 
-    const result = await loader({ request: new Request(url), params });
-    expect(result.windows).toEqual([
-      { key, label: "Donnerstag, 17. September 2026 von 16:00 bis 17:30" },
+    expect(result.rows).toEqual([
+      {
+        key: K_NARROWED,
+        date: "Donnerstag, 17. September 2026",
+        time: "16:00 bis 17:00",
+        href: `/overview/a1/select/startzeit?fenster=${K_NARROWED}`,
+      },
     ]);
-
-    // The whole slot cannot be chosen any more, and the start has to leave the minimum duration.
-    const whole = await action({
-      request: postRequest({ fenster: K0, stunde: "16", minute: "0" }),
-      params,
-    });
-    expect(whole).toMatchObject({
-      init: { status: 400 },
-      data: { errors: { slot: expect.any(String) } },
-    });
-    const late = await action({
-      request: postRequest({ fenster: key, stunde: "16", minute: "31" }),
-      params,
-    });
-    expect(late).toMatchObject({
-      init: { status: 400 },
-      data: { errors: { start: expect.stringContaining("16:30") } },
-    });
-    const fits = await callAction(action, {
-      request: postRequest({ fenster: key, stunde: "16", minute: "30" }),
-      params,
-    });
-    expect(fits.status).toBe(302);
+    expect(result.badges).toEqual([
+      "Teilnahmepflicht: Alle (3)",
+      "Zeitliche Präferenz: Keine",
+      "Mindestdauer: Keine",
+    ]);
+    expect(result.filterHref).toBe("/overview/a1/select/filter");
+    // Person B has not answered.
+    expect(result.unanswered).toBe(1);
   });
 
-  it("returns the Rückmeldedatum, or none for an older Terminanfrage", async () => {
-    expect(await loader({ request: new Request(url), params })).toMatchObject({
-      responseDeadline: "2026-09-10",
-    });
+  it("counts only the ticked people and carries the filters on", async () => {
+    const result = await load("pflicht=&pflicht=u1&pflicht=p2&zeit=nachmittags");
 
-    vi.mocked(getAppointment).mockResolvedValue({ ...open, responseDeadline: null });
-    expect(await loader({ request: new Request(url), params })).toMatchObject({
-      responseDeadline: null,
-    });
-  });
-
-  it("lists the windows and brings an earlier choice along", async () => {
-    const result = await loader({
-      request: new Request(`${url}?fenster=${K1}&stunde=10&minute=15`),
-      params,
-    });
-
-    expect(result).toMatchObject({
-      aktenzeichen: "574 C 65412/26",
-      windows: [
-        { key: K0, label: "Donnerstag, 17. September 2026 von 15:30 bis 18:00" },
-        { key: K1, label: "Montag, 21. September 2026 von 09:00 bis 13:00" },
+    expect(result.rows.map(({ key, time }) => [key, time])).toEqual([
+      [windowKey({ slotId: "s1", ...s1 }), "15:30 bis 18:00"],
+      [
+        windowKey({ slotId: "s2", start: new Date("2026-09-21T10:00:00Z"), end: s2.end }),
+        "12:00 bis 13:00",
       ],
-      values: { slot: K1, hour: "10", minute: "15" },
-    });
+    ]);
+    expect(result.rows[0]?.href).toBe(
+      `/overview/a1/select/startzeit?fenster=${K_S1}&pflicht=u1&pflicht=p2&zeit=nachmittags`,
+    );
+    expect(result.badges[0]).toBe("Teilnahmepflicht: 2 von 3");
+    expect(result.filterHref).toBe(
+      "/overview/a1/select/filter?pflicht=u1&pflicht=p2&zeit=nachmittags",
+    );
+    expect(result.unanswered).toBe(1);
   });
 
-  it("continues to the review with a valid choice", async () => {
-    const response = await callAction(action, {
-      request: postRequest({ fenster: K0, stunde: "16", minute: "30" }),
-      params,
-    });
+  it("leaves the slots whole when nobody is ticked", async () => {
+    const result = await load("pflicht=");
 
-    expect(response.status).toBe(302);
-    expect(response.location).toBe(`/overview/a1/select/confirm?fenster=${K0}&stunde=16&minute=30`);
+    expect(result.rows.map(({ key }) => key)).toEqual([K_S1, K_S2]);
+    expect(result.badges[0]).toBe("Teilnahmepflicht: 0 von 3");
+    expect(result.unanswered).toBe(0);
   });
 
-  it("answers 400 with the entered values when the start lies outside the window", async () => {
-    const response = (await action({
-      request: postRequest({ fenster: K0, stunde: "19", minute: "0" }),
-      params,
-    })) as { init: { status: number }; data: unknown };
+  it("keeps only Sitzungstage by default when the judge has some", async () => {
+    // Monday is a Sitzungstag.
+    vi.mocked(getHearingSchedule).mockResolvedValue({
+      hours: null,
+      sitzungstage: [monday],
+    });
 
-    expect(response.init.status).toBe(400);
-    expect(response.data).toEqual({
-      values: { slot: K0, hour: "19", minute: "0" },
-      errors: { start: "Die Startzeit muss zwischen 15:30 und 18:00 liegen." },
+    const result = await load("pflicht=u1");
+    expect(result.rows.map(({ key }) => key)).toEqual([K_S2]);
+    expect(result.badges).toContain("Wochentag: Sitzungstage");
+
+    const all = await load("pflicht=u1&wochentag=alle");
+    expect(all.rows.map(({ key }) => key)).toEqual([K_S1, K_S2]);
+    expect(all.badges).toContain("Wochentag: Alle");
+  });
+
+  it("falls back to the defaults for made-up filters", async () => {
+    const result = await load("pflicht=someone-else&zeit=abends&wochentag=x");
+
+    // Nobody known is ticked, so the slots are whole, on any time of day.
+    expect(result.rows.map(({ key }) => key)).toEqual([K_S1, K_S2]);
+    expect(result.badges[1]).toBe("Zeitliche Präferenz: Keine");
+  });
+
+  it("hides windows shorter than the Mindestdauer", async () => {
+    const result = await load("stunden=1&minuten=30");
+
+    expect(result.rows).toEqual([]);
+    expect(result.badges).toContain("Mindestdauer: 1:30 Std.");
+  });
+
+  it("sends a Mindestdauer that is no duration to the filter page", async () => {
+    expect(
+      await callLoader(loader, {
+        request: new Request(`${url}?zeit=vormittags&minuten=75`),
+        params,
+      }),
+    ).toMatchObject({
+      thrown: true,
+      location: "/overview/a1/select/filter?zeit=vormittags&minuten=75",
     });
   });
 });
 
 function renderPage(initialEntry = "/overview/a1/select") {
-  vi.mocked(requireRole).mockResolvedValue(judge);
-  vi.mocked(getAppointment).mockResolvedValue(open);
   const Stub = createRoutesStub([
-    { path: "/overview/:appointmentId/select", Component: OverviewSelect, loader, action },
-    { path: "/overview/:appointmentId/select/confirm", Component: () => <h1>Prüfen</h1> },
-    { path: "/overview", Component: () => <h1>Übersicht</h1> },
+    { path: "/overview/:appointmentId/select", Component: ReviewWindows, loader },
   ]);
   render(<Stub initialEntries={[initialEntry]} />);
 }
 
-describe("OverviewSelect", () => {
-  it("shows the Aktenzeichen, the windows and the start time fields", async () => {
+describe("ReviewWindows", () => {
+  it("shows the filters, the windows and how many have not answered", async () => {
     renderPage();
 
     expect(
-      await screen.findByRole("heading", {
-        level: 1,
-        name: "Wählen Sie ein Datum und eine Startzeit aus",
-      }),
+      await screen.findByRole("heading", { level: 1, name: "Überprüfen Sie die Zeitfenster" }),
     ).toBeVisible();
-    expect(screen.getByText("574 C 65412/26")).toBeVisible();
-    expect(screen.getByText("Gericht")).toBeVisible();
-    expect(screen.getByText("Amtsgericht Biberach an der Riß")).toBeVisible();
-    expect(screen.getByRole("group", { name: "Zeitfenster" })).toBeVisible();
-    expect(
-      screen.getByRole("radio", { name: "Donnerstag, 17. September 2026 von 15:30 bis 18:00" }),
-    ).not.toBeChecked();
-    expect(
-      screen.getByRole("radio", { name: "Montag, 21. September 2026 von 09:00 bis 13:00" }),
-    ).toBeVisible();
-    expect(screen.getByRole("group", { name: "Startzeit" })).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Stunde" })).toHaveValue("");
-    expect(screen.getByRole("textbox", { name: "Minute" })).toHaveValue("");
-    expect(screen.getByRole("link", { name: "Abbrechen" })).toHaveAttribute("href", "/overview");
-  });
-
-  it("shows when the guests were asked to answer by", async () => {
-    renderPage();
-
-    expect(await screen.findByText("Rückmeldung spätestens am", { selector: "dt" })).toBeVisible();
-    expect(
-      screen.getByText("Donnerstag, 10. September 2026, 23:59 Uhr", { selector: "dd" }),
-    ).toBeVisible();
-  });
-
-  it("restores an earlier choice", async () => {
-    renderPage(`/overview/a1/select?fenster=${K1}&stunde=10&minute=15`);
-
-    expect(
-      await screen.findByRole("radio", { name: "Montag, 21. September 2026 von 09:00 bis 13:00" }),
-    ).toBeChecked();
-    expect(screen.getByRole("textbox", { name: "Stunde" })).toHaveValue("10");
-    expect(screen.getByRole("textbox", { name: "Minute" })).toHaveValue("15");
-  });
-
-  it("asks for a window and a start time when nothing is entered", async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    await user.click(await screen.findByRole("button", { name: "Weiter" }));
-
-    expect(await screen.findByText("Wählen Sie ein Zeitfenster aus.")).toBeVisible();
-    expect(screen.queryByText("Prüfen")).not.toBeInTheDocument();
-  });
-
-  it("explains that the start has to lie within the chosen window", async () => {
-    const user = userEvent.setup();
-    renderPage();
-
-    await user.click(
-      await screen.findByRole("radio", {
-        name: "Donnerstag, 17. September 2026 von 15:30 bis 18:00",
-      }),
+    expect(screen.getByRole("link", { name: "Zur Terminanfrage" })).toHaveAttribute(
+      "href",
+      "/overview/a1",
     );
-    await user.type(screen.getByRole("textbox", { name: "Stunde" }), "19");
-    await user.type(screen.getByRole("textbox", { name: "Minute" }), "00");
-    await user.click(screen.getByRole("button", { name: "Weiter" }));
-
     expect(
-      await screen.findByText("Die Startzeit muss zwischen 15:30 und 18:00 liegen."),
-    ).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Stunde" })).toBeInvalid();
-    expect(screen.getByRole("textbox", { name: "Stunde" })).toHaveValue("19");
+      within(screen.getByRole("list", { name: "Filter" }))
+        .getAllByRole("listitem")
+        .map((item) => item.textContent),
+    ).toEqual(["Teilnahmepflicht: Alle (3)", "Zeitliche Präferenz: Keine", "Mindestdauer: Keine"]);
+    expect(screen.getByRole("link", { name: "Filter bearbeiten" })).toHaveAttribute(
+      "href",
+      "/overview/a1/select/filter",
+    );
+    expect(screen.getByText("1 Person hat noch nicht geantwortet.")).toBeVisible();
+
+    const table = screen.getByRole("table", { name: "Zeitfenster" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((th) => th.textContent),
+    ).toEqual(["Datum", "Uhrzeit", "Aktionen"]);
+    expect(
+      within(table).getByRole("link", {
+        name: "Termin auswählen: Donnerstag, 17. September 2026, 16:00 bis 17:00",
+      }),
+    ).toHaveAttribute("href", `/overview/a1/select/startzeit?fenster=${K_NARROWED}`);
   });
 
-  it("continues to the review with a valid choice", async () => {
-    const user = userEvent.setup();
-    renderPage();
+  it("says when no window is left and links to the filters", async () => {
+    renderPage("/overview/a1/select?stunden=2");
 
-    await user.click(
-      await screen.findByRole("radio", {
-        name: "Donnerstag, 17. September 2026 von 15:30 bis 18:00",
-      }),
+    expect(
+      await screen.findByText("Keine Zeitfenster für diese Filterauswahl verfügbar."),
+    ).toBeVisible();
+    expect(screen.getByRole("link", { name: "Filter anpassen" })).toHaveAttribute(
+      "href",
+      "/overview/a1/select/filter?stunden=2",
     );
-    await user.type(screen.getByRole("textbox", { name: "Stunde" }), "16");
-    await user.type(screen.getByRole("textbox", { name: "Minute" }), "00");
-    await user.click(screen.getByRole("button", { name: "Weiter" }));
+    expect(screen.queryByRole("link", { name: /^Termin auswählen/ })).not.toBeInTheDocument();
+  });
 
-    expect(await screen.findByRole("heading", { name: "Prüfen" })).toBeVisible();
+  it("does not mention people without an answer when everyone answered", async () => {
+    renderPage("/overview/a1/select?pflicht=p1&pflicht=u1");
+
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByText(/noch nicht geantwortet/)).not.toBeInTheDocument();
   });
 });

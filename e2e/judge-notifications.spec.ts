@@ -12,6 +12,7 @@ import {
   notifyOnEachAnswer,
   readMail,
   signIn,
+  skipAbsences,
   test,
 } from "./fixtures.ts";
 
@@ -69,6 +70,7 @@ async function answer(page: Page, token: string, windows: string[], name?: strin
   for (const window of windows) await page.getByRole("checkbox", { name: window }).check();
   await page.getByRole("button", { name: "Weiter" }).click();
   await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
+  await skipAbsences(page);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Danke für das Angeben Ihrer Verfügbarkeiten.",
   );

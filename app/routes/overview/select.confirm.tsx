@@ -1,7 +1,6 @@
 import { redirect, useLoaderData } from "react-router";
 
 import { confirmAppointment } from "~/adapters/appointments/appointments.server";
-import { readAvailability } from "~/adapters/appointments/availability.server";
 import { listGuests } from "~/adapters/appointments/invitations.server";
 import { requireRole } from "~/adapters/session/session";
 import { AppShell } from "~/components/shared/AppShell";
@@ -12,51 +11,67 @@ import {
 } from "~/components/shared/kern/KernDescriptionList";
 import { ResponseDeadlineItem } from "~/components/shared/ResponseDeadlineItem";
 import { ReviewPage } from "~/components/shared/ReviewPage";
-import { remainingOf } from "~/core/domain/availability";
 import { courtName } from "~/core/domain/court/court";
 import { emailOfInvitedGuest } from "~/core/domain/invitation";
 import { formatInstant } from "~/core/domain/time/format";
 import type { TimeRange } from "~/core/domain/time/time-range";
+import { effectiveMinDuration } from "~/core/domain/window-review.server";
 import { getDb } from "~/database/database";
-import {
-  appointmentIdOf,
-  getOwnAppointment,
-  requireOwnAppointment,
-} from "~/lib/auth/appointment-guard.server";
+import { appointmentIdOf, getOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import { sendTerminSelectedEmail } from "~/lib/email/send-termin-selected-email";
 import { log } from "~/lib/infra/logging";
-import { appointmentPath, selectedPath, selectPath } from "~/lib/web/paths";
+import { appointmentPath, selectedPath, startTimePath } from "~/lib/web/paths";
 import { badRequest } from "~/lib/web/responses";
 
-import { readValues, selectBreadcrumbs, selectionSearch } from "./select.schema";
+import { HiddenFields } from "./choice-page";
+import {
+  readReviewQuery,
+  reviewBreadcrumbs,
+  reviewPath,
+  reviewSearch,
+  type ReviewQuery,
+} from "./review.schema";
+import { readValues, selectionSearch, type SelectValues } from "./select.schema";
+import { loadReview } from "./select.server";
 import { validateSelection } from "./select.validate.server";
 
 import "./select.css";
 
 type Params = { params: { appointmentId?: string } };
 
+// Where an invalid choice goes back to: the Startzeit of its window, which in turn sends the judge
+// to the windows when the window is gone.
+const startOver = (id: string, values: SelectValues, query: ReviewQuery) =>
+  values.slot
+    ? startTimePath(id, selectionSearch(values, query))
+    : reviewPath(id, reviewSearch(query));
+
+// The review checks the choice against the windows that the filters of the search leave, so the
+// required people (Teilnahmepflicht) are the ones the judge ticked.
 export async function loader({ request, params }: { request: Request } & Params) {
-  const { user, id, appointment } = await requireOwnAppointment(request, params, {
-    status: "open",
-    otherwise: appointmentPath,
-  });
+  const { user, id, facts, availability, query, filters, windows } = await loadReview(
+    request,
+    params,
+  );
 
   // Without a valid choice there is nothing to review, so the judge picks again.
   const values = readValues(new URL(request.url).searchParams);
-  const availability = await readAvailability(getDb(), id);
   const result = validateSelection(
     values,
-    remainingOf(availability),
-    availability.minDurationMinutes,
+    windows,
+    effectiveMinDuration(filters, availability.minDurationMinutes),
   );
-  if (!result.success) throw redirect(selectPath(id, selectionSearch(values)));
+  if (!result.success) throw redirect(startOver(id, values, query));
 
   return {
     user,
+    id,
     values,
-    aktenzeichen: appointment.aktenzeichen,
-    court: courtName(appointment.courtCode) ?? null,
-    responseDeadline: appointment.responseDeadline ?? null,
+    hidden: selectionSearch(values, query),
+    overviewSearch: reviewSearch(query),
+    aktenzeichen: facts.aktenzeichen,
+    court: facts.court,
+    responseDeadline: facts.responseDeadline,
     termin: formatInstant(result.window.start),
   };
 }
@@ -67,19 +82,22 @@ export async function action({ request, params }: { request: Request } & Params)
   const form = await request.formData();
   const intent = form.get("intent");
   const values = readValues(form);
+  const query = readReviewQuery(form);
 
-  if (intent === "back") return redirect(selectPath(id, selectionSearch(values)));
+  if (intent === "back") return redirect(startTimePath(id, selectionSearch(values, query)));
   if (intent !== "confirm") throw badRequest();
 
   const appointment = await getOwnAppointment(user.id, id);
-  const availability = await readAvailability(getDb(), id);
+  const { availability, filters, windows } = await loadReview(request, params, form);
   const result = validateSelection(
     values,
-    remainingOf(availability),
-    availability.minDurationMinutes,
+    windows,
+    effectiveMinDuration(filters, availability.minDurationMinutes),
   );
-  if (!result.success) return redirect(selectPath(id, selectionSearch(values)));
-  if (!(await confirmAppointment(getDb(), user.id, id, result.window))) {
+  if (!result.success) return redirect(startOver(id, values, query));
+  // The window lies within what the answers of the ticked people leave. confirmAppointment checks
+  // that again under the lock that answers are saved under.
+  if (!(await confirmAppointment(getDb(), user.id, id, result.window, filters.required))) {
     // It was confirmed or cancelled in the meantime, or an answer just took the window away; the
     // detail page shows where the appointment stands.
     return redirect(appointmentPath(id));
@@ -117,10 +135,10 @@ async function notifyGuests(
 }
 
 export default function OverviewSelectConfirm() {
-  const { user, values, aktenzeichen, court, responseDeadline, termin } =
+  const { user, id, hidden, overviewSearch, aktenzeichen, court, responseDeadline, termin } =
     useLoaderData<typeof loader>();
   return (
-    <AppShell user={user} breadcrumbs={selectBreadcrumbs}>
+    <AppShell user={user} breadcrumbs={reviewBreadcrumbs(id, overviewSearch)}>
       <ReviewPage
         wide
         sections={[
@@ -148,9 +166,7 @@ export default function OverviewSelectConfirm() {
         ]}
         submit={{ label: "Termin bestätigen", intent: "confirm" }}
       >
-        <input type="hidden" name="fenster" value={values.slot} />
-        <input type="hidden" name="stunde" value={values.hour} />
-        <input type="hidden" name="minute" value={values.minute} />
+        <HiddenFields search={hidden} />
       </ReviewPage>
     </AppShell>
   );

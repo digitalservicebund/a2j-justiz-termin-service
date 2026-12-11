@@ -17,9 +17,13 @@ import {
 import { slotEntry } from "~/routes/draft/slot.kitchen-sink";
 import { overviewDetailEntry } from "~/routes/overview/detail.kitchen-sink";
 import { overviewEntry } from "~/routes/overview/overview.kitchen-sink";
+import { personAnswersEntry } from "~/routes/overview/person.kitchen-sink";
 import { overviewSelectConfirmEntry } from "~/routes/overview/select.confirm.kitchen-sink";
-import { overviewSelectEntry } from "~/routes/overview/select.kitchen-sink";
+import { reviewFiltersEntry } from "~/routes/overview/select.filter.kitchen-sink";
+import { reviewWindowsEntry } from "~/routes/overview/select.kitchen-sink";
+import { startTimeEntry } from "~/routes/overview/select.start.kitchen-sink";
 import { overviewSelectedEntry } from "~/routes/overview/selected.kitchen-sink";
+import { slotAnswersEntry } from "~/routes/overview/slot-answers.kitchen-sink";
 import { settingsEntry } from "~/routes/settings/settings.kitchen-sink";
 import {
   setupSitzungstagEntry,
@@ -28,6 +32,8 @@ import {
 import { setupDoneEntry } from "~/routes/setup/done.kitchen-sink";
 import { setupResponseEntry } from "~/routes/setup/response.kitchen-sink";
 import { setupEntry } from "~/routes/setup/setup.kitchen-sink";
+import { surveyAbsenceEntry } from "~/routes/survey/absence.kitchen-sink";
+import { surveyAbsencesEntry } from "~/routes/survey/absences.kitchen-sink";
 import { surveyConfirmEntry } from "~/routes/survey/confirm.kitchen-sink";
 import { surveyResultEntry } from "~/routes/survey/result.kitchen-sink";
 import { surveyEntry } from "~/routes/survey/survey.kitchen-sink";
@@ -47,7 +53,11 @@ export const kitchenSinkEntries: readonly KitchenSinkEntry[] = [
   confirmEntry,
   createdEntry,
   overviewDetailEntry,
-  overviewSelectEntry,
+  personAnswersEntry,
+  slotAnswersEntry,
+  reviewWindowsEntry,
+  reviewFiltersEntry,
+  startTimeEntry,
   overviewSelectConfirmEntry,
   overviewSelectedEntry,
   agendaEntry,
@@ -55,6 +65,8 @@ export const kitchenSinkEntries: readonly KitchenSinkEntry[] = [
   surveyEntry,
   surveyWindowEntry,
   surveyConfirmEntry,
+  surveyAbsencesEntry,
+  surveyAbsenceEntry,
   surveyResultEntry,
   setupEntry,
   setupSitzungstagEntry,

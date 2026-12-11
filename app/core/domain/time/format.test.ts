@@ -3,10 +3,12 @@ import { describe, expect, it } from "vitest";
 import {
   formatCalendarDate,
   formatCalendarDay,
+  formatDaySpan,
   formatDayWithoutWeekday,
   formatDayWithWeekday,
   formatInstant,
   formatIsoWeekday,
+  formatIsoWeekdays,
   formatTimeOfDay,
   formatRange,
   formatResponseDeadline,
@@ -118,5 +120,33 @@ describe("formatResponseDeadline", () => {
   it("does not move the day across the clock change", () => {
     expect(formatResponseDeadline("2026-03-29")).toBe("Sonntag, 29. März 2026, 23:59 Uhr");
     expect(formatResponseDeadline("2026-10-25")).toBe("Sonntag, 25. Oktober 2026, 23:59 Uhr");
+  });
+});
+
+describe("formatDaySpan", () => {
+  it("names a single day once", () => {
+    expect(formatDaySpan("2027-02-19", "2027-02-19")).toBe("19. Februar 2027");
+  });
+
+  it("names the month and year only once where the days share them", () => {
+    expect(formatDaySpan("2027-02-01", "2027-02-07")).toBe("1. bis 7. Februar 2027");
+    expect(formatDaySpan("2027-01-27", "2027-02-03")).toBe("27. Januar bis 3. Februar 2027");
+    expect(formatDaySpan("2026-12-22", "2027-01-10")).toBe("22. Dezember 2026 bis 10. Januar 2027");
+  });
+
+  it("does not move a day across the clock change", () => {
+    expect(formatDaySpan("2026-03-29", "2026-10-25")).toBe("29. März bis 25. Oktober 2026");
+  });
+});
+
+describe("formatIsoWeekdays", () => {
+  it("says what happens on every such weekday", () => {
+    expect([1, 2, 3, 4, 5].map(formatIsoWeekdays)).toEqual([
+      "Montags",
+      "Dienstags",
+      "Mittwochs",
+      "Donnerstags",
+      "Freitags",
+    ]);
   });
 });

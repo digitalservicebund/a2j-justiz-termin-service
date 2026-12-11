@@ -7,12 +7,13 @@ import { windowKey } from "../app/core/domain/availability.ts";
 import type { Database } from "../app/database/types.ts";
 import { BASE_PATH, expect, signIn, test } from "./fixtures.ts";
 
-// 15:30 to 18:00 and 09:00 to 13:00 Berlin time in November are 14:30 to 17:00 and 08:00 to 12:00 UTC.
-async function seedOpen(
-  db: Kysely<Database>,
-  userId: string,
-  minDurationMinutes: number | null = null,
-) {
+// Monday 9 November 2099, 15:30 to 18:00, and Friday 13 November 2099, 09:00 to 13:00, Berlin
+// time are 14:30 to 17:00 and 08:00 to 12:00 UTC.
+//
+// Person A, invited, can make the first slot from 16:00 to 17:30 only and the second not at all.
+// Guest B answered behind the general link and can make both whole. Person C was invited and has
+// not answered.
+async function seedOpen(db: Kysely<Database>, userId: string) {
   const { id } = await db
     .insertInto("appointment")
     .values({
@@ -20,227 +21,173 @@ async function seedOpen(
       aktenzeichen: "574 C 65412/26",
       status: "open",
       universal_token: randomUUID(),
-      min_duration_minutes: minDurationMinutes,
     })
     .returning("id")
     .executeTakeFirstOrThrow();
-  await db
+  const slots = await db
     .insertInto("time_slot")
     .values([
       { appointment_id: id, start_time: "2099-11-09T14:30:00Z", end_time: "2099-11-09T17:00:00Z" },
       { appointment_id: id, start_time: "2099-11-13T08:00:00Z", end_time: "2099-11-13T12:00:00Z" },
     ])
+    .returning(["id", "start_time", "end_time"])
     .execute();
-  return id;
-}
-
-const FIRST = "Montag, 9. November 2099 von 15:30 bis 18:00";
-
-// The native time input for the start of the Termin.
-const startTime = (page: Page) => page.getByLabel("Uhrzeit", { exact: true });
-
-test("a judge chooses a shorter window, reviews it and confirms the Termin", async ({
-  page,
-  users,
-  db,
-}) => {
-  const user = await users.create({ roles: ["richter"] });
-  const id = await seedOpen(db, user.id);
-
-  await signIn(page, user);
-  await page.goto(`${BASE_PATH}/overview/${id}`);
-  await page.getByRole("link", { name: "Termin auswählen" }).click();
-
-  await expect(page).toHaveURL(new RegExp(`/overview/${id}/select$`));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Wählen Sie ein Datum und eine Startzeit aus",
-  );
-  await expect(page.getByText("574 C 65412/26")).toBeVisible();
-  await expect(page.getByRole("radio")).toHaveCount(2);
-
-  // A start before the window is rejected and the entry stays in place.
-  await page.getByRole("radio", { name: FIRST }).check();
-  await startTime(page).fill("15:00");
-  await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(page.getByText("Die Startzeit muss zwischen 15:30 und 18:00 liegen.")).toBeVisible();
-  await expect(page.getByRole("radio", { name: FIRST })).toBeChecked();
-
-  // A shorter window within the chosen one is accepted.
-  await startTime(page).fill("16:45");
-  await page.getByRole("button", { name: "Weiter" }).click();
-
-  await expect(page).toHaveURL(new RegExp(`/overview/${id}/select/confirm`));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Bitte überprüfen Sie Ihre Angaben",
-  );
-  await expect(page.getByText(/^\p{L}+, 9\. November 2099 um 16:45$/u)).toBeVisible();
-
-  // Going back keeps the choice.
-  await page.getByRole("button", { name: "Zurück" }).click();
-  await expect(page).toHaveURL(new RegExp(`/overview/${id}/select\\?`));
-  await expect(page.getByRole("radio", { name: FIRST })).toBeChecked();
-  await expect(startTime(page)).toHaveValue("16:45");
-
-  await page.getByRole("button", { name: "Weiter" }).click();
-  await page.getByRole("button", { name: "Termin bestätigen" }).click();
-
-  await expect(page).toHaveURL(new RegExp(`/overview/${id}/selected$`));
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    /^Der Termin ist am \p{L}+, 9\. November 2099 um 16:45\.$/u,
-  );
-  // Copying by button needs JavaScript, so without it the details are plain text to select.
-  await expect(page.getByRole("button", { name: "Termindetails kopieren" })).toHaveCount(0);
-  await expect(
-    page.getByRole("heading", { name: "Ihre Servicestelle verschickt die Ladung." }),
-  ).toBeVisible();
-
-  // The overview and the detail page now show the confirmed Termin, not the whole proposed slot.
-  await page.getByRole("link", { name: "Zu den Terminanfragen" }).click();
-  await expect(
-    page.getByRole("row", {
-      name: /574 C 65412\/26.*Termin ist \p{L}+, 9\. November 2099 um 16:45/u,
-    }),
-  ).toBeVisible();
-  await page.getByRole("link", { name: "574 C 65412/26" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    /^Der Termin ist am \p{L}+, dem 9\. November 2099 um 16:45\.$/u,
-  );
-
-  // Once confirmed, the choice is closed.
-  await page.goto(`${BASE_PATH}/overview/${id}/select`);
-  await expect(page).toHaveURL(new RegExp(`/overview/${id}$`));
-});
-
-test("choosing a Termin needs a window and a valid start time", async ({ page, users, db }) => {
-  const user = await users.create({ roles: ["richter"] });
-  const id = await seedOpen(db, user.id);
-
-  await signIn(page, user);
-  await page.goto(`${BASE_PATH}/overview/${id}/select`);
-
-  await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(page.getByText("Wählen Sie ein Zeitfenster aus.")).toBeVisible();
-
-  await page.getByRole("radio", { name: "Freitag, 13. November 2099 von 09:00 bis 13:00" }).check();
-  await startTime(page).fill("");
-  await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(page.getByText("Geben Sie eine gültige Startzeit an.")).toBeVisible();
-
-  // The end of the window is not a valid start either.
-  await startTime(page).fill("13:00");
-  await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(page.getByText("Die Startzeit muss zwischen 09:00 und 13:00 liegen.")).toBeVisible();
-
-  await page.getByRole("link", { name: "Abbrechen" }).click();
-  await expect(page).toHaveURL(/\/overview$/);
-});
-
-test("the review sends a made-up choice back to the selection", async ({ page, users, db }) => {
-  const user = await users.create({ roles: ["richter"] });
-  const id = await seedOpen(db, user.id);
-
-  await signIn(page, user);
-  await page.goto(`${BASE_PATH}/overview/${id}/select/confirm?fenster=0&stunde=19&minute=0`);
-
-  await expect(page).toHaveURL(
-    new RegExp(`/overview/${id}/select\\?fenster=0&stunde=19&minute=0$`),
-  );
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Wählen Sie ein Datum und eine Startzeit aus",
-  );
-});
-
-test("another judge cannot choose a Termin for someone else's survey", async ({
-  page,
-  users,
-  db,
-}) => {
-  const owner = await users.create({ roles: ["richter"] });
-  const other = await users.create({ roles: ["richter"] });
-  const id = await seedOpen(db, owner.id);
-
-  await signIn(page, other);
-
-  for (const path of ["select", "select/confirm?fenster=0&stunde=16&minute=0", "selected"]) {
-    const response = await page.goto(`${BASE_PATH}/overview/${id}/${path}`);
-    expect(response?.status()).toBe(404);
-  }
-});
-
-test("a judge can only confirm a time at which every guest who answered is available", async ({
-  page,
-  users,
-  db,
-}) => {
-  const user = await users.create({ roles: ["richter"] });
-  const id = await seedOpen(db, user.id, 60);
-  const slots = await db
-    .selectFrom("time_slot")
-    .select(["id", "start_time", "end_time"])
-    .where("appointment_id", "=", id)
-    .orderBy("start_time")
-    .execute();
-
-  // Guest A can attend the first slot from 16:00 to 17:30 only and the second slot not at all.
-  const { id: guest } = await db
+  const [personA, guestB] = await db
     .insertInto("participant")
-    .values({ appointment_id: id, name: "Guest A", type: "universal" })
+    .values([
+      {
+        appointment_id: id,
+        type: "individual",
+        name: "Person A",
+        email: "person.a@example.com",
+        token: randomUUID(),
+        created_at: new Date(Date.UTC(2026, 0, 1, 9, 0)),
+      },
+      {
+        appointment_id: id,
+        type: "universal",
+        name: "Guest B",
+        created_at: new Date(Date.UTC(2026, 0, 1, 9, 2)),
+      },
+      {
+        appointment_id: id,
+        type: "individual",
+        name: "Person C",
+        email: "person.c@example.com",
+        token: randomUUID(),
+        created_at: new Date(Date.UTC(2026, 0, 1, 9, 1)),
+      },
+    ])
     .returning("id")
-    .executeTakeFirstOrThrow();
+    .execute();
   const responses = await db
     .insertInto("participant_response")
     .values([
-      { participant_id: guest, slot_id: slots[0]!.id, status: "yes" },
-      { participant_id: guest, slot_id: slots[1]!.id, status: "no" },
+      { participant_id: personA!.id, slot_id: slots[0]!.id, status: "yes" },
+      { participant_id: personA!.id, slot_id: slots[1]!.id, status: "no" },
+      { participant_id: guestB!.id, slot_id: slots[0]!.id, status: "yes" },
+      { participant_id: guestB!.id, slot_id: slots[1]!.id, status: "yes" },
     ])
-    .returning(["id", "slot_id"])
+    .returning(["id", "participant_id", "slot_id"])
     .execute();
+  const responseOf = (participantId: string, slotId: string) =>
+    responses.find((r) => r.participant_id === participantId && r.slot_id === slotId)!.id;
   await db
     .insertInto("participant_response_window")
-    .values({
-      response_id: responses.find(({ slot_id }) => slot_id === slots[0]!.id)!.id,
-      start_time: "2099-11-09T15:00:00Z",
-      end_time: "2099-11-09T16:30:00Z",
-    })
+    .values([
+      {
+        response_id: responseOf(personA!.id, slots[0]!.id),
+        start_time: "2099-11-09T15:00:00Z",
+        end_time: "2099-11-09T16:30:00Z",
+      },
+      {
+        response_id: responseOf(guestB!.id, slots[0]!.id),
+        start_time: "2099-11-09T14:30:00Z",
+        end_time: "2099-11-09T17:00:00Z",
+      },
+      {
+        response_id: responseOf(guestB!.id, slots[1]!.id),
+        start_time: "2099-11-13T08:00:00Z",
+        end_time: "2099-11-13T12:00:00Z",
+      },
+    ])
     .execute();
+  return { id, slots };
+}
+
+const windows = (page: Page) => page.getByRole("table", { name: "Zeitfenster" });
+const choose = (page: Page, name: RegExp) => windows(page).getByRole("link", { name }).click();
+// The native time input for the start of the Termin.
+const startTime = (page: Page) => page.getByLabel("Uhrzeit", { exact: true });
+
+test("a judge narrows the windows down, picks a Startzeit and confirms the Termin", async ({
+  page,
+  users,
+  db,
+}) => {
+  const user = await users.create({ roles: ["richter"] });
+  const { id, slots } = await seedOpen(db, user.id);
 
   await signIn(page, user);
-  await page.goto(`${BASE_PATH}/overview/${id}/select`);
-  await expect(page.getByRole("radio")).toHaveCount(1);
-  const remaining = page.getByRole("radio", {
-    name: "Montag, 9. November 2099 von 16:00 bis 17:30",
-  });
-  await remaining.check();
+  await page.goto(`${BASE_PATH}/overview/${id}`);
+  await page.getByRole("link", { name: "Zeitfenster überprüfen" }).click();
 
-  // A start that leaves less than the minimum duration is rejected.
-  await startTime(page).fill("16:45");
+  // Everyone counts: only Person A's time on Monday is left.
+  await expect(page).toHaveURL(new RegExp(`/overview/${id}/select$`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Überprüfen Sie die Zeitfenster",
+  );
+  await expect(page.getByRole("list", { name: "Filter" }).getByRole("listitem")).toHaveText([
+    "Teilnahmepflicht: Alle (3)",
+    "Zeitliche Präferenz: Keine",
+    "Mindestdauer: Keine",
+  ]);
+  await expect(page.getByText("1 Person hat noch nicht geantwortet.")).toBeVisible();
+  await expect(windows(page).getByRole("row")).toHaveCount(2);
+  await expect(windows(page).getByRole("row").nth(1)).toHaveText(
+    /^\p{L}+, 9\. November 2099\s*16:00 bis 17:30\s*Termin auswählen$/u,
+  );
+
+  // Without Person A and in the afternoon.
+  await page.getByRole("link", { name: "Filter bearbeiten" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Passen Sie die Filter an");
+  await expect(page.getByRole("checkbox")).toHaveCount(3);
+  await page.getByRole("checkbox", { name: "Person A" }).uncheck();
+  await page.getByRole("radio", { name: "Nachmittags" }).check();
+  await page.getByRole("button", { name: "Speichern" }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/overview/${id}/select\\?pflicht=`));
+  await expect(page.getByRole("list", { name: "Filter" }).getByRole("listitem")).toHaveText([
+    "Teilnahmepflicht: 2 von 3",
+    "Zeitliche Präferenz: Nachmittags",
+    "Mindestdauer: Keine",
+  ]);
+  await expect(windows(page).getByRole("row")).toHaveCount(3);
+  await expect(windows(page).getByRole("row").nth(2)).toContainText("12:00 bis 13:00");
+
+  // The filter page opens with the filters, and Abbrechen keeps them.
+  await page.getByRole("link", { name: "Filter bearbeiten" }).click();
+  await expect(page.getByRole("checkbox", { name: "Person A" })).not.toBeChecked();
+  await expect(page.getByRole("checkbox", { name: "Guest B" })).toBeChecked();
+  await expect(page.getByRole("radio", { name: "Nachmittags" })).toBeChecked();
+  await page.getByRole("link", { name: "Abbrechen" }).click();
+  await expect(windows(page).getByRole("row")).toHaveCount(3);
+
+  // The whole Monday slot, prefilled with its start.
+  await choose(page, /^Termin auswählen: \p{L}+, 9\. November 2099, 15:30 bis 18:00$/u);
+  await expect(page).toHaveURL(new RegExp(`/overview/${id}/select/startzeit\\?`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wählen Sie eine Startzeit aus");
+  await expect(page.getByText("15:30 bis 18:00", { exact: true })).toBeVisible();
+  await expect(page.getByText("Startzeit zwischen 15:30 und 18:00")).toBeVisible();
+  await expect(startTime(page)).toHaveValue("15:30");
+
+  // A start before the window is rejected and the entry stays in place.
+  await startTime(page).fill("15:00");
   await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(
-    page.getByText(
-      "Die Startzeit darf nicht nach 16:30 liegen, damit mindestens 60 Minuten bleiben.",
-    ),
-  ).toBeVisible();
+  await expect(page.getByText("Die Startzeit muss zwischen 15:30 und 18:00 liegen.")).toBeVisible();
+  await expect(startTime(page)).toHaveValue("15:00");
 
-  // Neither the whole slot nor the ruled-out slot can be chosen by a made-up address.
-  for (const slot of slots) {
-    const whole = windowKey({
-      slotId: slot.id,
-      start: new Date(slot.start_time),
-      end: new Date(slot.end_time!),
-    });
-    await page.goto(
-      `${BASE_PATH}/overview/${id}/select/confirm?fenster=${whole}&stunde=16&minute=0`,
-    );
-    await expect(page).toHaveURL(new RegExp(`/overview/${id}/select\\?fenster=`));
-  }
+  // 17:00 suits the ticked people, though not Person A.
+  await startTime(page).fill("17:00");
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await expect(page).toHaveURL(new RegExp(`/overview/${id}/select/confirm\\?`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Bitte überprüfen Sie Ihre Angaben",
+  );
+  await expect(page.getByText(/^\p{L}+, 9\. November 2099 um 17:00$/u)).toBeVisible();
 
-  await remaining.check();
-  await startTime(page).fill("16:15");
+  // Going back keeps the Startzeit.
+  await page.getByRole("button", { name: "Zurück" }).click();
+  await expect(page).toHaveURL(new RegExp(`/overview/${id}/select/startzeit\\?`));
+  await expect(startTime(page)).toHaveValue("17:00");
   await page.getByRole("button", { name: "Weiter" }).click();
   await page.getByRole("button", { name: "Termin bestätigen" }).click();
-  await expect(page).toHaveURL(new RegExp(`/overview/${id}/selected$`));
 
-  // The confirmed window ends where the guest's availability ends, not where the slot ends.
+  await expect(page).toHaveURL(new RegExp(`/overview/${id}/selected$`));
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    /^Der Termin ist am \p{L}+, 9\. November 2099 um 17:00\.$/u,
+  );
+  // The confirmed window runs to the end of the window the ticked people left.
   expect(
     await db
       .selectFrom("appointment")
@@ -250,7 +197,125 @@ test("a judge can only confirm a time at which every guest who answered is avail
   ).toEqual({
     status: "confirmed",
     confirmed_slot_id: slots[0]!.id,
-    confirmed_start_time: new Date("2099-11-09T15:15:00Z"),
-    confirmed_end_time: new Date("2099-11-09T16:30:00Z"),
+    confirmed_start_time: new Date("2099-11-09T16:00:00Z"),
+    confirmed_end_time: new Date("2099-11-09T17:00:00Z"),
   });
+
+  // Once confirmed, the choice is closed.
+  await page.goto(`${BASE_PATH}/overview/${id}/select`);
+  await expect(page).toHaveURL(new RegExp(`/overview/${id}$`));
+});
+
+test("the windows say when no window is left, and the Mindestdauer limits the Startzeit", async ({
+  page,
+  users,
+  db,
+}) => {
+  const user = await users.create({ roles: ["richter"] });
+  const { id } = await seedOpen(db, user.id);
+
+  await signIn(page, user);
+  await page.goto(`${BASE_PATH}/overview/${id}/select/filter`);
+
+  // A Mindestdauer that is no duration is pointed out on the filter page.
+  await page.getByLabel("Minuten").fill("75");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page).toHaveURL(new RegExp(`/overview/${id}/select/filter\\?`));
+  await expect(page.getByText(/Geben Sie die Mindestdauer in ganzen Stunden/)).toBeVisible();
+
+  // Two hours: Person A's 90 minutes are too short.
+  await page.getByLabel("Stunden").fill("2");
+  await page.getByLabel("Minuten").fill("");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(
+    page.getByText("Keine Zeitfenster für diese Filterauswahl verfügbar."),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: /^Termin auswählen/ })).toHaveCount(0);
+  await page.getByRole("link", { name: "Filter anpassen" }).click();
+  await expect(page.getByLabel("Stunden")).toHaveValue("2");
+
+  // One hour leaves Monday, and the Startzeit may be at most an hour before its end.
+  await page.getByLabel("Stunden").fill("1");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await choose(page, /9\. November 2099, 16:00 bis 17:30$/u);
+  await expect(page.getByText("Startzeit zwischen 16:00 und 16:30")).toBeVisible();
+  await startTime(page).fill("16:45");
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await expect(
+    page.getByText(
+      "Die Startzeit darf nicht nach 16:30 liegen, damit mindestens 60 Minuten bleiben.",
+    ),
+  ).toBeVisible();
+});
+
+test("a judge with Sitzungstage sees only those by default", async ({ page, users, db }) => {
+  const user = await users.create({ roles: ["richter"] });
+  const { id } = await seedOpen(db, user.id);
+  // Friday is a Sitzungstag, Monday is not.
+  await db.insertInto("sitzungstag").values({ user_id: user.id, weekday: 5 }).execute();
+
+  await signIn(page, user);
+  await page.goto(`${BASE_PATH}/overview/${id}/select?pflicht=`);
+  await expect(page.getByRole("list", { name: "Filter" })).toContainText("Wochentag: Sitzungstage");
+  await expect(windows(page).getByRole("row")).toHaveCount(2);
+  await expect(windows(page).getByRole("row").nth(1)).toContainText("13. November 2099");
+
+  await page.getByRole("link", { name: "Filter bearbeiten" }).click();
+  await expect(page.getByRole("radio", { name: "Sitzungstage" })).toBeChecked();
+  await page
+    .getByRole("group", { name: "Wochentag" })
+    .getByRole("radio", { name: "Keine Präferenz" })
+    .check();
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(windows(page).getByRole("row")).toHaveCount(3);
+});
+
+test("made-up choices and filters lead back to the windows", async ({ page, users, db }) => {
+  const user = await users.create({ roles: ["richter"] });
+  const { id, slots } = await seedOpen(db, user.id);
+  const whole = windowKey({
+    slotId: slots[0]!.id,
+    start: new Date(slots[0]!.start_time),
+    end: new Date(slots[0]!.end_time!),
+  });
+
+  await signIn(page, user);
+
+  // Made-up filters fall back to their defaults.
+  await page.goto(`${BASE_PATH}/overview/${id}/select?zeit=abends&wochentag=x`);
+  await expect(page.getByRole("list", { name: "Filter" })).toContainText(
+    "Zeitliche Präferenz: Keine",
+  );
+
+  // The whole slot is not left while everyone is required, neither for the Startzeit nor for
+  // the review.
+  await page.goto(`${BASE_PATH}/overview/${id}/select/startzeit?fenster=${whole}`);
+  await expect(page).toHaveURL(new RegExp(`/overview/${id}/select$`));
+  await page.goto(`${BASE_PATH}/overview/${id}/select/confirm?fenster=${whole}&stunde=16&minute=0`);
+  await expect(page).toHaveURL(new RegExp(`/overview/${id}/select$`));
+  await page.goto(`${BASE_PATH}/overview/${id}/select/startzeit?fenster=0`);
+  await expect(page).toHaveURL(new RegExp(`/overview/${id}/select$`));
+});
+
+test("another judge cannot see or choose a Termin for someone else's survey", async ({
+  page,
+  users,
+  db,
+}) => {
+  const owner = await users.create({ roles: ["richter"] });
+  const other = await users.create({ roles: ["richter"] });
+  const { id } = await seedOpen(db, owner.id);
+
+  await signIn(page, other);
+
+  for (const path of [
+    "select",
+    "select/filter",
+    "select/startzeit?fenster=0",
+    "select/confirm?fenster=0&stunde=16&minute=0",
+    "selected",
+  ]) {
+    const response = await page.goto(`${BASE_PATH}/overview/${id}/${path}`);
+    expect(response?.status()).toBe(404);
+  }
 });

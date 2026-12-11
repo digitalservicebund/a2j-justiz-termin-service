@@ -1,106 +1,114 @@
-import { windowKey, type SlotWindow } from "~/core/domain/availability";
-import { formatRangeLong, formatTime } from "~/core/domain/time/format";
-import { formatMinutes } from "~/routes/draft/schema";
+import { windowKey } from "~/core/domain/availability";
+import { reviewFilterPath, startTimePath } from "~/lib/web/paths";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
-import { figma, judge, responseDeadline } from "~/routes/kitchen-sink/fixtures";
+import { deadlineDiffers, figma } from "~/routes/kitchen-sink/fixtures";
 
+import { describeWindow } from "./answers";
+import { appointment, appointmentId, judge, slots } from "./answers.kitchen-sink-fixtures";
 import type * as route from "./select";
-import OverviewSelect from "./select";
-import { emptyValues, messages } from "./select.schema";
+import ReviewWindows from "./select";
 
-const remaining: SlotWindow[] = [
-  { slotId: "s1", start: new Date("2099-11-09T09:00:00Z"), end: new Date("2099-11-09T13:00:00Z") },
-  { slotId: "s2", start: new Date("2099-11-11T14:30:00Z"), end: new Date("2099-11-11T16:00:00Z") },
+// One row per remaining window, here every slot whole.
+const rows = (search = "") =>
+  slots.map((slot) => {
+    const key = windowKey({ slotId: slot.id, ...slot });
+    return {
+      key,
+      ...describeWindow(slot),
+      href: startTimePath(appointmentId, `fenster=${key}${search ? `&${search}` : ""}`),
+    };
+  });
+
+const badges = [
+  "Teilnahmepflicht: Alle (4)",
+  "Zeitliche Präferenz: Keine",
+  "Wochentag: Sitzungstage",
+  "Mindestdauer: Keine",
 ];
-
-const windows = remaining.map((window) => ({
-  key: windowKey(window),
-  label: formatRangeLong(window),
-}));
-
-const [first] = remaining as [SlotWindow, ...SlotWindow[]];
-const firstKey = windowKey(first);
 
 const base = {
   user: judge,
-  aktenzeichen: "574 C 2/99",
-  court: "Court X",
-  responseDeadline,
-  windows,
+  appointment,
+  badges,
+  filterHref: reviewFilterPath(appointmentId),
+  unanswered: 0,
+  rows: rows(),
 };
 
-export const overviewSelectEntry = kitchenSinkEntry<typeof route>({
-  id: "termin-auswaehlen",
-  title: "Termin auswählen",
+const differs = [
+  "Eine Zeile ist ein übriger Zeitraum, in dem alle angehakten Personen Zeit haben, nicht das ganze vorgeschlagene Zeitfenster",
+  "Ohne „Neue Zeitfenster vorschlagen“ und „Anderen Termin auswählen“, bis diese Abläufe gestaltet sind",
+  "Datum mit Wochentag, wie in den anderen Tabellen",
+  "Spalte „Aktionen“ wie in jeder Tabelle",
+  "Breadcrumb „Übersicht › Terminanfrage › Zeitfenster überprüfen“",
+  "Badges zeigen die tatsächliche Zahl der angehakten Personen und die Vorgaben (Sitzungstage)",
+  deadlineDiffers,
+];
+
+const filteredSearch = "pflicht=p1&pflicht=p4&zeit=vormittags&stunden=1&minuten=30";
+
+export const reviewWindowsEntry = kitchenSinkEntry<typeof route>({
+  id: "zeitfenster-ueberpruefen",
+  title: "Zeitfenster überprüfen",
   path: "/overview/:appointmentId/select",
-  figma: figma("2637-206407"),
-  Component: OverviewSelect,
+  figma: figma("2669-173461"),
+  Component: ReviewWindows,
   states: {
+    standard: {
+      title: "Vorgaben der Filter",
+      status: { kind: "differs", reason: differs.join("; ") },
+      loaderData: base,
+    },
+    gefiltert: {
+      title: "Gefiltert",
+      status: {
+        kind: "differs",
+        reason: [
+          ...differs,
+          "Vormittags schneidet um 12:00 ab; Zeiträume kürzer als die Mindestdauer fehlen",
+        ].join("; "),
+      },
+      loaderData: {
+        ...base,
+        badges: [
+          "Teilnahmepflicht: 2 von 4",
+          "Zeitliche Präferenz: Vormittags",
+          "Wochentag: Sitzungstage",
+          "Mindestdauer: 1:30 Std.",
+        ],
+        filterHref: reviewFilterPath(appointmentId, filteredSearch),
+        rows: rows(filteredSearch)
+          .slice(0, 2)
+          .map((row, index) => (index === 0 ? { ...row, time: "10:00 bis 12:00" } : row)),
+      },
+    },
+    "noch-nicht-geantwortet": {
+      title: "Personen ohne Antwort",
+      status: {
+        kind: "needs-design",
+        reason:
+          "Hinweis „2 Personen haben noch nicht geantwortet.“: Sie schränken die Zeiträume nicht ein",
+      },
+      loaderData: { ...base, unanswered: 2 },
+    },
     leer: {
-      title: "Noch nichts gewählt",
+      title: "Keine Zeitfenster",
+      figma: figma("3033-141314"),
       status: {
         kind: "differs",
-        reason:
-          "Ein Feld „Uhrzeit“ statt „Stunde“ und „Minute“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Breadcrumb mit „Übersicht“",
+        reason: [
+          "Ohne „Neue Zeitfenster vorschlagen“ und „Anderen Termin auswählen“; dafür ein Link „Filter anpassen“",
+          "Breadcrumb „Übersicht › Terminanfrage › Zeitfenster überprüfen“",
+          "Badges zeigen die tatsächliche Zahl der angehakten Personen und die Vorgaben (Sitzungstage)",
+          deadlineDiffers,
+        ].join("; "),
       },
-      loaderData: { ...base, values: emptyValues },
-    },
-    "keine-eingabe": {
-      title: "Fehler: nichts gewählt",
-      figma: figma("2230-164878"),
-      status: {
-        kind: "differs",
-        reason:
-          "Nur Fehler am Zeitfenster, Startzeit ohne Fehler (die Prüfung hält beim ersten Fehler an); Ein Feld „Uhrzeit“ statt „Stunde“ und „Minute“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Breadcrumb mit „Übersicht“",
+      loaderData: {
+        ...base,
+        badges: [...badges.slice(0, 3), "Mindestdauer: 5:00 Std."],
+        filterHref: reviewFilterPath(appointmentId, "stunden=5"),
+        rows: [],
       },
-      loaderData: { ...base, values: emptyValues },
-      actionData: { values: emptyValues, errors: { slot: messages.slot } },
-    },
-    "startzeit-ungueltig": {
-      title: "Fehler: Startzeit ungültig",
-      status: { kind: "needs-design" },
-      loaderData: { ...base, values: emptyValues },
-      actionData: {
-        values: { slot: firstKey, hour: "", minute: "" },
-        errors: { start: messages.start },
-      },
-    },
-    "startzeit-ausserhalb": {
-      title: "Fehler: Startzeit außerhalb des Zeitfensters",
-      figma: figma("2230-165411"),
-      status: {
-        kind: "differs",
-        reason:
-          "Fehlertext „Die Startzeit muss zwischen 10:00 und 14:00 liegen.“ statt „Wählen Sie eine Startzeit innerhalb des oben gewählten Zeitfensters.“; Ein Feld „Uhrzeit“ statt „Stunde“ und „Minute“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Breadcrumb mit „Übersicht“",
-      },
-      loaderData: { ...base, values: emptyValues },
-      actionData: {
-        values: { slot: firstKey, hour: "15", minute: "00" },
-        errors: { start: messages.outside(formatTime(first.start), formatTime(first.end)) },
-      },
-    },
-    "zu-kurz": {
-      title: "Fehler: Termin zu kurz",
-      status: { kind: "needs-design" },
-      loaderData: { ...base, values: emptyValues },
-      actionData: {
-        values: { slot: firstKey, hour: "12", minute: "30" },
-        errors: { start: messages.tooShort("12:00", formatMinutes(120)) },
-      },
-    },
-    zeitumstellung: {
-      title: "Fehler: Uhrzeit bei Zeitumstellung",
-      status: { kind: "needs-design" },
-      loaderData: { ...base, values: emptyValues },
-      actionData: {
-        values: { slot: firstKey, hour: "02", minute: "30" },
-        errors: { start: messages.notExactlyOnce },
-      },
-    },
-    "kein-zeitfenster": {
-      title: "Kein Zeitfenster übrig",
-      status: { kind: "needs-design" },
-      loaderData: { ...base, windows: [], values: emptyValues },
     },
   },
 });

@@ -25,11 +25,14 @@ export const overviewSelectConfirmEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Ohne Buttons „Alle einblenden“/„Alle ausblenden“; ohne Abschnitt „Verfahrensbeteiligte“; Verhandlungsdaten zusätzlich mit „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich)",
+          "Ohne Buttons „Alle einblenden“/„Alle ausblenden“; ohne Abschnitt „Verfahrensbeteiligte“; Verhandlungsdaten zusätzlich mit „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Breadcrumb „Übersicht › Terminanfrage › Zeitfenster überprüfen“",
       },
       loaderData: {
         user: judge,
+        id: "kitchen-sink-appointment",
         values: { slot: windowKey(window), hour: "11", minute: "30" },
+        hidden: `fenster=${windowKey(window)}&stunde=11&minute=30`,
+        overviewSearch: "",
         aktenzeichen: "574 C 2/99",
         court: "Court X",
         responseDeadline,

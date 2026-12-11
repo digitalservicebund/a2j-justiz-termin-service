@@ -49,9 +49,23 @@ export const ervInvitationPdfPath = (id: string, participantId: string) =>
 export const confirmDraftPath = (id: string) => `${appointmentPath(id)}/confirm`;
 export const createdPath = (id: string) => `${appointmentPath(id)}/created`;
 
-// Choosing the Termin of an open Terminanfrage, reviewing the choice, and the page after it.
+// What one person of a published Terminanfrage shared, and how everyone answered for one
+// Zeitfenster. They sit below the pages that edit a person or a Zeitfenster of a draft.
+export const personAnswersPath = (id: string, participantId: string) =>
+  `${participantPath(id, participantId)}/angaben`;
+export const slotAnswersPath = (id: string, slotId: string) =>
+  `${appointmentPath(id)}/zeitfenster/${segment(slotId)}/rueckmeldungen`;
+
+// Choosing the Termin of an open Terminanfrage, reviewing the choice, and the page after it. The
+// choice can start with a Zeitfenster picked, named by the query parameter "zeitfenster".
 export const selectPath = (id: string, search?: string) =>
   withSearch(`${appointmentPath(id)}/select`, search);
+// The filters of "Zeitfenster überprüfen" and the Startzeit of one window. Both carry the filters
+// in the search, see review.schema.ts.
+export const reviewFilterPath = (id: string, search?: string) =>
+  withSearch(`${appointmentPath(id)}/select/filter`, search);
+export const startTimePath = (id: string, search: string) =>
+  withSearch(`${appointmentPath(id)}/select/startzeit`, search);
 export const confirmSelectionPath = (id: string, search: string) =>
   withSearch(`${appointmentPath(id)}/select/confirm`, search);
 export const selectedPath = (id: string) => `${appointmentPath(id)}/selected`;
@@ -65,6 +79,20 @@ export const surveySummaryPath = (token: string, search: string) =>
   withSearch(`${surveyPath(token)}/zusammenfassung`, search);
 export const surveyResultPath = (token: string, participantId: string) =>
   `${surveyPath(token)}/naechste-schritte?teilnehmer=${segment(participantId)}`;
+
+// The optional step after answering: the guest's Abwesenheiten, and the page to add one (NEW_ITEM)
+// or change one. A new one is a single day ("tag") or a range of days ("zeitraum").
+export const surveyAbsencesPath = (token: string, participantId: string) =>
+  `${surveyPath(token)}/abwesenheiten?teilnehmer=${segment(participantId)}`;
+export const surveyAbsencePath = (
+  token: string,
+  participantId: string,
+  absenceId: string,
+  kind?: "tag" | "zeitraum",
+) =>
+  `${surveyPath(token)}/abwesenheiten/${segment(absenceId)}?teilnehmer=${segment(participantId)}${
+    kind ? `&art=${kind}` : ""
+  }`;
 
 // Calendar files to download: the judge's events of one Terminanfrage, and the windows a guest
 // said they are available in.

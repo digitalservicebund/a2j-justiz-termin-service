@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import { TimeWindowTable } from "~/components/shared/TimeWindowTable";
@@ -31,6 +32,35 @@ describe("TimeWindowTable", () => {
       ["Montag, 21. September 2026", "09:00 bis 11:00"],
       ["Montag, 21. September 2026", "15:30 bis 17:00"],
     ]);
+  });
+
+  it("links each window to its page in the column „Aktionen“", () => {
+    render(
+      <MemoryRouter>
+        <TimeWindowTable
+          windows={[
+            {
+              key: "a",
+              date: "Montag, 21. September 2026",
+              time: "09:00 bis 11:00",
+              href: "/overview/a1/zeitfenster/a/rueckmeldungen",
+            },
+          ]}
+        />
+      </MemoryRouter>,
+    );
+
+    const table = screen.getByRole("table", { name: "Zeitfenster" });
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((th) => th.textContent),
+    ).toEqual(["Datum", "Uhrzeit", "Aktionen"]);
+    expect(
+      within(table).getByRole("link", {
+        name: "Zeitfenster Montag, 21. September 2026, 09:00 bis 11:00 ansehen",
+      }),
+    ).toHaveAttribute("href", "/overview/a1/zeitfenster/a/rueckmeldungen");
   });
 
   it("takes another name", () => {

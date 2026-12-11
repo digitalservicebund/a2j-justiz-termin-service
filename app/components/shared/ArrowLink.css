@@ -1,0 +1,9 @@
+/* The arrow is the whole visible link, so it gets no underline and a target of a comfortable size. */
+.arrow-link {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--kern-metric-space-x-large);
+  min-block-size: var(--kern-metric-space-x-large);
+  text-decoration: none;
+}

@@ -27,16 +27,29 @@ const MALFORMED_SAFE_ID = "DE.Example.1";
 
 const safeIdRow = (page: Page, safeId: string) => page.getByRole("row").filter({ hasText: safeId });
 
+// The page of a guest, with all their invitations, reached from the arrow in their row.
+async function openGuest(page: Page, appointmentId: string, who: string) {
+  await page.goto(`${BASE_PATH}/overview/${appointmentId}`);
+  await page.getByRole("link", { name: `Angaben von ${who} ansehen` }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(who);
+}
+
 // An ERV invitation is settled when the ERV's reply arrives, after the page showed it as pending.
-// Without JavaScript the page does not update by itself, so reload until the row shows `text`.
-async function expectRowEventually(page: Page, safeId: string, text: string) {
+// Without JavaScript the page does not update by itself, so reload until `where` shows `text`.
+async function expectEventually(
+  page: Page,
+  where: () => ReturnType<Page["getByRole"]>,
+  text: string,
+) {
   await expect
     .poll(async () => {
       await page.reload();
-      return safeIdRow(page, safeId).textContent();
+      return where().textContent();
     })
     .toContain(text);
 }
+
+const invitationSection = (page: Page) => page.getByRole("region", { name: "Einladung" });
 
 // The ERV invitation the guest got: a valid XJustiz message with the PDF that holds their link.
 async function expectErvInvitation(page: Page, safeId: string, token: string) {
@@ -163,14 +176,26 @@ test("creating the Terminanfrage invites every guest by e-mail or ERV and names 
   // Nothing could deliver to the malformed SAFE-ID, so it was never handed over.
   expect(await ervMessages(page.request, MALFORMED_SAFE_ID)).toEqual([]);
 
-  // The detail page lists how each guest was invited.
+  // The detail page names the guests whose invitation needs the judge.
   await alert.getByRole("link", { name: "Zur Terminanfrage" }).click();
   await expect(page).toHaveURL(`${baseURL}/overview/${id}#verfahrensbeteiligte`);
-  await expect(page.getByRole("row", { name: /Person A/ })).toContainText("Per E-Mail eingeladen");
-  await expectRowEventually(page, safeId, "Per ERV eingeladen");
-  await expect(safeIdRow(page, MALFORMED_SAFE_ID)).toContainText("Per ERV: nicht zugestellt");
-  await expect(page.getByRole("row", { name: /Person C/ })).toContainText("Nicht eingeladen");
+  await expect(safeIdRow(page, MALFORMED_SAFE_ID)).toContainText("Einladung nicht gesendet");
+  await expect(page.getByRole("row").filter({ hasText: "Person C" })).toContainText(
+    "Nicht eingeladen",
+  );
+  await expect(page.getByRole("row").filter({ hasText: "Person A" })).not.toContainText(
+    "Einladung",
+  );
   await expect(page.getByRole("button", { name: "Als eingeladen markieren" })).toHaveCount(0);
+
+  // The page of each guest lists how they were invited.
+  await openGuest(page, id, "Person A");
+  await expect(invitationSection(page)).toContainText("Per E-Mail eingeladen");
+  await openGuest(page, id, safeId);
+  await expectEventually(page, () => invitationSection(page), "Per ERV eingeladen");
+  await openGuest(page, id, MALFORMED_SAFE_ID);
+  await expect(invitationSection(page)).toContainText("Per ERV: nicht zugestellt");
+  await page.goto(`${BASE_PATH}/overview/${id}`);
 
   const recorded = await recordedOf(db, id);
   expect(recorded).toHaveLength(3);
@@ -204,7 +229,7 @@ test("an ERV invitation the ERV does not deliver shows as not delivered and can 
   await create(page, id);
 
   await page.goto(`${BASE_PATH}/overview/${id}`);
-  await expectRowEventually(page, UNKNOWN_SAFE_ID, "Per ERV: nicht zugestellt");
+  await expectEventually(page, () => safeIdRow(page, UNKNOWN_SAFE_ID), "Einladung nicht gesendet");
 
   // The ERV got the invitation and refused it.
   const [message] = await ervMessages(page.request, UNKNOWN_SAFE_ID);
@@ -228,10 +253,11 @@ test("an ERV invitation the ERV does not deliver shows as not delivered and can 
   await expect
     .poll(async () => (await ervMessages(page.request, UNKNOWN_SAFE_ID)).length)
     .toBe(before + 1);
+  await openGuest(page, id, UNKNOWN_SAFE_ID);
   await expect
     .poll(async () => {
       await page.reload();
-      return safeIdRow(page, UNKNOWN_SAFE_ID).getByText("Per ERV: nicht zugestellt").count();
+      return invitationSection(page).getByText("Per ERV: nicht zugestellt").count();
     })
     .toBe(2);
 });
@@ -302,12 +328,13 @@ test("the judge downloads the invitation of a guest with a SAFE-ID as a PDF for 
   const guest = await safeIdGuest(db, id);
 
   await signIn(page, judge);
-  await page.goto(`${BASE_PATH}/overview/${id}`);
 
-  // Only the guests with a SAFE-ID get the PDF.
-  await expect(page.getByRole("link", { name: /^PDF für ERV/ })).toHaveCount(2);
+  // Only the guests with a SAFE-ID get the PDF, on their page.
+  await openGuest(page, id, "Person A");
+  await expect(page.getByRole("link", { name: "PDF für ERV" })).toHaveCount(0);
+  await openGuest(page, id, safeId);
   const downloading = page.waitForEvent("download");
-  await page.getByRole("link", { name: `PDF für ERV für ${safeId}` }).click();
+  await page.getByRole("link", { name: "PDF für ERV" }).click();
   const download = await downloading;
 
   expect(download.suggestedFilename()).toBe("Einladung-Terminanfrage-574-C-7-26.pdf");
@@ -316,8 +343,8 @@ test("the judge downloads the invitation of a guest with a SAFE-ID as a PDF for 
   // The link annotation carries the guest's personal survey URL.
   expect(pdf.toString("latin1")).toContain(`/URI (${baseURL}/anfrage/${guest.token})`);
 
-  // Downloading is not an invitation: the judge records it after sending the PDF.
-  await expect(safeIdRow(page, safeId)).toContainText("Nicht eingeladen");
+  // Downloading is not an invitation.
+  await expect(invitationSection(page)).toContainText("Nicht eingeladen");
   const recorded = await db
     .selectFrom("participant_invitation")
     .select("id")

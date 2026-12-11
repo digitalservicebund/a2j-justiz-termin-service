@@ -14,8 +14,10 @@ import {
   newParticipantPath,
   adminDomainPath,
   adminUserPath,
+  reviewFilterPath,
   selectedPath,
   selectPath,
+  startTimePath,
   slotPath,
   smallerWindowPagePath,
   surveyPath,
@@ -60,6 +62,11 @@ describe("appointment paths", () => {
     expect(selectPath("a1", "fenster=w1")).toBe("/overview/a1/select?fenster=w1");
     expect(selectPath("a1", "")).toBe("/overview/a1/select?");
     expect(confirmSelectionPath("a1", "fenster=w1")).toBe("/overview/a1/select/confirm?fenster=w1");
+    expect(reviewFilterPath("a1")).toBe("/overview/a1/select/filter");
+    expect(reviewFilterPath("a1", "zeit=vormittags")).toBe(
+      "/overview/a1/select/filter?zeit=vormittags",
+    );
+    expect(startTimePath("a1", "fenster=w1")).toBe("/overview/a1/select/startzeit?fenster=w1");
   });
 
   it("builds the full link of a Terminanfrage below the base path", () => {

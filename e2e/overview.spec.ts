@@ -207,10 +207,14 @@ test("a cancelled termin survey opens a detail page with its time windows", asyn
     "page",
   );
   await expect(sidebar.getByRole("link", { name: "Kalender abonnieren" })).toBeVisible();
-  await expect(page.getByText("Donnerstag, 17. September 2026")).toBeVisible();
-  await expect(page.getByText("10:00 bis 14:00")).toBeVisible();
-  await expect(page.getByText("Montag, 21. September 2026")).toBeVisible();
-  await expect(page.getByText("09:00 bis 11:00")).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "Donnerstag, 17. September 2026", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("cell", { name: "10:00 bis 14:00", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "Montag, 21. September 2026", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("cell", { name: "09:00 bis 11:00", exact: true })).toBeVisible();
 
   await page.getByRole("link", { name: "Zur Übersicht" }).click();
   await expect(page).toHaveURL(/\/overview$/);
@@ -286,13 +290,15 @@ test("an open termin survey opens a detail page with its survey link", async ({
   await expect(page).toHaveURL(new RegExp(`/overview/${id}$`));
   await expect(page.getByText("Offen für Rückmeldungen")).toHaveCount(0);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Die Terminanfrage ist aktiv und die Verfahrensbeteiligten können ihre Verfügbarkeiten teilen.",
+    "Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.",
   );
   const banner = page.locator(".kern-alert--info");
-  await expect(banner.getByRole("link", { name: "Termin auswählen" })).toBeVisible();
+  await expect(banner.getByRole("link", { name: "Zeitfenster überprüfen" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Zur Übersicht", exact: true })).toBeVisible();
-  await expect(page.getByText("10:00 bis 14:00")).toBeVisible();
-  await expect(page.getByText("Montag, 21. September 2026")).toBeVisible();
+  await expect(page.getByRole("cell", { name: "10:00 bis 14:00", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "Montag, 21. September 2026", exact: true }),
+  ).toBeVisible();
 
   // The copy button needs JavaScript, so without it the link has to be easy to copy by hand.
   await expect(page.getByRole("button", { name: /kopieren/ })).toHaveCount(0);
@@ -342,6 +348,8 @@ test("a past termin opens a detail page that looks back at it", async ({ page, u
   await expect(page.getByRole("link", { name: "Zur Übersicht" })).toBeVisible();
   await expect(page.locator(".kern-badge")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Zeitfenster" })).toBeVisible();
-  await expect(page.getByText("Montag, 27. Juli 2020")).toBeVisible();
-  await expect(page.getByText("10:00 bis 14:00")).toBeVisible();
+  await expect(
+    page.getByRole("cell", { name: "Montag, 27. Juli 2020", exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole("cell", { name: "10:00 bis 14:00", exact: true })).toBeVisible();
 });
