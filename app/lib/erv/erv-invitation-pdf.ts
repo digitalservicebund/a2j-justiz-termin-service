@@ -21,6 +21,53 @@ export const NO_REPLY =
   "Bitte antworten Sie nicht über den elektronischen Rechtsverkehr (ERV) auf diese Nachricht. Antworten über das ERV können nicht berücksichtigt werden. Geben Sie Ihre Verfügbarkeit ausschließlich über den Link an.";
 export const LOGO_ALT = "Bundesministerium der Justiz und für Verbraucherschutz";
 export const QR_ALT = "QR-Code mit dem Link zur Terminanfrage";
+export const LINK_CONTENTS = "Link zur Terminanfrage";
+
+// Declares the document as PDF/UA-1. PDF/A-2 only allows the pdfuaid property in the XMP metadata
+// with an extension schema that describes it.
+const PDF_UA_METADATA = `
+<rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">
+  <pdfaExtension:schemas>
+    <rdf:Bag>
+      <rdf:li rdf:parseType="Resource">
+        <pdfaSchema:schema>PDF/UA Universal Accessibility Schema</pdfaSchema:schema>
+        <pdfaSchema:namespaceURI>http://www.aiim.org/pdfua/ns/id/</pdfaSchema:namespaceURI>
+        <pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix>
+        <pdfaSchema:property>
+          <rdf:Seq>
+            <rdf:li rdf:parseType="Resource">
+              <pdfaProperty:name>part</pdfaProperty:name>
+              <pdfaProperty:valueType>Integer</pdfaProperty:valueType>
+              <pdfaProperty:category>internal</pdfaProperty:category>
+              <pdfaProperty:description>Indicates which part of ISO 14289 the document follows</pdfaProperty:description>
+            </rdf:li>
+          </rdf:Seq>
+        </pdfaSchema:property>
+      </rdf:li>
+    </rdf:Bag>
+  </pdfaExtension:schemas>
+</rdf:Description>
+<rdf:Description rdf:about="" xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/">
+  <pdfuaid:part>1</pdfuaid:part>
+</rdf:Description>
+`;
+
+// Draws a text with `link` set, giving its link annotations (one per line) a description. pdfkit
+// leaves their Contents empty, which PDF/UA does not accept. A PDF text string must be a String
+// object: pdfkit writes a plain string as a PDF name.
+function withLinkContents(doc: PDFKit.PDFDocument, contents: string, draw: () => void) {
+  const link = doc.link;
+  doc.link = (x, y, w, h, url, options) =>
+    link.call(doc, x, y, w, h, url, {
+      ...options,
+      Contents: new String(contents) as unknown as string,
+    });
+  try {
+    draw();
+  } finally {
+    doc.link = link;
+  }
+}
 
 export type ErvInvitationPdf = {
   aktenzeichen: string;
@@ -78,7 +125,8 @@ function drawQrCode(doc: PDFKit.PDFDocument, url: string, x: number, y: number) 
 }
 
 // The invitation a judge sends a guest through the ERV, as a one-page PDF/A-2b with the personal
-// survey link and a QR code of it. The ERV only accepts documents with embedded fonts, so the page
+// survey link and a QR code of it. It is also an accessible PDF/UA-1: tagged, with alternative
+// texts for the figures and descriptions for the links. The ERV only accepts documents with embedded fonts, so the page
 // uses KERN's Fira Sans and none of the standard PDF fonts.
 export function renderErvInvitationPdf({
   aktenzeichen,
@@ -100,6 +148,7 @@ export function renderErvInvitationPdf({
     lang: "de-DE",
     info: { Title: TITLE, Subject: `Aktenzeichen ${aktenzeichen}`, Author: PRODUCT_NAME },
   });
+  doc.appendXML(PDF_UA_METADATA);
   doc.registerFont("regular", fontData(fontRegular));
   doc.registerFont("bold", fontData(fontBold));
 
@@ -175,11 +224,13 @@ export function renderErvInvitationPdf({
   );
   doc.moveDown(0.3);
   add("Link", () =>
-    doc
-      .font("regular")
-      .fontSize(12)
-      .fillColor(COLOR.action)
-      .text(surveyUrl, { width: linkWidth, link: surveyUrl, underline: true, lineGap: 3 }),
+    withLinkContents(doc, LINK_CONTENTS, () =>
+      doc
+        .font("regular")
+        .fontSize(12)
+        .fillColor(COLOR.action)
+        .text(surveyUrl, { width: linkWidth, link: surveyUrl, underline: true, lineGap: 3 }),
+    ),
   );
   const linkBottom = doc.y;
   add("Figure", () => drawQrCode(doc, surveyUrl, left + width - QR_SIZE, blockTop), {
