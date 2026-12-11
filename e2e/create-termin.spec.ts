@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Locator, Page } from "@playwright/test";
 import type { Kysely } from "kysely";
 
+import { holidayAt } from "../app/core/domain/court/holidays.server.ts";
 import type { Database } from "../app/database/types.ts";
 import {
   BASE_PATH,
@@ -18,14 +19,21 @@ import {
 
 const TOO_FEW = "Geben Sie mindestens zwei Zeitfenster an.";
 
+// The court of the judge in these tests.
+const COURT_CODE = "B2402";
+
 // Dates relative to today so the "no past dates" rule never makes this test age badly, in the
-// form of a native date input.
+// form of a native date input. A day that is a holiday at the court moves to the next day that is
+// not, so the holiday warning does not interrupt the flow in late December or around Easter.
 function inDays(days: number) {
   const date = new Date();
   date.setDate(date.getDate() + days);
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${date.getFullYear()}-${month}-${day}`;
+  for (;;) {
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = `${date.getFullYear()}-${month}-${String(date.getDate()).padStart(2, "0")}`;
+    if (!holidayAt(COURT_CODE, day)) return day;
+    date.setDate(date.getDate() + 1);
+  }
 }
 
 type Window = { daysFromToday: number; start: string; end: string };
@@ -64,7 +72,7 @@ async function draftExists(db: Kysely<Database>, id: string) {
 
 test.beforeEach(async ({ page, users }) => {
   // New Terminanfragen take the judge's court.
-  const judge = await users.create({ roles: ["richter"], courtCode: "B2402" });
+  const judge = await users.create({ roles: ["richter"], courtCode: COURT_CODE });
   judgeId = judge.id;
   judgeEmail = judge.email;
   await signIn(page, judge);
@@ -137,7 +145,7 @@ async function seedDraft(db: Kysely<Database>, aktenzeichen: string, slots: numb
       user_id: judgeId,
       aktenzeichen,
       min_duration_minutes: 60,
-      court_code: "B2402",
+      court_code: COURT_CODE,
       response_deadline: inDays(14),
       status: "draft",
     })
