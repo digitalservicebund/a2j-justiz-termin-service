@@ -77,13 +77,14 @@ describe("claimReminders", () => {
   });
 });
 
-// The database as claimDeadlineNotice finds it: the claimed row, then the judge.
-function database(judge: Record<string, unknown>, finishedNotifiedAt: Date | null = null) {
-  return fakeDb(({ sql }: SentQuery) =>
-    sql.startsWith('update "appointment"')
-      ? { rows: [{ ...claimedRow, finished_notified_at: finishedNotifiedAt }] }
-      : { rows: [judge] },
-  );
+// The database as claimDeadlineNotice finds it: the claimed row, the count of guests who have not
+// answered, then the judge.
+function database(judge: Record<string, unknown>, waitingFor = "2") {
+  return fakeDb(({ sql }: SentQuery) => {
+    if (sql.startsWith('update "appointment"')) return { rows: [claimedRow] };
+    if (sql.includes('from "participant"')) return { rows: [{ waiting_for: waitingFor }] };
+    return { rows: [judge] };
+  });
 }
 
 describe("claimDeadlineNotice", () => {
@@ -122,7 +123,7 @@ describe("claimDeadlineNotice", () => {
       responseDeadline: "2026-11-30",
       judgeEmail: "judge.b@example.com",
       notifyOnDeadlineReached: true,
-      finishedNotified: false,
+      waitingFor: 2,
     });
   });
 
@@ -155,20 +156,24 @@ describe("claimDeadlineNotice", () => {
     });
   });
 
-  it("tells whether the judge got the finished e-mail", async () => {
-    const { db } = database(
+  it("counts the listed guests of the Terminanfrage who have not answered, at the claim", async () => {
+    const { db, queries } = database(
       {
         email: "judge.b@example.com",
         notify_on_finished: true,
         notify_on_each_answer: false,
         notify_on_deadline_reached: true,
       },
-      new Date("2026-11-20T10:00:00Z"),
+      "0",
     );
 
-    expect(await claimDeadlineNotice(db, "a1", "2026-12-01")).toMatchObject({
-      finishedNotified: true,
-    });
+    expect(await claimDeadlineNotice(db, "a1", "2026-12-01")).toMatchObject({ waitingFor: 0 });
+
+    const count = queries.find(({ sql }) => sql.includes('from "participant"'))!;
+    expect(count.sql).toContain('"participant"."appointment_id" = $1');
+    expect(count.sql).toContain('"participant"."type" = $2');
+    expect(count.sql).toContain('not exists (select "participant_response"."id"');
+    expect(count.parameters).toEqual(["a1", "individual"]);
   });
 
   it("returns undefined, and reads no judge, when it is not claimed", async () => {

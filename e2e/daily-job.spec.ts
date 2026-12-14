@@ -184,13 +184,25 @@ test("on the deadline day each guest who has not answered is reminded on every c
   expect(await ervMessages(request, bySafeId)).toHaveLength(1);
 });
 
-test("the day after the deadline the judge is told once, unless the Terminanfrage is over or the judge switched it off", async ({
+test("the day after the deadline the judge is told once, while a listed guest has not answered and unless the Terminanfrage is over or the judge switched it off", async ({
   users,
   db,
   request,
 }) => {
   const judge = await users.create({ roles: ["richter"] });
   const open = await seedAppointment(db, judge.id, { responseDeadline: yesterday() });
+  await seedGuest(db, open.id, { name: "Guest A", email: newEmail("guest.a") });
+  // Every listed guest answered: nobody is left to wait for. The Terminanfrage was never marked
+  // finished, as if the judge had removed the last guest who had not answered.
+  const allAnswered = await seedAppointment(db, judge.id, { responseDeadline: yesterday() });
+  const answered = await seedGuest(db, allAnswered.id, {
+    name: "Guest B",
+    email: newEmail("guest.b"),
+  });
+  await db
+    .insertInto("participant_response")
+    .values({ participant_id: answered.id, slot_id: allAnswered.slotId, status: "no" })
+    .execute();
   const confirmed = await seedAppointment(db, judge.id, {
     status: "confirmed",
     responseDeadline: yesterday(),
@@ -206,6 +218,9 @@ test("the day after the deadline the judge is told once, unless the Terminanfrag
   expect(Object.keys(mail.attachments)).not.toContain("terminanfrage.ics");
   expect(
     await mailsWithSubject(request, judge.email, noticeSubject(confirmed.aktenzeichen)),
+  ).toEqual([]);
+  expect(
+    await mailsWithSubject(request, judge.email, noticeSubject(allAnswered.aktenzeichen)),
   ).toEqual([]);
   expect(await mailsWithSubject(request, judge.email, noticeSubject(notYet.aktenzeichen))).toEqual(
     [],
@@ -225,6 +240,7 @@ test("the day after the deadline the judge is told once, unless the Terminanfrag
     .onConflict((oc) => oc.column("user_id").doUpdateSet({ notify_on_deadline_reached: false }))
     .execute();
   const off = await seedAppointment(db, quiet.id, { responseDeadline: yesterday() });
+  await seedGuest(db, off.id, { name: "Guest C", email: newEmail("guest.c") });
   const third = runDailyJob();
   expect(third.status, third.output).toBe(0);
   const handled = await db

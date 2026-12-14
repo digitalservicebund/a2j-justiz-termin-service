@@ -7,7 +7,7 @@ import { berlinDay } from "./time/time-zone.ts";
 //   invitation reached them. Only on that day: from the next day on, "noch heute" is not true any
 //   more, so a reminder the job missed is not sent late.
 // - From the day after, it tells the judge that the deadline was reached, if their setting asks for
-//   it and not every guest has answered already. A notice the job missed is sent late.
+//   it and a guest they listed has still not answered. A notice the job missed is sent late.
 
 // The channels the app reminds a guest on. A guest invited outside the app is not reminded.
 export type ReminderChannel = "email" | "erv";
@@ -44,12 +44,12 @@ export function reminderChannels(guest: GuestToRemind, deadline: string): Remind
 }
 
 // Whether the judge gets the e-mail that the deadline was reached: if their setting asks for it,
-// and unless the Terminanfrage already finished because every guest answered (the judge was told
-// then).
+// and while at least one guest the judge listed has not answered. Without any (everyone answered,
+// or the Terminanfrage only has the universal link) there is nobody left to wait for.
 export const judgeGetsDeadlineNotice = ({
   notifyOnDeadlineReached,
-  finishedNotified,
+  waitingFor,
 }: {
   notifyOnDeadlineReached: boolean;
-  finishedNotified: boolean;
-}): boolean => notifyOnDeadlineReached && !finishedNotified;
+  waitingFor: number;
+}): boolean => notifyOnDeadlineReached && waitingFor > 0;

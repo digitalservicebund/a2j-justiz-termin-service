@@ -184,13 +184,13 @@ export async function listDeadlineNoticesDue(
 export type ClaimedDeadlineNotice = ClaimedAppointment & {
   judgeEmail: string;
   notifyOnDeadlineReached: boolean;
-  // The judge got the e-mail that the Terminanfrage finished.
-  finishedNotified: boolean;
+  // How many guests the judge listed have not answered, at the time of the claim.
+  waitingFor: number;
 };
 
 // Claims the deadline notice of a Terminanfrage for this run. The claim stands whether the e-mail
-// goes out or not, so switching the setting on later sends no old notice (like
-// finished_notified_at). Undefined when another run claimed it or the Terminanfrage is no longer
+// goes out or not, so switching the setting on later, or a guest added later, sends no old notice
+// (like finished_notified_at). Undefined when another run claimed it or the Terminanfrage is no longer
 // open.
 export async function claimDeadlineNotice(
   db: Kysely<Database>,
@@ -205,16 +205,30 @@ export async function claimDeadlineNotice(
       .where("status", "=", "open")
       .where("response_deadline", "<", today)
       .where("deadline_notified_at", "is", null)
-      .returning([
-        "id",
-        "user_id",
-        "aktenzeichen",
-        "court_code",
-        "response_deadline",
-        "finished_notified_at",
-      ])
+      .returning(["id", "user_id", "aktenzeichen", "court_code", "response_deadline"])
       .executeTakeFirst();
     if (!row) return undefined;
+
+    // Counted now, not taken from finished_notified_at: that is only set when an answer finishes
+    // the Terminanfrage, so it misses a guest the judge removed or added after the last answer.
+    // Guests of the universal link answered by coming, so only the listed guests count, as in
+    // countInvited() of survey.server.ts.
+    const { waiting_for } = await trx
+      .selectFrom("participant")
+      .select((eb) => eb.fn.countAll<string>().as("waiting_for"))
+      .where("participant.appointment_id", "=", row.id)
+      .where("participant.type", "=", "individual")
+      .where((eb) =>
+        eb.not(
+          eb.exists(
+            eb
+              .selectFrom("participant_response")
+              .select("participant_response.id")
+              .whereRef("participant_response.participant_id", "=", "participant.id"),
+          ),
+        ),
+      )
+      .executeTakeFirstOrThrow();
 
     const judge = await trx
       .selectFrom("user")
@@ -240,7 +254,7 @@ export async function claimDeadlineNotice(
       ...claimed(row),
       judgeEmail: judge.email,
       notifyOnDeadlineReached: settings.onDeadlineReached,
-      finishedNotified: row.finished_notified_at !== null,
+      waitingFor: Number(waiting_for),
     };
   });
 }

@@ -77,7 +77,7 @@ const notice: ClaimedDeadlineNotice = {
   responseDeadline: "2026-11-29",
   judgeEmail: "judge.b@example.com",
   notifyOnDeadlineReached: true,
-  finishedNotified: false,
+  waitingFor: 1,
 };
 
 // One Terminanfrage with reminders due and its guests.
@@ -352,19 +352,19 @@ describe("responseDeadlineTask", () => {
       expect(claimDeadlineNotice).toHaveBeenCalledOnce();
       expect(sendDeadlineReachedEmail).not.toHaveBeenCalled();
       expect(log.info).toHaveBeenCalledWith(
-        { appointmentId: "a1", notifyOnDeadlineReached: false, finishedNotified: false },
+        { appointmentId: "a1", notifyOnDeadlineReached: false, waitingFor: 1 },
         "Deadline notice not mailed",
       );
     });
 
-    it("claims the notice but mails nothing when the judge was told it finished", async () => {
-      noticeDue({ ...notice, finishedNotified: true });
+    it("claims the notice but mails nothing when every listed guest has answered", async () => {
+      noticeDue({ ...notice, waitingFor: 0 });
 
       expect(await responseDeadlineTask.run(context)).toEqual({ failures: 0 });
 
       expect(sendDeadlineReachedEmail).not.toHaveBeenCalled();
       expect(log.info).toHaveBeenCalledWith(
-        { appointmentId: "a1", notifyOnDeadlineReached: true, finishedNotified: true },
+        { appointmentId: "a1", notifyOnDeadlineReached: true, waitingFor: 0 },
         "Deadline notice not mailed",
       );
     });
