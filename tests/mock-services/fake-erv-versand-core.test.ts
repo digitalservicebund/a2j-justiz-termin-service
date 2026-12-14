@@ -12,6 +12,7 @@ import {
   MessageStore,
   parsePayload,
   receivedMessage,
+  retry,
   route,
 } from "./fake-erv-versand-core.ts";
 
@@ -209,5 +210,67 @@ describe("route", () => {
     expect(own.list(null).map(({ correlationId }) => correlationId)).toEqual(["c2"]);
     route(own, true, "DELETE", url("/messages"));
     expect(own.list(null)).toEqual([]);
+  });
+});
+
+// A clock that only moves when the code under test sleeps.
+function fakeClock() {
+  let time = 0;
+  return {
+    now: () => time,
+    sleep: async (ms: number) => {
+      time += ms;
+    },
+  };
+}
+
+describe("retry", () => {
+  it("returns the result of the first attempt that succeeds", async () => {
+    const clock = fakeClock();
+    const failures: number[] = [];
+    let calls = 0;
+    const result = await retry(
+      async () => {
+        calls++;
+        if (calls < 3) throw new Error("connect ECONNREFUSED");
+        return "connected";
+      },
+      {
+        timeoutMs: 10_000,
+        delayMs: 500,
+        onRetry: (_, attempt) => failures.push(attempt),
+        ...clock,
+      },
+    );
+
+    expect(result).toBe("connected");
+    expect(calls).toBe(3);
+    expect(failures).toEqual([1, 2]);
+    expect(clock.now()).toBe(1_000);
+  });
+
+  it("does not wait when the first attempt succeeds", async () => {
+    const clock = fakeClock();
+    await expect(
+      retry(async () => "connected", { timeoutMs: 0, delayMs: 500, ...clock }),
+    ).resolves.toBe("connected");
+    expect(clock.now()).toBe(0);
+  });
+
+  it("throws the last error once the time is up", async () => {
+    const clock = fakeClock();
+    let calls = 0;
+    await expect(
+      retry(
+        async () => {
+          calls++;
+          throw new Error(`refused ${calls}`);
+        },
+        { timeoutMs: 2_000, delayMs: 500, ...clock },
+      ),
+    ).rejects.toThrow("refused 5");
+    // Attempts at 0, 500, 1000, 1500 and 2000 ms; another one would start after the deadline.
+    expect(calls).toBe(5);
+    expect(clock.now()).toBe(2_000);
   });
 });

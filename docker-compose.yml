@@ -18,6 +18,10 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+      # While the container starts, check every second instead of every interval, so
+      # `docker compose up --wait` (E2E, CI) goes on as soon as the service is ready.
+      start_period: 30s
+      start_interval: 1s
 
   # Local SMTP mock: accepts any mail and keeps it in the container only, nothing is relayed.
   mailpit:
@@ -38,6 +42,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 30s
+      start_interval: 1s
 
   # Local RabbitMQ broker without TLS. No volume: queues and messages are lost with the container.
   rabbitmq:
@@ -53,10 +59,14 @@ services:
       # Management UI.
       - "${COMPOSE_BIND_ADDRESS:-127.0.0.1}:${RABBITMQ_MANAGEMENT_HOST_PORT:-15673}:15672"
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # Healthy once every listener accepts connections. `ping` only checks that the node runs, and
+      # passes a moment before AMQP on 5672 accepts connections.
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 5s
       timeout: 5s
       retries: 20
+      start_period: 60s
+      start_interval: 1s
 
   # Local stand-in for the Basisdienst: ERV Versand (tests/mock-services/fake-erv-versand.ts).
   # It sets up the exchange and queues on the local RabbitMQ and answers every request without
@@ -66,6 +76,9 @@ services:
     image: node:26.14.0-alpine3.23
     container_name: ${COMPOSE_PROJECT_NAME:-a2j-justiz-termin-service}-erv-versand
     restart: unless-stopped
+    # Node as PID 1 ignores SIGTERM, so `docker compose down` would wait 10 s before killing it.
+    # The init process passes the signal on and Node stops right away.
+    init: true
     depends_on:
       rabbitmq:
         condition: service_healthy
@@ -87,6 +100,8 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+      start_period: 60s
+      start_interval: 1s
 
 volumes:
   postgres_data:

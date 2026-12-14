@@ -196,3 +196,39 @@ export function route(store: MessageStore, ready: boolean, method: string, url: 
 
   return json(404, { status: "not found" });
 }
+
+export type RetryOptions = {
+  // How long to keep trying after the first attempt.
+  timeoutMs: number;
+  // The pause between two attempts.
+  delayMs: number;
+  // Called after each failed attempt that is followed by another one.
+  onRetry?: (error: unknown, attempt: number) => void;
+  sleep?: (ms: number) => Promise<void>;
+  now?: () => number;
+};
+
+// Calls attempt() until it succeeds or timeoutMs has passed, and then throws the last error.
+// RabbitMQ can still refuse connections for a moment after its container has started, so the fake
+// keeps trying instead of failing on the first refusal.
+export async function retry<T>(
+  attempt: () => Promise<T>,
+  {
+    timeoutMs,
+    delayMs,
+    onRetry,
+    sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    now = Date.now,
+  }: RetryOptions,
+): Promise<T> {
+  const deadline = now() + timeoutMs;
+  for (let count = 1; ; count++) {
+    try {
+      return await attempt();
+    } catch (error) {
+      if (now() + delayMs > deadline) throw error;
+      onRetry?.(error, count);
+      await sleep(delayMs);
+    }
+  }
+}

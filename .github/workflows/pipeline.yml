@@ -20,11 +20,12 @@ env:
   CONTAINER_IMAGE_VERSION: ${{ github.sha }}
 
 jobs:
-  build:
+  # The checks, the E2E shards and the Docker build run as parallel jobs, so the slowest of them
+  # sets the duration instead of their sum.
+  checks:
     runs-on: ubuntu-latest
     permissions:
       contents: read
-      actions: read
     steps:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
@@ -56,15 +57,43 @@ jobs:
       - name: Run tests
         run: pnpm test
 
+  e2e:
+    name: e2e (${{ matrix.shard }}/3)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      # Let every shard finish, so one run reports all failing specs.
+      fail-fast: false
+      matrix:
+        # Each shard runs a third of the tests on its own runner. When you change the count, change
+        # the "/3" in the job name and in the test command as well.
+        shard: [1, 2, 3]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+
+      - name: Perform a clean install of node dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
       - name: Run Playwright E2E tests
         timeout-minutes: 10
-        run: pnpm test:e2e
+        run: pnpm test:e2e --shard=${{ matrix.shard }}/3
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: playwright-results
+          name: playwright-results-${{ matrix.shard }}
           path: |
             playwright-report/
             test-results/
@@ -85,6 +114,15 @@ jobs:
       #        with:
       #          name: playwright-a11y-test-results
       #          path: tests/a11y/playwright-report
+
+  docker:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
@@ -120,7 +158,9 @@ jobs:
     runs-on: ubuntu-latest
     if: ${{ github.ref == 'refs/heads/main' }}
     needs:
-      - build
+      - checks
+      - e2e
+      - docker
     permissions:
       contents: read
       id-token: write
