@@ -64,6 +64,24 @@ describe("ervInvitationMessage", () => {
     ]);
   });
 
+  it("names a reminder as such in the short title, escaped", () => {
+    const xml = ervInvitationMessage({ ...message, aktenzeichen: "1 <A> & 2/26", reminder: true });
+
+    expect(text(xml, "kurzrubrum")).toEqual([
+      "Erinnerung: Terminanfrage zum Aktenzeichen 1 &lt;A&gt; &amp; 2/26",
+    ]);
+  });
+
+  it("keeps the short title of the invitation without the reminder flag", () => {
+    expect(text(ervInvitationMessage({ ...message, reminder: false }), "kurzrubrum")).toEqual([
+      "Terminanfrage zum Aktenzeichen 574 C 7/26",
+    ]);
+  });
+
+  it("is a valid XJustiz message as a reminder", async () => {
+    expect(await xjustizErrors(ervInvitationMessage({ ...message, reminder: true }))).toEqual([]);
+  });
+
   it("carries the invitation PDF under the name the beA expects", () => {
     const xml = ervInvitationMessage(message);
 

@@ -87,10 +87,10 @@ describe("ervReplyHandler", () => {
       ["c1", { status: "sent" }],
       ["c1", { status: "failed", failure: RECEIVER_UNKNOWN_TYPE }],
     ]);
-    expect(log.info).toHaveBeenCalledWith({ correlationId: "c1" }, "ERV invitation sent");
+    expect(log.info).toHaveBeenCalledWith({ correlationId: "c1" }, "ERV message sent");
     expect(log.error).toHaveBeenCalledWith(
       { correlationId: "c1", failure: RECEIVER_UNKNOWN_TYPE },
-      "ERV invitation not delivered",
+      "ERV message not delivered",
     );
     expect(logged()).not.toContain(SAFE_ID);
   });
@@ -102,7 +102,7 @@ describe("ervReplyHandler", () => {
 
     expect(log.info).toHaveBeenCalledWith(
       { messageType: MESSAGE_TYPES.sendEgvpMessageFailed, correlationId: "c1" },
-      "ERV reply matches no pending invitation",
+      "ERV reply matches no pending invitation or reminder",
     );
   });
 

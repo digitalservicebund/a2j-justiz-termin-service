@@ -1,0 +1,27 @@
+// The daily job: run by the CronJob jts-daily every morning at 06:00 Berlin time (see the infra
+// repository), and locally with `pnpm job:daily`. It is built with the server into
+// build/server/daily.js (see vite.config.ts), because the e-mails and PDFs it sends import their
+// logo and fonts through Vite.
+//
+// It runs every task in DAILY_TASKS once and exits with 1 if any task or message failed, so the
+// failed run shows in Kubernetes. Running it again is safe: each task claims what it sends.
+import { getDb } from "../app/database/database.ts";
+import { runDailyTasks, type DailyTask } from "../app/jobs/daily.ts";
+import { responseDeadlineTask } from "../app/jobs/response-deadline.ts";
+import { openErvVersandSender } from "../app/lib/infra/erv-versand/erv-versand-connection.ts";
+
+// Add a task here.
+const DAILY_TASKS: readonly DailyTask[] = [responseDeadlineTask];
+
+// Connected only if a task sends through the ERV.
+let ervSender: ReturnType<typeof openErvVersandSender> | undefined;
+
+const ok = await runDailyTasks(DAILY_TASKS, {
+  db: getDb(),
+  now: new Date(),
+  ervClient: async () => (await (ervSender ??= openErvVersandSender())).client,
+});
+
+await ervSender?.then(({ close }) => close()).catch(() => {});
+await getDb().destroy();
+process.exitCode = ok ? 0 : 1;

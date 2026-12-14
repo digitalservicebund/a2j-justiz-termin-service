@@ -2,6 +2,7 @@ import { createRequestHandler } from "@react-router/express";
 import "react-router";
 
 import { settleErvInvitation } from "~/adapters/appointments/invitations.server";
+import { settleErvReminder } from "~/adapters/appointments/response-deadline.server";
 import { getDb } from "~/database/database";
 import { ervReplyHandler } from "~/lib/erv/erv-replies";
 import { startErvVersand, stopErvVersand } from "~/lib/infra/erv-versand/erv-versand-connection";
@@ -15,13 +16,16 @@ export async function routeManifest() {
   return (await import("virtual:react-router/server-build")).routes;
 }
 
-// Work beside the requests, started once by server.js: settling ERV invitations with the replies
-// of the Basisdienst: ERV Versand. It reconnects by itself, so a broker that is down does not stop
+// Work beside the requests, started once by server.js: settling ERV invitations and reminders with
+// the replies of the Basisdienst: ERV Versand. The daily job sends reminders without consuming
+// replies, so they come here too. It reconnects by itself, so a broker that is down does not stop
 // the server.
 export function startBackgroundWork(): void {
   startErvVersand(
-    ervReplyHandler((correlationId, settlement) =>
-      settleErvInvitation(getDb(), correlationId, settlement),
+    ervReplyHandler(
+      async (correlationId, settlement) =>
+        (await settleErvInvitation(getDb(), correlationId, settlement)) ||
+        settleErvReminder(getDb(), correlationId, settlement),
     ),
   );
 }

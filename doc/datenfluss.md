@@ -289,6 +289,51 @@ flowchart TB
     G5D -.- GDB
 ```
 
+## Täglicher Job (Rückmeldedatum)
+
+Jeden Morgen um 06:00 Uhr (Berliner Zeit) läuft der tägliche Job (Kubernetes-CronJob `jts-daily`,
+`scripts/daily.ts`). Er liest nur Daten, die schon in der Datenbank stehen, und erhebt keine neuen
+personenbezogenen Daten. Er verschickt sie aber erneut: an den Mailserver und über RabbitMQ an den
+Basisdienst ERV Versand.
+
+```mermaid
+flowchart TB
+    classDef data fill:#eeeeee,stroke:#777777,color:#000
+    classDef deletion fill:#fff8d6,stroke:#b8a000,color:#000
+    classDef sent fill:#e3eefc,stroke:#3a6ea5,color:#000
+
+    J1(["Täglich 06:00 Uhr:<br>offene Terminanfragen mit Rückmeldedatum"])
+    J2{"Rückmeldedatum?"}
+    J3["Heute: VB, die noch nicht geantwortet haben<br>und vor heute eingeladen wurden,<br>werden erinnert – auf jedem Kanal,<br>auf dem ihre Einladung ankam"]
+    J3A["📧 Erinnerung per E-Mail"]
+    J3AS["An den Mailserver:<br>• E-Mail-Adresse der VB<br>• Aktenzeichen, Gericht, Rückmeldedatum<br>• Persönlicher Link<br>Kein Name"]:::sent
+    J3B["ERV-Nachricht mit PDF<br>an die SAFE-ID"]
+    J3BS["An RabbitMQ → Basisdienst<br>ERV Versand → beA:<br>• SAFE-ID (Empfangsadresse)<br><br>In der XJustiz-Nachricht:<br>• Aktenzeichen<br>• Name, ohne Name die SAFE-ID<br><br>Im PDF:<br>• Name (wenn angegeben)<br>• Aktenzeichen, Gericht, Rückmeldedatum<br>• Persönlicher Link"]:::sent
+    J3D[("Je Erinnerung:<br>• Kanal (E-Mail, ERV)<br>• Status der Zustellung<br>• Korrelations-ID (ERV)<br>• Fehler der Zustellung<br>Je Terminanfrage:<br>• Zeitpunkt der Erinnerung")]:::data
+    J4["Vorbei: Richter:in wird informiert<br>(abschaltbar, standardmäßig an;<br>nicht, wenn schon alle geantwortet haben)"]
+    J4S["📧 An den Mailserver:<br>• E-Mail-Adresse der Richter:in<br>• Aktenzeichen, Gericht, Rückmeldedatum<br>• Link zur Auswahl des Termins<br>Keine Namen der VB"]:::sent
+    J4D[("Je Terminanfrage:<br>• Zeitpunkt der Benachrichtigung")]:::data
+    JDB["Gelöscht mit dem Konto<br>der Richter:in<br>📋 TODO:<br>Automatische Löschung<br>30 Tage nach der<br>letzten Bearbeitung"]:::deletion
+
+    J1 --> J2
+    J2 -- heute --> J3
+    J3 --> J3A
+    J3A -.- J3AS
+    J3 --> J3B
+    J3B -.- J3BS
+    J3 -.- J3D
+    J2 -- vor heute --> J4
+    J4 -.- J4S
+    J4 -.- J4D
+    J3D -.- JDB
+    J4D -.- JDB
+```
+
+Die Erinnerungen stehen in der Tabelle `participant_reminder`. Sie werden mit der Person
+(Verfahrensbeteiligte) gelöscht, also auch mit der Terminanfrage und mit dem Konto der Richter:in.
+Jede versendete E-Mail und jede übergebene ERV-Erinnerung steht mit IDs, Art und Status im
+Audit-Log (siehe Logs), ohne Adresse und ohne SAFE-ID.
+
 ## Logs
 
 Logs entstehen bei allen Nutzergruppen.
@@ -302,7 +347,7 @@ flowchart TB
     L1["Jede Anfrage"]
     L1D[("Access-Log:<br>• Request-ID<br>• Methode<br>• Routen-Muster (ohne Token und Query)<br>• Status, Antwortzeit, Größe")]:::data
     L2["Jede Aktion von Administrator:in,<br>Richter:in, VB oder System"]
-    L2D[("Audit-Log:<br>• Ereignis (z. B. appointment.confirmed)<br>• Actor-ID (Nutzer-ID, Teilnehmenden-ID,<br>system oder cli)<br>• Betroffene IDs: Nutzer-ID,<br>Terminanfrage-ID, Teilnehmenden-ID<br>• Domain, Gerichtscode (neu und vorher)<br>• Einladungskanal, Grund der Absage<br>• Art und Status jeder versendeten<br>E-Mail (ohne Adresse, außer Magic Links)<br>• Geänderte Einstellung mit<br>altem und neuem Wert<br>• Selbstregistrierung ja/nein,<br>Anzahl verschobener Entwürfe")]:::data
+    L2D[("Audit-Log:<br>• Ereignis (z. B. appointment.confirmed)<br>• Actor-ID (Nutzer-ID, Teilnehmenden-ID,<br>system oder cli)<br>• Betroffene IDs: Nutzer-ID,<br>Terminanfrage-ID, Teilnehmenden-ID<br>• Domain, Gerichtscode (neu und vorher)<br>• Einladungskanal, Grund der Absage<br>• Art und Status jeder versendeten<br>E-Mail (ohne Adresse, außer Magic Links)<br>und jeder übergebenen ERV-Erinnerung<br>• Geänderte Einstellung mit<br>altem und neuem Wert<br>• Selbstregistrierung ja/nein,<br>Anzahl verschobener Entwürfe")]:::data
     L3["Jeder Fehler"]
     L3D[("Fehler-Log:<br>• Fehlertyp, Meldung, Code, Stacktrace<br>(E-Mail-Adressen ersetzt)<br>• IDs")]:::data
     L4["stdout → Loki"]
@@ -326,7 +371,6 @@ Dokumentation erfolgt, sobald diese Themen implementiert sind.
 
 - **Tracking:** PostHog
 - **Fehlerüberwachung:** Sentry
-- **Erinnerungs-E-Mails:** wie z.B. „Rückmeldedatum erreicht“ an Richter:in.
 
 ## Betrieb (hier nicht behandelt)
 

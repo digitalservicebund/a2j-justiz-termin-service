@@ -12,6 +12,10 @@ import fontRegular from "./fonts/FiraSans-Regular.ttf?inline";
 import fontBold from "./fonts/FiraSans-SemiBold.ttf?inline";
 
 export const TITLE = "Einladung zur Terminanfrage";
+export const REMINDER_TITLE = "Erinnerung an die Terminanfrage";
+// The reminder on the day of the Rückmeldedatum, as in the reminder e-mail.
+export const reminderHeading = (court: string | null) =>
+  `Geben Sie spätestens noch heute Ihre Verfügbarkeiten an, damit das ${court ?? "Gericht"} darauf Rücksicht nehmen kann.`;
 export const HEADING =
   "Sie sind eingeladen, Ihre Verfügbarkeit für einen Verhandlungstermin anzugeben.";
 export const DESCRIPTION = `Bitte geben Sie im ${PRODUCT_NAME} an, zu welchen Zeitfenstern Sie teilnehmen können. Öffnen Sie dazu den folgenden Link oder scannen Sie den QR-Code mit Ihrem Smartphone.`;
@@ -77,8 +81,12 @@ export type ErvInvitationPdf = {
   name: string | null;
   // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminanfragen have none.
   responseDeadline: string | null;
+  // The proposed windows. The reminder does not list them.
   slots: Slot[];
   surveyUrl: string;
+  // The reminder on the day of the Rückmeldedatum instead of the invitation: another title and
+  // heading, and no list of windows.
+  reminder?: boolean;
 };
 
 // KERN colours, as in the e-mails.
@@ -124,8 +132,8 @@ function drawQrCode(doc: PDFKit.PDFDocument, url: string, x: number, y: number) 
   doc.fillColor(COLOR.text).fill();
 }
 
-// The invitation a judge sends a guest through the ERV, as a one-page PDF/A-2b with the personal
-// survey link and a QR code of it. It is also an accessible PDF/UA-1: tagged, with alternative
+// The invitation a judge sends a guest through the ERV, or the reminder on the day of the
+// Rückmeldedatum, as a one-page PDF/A-2b with the personal survey link and a QR code of it. It is also an accessible PDF/UA-1: tagged, with alternative
 // texts for the figures and descriptions for the links. The ERV only accepts documents with embedded fonts, so the page
 // uses KERN's Fira Sans and none of the standard PDF fonts.
 export function renderErvInvitationPdf({
@@ -135,7 +143,10 @@ export function renderErvInvitationPdf({
   responseDeadline,
   slots,
   surveyUrl,
+  reminder = false,
 }: ErvInvitationPdf): Promise<Buffer> {
+  const title = reminder ? REMINDER_TITLE : TITLE;
+  const heading = reminder ? reminderHeading(court) : HEADING;
   const doc = new PDFDocument({
     size: "A4",
     margin: MARGIN,
@@ -146,7 +157,7 @@ export function renderErvInvitationPdf({
     tagged: true,
     displayTitle: true,
     lang: "de-DE",
-    info: { Title: TITLE, Subject: `Aktenzeichen ${aktenzeichen}`, Author: PRODUCT_NAME },
+    info: { Title: title, Subject: `Aktenzeichen ${aktenzeichen}`, Author: PRODUCT_NAME },
   });
   doc.appendXML(PDF_UA_METADATA);
   doc.registerFont("regular", fontData(fontRegular));
@@ -183,7 +194,7 @@ export function renderErvInvitationPdf({
   doc.endMarkedContent();
   doc.y += 32;
 
-  add("H1", () => text(HEADING, "bold", 18));
+  add("H1", () => text(heading, "bold", 18));
   doc.moveDown(0.8);
   if (name) add("P", () => text(`Für: ${name}`, "regular", 12));
   add("P", () => text(`Aktenzeichen: ${aktenzeichen}`, "regular", 12));
@@ -195,18 +206,20 @@ export function renderErvInvitationPdf({
     );
   }
   doc.moveDown(0.8);
-  add("P", () => text("Vorgeschlagene Zeitfenster:", "bold", 12));
-  const list = doc.struct("L");
-  root.add(list);
-  doc
-    .font("regular")
-    .fontSize(12)
-    .fillColor(COLOR.text)
-    .list(
-      slots.map((slot) => formatRange(slot)),
-      { width, lineGap: 3, bulletRadius: 2, structParent: list },
-    );
-  list.end();
+  if (!reminder) {
+    add("P", () => text("Vorgeschlagene Zeitfenster:", "bold", 12));
+    const list = doc.struct("L");
+    root.add(list);
+    doc
+      .font("regular")
+      .fontSize(12)
+      .fillColor(COLOR.text)
+      .list(
+        slots.map((slot) => formatRange(slot)),
+        { width, lineGap: 3, bulletRadius: 2, structParent: list },
+      );
+    list.end();
+  }
   doc.moveDown(1.2);
 
   add("P", () => text(DESCRIPTION, "regular", 12));

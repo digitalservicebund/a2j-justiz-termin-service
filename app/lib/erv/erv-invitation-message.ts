@@ -27,6 +27,8 @@ export type ErvInvitationMessage = {
   // The version of the app that sends it: the commit the image was built from.
   version: string;
   now: Date;
+  // A reminder on the day of the Rückmeldedatum instead of the invitation.
+  reminder?: boolean;
 };
 
 const escapeXml = (value: string) =>
@@ -37,7 +39,8 @@ const escapeXml = (value: string) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&apos;");
 
-// The XJustiz message an ERV invitation is sent with: nachricht.gds.uebermittlungSchriftgutobjekte
+// The XJustiz message an ERV invitation, or the reminder on the day of the Rückmeldedatum, is sent
+// with: nachricht.gds.uebermittlungSchriftgutobjekte
 // with the invitation PDF as its only document, after the example of the Basisdienst: ERV Versand
 // team. Sender and recipient are named in free text, so no court code is needed. The recipient has
 // no Aktenzeichen of their own; the case is named by its Aktenzeichen in the short title. The
@@ -52,7 +55,9 @@ export function ervInvitationMessage({
   documentId,
   version,
   now,
+  reminder = false,
 }: ErvInvitationMessage): string {
+  const kurzrubrum = `${reminder ? "Erinnerung: " : ""}Terminanfrage zum Aktenzeichen ${aktenzeichen}`;
   return `<?xml version="1.0" encoding="UTF-8"?>
 <tns:nachricht.gds.uebermittlungSchriftgutobjekte.0005005 xmlns:tns="http://www.xjustiz.de">
   <tns:nachrichtenkopf xjustizVersion="${XJUSTIZ_VERSION}">
@@ -87,7 +92,7 @@ export function ervInvitationMessage({
         <tns:auswahl_instanzbehoerde>
           <tns:sonstige>${escapeXml(SENDER)}</tns:sonstige>
         </tns:auswahl_instanzbehoerde>
-        <tns:kurzrubrum>Terminanfrage zum Aktenzeichen ${escapeXml(aktenzeichen)}</tns:kurzrubrum>
+        <tns:kurzrubrum>${escapeXml(kurzrubrum)}</tns:kurzrubrum>
       </tns:instanzdaten>
     </tns:verfahrensdaten>
   </tns:grunddaten>

@@ -17,6 +17,7 @@ import {
   reviewFilterPath,
   selectedPath,
   selectPath,
+  selectUrl,
   startTimePath,
   slotPath,
   smallerWindowPagePath,
@@ -25,6 +26,14 @@ import {
   surveySummaryPath,
   surveyUrl,
 } from "./paths.ts";
+
+describe("selectUrl", () => {
+  it("builds the full link to choosing the Termin below the base path, with an encoded id", () => {
+    expect(selectUrl("https://example.com", "a/1")).toBe(
+      "https://example.com/verhandlungstermin-finder/overview/a%2F1/select",
+    );
+  });
+});
 
 describe("appointment paths", () => {
   it("builds the pages of a Terminanfrage with an encoded id", () => {

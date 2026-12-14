@@ -1,5 +1,6 @@
 import type { Generated } from "kysely";
 
+import type { ReminderChannel } from "../core/domain/deadline-reminder.ts";
 import type { InvitationStatus } from "../core/domain/invitation.ts";
 import type { UserRole } from "../core/domain/user.ts";
 
@@ -36,8 +37,9 @@ type AppointmentsTable = {
   // deadline ends at 23:59 Berlin time on that day. Terminanfragen from before it existed, and
   // drafts the judge has not gone on from, have none.
   response_deadline: string | null;
-  // For the nightly job about the Rückmeldedatum (not built yet): when the guests were reminded on
-  // the deadline day, and when the judge was told that the deadline was reached. Set once each.
+  // Claimed by the daily job (app/jobs/response-deadline.ts): when the guests were reminded on the
+  // deadline day, and when the judge's notice that the deadline was reached was handled (whether
+  // the judge's setting let it go out or not). Set once each.
   reminder_sent_at: Date | string | null;
   deadline_notified_at: Date | string | null;
   created_at: Generated<Date>;
@@ -98,6 +100,20 @@ type ParticipantInvitationsTable = {
   // Ties an ERV invitation to the reply. Null for the other channels.
   correlation_id: string | null;
   // The problem type of the reply of an ERV invitation that was not delivered.
+  failure: string | null;
+  created_at: Generated<Date>;
+};
+
+// A reminder on the day of the Rückmeldedatum to a guest who had not answered (migration 0026).
+type ParticipantReminderTable = {
+  id: Generated<string>;
+  participant_id: string;
+  channel: ReminderChannel;
+  // Only an ERV reminder is pending until the reply of the Basisdienst: ERV Versand arrives.
+  status: InvitationStatus;
+  // Ties an ERV reminder to the reply. Null for e-mail.
+  correlation_id: string | null;
+  // Why it was not delivered: the problem type of the ERV reply, or "not sent".
   failure: string | null;
   created_at: Generated<Date>;
 };
@@ -222,6 +238,7 @@ export type Database = {
   participant_response: ParticipantResponsesTable;
   participant_response_window: ParticipantResponseWindowsTable;
   participant_invitation: ParticipantInvitationsTable;
+  participant_reminder: ParticipantReminderTable;
   absence: AbsenceTable;
   sitzungstag: SitzungstagTable;
   richter: RichterTable;
