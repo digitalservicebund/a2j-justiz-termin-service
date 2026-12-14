@@ -68,7 +68,7 @@ describe("Welcome", () => {
     expect(notice).toHaveClass("a2j-inline-notice--information");
     expect(
       within(notice as HTMLElement).getByRole("link", { name: "Jetzt für die Teilnahme anmelden" }),
-    ).toHaveAttribute("href", "mailto:a2j-jts@digitalservice.bund.de");
+    ).toHaveAttribute("href", "https://service.justiz.de/feedback");
   });
 
   it("has no feedback box", async () => {

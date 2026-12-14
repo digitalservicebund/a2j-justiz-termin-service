@@ -179,7 +179,10 @@ export default function Welcome() {
           <A2JInlineNotice
             type="information"
             title="Gestalten Sie die digitalen Angebote der Justiz mit"
-            link={{ href: `mailto:${CONTACT_EMAIL}`, label: "Jetzt für die Teilnahme anmelden" }}
+            link={{
+              href: "https://service.justiz.de/feedback",
+              label: "Jetzt für die Teilnahme anmelden",
+            }}
           >
             Wir wollen digitale Justiz-Angebote entwickeln, die für alle Menschen gut funktionieren.
             Ihre Hilfe ist dabei sehr wichtig. In kurzen Online-Gesprächen können Sie Ihre
