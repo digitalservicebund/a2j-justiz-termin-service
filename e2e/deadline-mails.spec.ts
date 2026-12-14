@@ -6,7 +6,7 @@ import {
   claimDueDeadlineNotices,
   claimDueReminders,
 } from "../app/adapters/appointments/deadline.server.ts";
-import type { AppointmentStatus, Database } from "../app/database/types.ts";
+import type { Database } from "../app/database/types.ts";
 import { expect, test } from "./fixtures.ts";
 
 // The claims of the mails about the Rückmeldedatum against the real database. The server's own
@@ -15,18 +15,13 @@ import { expect, test } from "./fixtures.ts";
 const randomDay = () =>
   `2098-${String(randomInt(1, 13)).padStart(2, "0")}-${String(randomInt(1, 29)).padStart(2, "0")}`;
 
-async function seed(
-  db: Kysely<Database>,
-  userId: string,
-  day: string,
-  status: AppointmentStatus = "open",
-) {
+async function seed(db: Kysely<Database>, userId: string, day: string) {
   const { id } = await db
     .insertInto("appointment")
     .values({
       user_id: userId,
       aktenzeichen: `574 C ${randomInt(1000)}/98`,
-      status,
+      status: "open",
       universal_token: randomUUID(),
       response_deadline: day,
     })
@@ -102,8 +97,18 @@ test("no reminder goes out when everyone answered, or for a confirmed Terminanfr
   const day = randomDay();
   const answered = await seed(db, judge.id, day);
   await addGuest(db, answered.id, { email: "guest.a@example.com", answeredSlot: answered.slotId });
-  const confirmed = await seed(db, judge.id, day, "confirmed");
+  const confirmed = await seed(db, judge.id, day);
   await addGuest(db, confirmed.id, { email: "guest.b@example.com" });
+  await db
+    .updateTable("appointment")
+    .set({
+      status: "confirmed",
+      confirmed_slot_id: confirmed.slotId,
+      confirmed_start_time: "2099-11-09T08:00:00Z",
+      confirmed_end_time: "2099-11-09T10:00:00Z",
+    })
+    .where("id", "=", confirmed.id)
+    .execute();
 
   const ids = (await claimDueReminders(db, day)).map((due) => due.appointmentId);
   expect(ids).not.toContain(answered.id);
