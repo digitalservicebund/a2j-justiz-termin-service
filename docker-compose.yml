@@ -61,7 +61,10 @@ services:
     healthcheck:
       # Healthy once every listener accepts connections. `ping` only checks that the node runs, and
       # passes a moment before AMQP on 5672 accepts connections.
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      # Run it as the rabbitmq user: a health check runs as root, and if it runs before the server
+      # has created /var/lib/rabbitmq/.erlang.cookie, the CLI creates it as root with mode 400.
+      # The server then cannot read it and fails to boot ("eacces").
+      test: ["CMD", "su-exec", "rabbitmq", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 5s
       timeout: 5s
       retries: 20
