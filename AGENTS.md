@@ -141,7 +141,38 @@ Use the Figma MCP server when asked to build or change a page from a Figma link.
 7. **Update the kitchen sink.** Add the implemented states to the route's kitchen-sink entry with their Figma nodes and status.
 8. **Run the checks** from "Before every commit and push".
 9. **Open a draft PR** from an up-to-date `main`. Put the Figma link of the implemented node in the description (`https://www.figma.com/design/<fileKey>/...?node-id=...`), also when you only changed a node. Mention anything that differs from the design on purpose or has no behaviour yet.
-10. **Attach the screenshots.** The `gh` CLI can attach images directly (`gh pr create --attach`, `gh pr comment --attach`). This is the preferred way to put screenshots in a PR. Attach the Figma reference and the implementation.
-    - Group the screenshots under a heading per page or state, e.g. `### Overview, empty`.
-    - Give every screenshot a one-line caption: what it shows (`Figma`, `Implementation, 1280 px`) and a link to its source. For a Figma screenshot that is the URL of its node; for an implementation screenshot it is where to see it live.
-    - For a kitchen-sink state, the live link is `https://a2j-justiz-termin-service.dev.tech.digitalservice.dev/verhandlungstermin-finder/kitchen-sink/<entryId>/<stateId>`. It shows the change only once the PR is merged to `main` and deployed to dev, so say so next to the link.
+10. **Attach the screenshots** as described in "Screenshots in pull requests", with the Figma node as before and the kitchen-sink state as after.
+
+## Screenshots in pull requests
+
+Every pull request that changes what a page or an e-mail shows has before/after screenshots of each changed page or state.
+
+- **Before** is what the change is measured against: the Figma node when the change implements a design, otherwise the same page or state on `main`. Take that one in a worktree of `origin/main` (see "Working in parallel"), with the same data and width as the after.
+- **After** is the same page or state on your branch, typically its kitchen-sink state.
+- **Taking them:** the kitchen sink needs no sign-in and shows fixture data, also for e-mails. `pnpm test:e2e` starts the app with its services; a temporary spec that opens the kitchen-sink state and calls `page.screenshot()` takes the picture. Delete the spec afterwards and do not commit screenshots.
+- **Uploading them:** `gh pr create --attach` and `gh pr comment --attach` upload images and append them at the end of the body. Then edit the body (`gh pr edit --body-file`, or `gh api -X PATCH repos/{owner}/{repo}/issues/comments/<id> -F body=@<file>` for a comment) to place their URLs in the table.
+
+Put them in one HTML `<table>` with the header row `Before` | `After`:
+
+- Per page or state, a full-width row with its name in bold and a one-line note on what matches and what differs, then a row with the two images.
+- Under each image, a caption that says what it shows and links its source: `Figma <a href="…">node-id</a>`, `main, 1280 px: kitchen sink <a href="…">entryId/stateId</a>` or `This branch, 1280 px: kitchen sink <a href="…">entryId/stateId</a>`.
+- A screenshot without a counterpart (a state without a design, a new page without a before) goes in the PR body below the table, with the same caption and link.
+- The kitchen-sink link is `https://a2j-justiz-termin-service.dev.tech.digitalservice.dev/verhandlungstermin-finder/kitchen-sink/<entryId>/<stateId>`. It shows the change only once the PR is merged to `main` and deployed to dev, so say so above the table.
+
+```html
+<table>
+  <tr>
+    <th>Before</th>
+    <th>After</th>
+  </tr>
+  <tr>
+    <td colspan="2"><strong>Overview, empty</strong><br />Matches, except …</td>
+  </tr>
+  <tr>
+    <td valign="top"><img src="…" /><br />Figma <a href="…">2632-75209</a></td>
+    <td valign="top">
+      <img src="…" /><br />This branch, 1280 px: kitchen sink <a href="…">uebersicht/leer</a>
+    </td>
+  </tr>
+</table>
+```
