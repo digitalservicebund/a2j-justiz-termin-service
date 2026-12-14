@@ -2,9 +2,9 @@ import html from "html-template-tag";
 
 import { COLOR, FONT, TextRow, escaped, textStyle } from "./email-parts.ts";
 
-// The parts of the mails that ask someone to act on a Terminanfrage: a warning box with a link,
-// then the facts of the Terminanfrage as labels over values (Figma nodes 2874:128446, 2929:133901
-// and 2971:148263).
+// The parts of the mails about the Rückmeldedatum: a warning box with a link, then the facts of
+// the Terminanfrage as labels over values (Figma nodes 2929:133901 and 2971:148263). They look like
+// the warning box and fields of survey-finished-email.ts, which could use them as well.
 
 // KERN's warning colours, written out because mail clients do not support CSS variables.
 const WARNING = { border: "#d58100", background: "#ffe7b6", icon: "#925400" };
