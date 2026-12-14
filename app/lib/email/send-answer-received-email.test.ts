@@ -37,7 +37,10 @@ describe("sendAnswerReceivedEmail", () => {
     expect(await sendAnswerReceivedEmail(overview, { id: "p1", name: "Guest A" })).toBe(true);
 
     const message = sendMail.mock.calls[0]![0];
-    expect(message).toMatchObject({ from: "sender@example.com", to: "judge.a@example.com" });
+    expect(message).toMatchObject({
+      from: { name: "Verhandlungstermin-Finder", address: "sender@example.com" },
+      to: "judge.a@example.com",
+    });
     expect(message.text).toContain("Guest A hat auf Ihre Terminanfrage geantwortet.");
     expect(message.text).toContain(
       "http://localhost:3000/verhandlungstermin-finder/overview/a%201",

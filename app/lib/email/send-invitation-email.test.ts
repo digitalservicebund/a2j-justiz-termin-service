@@ -38,7 +38,7 @@ describe("sendInvitationEmail", () => {
     expect(sendMail).toHaveBeenCalledOnce();
     const message = sendMail.mock.calls[0]![0];
     expect(message).toMatchObject({
-      from: "sender@example.com",
+      from: { name: "Verhandlungstermin-Finder", address: "sender@example.com" },
       to: "guest.a@example.com",
       subject: "Einladung zur Terminanfrage",
     });
