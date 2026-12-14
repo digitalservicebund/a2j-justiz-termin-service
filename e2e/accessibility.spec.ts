@@ -110,6 +110,63 @@ async function seed(db: Kysely<Database>, userId: string, status: AppointmentSta
   return { id, token: universal_token!, slotIds: slots.map((slot) => slot.id), participantId };
 }
 
+// A judge with a Terminanfrage in every state, a shared Abwesenheit and a Sitzungstag, so each page
+// shows all its parts. The judge's pages are split over several tests, so they run in parallel;
+// each test seeds its own judge.
+async function seedJudge(db: Kysely<Database>, judgeId: string) {
+  const draft = await seed(db, judgeId, "draft");
+  const open = await seed(db, judgeId, "open");
+  const confirmed = await seed(db, judgeId, "confirmed");
+  // A slot the guest cannot attend, so the calendar also shows a cancelled entry with its
+  // greyed, struck-through time.
+  const ruledOut = await seed(db, judgeId, "open");
+  await db
+    .insertInto("participant_response")
+    .values({
+      participant_id: ruledOut.participantId,
+      slot_id: ruledOut.slotIds[1]!,
+      status: "no",
+    })
+    .execute();
+  // A slot on Christmas Day, so the draft and its review also show the holiday warning.
+  await db
+    .insertInto("time_slot")
+    .values({
+      appointment_id: draft.id,
+      start_time: "2099-12-25T08:00:00Z",
+      end_time: "2099-12-25T10:00:00Z",
+    })
+    .execute();
+  // An Abwesenheit a guest shared, so the detail page lists it.
+  await db
+    .insertInto("absence")
+    .values({
+      participant_id: open.participantId,
+      start_day: "2099-12-22",
+      end_day: "2099-12-23",
+    })
+    .execute();
+  const sitzungstag = await db
+    .insertInto("sitzungstag")
+    .values({ user_id: judgeId, weekday: 2, start_time: "10:00", end_time: "17:00" })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  // The first slot of the open Terminanfrage, on any weekday: nobody has answered for it.
+  const firstWindow = `fenster=${open.slotIds[0]}_${Date.parse("2099-11-09T14:30:00Z")}_${Date.parse("2099-11-09T17:00:00Z")}&wochentag=alle`;
+  return { draft, open, confirmed, sitzungstagId: sitzungstag.id, firstWindow };
+}
+
+async function expectPagesAccessible(
+  page: Page,
+  colorScheme: ColorScheme,
+  pages: Array<readonly [path: string, where: string]>,
+) {
+  for (const [path, where] of pages) {
+    await page.goto(`${BASE_PATH}${path}`);
+    await expectAccessible(page, colorScheme, where);
+  }
+}
+
 // Each test checks many pages, and axe takes a while on each.
 test.describe.configure({ timeout: 120_000 });
 
@@ -194,60 +251,61 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page, colorScheme, "the survey result");
     });
 
-    test("the judge's pages are accessible", async ({ page, users, db }) => {
+    test("the judge's overview, calendar and settings are accessible", async ({
+      page,
+      users,
+      db,
+    }) => {
       const judge = await users.create({ roles: ["richter"] });
-      const draft = await seed(db, judge.id, "draft");
-      const open = await seed(db, judge.id, "open");
-      const confirmed = await seed(db, judge.id, "confirmed");
-      // A slot the guest cannot attend, so the calendar also shows a cancelled entry with its
-      // greyed, struck-through time.
-      const ruledOut = await seed(db, judge.id, "open");
-      await db
-        .insertInto("participant_response")
-        .values({
-          participant_id: ruledOut.participantId,
-          slot_id: ruledOut.slotIds[1]!,
-          status: "no",
-        })
-        .execute();
-      // A slot on Christmas Day, so the draft and its review also show the holiday warning.
-      await db
-        .insertInto("time_slot")
-        .values({
-          appointment_id: draft.id,
-          start_time: "2099-12-25T08:00:00Z",
-          end_time: "2099-12-25T10:00:00Z",
-        })
-        .execute();
-      // An Abwesenheit a guest shared, so the detail page lists it.
-      await db
-        .insertInto("absence")
-        .values({
-          participant_id: open.participantId,
-          start_day: "2099-12-22",
-          end_day: "2099-12-23",
-        })
-        .execute();
-      const sitzungstag = await db
-        .insertInto("sitzungstag")
-        .values({ user_id: judge.id, weekday: 2, start_time: "10:00", end_time: "17:00" })
-        .returning("id")
-        .executeTakeFirstOrThrow();
+      const { sitzungstagId } = await seedJudge(db, judge.id);
       await signIn(page, judge);
-      // The first slot of the open Terminanfrage, on any weekday: nobody has answered for it.
-      const firstWindow = `fenster=${open.slotIds[0]}_${Date.parse("2099-11-09T14:30:00Z")}_${Date.parse("2099-11-09T17:00:00Z")}&wochentag=alle`;
 
-      const pages = [
+      await expectPagesAccessible(page, colorScheme, [
         ["/overview", "the overview"],
         ["/kalender", "the calendar"],
         ["/kalender-abonnieren", "the calendar subscription"],
         ["/einstellungen", "the settings"],
         ["/einstellungen/sitzungstage/neu", "a new Sitzungstag"],
-        [`/einstellungen/sitzungstage/${sitzungstag.id}`, "a Sitzungstag"],
+        [`/einstellungen/sitzungstage/${sitzungstagId}`, "a Sitzungstag"],
+      ]);
+
+      await page.goto(`${BASE_PATH}/einstellungen/sitzungstage/neu`);
+      await page.getByRole("button", { name: "Speichern" }).click();
+      await expect(page.getByRole("alert").first()).toBeVisible();
+      await expectAccessible(page, colorScheme, "a new Sitzungstag with errors");
+    });
+
+    test("the judge's setup is accessible", async ({ page, users, db }) => {
+      const judge = await users.create({ roles: ["richter"] });
+      const { sitzungstagId } = await seedJudge(db, judge.id);
+      await signIn(page, judge);
+
+      await expectPagesAccessible(page, colorScheme, [
         ["/einrichtung", "the setup of the Verhandlungszeiten and Sitzungstage"],
-        [`/einrichtung/sitzungstage/${sitzungstag.id}`, "a Sitzungstag in the setup"],
+        [`/einrichtung/sitzungstage/${sitzungstagId}`, "a Sitzungstag in the setup"],
         ["/einrichtung/rueckmeldedatum", "the setup of the Rückmeldedatum"],
         ["/einrichtung/abgeschlossen", "the end of the setup"],
+      ]);
+
+      await page.goto(`${BASE_PATH}/einrichtung`);
+      await page.getByLabel("Beginn", { exact: true }).fill("09:00");
+      await page.getByRole("button", { name: "Weiter" }).click();
+      await expect(page.getByRole("alert").first()).toBeVisible();
+      await expectAccessible(page, colorScheme, "the setup with errors");
+
+      await page.goto(`${BASE_PATH}/einrichtung/rueckmeldedatum`);
+      await page.getByLabel("Gewünschte Rückmeldung in Werktagen").fill("61");
+      await page.getByRole("button", { name: "Weiter" }).click();
+      await expect(page.getByRole("alert").first()).toBeVisible();
+      await expectAccessible(page, colorScheme, "the setup of the Rückmeldedatum with errors");
+    });
+
+    test("the pages of a draft Terminanfrage are accessible", async ({ page, users, db }) => {
+      const judge = await users.create({ roles: ["richter"] });
+      const { draft } = await seedJudge(db, judge.id);
+      await signIn(page, judge);
+
+      await expectPagesAccessible(page, colorScheme, [
         ["/overview/new", "a new Terminanfrage"],
         [`/overview/new?entwurf=${draft.id}`, "a draft Terminanfrage"],
         [`/overview/${draft.id}/zeitfenster/neu`, "a new time slot"],
@@ -262,6 +320,32 @@ for (const colorScheme of ["light", "dark"] as const) {
         ],
         [`/overview/${draft.id}/verfahrensbeteiligte/${draft.participantId}`, "a participant"],
         [`/overview/${draft.id}/confirm`, "the review of a draft"],
+      ]);
+
+      // Forms with errors.
+      await page.goto(`${BASE_PATH}/overview/new`);
+      await page.getByRole("button", { name: "Weiter" }).click();
+      await expect(page.getByRole("alert").first()).toBeVisible();
+      await expectAccessible(page, colorScheme, "a new Terminanfrage with errors");
+
+      for (const method of ["safe-id", "e-mail"]) {
+        await page.goto(`${BASE_PATH}/overview/${draft.id}/verfahrensbeteiligte/neu?mit=${method}`);
+        await page.getByRole("button", { name: "Speichern" }).click();
+        await expect(page.getByRole("alert").first()).toBeVisible();
+        await expectAccessible(page, colorScheme, `a new participant by ${method} with errors`);
+      }
+    });
+
+    test("the pages of an open and a confirmed Terminanfrage are accessible", async ({
+      page,
+      users,
+      db,
+    }) => {
+      const judge = await users.create({ roles: ["richter"] });
+      const { open, confirmed, firstWindow } = await seedJudge(db, judge.id);
+      await signIn(page, judge);
+
+      await expectPagesAccessible(page, colorScheme, [
         [`/overview/${open.id}/created`, "the created page"],
         [`/overview/${open.id}`, "an open Terminanfrage"],
         [`/overview/${open.id}/select`, "the windows without any on a Sitzungstag"],
@@ -275,41 +359,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         ],
         [`/overview/${confirmed.id}/selected`, "the confirmed Termin"],
         [`/overview/${confirmed.id}`, "a confirmed Terminanfrage"],
-      ];
-      for (const [path, where] of pages) {
-        await page.goto(`${BASE_PATH}${path}`);
-        await expectAccessible(page, colorScheme, where!);
-      }
-
-      // A form with errors.
-      await page.goto(`${BASE_PATH}/overview/new`);
-      await page.getByRole("button", { name: "Weiter" }).click();
-      await expect(page.getByRole("alert").first()).toBeVisible();
-      await expectAccessible(page, colorScheme, "a new Terminanfrage with errors");
-
-      for (const method of ["safe-id", "e-mail"]) {
-        await page.goto(`${BASE_PATH}/overview/${draft.id}/verfahrensbeteiligte/neu?mit=${method}`);
-        await page.getByRole("button", { name: "Speichern" }).click();
-        await expect(page.getByRole("alert").first()).toBeVisible();
-        await expectAccessible(page, colorScheme, `a new participant by ${method} with errors`);
-      }
-
-      await page.goto(`${BASE_PATH}/einstellungen/sitzungstage/neu`);
-      await page.getByRole("button", { name: "Speichern" }).click();
-      await expect(page.getByRole("alert").first()).toBeVisible();
-      await expectAccessible(page, colorScheme, "a new Sitzungstag with errors");
-
-      await page.goto(`${BASE_PATH}/einrichtung`);
-      await page.getByLabel("Beginn", { exact: true }).fill("09:00");
-      await page.getByRole("button", { name: "Weiter" }).click();
-      await expect(page.getByRole("alert").first()).toBeVisible();
-      await expectAccessible(page, colorScheme, "the setup with errors");
-
-      await page.goto(`${BASE_PATH}/einrichtung/rueckmeldedatum`);
-      await page.getByLabel("Gewünschte Rückmeldung in Werktagen").fill("61");
-      await page.getByRole("button", { name: "Weiter" }).click();
-      await expect(page.getByRole("alert").first()).toBeVisible();
-      await expectAccessible(page, colorScheme, "the setup of the Rückmeldedatum with errors");
+      ]);
     });
 
     test("the empty overview is accessible", async ({ page, users }) => {
@@ -327,30 +377,33 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page, colorScheme, "the settings without a court");
     });
 
-    test("the admin pages are accessible", async ({ page, users }) => {
+    test("the user management is accessible", async ({ page, users }) => {
       const judge = await users.create({ roles: ["richter"] });
       const withoutCourt = await users.create({ roles: ["richter"], courtCode: null });
-      const domain = await users.allowedDomain();
       await signIn(page, await users.createAdmin());
 
-      for (const [path, where] of [
+      await expectPagesAccessible(page, colorScheme, [
         ["/admin/users", "the user management"],
         ["/admin/users/neu", "a new person"],
         [`/admin/users/${judge.id}`, "a person"],
         [`/admin/users/${withoutCourt.id}`, "a judge without a court"],
-        ["/admin/domains", "the domain management"],
-        ["/admin/domains/neu", "a new domain"],
-        [`/admin/domains/${domain}`, "the court of a domain"],
-      ]) {
-        await page.goto(`${BASE_PATH}${path}`);
-        await expectAccessible(page, colorScheme, where!);
-      }
+      ]);
 
-      // Forms with errors.
       await page.goto(`${BASE_PATH}/admin/users/neu`);
       await page.getByRole("button", { name: "Speichern" }).click();
       await expect(page.getByText("Wählen Sie ein Gericht aus.")).toBeVisible();
       await expectAccessible(page, colorScheme, "a new person with errors");
+    });
+
+    test("the domain management is accessible", async ({ page, users }) => {
+      const domain = await users.allowedDomain();
+      await signIn(page, await users.createAdmin());
+
+      await expectPagesAccessible(page, colorScheme, [
+        ["/admin/domains", "the domain management"],
+        ["/admin/domains/neu", "a new domain"],
+        [`/admin/domains/${domain}`, "the court of a domain"],
+      ]);
 
       await page.goto(`${BASE_PATH}/admin/domains/neu`);
       await page.getByRole("button", { name: "Speichern" }).click();
