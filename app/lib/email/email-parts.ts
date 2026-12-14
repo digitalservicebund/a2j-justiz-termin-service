@@ -282,3 +282,100 @@ export function Slots(slots: string[]) {
     </td>
   </tr>`;
 }
+
+// KERN's warning colours, written out because mail clients do not support CSS variables.
+const WARNING = { border: "#d58100", background: "#ffe7b6", icon: "#925400" };
+
+export type EmailLink = { label: string; url: string };
+
+// A link with an arrow in front, as in the warning box of the designs.
+function ArrowLink({ label, url }: EmailLink) {
+  return html`<tr>
+    <td style="padding:8px 0 0 0;">
+      <a
+        href="$${escaped(url)}"
+        style="color:${COLOR.action};text-decoration:none;font-family:${FONT};font-size:18px;line-height:24px;"
+        ><span aria-hidden="true">&#8594;&nbsp;</span
+        ><span
+          style="text-decoration:underline;text-decoration-thickness:1px;text-underline-offset:3px;"
+          >${label}</span
+        ></a
+      >
+    </td>
+  </tr>`;
+}
+
+// The warning box of the designs: a coloured heading with a warning sign over an optional text and
+// the links.
+export function Warning({
+  heading,
+  body,
+  links,
+}: {
+  heading: string;
+  body?: string;
+  links: EmailLink[];
+}) {
+  return html`<tr>
+    <td style="padding:0 0 40px 0;">
+      <table
+        role="presentation"
+        width="100%"
+        cellpadding="0"
+        cellspacing="0"
+        border="0"
+        style="border:2px solid ${WARNING.border};border-collapse:separate;"
+      >
+        <tr>
+          <td
+            bgcolor="${WARNING.background}"
+            style="background-color:${WARNING.background};padding:16px 16px 16px 16px;border-bottom:1px solid ${WARNING.border};"
+          >
+            <p style="$${textStyle(21, 28, COLOR.text, true)}">
+              <span aria-hidden="true" style="color:${WARNING.icon};">&#9888;&#65038;&nbsp;</span
+              >${heading}
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td style="padding:16px 16px 16px 16px;">
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              $${body ? TextRow({ children: html`${body}`, padding: "0 0 8px 0", size: 18, color: COLOR.text }) : ""}
+              $${links.map(ArrowLink).join("")}
+            </table>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>`;
+}
+
+// A label over its value, as the designs show the court and the Aktenzeichen.
+function Field(label: string, value: string, width: string) {
+  return html`<td class="stack" valign="top" width="${width}" style="padding:0 16px 24px 0;">
+    <p style="$${textStyle(14, 20, COLOR.muted)}">${label}</p>
+    <p style="padding-top:8px;$${textStyle(21, 28, COLOR.text, true)}">${value}</p>
+  </td>`;
+}
+
+// The facts of a Terminanfrage, two to a row, as the designs show court, Aktenzeichen and
+// Rückmeldedatum. A row with one fact takes the whole width. Each row is a table of its own, so a
+// single fact below does not squeeze the two above it.
+export function Facts(facts: ReadonlyArray<readonly [label: string, value: string]>) {
+  const rows: Array<Array<readonly [string, string]>> = [];
+  for (let index = 0; index < facts.length; index += 2) rows.push(facts.slice(index, index + 2));
+  return rows
+    .map(
+      (row) =>
+        html`<tr>
+          <td>
+            <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              <tr>
+                $${row.map(([label, value]) => Field(label, value, row.length === 2 ? "50%" : "100%")).join("")}
+              </tr>
+            </table>
+          </td>
+        </tr>`,
+    )
+    .join("");
+}

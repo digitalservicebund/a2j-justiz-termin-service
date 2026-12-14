@@ -714,6 +714,31 @@ The app writes one JSON object per line to stdout with [pino](https://getpino.io
 
 Use `log` and `logAudit` from `app/lib/infra/logging.ts`; oxlint rejects `console`.
 
+## Daily job
+
+`scripts/daily.ts` runs once a day, at 06:00 Berlin time, as the Kubernetes CronJob `jts-daily`
+(defined in the infra repository, `manifests/base/cronjob-daily.yaml`). It runs every task in its
+`DAILY_TASKS` one after another and exits with 1 if a task or one of its messages failed, so the
+failed Job shows in Kubernetes. Running it again is safe: every task claims what it sends with a
+conditional update, so nothing goes out twice.
+
+It is built with the server into `build/server/daily.js` (a second entry in `vite.config.ts`),
+because the e-mails and PDFs it sends import their logo and fonts through Vite. The CronJob runs
+`node build/server/daily.js` in the app's image with the app's settings and secrets.
+
+```bash
+pnpm job:daily   # build, then run the job once against the local services
+```
+
+Tasks live in `app/jobs/`. To add one, write a `DailyTask` there and list it in `DAILY_TASKS`:
+
+- `response-deadline`: on the day of a Terminanfrage's Rückmeldedatum, reminds every guest who has
+  not answered on each channel an invitation reached them before that day (e-mail and ERV), and
+  from the day after, tells the judge that the deadline is over, if their setting asks for it and
+  not everyone has answered. A reminder the job missed is not sent late; a notice is. ERV
+  reminders are recorded in `participant_reminder` and settled by the server, which receives the
+  replies.
+
 ## Business Rules
 
 - Data is stored in PostgreSQL.
@@ -736,9 +761,8 @@ Use `log` and `logAudit` from `app/lib/infra/logging.ts`; oxlint rejects `consol
   Tuesday the 8th is Thursday the 10th (settings, 1 to 60, default 3; weekends and the court's
   public holidays, also uncertain ones, do not count). From 00:00 on the next day, an open
   Terminanfrage shows "Rückmeldedatum erreicht"; this is worked out from the date, no job sets it.
-  Terminanfragen from before migration `0022` have none. Nothing sends e-mails about the deadline
-  yet: `appointment.reminder_sent_at` and `deadline_notified_at` are there for the nightly job
-  that will.
+  Terminanfragen from before migration `0022` have none. The daily job (see "Daily job") reminds
+  the guests who have not answered on the deadline day and tells the judge from the day after.
 - The `richter` explicitly confirms the final appointment: a start time within what is left of
   one slot. The appointment runs until that remaining window ends and is at least the minimum
   duration long.

@@ -3,7 +3,8 @@ import type { ErvVersandReply } from "../infra/erv-versand/erv-versand-client.ts
 import { isPayloadInvalid } from "../infra/erv-versand/erv-versand-messages.ts";
 import { log } from "../infra/logging.ts";
 
-// Records how the invitation with this correlation ID ended. False if there is no pending one.
+// Records how the invitation or reminder with this correlation ID ended. False if there is no
+// pending one.
 type Settle = (correlationId: string, settlement: ErvSettlement) => Promise<boolean>;
 
 // What a reply of the Basisdienst: ERV Versand means for the invitation. The problem type of a
@@ -20,7 +21,7 @@ export function settlementOf({ outcome }: ErvVersandReply): ErvSettlement {
 }
 
 // Handles every reply of the Basisdienst, at whichever instance it arrives: settles the pending
-// invitation it belongs to. A reply that belongs to none, for example to an invitation settled
+// invitation or reminder it belongs to. A reply that belongs to none, for example to one settled
 // before, is only logged. If settling fails, the reply is offered again.
 export function ervReplyHandler(settle: Settle) {
   return async (reply: ErvVersandReply): Promise<void> => {
@@ -31,13 +32,16 @@ export function ervReplyHandler(settle: Settle) {
     }
     const settlement = settlementOf(reply);
     if (!(await settle(correlationId, settlement))) {
-      log.info({ messageType, correlationId }, "ERV reply matches no pending invitation");
+      log.info(
+        { messageType, correlationId },
+        "ERV reply matches no pending invitation or reminder",
+      );
       return;
     }
     if (settlement.status === "sent") {
-      log.info({ correlationId }, "ERV invitation sent");
+      log.info({ correlationId }, "ERV message sent");
     } else {
-      log.error({ correlationId, failure: settlement.failure }, "ERV invitation not delivered");
+      log.error({ correlationId, failure: settlement.failure }, "ERV message not delivered");
     }
   };
 }

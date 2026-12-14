@@ -57,6 +57,12 @@ export default function SetupResponseDeadline() {
           </KernStack>
           <KernStack gap="md">
             <KernBody className="kern-m-none">
+              Verfahrensbeteiligte werden am letzten Tag daran erinnert, ihre Verfügbarkeiten zu
+              teilen. Sobald das Rückmeldedatum erreicht wurde, werden Sie benachrichtigt. Sie
+              werden auch benachrichtigt, falls schon vorher alle Verfahrensbeteiligte ihre
+              Verfügbarkeiten angeben.
+            </KernBody>
+            <KernBody className="kern-m-none">
               Wenn Sie eine Terminanfrage erstellen, schlagen wir als Rückmeldedatum den letzten
               dieser Tage vor, heute mitgezählt. Wochenenden und Feiertage am Gericht zählen nicht
               mit.

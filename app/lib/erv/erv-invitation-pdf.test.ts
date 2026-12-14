@@ -11,6 +11,8 @@ import {
   LOGO_ALT,
   NO_REPLY,
   QR_ALT,
+  REMINDER_TITLE,
+  reminderHeading,
   qrCodeSquares,
   renderErvInvitationPdf,
   type ErvInvitationPdf,
@@ -59,6 +61,76 @@ describe("renderErvInvitationPdf", () => {
     ]) {
       expect(text).toContain(expected);
     }
+  });
+
+  describe("as a reminder", () => {
+    it("has the reminder's title", async () => {
+      const { doc } = await render({ reminder: true });
+
+      const { info } = await getMeta(doc);
+      expect(REMINDER_TITLE).toBe("Erinnerung an die Terminanfrage");
+      expect(info.Title).toBe("Erinnerung an die Terminanfrage");
+    });
+
+    it("has the reminder's heading, naming the court", async () => {
+      const { text } = await render({ reminder: true });
+
+      expect(text).toContain(
+        "Geben Sie spätestens noch heute Ihre Verfügbarkeiten an, damit das Court X darauf Rücksicht nehmen kann.",
+      );
+      expect(text).not.toContain(HEADING);
+    });
+
+    it("names the court in general without one", async () => {
+      const { text } = await render({ reminder: true, court: null });
+
+      expect(text).toContain(reminderHeading(null));
+      expect(reminderHeading(null)).toContain("damit das Gericht darauf");
+    });
+
+    it("lists no windows", async () => {
+      const { text } = await render({ reminder: true });
+
+      expect(text).not.toContain("Vorgeschlagene Zeitfenster");
+      expect(text).not.toContain("Donnerstag, 17.09.2026, 09:00 bis 10:30 Uhr");
+    });
+
+    it("keeps the facts, the link, the QR code and the note that nobody reads a reply", async () => {
+      const { doc, text } = await render({ reminder: true });
+
+      for (const expected of [
+        "Für: Person A",
+        "Aktenzeichen: 574 C 7/26",
+        "Gericht: Court X",
+        "Rückmeldung spätestens am Donnerstag, 10. September 2026, 23:59 Uhr",
+        DESCRIPTION,
+        LINK_HINT,
+        NO_REPLY,
+      ]) {
+        expect(text).toContain(expected);
+      }
+      expect(text.replaceAll(" ", "")).toContain(surveyUrl);
+      const { links } = await extractLinks(doc);
+      expect(new Set(links.flat())).toEqual(new Set([surveyUrl]));
+    });
+
+    it("tags the QR code figure and still one heading", async () => {
+      const { doc } = await render({ reminder: true });
+
+      type Node = { role?: string; alt?: string; children?: Node[] };
+      const nodes: Node[] = [];
+      const walk = (node: Node) => {
+        nodes.push(node);
+        node.children?.forEach(walk);
+      };
+      walk((await (await doc.getPage(1)).getStructTree()) as Node);
+
+      expect(nodes.filter((node) => node.role === "H1")).toHaveLength(1);
+      expect(nodes.filter((node) => node.role === "Figure").map((node) => node.alt)).toEqual([
+        LOGO_ALT,
+        QR_ALT,
+      ]);
+    });
   });
 
   it("leaves the Rückmeldedatum out without one", async () => {

@@ -15,6 +15,8 @@ RUN pnpm install --frozen-lockfile
 
 COPY app ./app
 COPY public ./public
+# The daily job, built into build/server/daily.js next to the server (see vite.config.ts).
+COPY scripts/daily.ts ./scripts/daily.ts
 COPY tsconfig.json vite.config.ts react-router.config.ts ./
 RUN pnpm build
 

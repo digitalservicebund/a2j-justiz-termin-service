@@ -21,32 +21,39 @@ export async function createErvVersandClient(
 ): Promise<ErvVersandClient> {
   const { channel, userId, onReply, onCancel } = options;
 
-  const { consumerTag } = await channel.consume(
-    replyQueueName(userId),
-    (message) => {
-      if (message === null) {
-        onCancel?.();
-        return;
-      }
-      const reply = readReply(message);
-      log.info(
-        {
-          correlationId: reply.correlationId,
-          messageType: reply.messageType,
-          outcome: reply.outcome.kind,
-          problemType: reply.outcome.kind === "failed" ? reply.outcome.problem.type : undefined,
-        },
-        "ERV Versand reply received",
-      );
-      // Acknowledged once handled. A reply that could not be handled is offered once more, then
-      // dropped, so a reply that always fails cannot block the queue.
-      onReply(reply).then(
-        () => channel.ack(message),
-        () => channel.nack(message, false, !message.fields.redelivered),
-      );
-    },
-    { noAck: false },
-  );
+  // A process that only sends, such as the daily job, passes no onReply and consumes nothing: the
+  // replies go to the server, which settles them.
+  const consumerTag = onReply
+    ? (
+        await channel.consume(
+          replyQueueName(userId),
+          (message) => {
+            if (message === null) {
+              onCancel?.();
+              return;
+            }
+            const reply = readReply(message);
+            log.info(
+              {
+                correlationId: reply.correlationId,
+                messageType: reply.messageType,
+                outcome: reply.outcome.kind,
+                problemType:
+                  reply.outcome.kind === "failed" ? reply.outcome.problem.type : undefined,
+              },
+              "ERV Versand reply received",
+            );
+            // Acknowledged once handled. A reply that could not be handled is offered once more, then
+            // dropped, so a reply that always fails cannot block the queue.
+            onReply(reply).then(
+              () => channel.ack(message),
+              () => channel.nack(message, false, !message.fields.redelivered),
+            );
+          },
+          { noAck: false },
+        )
+      ).consumerTag
+    : undefined;
 
   // Requests waiting for their confirm, by correlation ID, with the broker's return if it could not
   // route the request to any queue.
@@ -120,7 +127,7 @@ export async function createErvVersandClient(
     sendEgvpExampleMessage: (payload, correlationId) =>
       publish(MESSAGE_TYPES.sendEgvpExampleMessage, payload, correlationId),
     async close() {
-      await channel.cancel(consumerTag);
+      if (consumerTag !== undefined) await channel.cancel(consumerTag);
     },
   };
 }
@@ -155,9 +162,10 @@ export type ErvVersandClientOptions = {
 
   /**
    * Called for every reply. The reply is acknowledged once the promise resolves. If it rejects,
-   * the reply is offered once more, then dropped.
+   * the reply is offered once more, then dropped. Without it, the client only sends and consumes
+   * no replies.
    */
-  onReply: (reply: ErvVersandReply) => Promise<void>;
+  onReply?: (reply: ErvVersandReply) => Promise<void>;
 
   /** Called when the broker cancels the consumer, for example because the queue was deleted. */
   onCancel?: () => void;

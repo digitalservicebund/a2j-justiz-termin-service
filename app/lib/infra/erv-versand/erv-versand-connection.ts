@@ -116,6 +116,34 @@ async function connect(current: State): Promise<ErvVersandClient> {
   }
 }
 
+// A connection that only sends, for a process that runs once and stops, such as the daily job. It
+// consumes no replies: the server's connection gets all of them and settles them. Close it when the
+// process is done; it does not reconnect.
+export async function openErvVersandSender(): Promise<{
+  client: ErvVersandClient;
+  close: () => Promise<void>;
+}> {
+  const connection = await connectRabbitMq();
+  connection.on("error", (error: unknown) =>
+    log.error({ err: error, ...closeDetails(error) }, "ERV Versand connection failed"),
+  );
+  try {
+    const channel = await connection.createConfirmChannel();
+    channel.on("error", (error: unknown) =>
+      log.error({ err: error, ...closeDetails(error) }, "ERV Versand channel failed"),
+    );
+    const client = await createErvVersandClient({
+      channel,
+      userId: requireSecret("rabbitmq", "RABBITMQ_USER"),
+    });
+    log.info({ vhost: rabbitMqVhost() }, "ERV Versand connected for sending");
+    return { client, close: () => connection.close().catch(() => {}) };
+  } catch (error) {
+    await connection.close().catch(() => {});
+    throw error;
+  }
+}
+
 // The AMQP close code and reason of an error amqplib closed a channel or connection with, such as
 // `404` and `Channel closed by server: 404 (NOT-FOUND) with message "…"`. Empty for a normal close.
 function closeDetails(error: unknown): { closeCode?: unknown; closeReason?: string } {

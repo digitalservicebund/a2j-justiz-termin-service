@@ -1,0 +1,237 @@
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+
+import type { Kysely } from "kysely";
+
+import { berlinDay } from "../app/core/domain/time/time-zone.ts";
+import type { AppointmentStatus, Database } from "../app/database/types.ts";
+import {
+  BASE_PATH,
+  expect,
+  mailsWithSubject,
+  readErvMessage,
+  readMail,
+  ervMessages,
+  test,
+} from "./fixtures.ts";
+
+// The daily job (scripts/daily.ts) as the CronJob runs it: the built build/server/daily.js against
+// the E2E database, Mailpit and the fake ERV Versand. It handles every due Terminanfrage in the
+// database, so each test only looks at the guests and judges it seeded.
+
+const REMINDER_SUBJECT = "Teilen Sie spätestens noch heute Ihre Verfügbarkeiten.";
+const noticeSubject = (aktenzeichen: string) =>
+  `Das Rückmeldedatum liegt in der Vergangenheit. ${aktenzeichen}.`;
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+const today = () => berlinDay(new Date());
+const yesterday = () => berlinDay(new Date(Date.now() - DAY_MS));
+const twoDaysAgo = new Date(Date.now() - 2 * DAY_MS);
+
+// Obviously fake contacts, new per test, so each test finds its own mails and ERV messages.
+const newEmail = (who: string) => `${who}.${randomUUID()}@example.com`;
+const newSafeId = () => `DE.Example.${randomUUID()}.0001`;
+
+// Runs the job once, as the CronJob does, with the E2E settings Playwright loaded.
+function runDailyJob() {
+  const result = spawnSync("node", ["build/server/daily.js"], {
+    env: process.env,
+    encoding: "utf8",
+    timeout: 60_000,
+  });
+  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+async function seedAppointment(
+  db: Kysely<Database>,
+  userId: string,
+  { status = "open", responseDeadline }: { status?: AppointmentStatus; responseDeadline: string },
+) {
+  const aktenzeichen = `574 C ${Math.floor(Math.random() * 90_000) + 10_000}/26`;
+  const { id } = await db
+    .insertInto("appointment")
+    .values({
+      user_id: userId,
+      aktenzeichen,
+      status: status === "confirmed" ? "open" : status,
+      universal_token: randomUUID(),
+      court_code: "B2402",
+      response_deadline: responseDeadline,
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const [slot] = await db
+    .insertInto("time_slot")
+    .values([
+      { appointment_id: id, start_time: "2099-11-09T14:30:00Z", end_time: "2099-11-09T17:00:00Z" },
+      { appointment_id: id, start_time: "2099-11-13T08:00:00Z", end_time: "2099-11-13T12:00:00Z" },
+    ])
+    .returning("id")
+    .execute();
+  if (status === "confirmed") {
+    await db
+      .updateTable("appointment")
+      .set({
+        status,
+        confirmed_slot_id: slot!.id,
+        confirmed_start_time: "2099-11-09T14:30:00Z",
+        confirmed_end_time: "2099-11-09T17:00:00Z",
+      })
+      .where("id", "=", id)
+      .execute();
+  }
+  return { id, aktenzeichen, slotId: slot!.id };
+}
+
+// A guest the judge listed, invited on the given channels at `invitedAt`.
+async function seedGuest(
+  db: Kysely<Database>,
+  appointmentId: string,
+  {
+    name,
+    email = null,
+    safeId = null,
+    invitedAt = twoDaysAgo,
+  }: { name: string; email?: string | null; safeId?: string | null; invitedAt?: Date },
+) {
+  const token = randomUUID();
+  const { id } = await db
+    .insertInto("participant")
+    .values({
+      appointment_id: appointmentId,
+      name,
+      email,
+      safe_id: safeId,
+      type: "individual",
+      token,
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+  const channels = [...(email ? ["email" as const] : []), ...(safeId ? ["erv" as const] : [])];
+  for (const channel of channels) {
+    await db
+      .insertInto("participant_invitation")
+      .values({ participant_id: id, channel, status: "sent", created_at: invitedAt })
+      .execute();
+  }
+  return { id, token };
+}
+
+test("on the deadline day each guest who has not answered is reminded on every channel they were invited on, once", async ({
+  users,
+  db,
+  request,
+}) => {
+  const judge = await users.create({ roles: ["richter"] });
+  const { id, aktenzeichen, slotId } = await seedAppointment(db, judge.id, {
+    responseDeadline: today(),
+  });
+  const byEmail = newEmail("guest.a");
+  const bySafeId = newSafeId();
+  const both = { email: newEmail("guest.b"), safeId: newSafeId() };
+  const answered = newEmail("guest.c");
+  const invitedToday = newEmail("guest.d");
+  const guestA = await seedGuest(db, id, { name: "Guest A", email: byEmail });
+  const guestB = await seedGuest(db, id, { name: "Guest B", safeId: bySafeId });
+  await seedGuest(db, id, { name: "Guest C", ...both });
+  const guestD = await seedGuest(db, id, { name: "Guest D", email: answered });
+  await db
+    .insertInto("participant_response")
+    .values({ participant_id: guestD.id, slot_id: slotId, status: "no" })
+    .execute();
+  await seedGuest(db, id, { name: "Guest E", email: invitedToday, invitedAt: new Date() });
+
+  const run = runDailyJob();
+  expect(run.status, run.output).toBe(0);
+
+  // By e-mail, with the guest's personal link.
+  const mail = await readMail(request, byEmail, REMINDER_SUBJECT);
+  expect(mail.text).toContain(`${BASE_PATH}/anfrage/${guestA.token}`);
+  expect(mail.text).toContain(`Aktenzeichen: ${aktenzeichen}`);
+  expect(mail.text).toContain("Amtsgericht Biberach an der Riß darauf Rücksicht nehmen kann.");
+
+  // Through the ERV, with the reminder PDF; the server settles it with the reply.
+  const message = await readErvMessage(request, bySafeId);
+  expect(message.xjustizMessage).toContain(
+    `<tns:kurzrubrum>Erinnerung: Terminanfrage zum Aktenzeichen ${aktenzeichen}</tns:kurzrubrum>`,
+  );
+  expect(Object.keys(message.attachments)).toEqual(["Nachrichtentext.pdf"]);
+  await expect
+    .poll(
+      async () =>
+        (
+          await db
+            .selectFrom("participant_reminder")
+            .select("status")
+            .where("participant_id", "=", guestB.id)
+            .executeTakeFirst()
+        )?.status,
+    )
+    .toBe("sent");
+
+  // A guest invited both ways is reminded both ways.
+  await readMail(request, both.email, REMINDER_SUBJECT);
+  await expect.poll(async () => (await ervMessages(request, both.safeId)).length).toBe(1);
+
+  // No reminder after an answer, or for an invitation sent on the deadline day itself.
+  expect(await mailsWithSubject(request, answered, REMINDER_SUBJECT)).toEqual([]);
+  expect(await mailsWithSubject(request, invitedToday, REMINDER_SUBJECT)).toEqual([]);
+
+  // Running the job again sends nothing twice.
+  const again = runDailyJob();
+  expect(again.status, again.output).toBe(0);
+  expect(await mailsWithSubject(request, byEmail, REMINDER_SUBJECT)).toHaveLength(1);
+  expect(await ervMessages(request, bySafeId)).toHaveLength(1);
+});
+
+test("the day after the deadline the judge is told once, unless the Terminanfrage is over or the judge switched it off", async ({
+  users,
+  db,
+  request,
+}) => {
+  const judge = await users.create({ roles: ["richter"] });
+  const open = await seedAppointment(db, judge.id, { responseDeadline: yesterday() });
+  const confirmed = await seedAppointment(db, judge.id, {
+    status: "confirmed",
+    responseDeadline: yesterday(),
+  });
+  const notYet = await seedAppointment(db, judge.id, { responseDeadline: today() });
+
+  const run = runDailyJob();
+  expect(run.status, run.output).toBe(0);
+
+  const mail = await readMail(request, judge.email, noticeSubject(open.aktenzeichen));
+  expect(mail.text).toContain(`${BASE_PATH}/overview/${open.id}/select`);
+  expect(mail.text).toContain("Es ist unwahrscheinlich, dass Verfahrensbeteiligte");
+  expect(Object.keys(mail.attachments)).not.toContain("terminanfrage.ics");
+  expect(
+    await mailsWithSubject(request, judge.email, noticeSubject(confirmed.aktenzeichen)),
+  ).toEqual([]);
+  expect(await mailsWithSubject(request, judge.email, noticeSubject(notYet.aktenzeichen))).toEqual(
+    [],
+  );
+
+  const again = runDailyJob();
+  expect(again.status, again.output).toBe(0);
+  expect(
+    await mailsWithSubject(request, judge.email, noticeSubject(open.aktenzeichen)),
+  ).toHaveLength(1);
+
+  // With the setting off, the notice is handled without a mail.
+  const quiet = await users.create({ roles: ["richter"] });
+  await db
+    .insertInto("richter")
+    .values({ user_id: quiet.id, notify_on_deadline_reached: false })
+    .onConflict((oc) => oc.column("user_id").doUpdateSet({ notify_on_deadline_reached: false }))
+    .execute();
+  const off = await seedAppointment(db, quiet.id, { responseDeadline: yesterday() });
+  const third = runDailyJob();
+  expect(third.status, third.output).toBe(0);
+  const handled = await db
+    .selectFrom("appointment")
+    .select("deadline_notified_at")
+    .where("id", "=", off.id)
+    .executeTakeFirstOrThrow();
+  expect(handled.deadline_notified_at).not.toBeNull();
+  expect(await mailsWithSubject(request, quiet.email, noticeSubject(off.aktenzeichen))).toEqual([]);
+});

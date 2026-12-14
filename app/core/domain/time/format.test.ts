@@ -12,6 +12,7 @@ import {
   formatTimeOfDay,
   formatRange,
   formatResponseDeadline,
+  formatResponseDeadlineDay,
   formatRangeLong,
   formatSynchronizedAt,
   formatTime,
@@ -108,6 +109,13 @@ describe("formatRangeLong and formatRange", () => {
       end: new Date("2026-12-31T22:59:00Z"),
     };
     expect(formatRangeLong(lateEvening)).toBe("Donnerstag, 31. Dezember 2026 von 22:00 bis 23:59");
+  });
+});
+
+describe("formatResponseDeadlineDay", () => {
+  it("names the weekday and the day without a time", () => {
+    expect(formatResponseDeadlineDay("2026-11-30")).toBe("Montag, 30. November 2026");
+    expect(formatResponseDeadlineDay("2027-01-01")).toBe("Freitag, 1. Januar 2027");
   });
 });
 

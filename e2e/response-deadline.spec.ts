@@ -154,7 +154,7 @@ test("a judge sees when the Rückmeldedatum of an open Terminanfrage is reached"
 
   await page.goto(`${BASE_PATH}/overview/${reached}`);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Das Rückmeldedatum wurde erreicht." }),
+    page.getByRole("heading", { level: 1, name: "Das Rückmeldedatum liegt in der Vergangenheit." }),
   ).toBeVisible();
   await expect(
     page.getByText(
@@ -165,7 +165,7 @@ test("a judge sees when the Rückmeldedatum of an open Terminanfrage is reached"
   await expect(page).toHaveURL(new RegExp(`/overview/${reached}/select$`));
 
   await page.goto(`${BASE_PATH}/overview/${today}`);
-  await expect(page.getByText("Das Rückmeldedatum wurde erreicht.")).toHaveCount(0);
+  await expect(page.getByText("Das Rückmeldedatum liegt in der Vergangenheit.")).toHaveCount(0);
 
   // Once the Termin is chosen, the deadline does not matter any more.
   const slot = await db
@@ -187,7 +187,7 @@ test("a judge sees when the Rückmeldedatum of an open Terminanfrage is reached"
   await page.goto(`${BASE_PATH}/overview`);
   await expect(row("574 C 7/99")).not.toContainText("Rückmeldedatum erreicht");
   await page.goto(`${BASE_PATH}/overview/${reached}`);
-  await expect(page.getByText("Das Rückmeldedatum wurde erreicht.")).toHaveCount(0);
+  await expect(page.getByText("Das Rückmeldedatum liegt in der Vergangenheit.")).toHaveCount(0);
 });
 
 test("the working days in the settings decide the proposed Rückmeldedatum", async ({

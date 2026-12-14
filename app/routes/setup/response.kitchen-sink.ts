@@ -6,7 +6,7 @@ import type * as route from "./response";
 import SetupResponseDeadline from "./response";
 
 const reason =
-  "„Werktagen“ statt „Tagen“ in Überschrift und Feld: Wochenenden und Feiertage am Gericht zählen nicht mit; eigener Einleitungstext statt des Textes zu Erinnerungen und Benachrichtigungen, die noch nicht verschickt werden; Buttons „−“ und „+“ erst mit JavaScript, ohne ist es ein Zahlenfeld; Voreinstellung 5";
+  "„Werktagen“ statt „Tagen“ in Überschrift und Feld: Wochenenden und Feiertage am Gericht zählen nicht mit; zusätzlicher Absatz, wie das vorgeschlagene Datum berechnet wird; Buttons „−“ und „+“ erst mit JavaScript, ohne ist es ein Zahlenfeld; Voreinstellung 5";
 
 export const setupResponseEntry = kitchenSinkEntry<typeof route>({
   id: "einrichtung-rueckmeldedatum",

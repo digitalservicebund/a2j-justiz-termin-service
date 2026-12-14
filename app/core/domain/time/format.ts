@@ -97,11 +97,17 @@ export const formatCalendarDay = (day: string) =>
 export const formatWeekdayOfCalendarDay = (day: string) =>
   weekdayOfCalendarDate.format(calendarDayToDate(day));
 
+// "Montag, 30. November 2026" for a Rückmeldedatum "2026-11-30", where the day alone is meant, such
+// as the preview line of the reminder on that day.
+export function formatResponseDeadlineDay(day: string): string {
+  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
+  return formatCalendarDate(year, month, date);
+}
+
 // "Montag, 30. November 2026, 23:59 Uhr" for a Rückmeldedatum "2026-11-30". The deadline ends with
 // the day, and the time says so, so nobody reads it as the start of the day.
 export function formatResponseDeadline(day: string): string {
-  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
-  return `${formatCalendarDate(year, month, date)}, 23:59 Uhr`;
+  return `${formatResponseDeadlineDay(day)}, 23:59 Uhr`;
 }
 
 // Calendar days "YYYY-MM-DD" from start to end, both included, the way people write them:

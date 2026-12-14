@@ -103,6 +103,7 @@ export type AuditEvent =
   | "participant.invitation-pdf-created"
   | "participant.answered"
   | "email.sent"
+  | "erv.sent"
   | "absence.added"
   | "absence.changed"
   | "absence.deleted"

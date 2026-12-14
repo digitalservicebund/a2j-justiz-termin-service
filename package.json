@@ -9,6 +9,7 @@
     "db:migrate": "node --env-file=.env.defaults --env-file-if-exists=.env.local --env-file-if-exists=.env app/database/migrate.ts",
     "user:create-admin": "node --env-file=.env.defaults --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/create-admin.ts",
     "courts:update": "node scripts/update-court-codelist.ts",
+    "job:daily": "react-router build && node --env-file=.env.defaults --env-file-if-exists=.env.local --env-file-if-exists=.env build/server/daily.js",
     "domain:add": "node --env-file=.env.defaults --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/add-domain.ts",
     "psql": "docker compose exec postgres psql -U jts -d a2j-justiz-termin-service",
     "docker:reset": "docker compose down --volumes --remove-orphans && docker compose up -d",

@@ -74,7 +74,7 @@ describe("CreateTerminCreated", () => {
     ).toEqual([
       "Halten Sie sich die vorgeschlagenen Zeitfenster bis zum Rückmeldedatum am Montag, 30. November 2026, 23:59 Uhr frei.",
       "Optional: Teilen Sie den Link zur Terminanfrage mit Verfahrensbeteiligten ohne E-Mail-Adresse.",
-      "Sie erhalten eine Benachrichtigung, sobald alle Ihre Anfrage beantwortet haben.",
+      "Sie erhalten eine Benachrichtigung, sobald alle Ihre Anfrage beantwortet haben oder das Rückmeldedatum erreicht wurde.",
       "Wählen Sie einen passenden Termin und informieren Sie alle Verfahrensbeteiligten und Ihre Servicestelle.",
     ]);
     expect(

@@ -13,6 +13,8 @@
 !public/
 !scripts/add-domain.ts
 !scripts/create-admin.ts
+# The daily job: built into build/server/daily.js with the server (see vite.config.ts).
+!scripts/daily.ts
 
 # Not needed in the image, even inside allowed folders
 app/**/*.test.ts

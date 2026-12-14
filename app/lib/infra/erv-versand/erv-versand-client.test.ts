@@ -89,6 +89,12 @@ async function setUp(onReply = vi.fn<(reply: ErvVersandReply) => Promise<void>>(
   return { ...fake, client, onReply, onCancel };
 }
 
+async function sendOnly() {
+  const fake = fakeChannel();
+  const client = await createErvVersandClient({ channel: fake.channel, userId: "jts" });
+  return { ...fake, client };
+}
+
 // A promise the test resolves when it wants to.
 function deferred() {
   let resolve: (() => void) | undefined;
@@ -383,6 +389,49 @@ describe("createErvVersandClient", () => {
 
     expect(onCancel).toHaveBeenCalledOnce();
     expect(onReply).not.toHaveBeenCalled();
+  });
+
+  describe("without onReply", () => {
+    it("consumes no reply queue", async () => {
+      const { channel } = await sendOnly();
+
+      expect(channel.consume).not.toHaveBeenCalled();
+    });
+
+    it("still listens for requests the broker returns", async () => {
+      const { channel } = await sendOnly();
+
+      expect(channel.on).toHaveBeenCalledWith("return", expect.any(Function));
+    });
+
+    it("still sends requests and waits for the broker's confirm", async () => {
+      const { client, channel } = await sendOnly();
+
+      await client.sendEgvpMessage(egvpMessage, "c1");
+
+      expect(channel.publish.mock.lastCall![3]).toMatchObject({
+        correlationId: "c1",
+        type: MESSAGE_TYPES.sendEgvpMessage,
+      });
+      expect(channel.waitForConfirms).toHaveBeenCalledOnce();
+    });
+
+    it("rejects an unroutable request", async () => {
+      const { client, returnBeforeConfirm } = await sendOnly();
+      returnBeforeConfirm("c1");
+
+      await expect(client.sendEgvpMessage(egvpMessage, "c1")).rejects.toThrow(
+        ErvVersandUnroutableError,
+      );
+    });
+
+    it("cancels nothing on close", async () => {
+      const { client, channel } = await sendOnly();
+
+      await client.close();
+
+      expect(channel.cancel).not.toHaveBeenCalled();
+    });
   });
 
   it("stops consuming on close", async () => {

@@ -96,7 +96,7 @@ export const settingsEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "In den Einstellungen mit eigenem „Speichern“; „Gewünschte Rückmeldung in Werktagen“ statt „in Tagen“: Wochenenden und Feiertage am Gericht zählen nicht mit; Buttons „−“ und „+“ erst mit JavaScript, ohne ist es ein Zahlenfeld; eigener Text, wie das Datum berechnet wird, statt des Textes zu Erinnerungen und Benachrichtigungen, die noch nicht verschickt werden",
+          "In den Einstellungen mit eigenem „Speichern“; „Gewünschte Rückmeldung in Werktagen“ statt „in Tagen“: Wochenenden und Feiertage am Gericht zählen nicht mit; Buttons „−“ und „+“ erst mit JavaScript, ohne ist es ein Zahlenfeld; nur der Satz zur Erinnerung der Verfahrensbeteiligten, weil die Benachrichtigungen an die Richterin oder den Richter von den Einstellungen auf derselben Seite abhängen; zusätzlicher Absatz, wie das vorgeschlagene Datum berechnet wird",
       },
       loaderData: filled,
     },
