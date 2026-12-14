@@ -297,6 +297,11 @@ describe("Settings", () => {
           /den letzten dieser Tage vor, heute mitgezählt\. Wochenenden und Feiertage am Gericht zählen/,
         ),
       ).toBeVisible();
+      expect(
+        screen.getByText(
+          "Verfahrensbeteiligte werden am letzten Tag daran erinnert, ihre Verfügbarkeiten zu teilen.",
+        ),
+      ).toBeVisible();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 

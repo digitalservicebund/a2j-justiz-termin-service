@@ -118,7 +118,7 @@ export default function CreateTerminCreated() {
               </KernBody>
               <SurveyLinkField id="survey-link" url={surveyUrl} />
             </Step>
-            <Step title="Sie erhalten eine Benachrichtigung, sobald alle Ihre Anfrage beantwortet haben." />
+            <Step title="Sie erhalten eine Benachrichtigung, sobald alle Ihre Anfrage beantwortet haben oder das Rückmeldedatum erreicht wurde." />
             <Step title="Wählen Sie einen passenden Termin und informieren Sie alle Verfahrensbeteiligten und Ihre Servicestelle.">
               <KernBody className="kern-m-none">
                 Der Verhandlungstermin-Finder enthält keine formelle Ladung.

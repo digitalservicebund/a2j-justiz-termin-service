@@ -612,7 +612,7 @@ describe("OverviewDetail", () => {
   });
 
   describe("Rückmeldedatum", () => {
-    const REACHED = "Das Rückmeldedatum wurde erreicht.";
+    const REACHED = "Das Rückmeldedatum liegt in der Vergangenheit.";
     const NO_ANSWERS = "Es haben noch keine Verfahrensbeteiligten ihre Verfügbarkeiten angegeben.";
     const ACTIVE =
       "Die Terminanfrage ist aktiv und die Verfahrensbeteiligten können ihre Verfügbarkeiten teilen.";

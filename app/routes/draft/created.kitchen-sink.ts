@@ -20,7 +20,7 @@ const page = {
 
 // What every state has in common.
 const common =
-  "Seitenleiste mit zusätzlichem Punkt „Kalender“; Rückmeldedatum im Schritt 1 mit Wochentag, Jahr und „, 23:59 Uhr“ statt „am 27. November“; Zeitfenster-Tabelle mit Wochentag im Datum; Kopier-Button mit Kopier- statt Link-Symbol (ohne JavaScript Textfeld mit Kopier-Hinweis statt Link und Button); Schritt 3 ohne „oder das Rückmeldedatum erreicht wurde“, weil die App diese Benachrichtigung noch nicht verschickt";
+  "Seitenleiste mit zusätzlichem Punkt „Kalender“; Rückmeldedatum im Schritt 1 mit Wochentag, Jahr und „, 23:59 Uhr“ statt „am 27. November“; Zeitfenster-Tabelle mit Wochentag im Datum; Kopier-Button mit Kopier- statt Link-Symbol (ohne JavaScript Textfeld mit Kopier-Hinweis statt Link und Button)";
 
 // Figma only knows invitations by e-mail. The app also invites through the ERV.
 const ervCount =

@@ -285,7 +285,7 @@ function OpenBanner({
         <ResultBanner
           inline
           type="warning"
-          title="Das Rückmeldedatum wurde erreicht."
+          title="Das Rückmeldedatum liegt in der Vergangenheit."
           message="Es ist unwahrscheinlich, dass Verfahrensbeteiligte jetzt noch ihre Verfügbarkeiten angeben."
           actions={review}
         />

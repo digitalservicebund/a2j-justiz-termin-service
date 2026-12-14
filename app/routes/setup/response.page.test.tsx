@@ -56,6 +56,16 @@ describe("SetupResponseDeadline", () => {
     expect(screen.getByRole("link", { name: "Zurück" })).toHaveAttribute("href", "/einrichtung");
   });
 
+  it("tells the judge about the reminder and the notifications around the Rückmeldedatum", async () => {
+    renderPage();
+
+    expect(
+      await screen.findByText(
+        /^Verfahrensbeteiligte werden am letzten Tag daran erinnert, ihre Verfügbarkeiten zu teilen\. Sobald das Rückmeldedatum erreicht wurde, werden Sie benachrichtigt\./,
+      ),
+    ).toBeVisible();
+  });
+
   it("counts with the buttons and finishes the setup with Weiter", async () => {
     renderPage();
 

@@ -215,6 +215,10 @@ export default function Settings() {
                 <KernAlert type="success" title="Ihr Rückmeldedatum wurde gespeichert." />
               )}
               <KernBody className="kern-m-none">
+                Verfahrensbeteiligte werden am letzten Tag daran erinnert, ihre Verfügbarkeiten zu
+                teilen.
+              </KernBody>
+              <KernBody className="kern-m-none">
                 Wenn Sie eine Terminanfrage erstellen, schlagen wir als Rückmeldedatum den letzten
                 dieser Tage vor, heute mitgezählt. Wochenenden und Feiertage am Gericht zählen nicht
                 mit.
