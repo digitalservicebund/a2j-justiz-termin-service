@@ -1,6 +1,9 @@
 import type { AppointmentStatus } from "~/database/types";
 
-// Workflow order of the statuses, which is also the order of the status filter.
+import { overviewStateOrder, type OverviewState } from "./status";
+
+// Workflow order of the statuses: the order of the status filter. Sorting goes by the finer
+// overviewStateOrder instead.
 export const statusOrder: AppointmentStatus[] = ["draft", "open", "confirmed", "cancelled"];
 
 export const statusFilterLabels: Record<AppointmentStatus, string> = {
@@ -30,11 +33,10 @@ export function parseOverviewQuery(params: URLSearchParams): OverviewQuery {
 }
 
 // Filters, then sorts. The sort is stable, so entries keep their incoming order (newest first)
-// within the same status.
-export function applyOverviewQuery<T extends { aktenzeichen: string; status: AppointmentStatus }>(
-  entries: T[],
-  { sort, filter }: OverviewQuery,
-): T[] {
+// within the same state.
+export function applyOverviewQuery<
+  T extends { aktenzeichen: string; status: AppointmentStatus; state: OverviewState },
+>(entries: T[], { sort, filter }: OverviewQuery): T[] {
   const filtered = filter === "none" ? entries : entries.filter(({ status }) => status === filter);
   if (sort === "aktenzeichen") {
     return [...filtered].sort((a, b) =>
@@ -42,6 +44,6 @@ export function applyOverviewQuery<T extends { aktenzeichen: string; status: App
     );
   }
   return [...filtered].sort(
-    (a, b) => statusOrder.indexOf(a.status) - statusOrder.indexOf(b.status),
+    (a, b) => overviewStateOrder.indexOf(a.state) - overviewStateOrder.indexOf(b.state),
   );
 }

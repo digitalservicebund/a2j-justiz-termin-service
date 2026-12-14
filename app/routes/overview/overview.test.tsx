@@ -90,7 +90,7 @@ describe("Overview", () => {
     });
   });
 
-  it("lists the user's appointments with their status, in the given order", async () => {
+  it("lists the user's appointments with their status, sorted by status", async () => {
     vi.mocked(listAppointments).mockResolvedValue([
       {
         id: "a",
@@ -136,10 +136,10 @@ describe("Overview", () => {
         .map((cell) => cell.textContent),
     );
     expect(cells).toEqual([
-      ["574 C 1/26", "Entwurf"],
+      ["574 C 4/26", "Kein Zeitfenster passt"],
       ["574 C 2/26", "Offen für Rückmeldungen"],
       ["574 C 3/26", expect.stringMatching(/^Termin ist \p{L}+, 9\. November 2099 um 15:30$/u)],
-      ["574 C 4/26", "Kein Zeitfenster passt"],
+      ["574 C 1/26", "Entwurf"],
     ]);
     expect(listAppointments).toHaveBeenCalledWith({ db: true }, "u1");
   });
@@ -305,8 +305,40 @@ describe("Overview", () => {
 
     renderPage();
     const byStatus = await screen.findAllByRole("cell", { name: /^574 C/ });
-    expect(byStatus.map((cell) => cell.textContent)).toEqual(["574 C 2/26", "574 C 9/26"]);
+    expect(byStatus.map((cell) => cell.textContent)).toEqual(["574 C 9/26", "574 C 2/26"]);
     expect(screen.getByLabelText("Sortieren")).toHaveValue("status");
+  });
+
+  it("puts an edit icon on drafts and a history icon on appointments that are over", async () => {
+    vi.mocked(listAppointments).mockResolvedValue([
+      {
+        id: "a",
+        aktenzeichen: "574 C 1/26",
+        courtCode: null,
+        responseDeadline: null,
+        status: "draft",
+        confirmedSlot: null,
+      },
+      {
+        id: "b",
+        aktenzeichen: "574 C 2/26",
+        courtCode: null,
+        responseDeadline: null,
+        status: "confirmed",
+        confirmedSlot: {
+          start: new Date("2001-11-12T12:30:00Z"),
+          end: new Date("2001-11-12T14:00:00Z"),
+        },
+      },
+    ]);
+
+    renderPage();
+    const badgeOf = async (aktenzeichen: string) => {
+      const row = (await screen.findByRole("cell", { name: aktenzeichen })).closest("tr");
+      return row?.querySelector(".kern-badge");
+    };
+    expect((await badgeOf("574 C 1/26"))?.querySelector(".kern-icon--edit")).not.toBeNull();
+    expect((await badgeOf("574 C 2/26"))?.querySelector(".a2j-icon--history")).not.toBeNull();
   });
 
   it("reads the sort and filter from the URL and shows them in the selects", async () => {

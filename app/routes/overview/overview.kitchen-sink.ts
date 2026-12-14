@@ -45,23 +45,24 @@ const upcoming = {
   badge: describeStatus({ status: "confirmed", confirmedSlot: upcomingSlot }),
 };
 
+// In the order "Sortieren: Status" puts them, as in the design.
 const entries = [
-  {
-    id: "a",
-    aktenzeichen: "Ohne Aktenzeichen",
-    court: null,
-    href: draftPath("a"),
-    badge: describeStatus({ status: "draft", confirmedSlot: null }),
-  },
-  open,
-  deadlineReached,
-  upcoming,
   {
     id: "d",
     aktenzeichen: "574 C 4/99",
     court: null,
     href: appointmentPath("d"),
     badge: describeStatus({ status: "cancelled", confirmedSlot: null }),
+  },
+  deadlineReached,
+  open,
+  upcoming,
+  {
+    id: "a",
+    aktenzeichen: "Ohne Aktenzeichen",
+    court: null,
+    href: draftPath("a"),
+    badge: describeStatus({ status: "draft", confirmedSlot: null }),
   },
   {
     id: "e",
@@ -86,7 +87,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       title: "Terminanfragen in allen Status",
       status: {
         kind: "differs",
-        reason: `Andere Status: „Entwurf“, „Offen für Rückmeldungen“ und „Kein Zeitfenster passt“ statt „0 Rückmeldungen“ und „Alle haben ihre Verfügbarkeiten angegeben“; bevorstehender Termin mit „Termin ist …“ vor dem Datum; vergangener Termin ohne Verlaufs-Symbol; Gericht unter dem Aktenzeichen; nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
+        reason: `Andere Status: „Entwurf“, „Offen für Rückmeldungen“ und „Kein Zeitfenster passt“ statt „0 Rückmeldungen“ und „Alle haben ihre Verfügbarkeiten angegeben“; bevorstehender Termin mit „Termin ist …“ vor dem Datum; Gericht unter dem Aktenzeichen; nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
       },
       loaderData: { user: judge, query, hasAppointments: true, entries },
     },

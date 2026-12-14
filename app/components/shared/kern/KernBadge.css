@@ -3,3 +3,7 @@
   background: var(--kern-color-feedback-default-background);
   border: var(--kern-metric-border-width-light) solid var(--kern-color-feedback-default-contextual);
 }
+
+.kern-badge--custom-grey .kern-icon {
+  background-color: var(--kern-color-feedback-default-contextual);
+}

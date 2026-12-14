@@ -3,11 +3,12 @@ import { Form, redirect, useLoaderData, useSubmit } from "react-router";
 import { listAppointments } from "~/adapters/appointments/appointments.server";
 import { requireUser } from "~/adapters/session/session";
 import { hasCompletedSetup } from "~/adapters/users/richter.server";
+import { A2JIcon } from "~/components/shared/a2j/A2JIcon";
 import { AppShell } from "~/components/shared/AppShell";
-import { KernBadge, type KernBadgeType } from "~/components/shared/kern/KernBadge";
+import { KernBadge } from "~/components/shared/kern/KernBadge";
 import { KernButton } from "~/components/shared/kern/KernButton";
 import { KernFormSelect } from "~/components/shared/kern/KernFormSelect";
-import { KernIcon, type KernIconName } from "~/components/shared/kern/KernIcon";
+import { KernIcon } from "~/components/shared/kern/KernIcon";
 import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { KernStack } from "~/components/shared/kern/KernStack";
@@ -33,7 +34,7 @@ import {
   statusFilterLabels,
   statusOrder,
 } from "./query";
-import { describeStatus } from "./status";
+import { describeStatus, overviewState, type BadgeIcon } from "./status";
 
 import "./overview.css";
 
@@ -60,25 +61,26 @@ export async function loader({ request }: { request: Request }) {
     query,
     // Tells "no appointments at all" from "none match the filter".
     hasAppointments: appointments.length > 0,
-    entries: applyOverviewQuery(appointments, query).map(
-      ({ id, aktenzeichen, courtCode, status, confirmedSlot, responseDeadline }) => ({
-        id,
-        // A draft can be saved before an Aktenzeichen is entered.
-        aktenzeichen: aktenzeichen.trim() === "" ? NO_AKTENZEICHEN : aktenzeichen,
-        court: courtName(courtCode) ?? null,
-        href: detailHref(id, status),
-        badge: describeStatus({ status, confirmedSlot, responseDeadline }, now),
-      }),
-    ),
+    entries: applyOverviewQuery(
+      appointments.map((appointment) => ({
+        ...appointment,
+        state: overviewState(appointment, now),
+      })),
+      query,
+    ).map(({ id, aktenzeichen, courtCode, status, confirmedSlot, responseDeadline }) => ({
+      id,
+      // A draft can be saved before an Aktenzeichen is entered.
+      aktenzeichen: aktenzeichen.trim() === "" ? NO_AKTENZEICHEN : aktenzeichen,
+      court: courtName(courtCode) ?? null,
+      href: detailHref(id, status),
+      badge: describeStatus({ status, confirmedSlot, responseDeadline }, now),
+    })),
   };
 }
 
-const statusIcons: Partial<Record<KernBadgeType, KernIconName>> = {
-  success: "success",
-  danger: "danger",
-  info: "info",
-  warning: "warning",
-};
+function BadgeIconOf({ icon }: Readonly<{ icon: BadgeIcon }>) {
+  return icon.set === "kern" ? <KernIcon name={icon.name} /> : <A2JIcon name={icon.name} />;
+}
 
 export default function Overview() {
   const { user, query, hasAppointments, entries } = useLoaderData<typeof loader>();
@@ -148,42 +150,39 @@ export default function Overview() {
                     </KernCell>
                   </KernRow>
                 ) : (
-                  entries.map(({ id, aktenzeichen, court, href, badge }) => {
-                    const icon = statusIcons[badge.type];
-                    return (
-                      <KernRow key={id}>
-                        <KernCell>
-                          {aktenzeichen}
-                          {/* The space keeps the two apart for screen readers. */}
-                          {court && (
-                            <>
-                              {" "}
-                              <span className="overview__court">{court}</span>
-                            </>
-                          )}
-                        </KernCell>
-                        <KernCell>
-                          <KernBadge type={badge.type}>
-                            {icon && <KernIcon name={icon} />}
-                            <KernLabel>{badge.text}</KernLabel>
-                          </KernBadge>
-                        </KernCell>
-                        <KernCell variant="action">
-                          <KernLinkButton
-                            style="secondary"
-                            className="kern-btn--x-small"
-                            to={href}
-                            title="Öffnen"
-                          >
-                            <KernIcon name="arrow-forward" size="small" />
-                            <KernLabel className="kern-sr-only">
-                              {`Terminanfrage ${aktenzeichen} öffnen`}
-                            </KernLabel>
-                          </KernLinkButton>
-                        </KernCell>
-                      </KernRow>
-                    );
-                  })
+                  entries.map(({ id, aktenzeichen, court, href, badge }) => (
+                    <KernRow key={id}>
+                      <KernCell>
+                        {aktenzeichen}
+                        {/* The space keeps the two apart for screen readers. */}
+                        {court && (
+                          <>
+                            {" "}
+                            <span className="overview__court">{court}</span>
+                          </>
+                        )}
+                      </KernCell>
+                      <KernCell>
+                        <KernBadge type={badge.type}>
+                          <BadgeIconOf icon={badge.icon} />
+                          <KernLabel>{badge.text}</KernLabel>
+                        </KernBadge>
+                      </KernCell>
+                      <KernCell variant="action">
+                        <KernLinkButton
+                          style="secondary"
+                          className="kern-btn--x-small"
+                          to={href}
+                          title="Öffnen"
+                        >
+                          <KernIcon name="arrow-forward" size="small" />
+                          <KernLabel className="kern-sr-only">
+                            {`Terminanfrage ${aktenzeichen} öffnen`}
+                          </KernLabel>
+                        </KernLinkButton>
+                      </KernCell>
+                    </KernRow>
+                  ))
                 )}
               </KernTableBody>
             </KernTable>
