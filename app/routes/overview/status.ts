@@ -39,9 +39,9 @@ export const overviewStateLabels: Record<OverviewState, string> = {
   "all-answered": "Alle haben ihre Verfügbarkeiten angegeben",
   "deadline-reached": "Rückmeldedatum erreicht",
   open: "Offen für Rückmeldungen",
-  upcoming: "Termin bestätigt",
+  upcoming: "Bestätigter Termin",
   draft: "Entwurf",
-  past: "Termin vergangen",
+  past: "Vergangener Termin",
 };
 
 export function overviewState(

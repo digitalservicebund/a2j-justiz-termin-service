@@ -402,9 +402,9 @@ describe("Overview", () => {
       "Alle haben ihre Verfügbarkeiten angegeben",
       "Rückmeldedatum erreicht",
       "Offen für Rückmeldungen",
-      "Termin bestätigt",
+      "Bestätigter Termin",
       "Entwurf",
-      "Termin vergangen",
+      "Vergangener Termin",
     ]);
   });
 

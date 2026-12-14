@@ -61,7 +61,7 @@ export const slotAnswersEntry = kitchenSinkEntry<typeof route>({
       loaderData: { ...base, select: "ruledOut" },
     },
     abgeschlossen: {
-      title: "Termin bestätigt oder kein Zeitfenster passt",
+      title: "Termin bestätigt",
       status: { kind: "needs-design", reason: "Ohne „Termin auswählen“" },
       loaderData: { ...base, select: "closed" },
     },
