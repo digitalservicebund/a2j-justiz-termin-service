@@ -66,6 +66,9 @@ services:
     image: node:26.14.0-alpine3.23
     container_name: ${COMPOSE_PROJECT_NAME:-a2j-justiz-termin-service}-erv-versand
     restart: unless-stopped
+    # Node as PID 1 ignores SIGTERM, so `docker compose down` would wait 10 s before killing it.
+    # The init process passes the signal on and Node stops right away.
+    init: true
     depends_on:
       rabbitmq:
         condition: service_healthy
