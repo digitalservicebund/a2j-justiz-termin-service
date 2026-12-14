@@ -39,8 +39,9 @@ describe("sendDueDeadlineMails", () => {
     vi.mocked(sendDeadlineReachedEmail).mockResolvedValue(true);
   });
 
-  it("does nothing at night", async () => {
-    await sendDueDeadlineMails(new Date("2026-12-14T05:00:00Z"));
+  it("does nothing before 01:00 Berlin time", async () => {
+    // 00:30 Berlin time.
+    await sendDueDeadlineMails(new Date("2026-12-13T23:30:00Z"));
 
     expect(claimDueReminders).not.toHaveBeenCalled();
     expect(claimDueDeadlineNotices).not.toHaveBeenCalled();

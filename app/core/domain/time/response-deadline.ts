@@ -71,8 +71,9 @@ export const dayBeforeDeadlineEnds = (day: string, deadline: string): boolean =>
 export const startsBeforeDeadlineEnds = (start: Date, deadline: string): boolean =>
   dayBeforeDeadlineEnds(berlinDay(start), deadline);
 
-// From this Berlin hour on, the mails about the deadline go out, so that nobody gets one at night.
-const DEADLINE_MAIL_HOUR = 8;
+// From this Berlin hour on, the mails about the deadline go out: early, so that guests who work
+// at night still have most of the deadline day to answer, but not right at midnight.
+const DEADLINE_MAIL_HOUR = 1;
 
 // Which Terminanfragen are due a mail about their deadline at `now`, by their Rückmeldedatum: the
 // guests are reminded on the deadline day itself, the judge is told on the day after it. Both from

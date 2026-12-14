@@ -193,9 +193,9 @@ flowchart TB
 
     %% ===== Abschluss =====
     R12["Antworten der Verfahrensbeteiligten<br>kommen an (siehe unten)"]
-    R12A["📧 Am Rückmeldedatum ab 8 Uhr:<br>VB mit E-Mail-Adresse, die noch nicht<br>geantwortet haben, werden erinnert (einmal)"]
+    R12A["📧 Am Rückmeldedatum ab 1 Uhr:<br>VB mit E-Mail-Adresse, die noch nicht<br>geantwortet haben, werden erinnert (einmal)"]
     R12AS["An den Mailserver:<br>• E-Mail-Adresse der VB<br>• Aktenzeichen, Gericht, Rückmeldedatum<br>• Persönlicher Link<br>Kein Name"]:::sent
-    R12B["📧 Am Tag nach dem Rückmeldedatum ab 8 Uhr,<br>wenn noch nicht alle geantwortet haben:<br>Richter:in wird informiert (einmal;<br>abschaltbar, standardmäßig an)"]
+    R12B["📧 Am Tag nach dem Rückmeldedatum ab 1 Uhr,<br>wenn noch nicht alle geantwortet haben:<br>Richter:in wird informiert (einmal;<br>abschaltbar, standardmäßig an)"]
     R12BS["An den Mailserver:<br>• E-Mail-Adresse der Richter:in<br>• Aktenzeichen, Gericht, Rückmeldedatum<br>• Link zur Terminanfrage<br>Keine Namen der VB"]:::sent
     R13["Seite Auswahl des Termins<br>(/overview/…/select):<br>Richter:in wählt den Termin"]
     R13D[("• Gewähltes Zeitfenster<br>• Kalender-Sequenz")]:::data

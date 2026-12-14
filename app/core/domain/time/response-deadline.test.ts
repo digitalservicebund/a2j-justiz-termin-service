@@ -191,19 +191,25 @@ describe("previousDay", () => {
 });
 
 describe("deadlineMailDays", () => {
-  it("names nothing before 08:00 Berlin time", () => {
-    expect(deadlineMailDays(new Date("2026-12-14T06:59:00Z"))).toBeNull();
+  it("names nothing before 01:00 Berlin time", () => {
+    expect(deadlineMailDays(new Date("2026-12-13T23:59:00Z"))).toBeNull();
   });
 
-  it("reminds about today's deadline and tells the judge about yesterday's from 08:00", () => {
-    expect(deadlineMailDays(new Date("2026-12-14T07:00:00Z"))).toEqual({
+  it("reminds about today's deadline and tells the judge about yesterday's from 01:00", () => {
+    expect(deadlineMailDays(new Date("2026-12-14T00:00:00Z"))).toEqual({
       remind: "2026-12-14",
       notify: "2026-12-13",
     });
   });
 
-  it("goes by the Berlin day, not the UTC day, late in the evening", () => {
+  it("goes by the Berlin day, not the UTC day, around midnight", () => {
+    // 00:30 Berlin time on 15 December, while it is still the 14th in UTC.
     expect(deadlineMailDays(new Date("2026-12-14T23:30:00Z"))).toBeNull();
+    // 01:30 Berlin time in summer, 23:30 UTC the day before.
+    expect(deadlineMailDays(new Date("2026-06-29T23:30:00Z"))).toEqual({
+      remind: "2026-06-30",
+      notify: "2026-06-29",
+    });
     expect(deadlineMailDays(new Date("2026-06-30T21:30:00Z"))).toEqual({
       remind: "2026-06-30",
       notify: "2026-06-29",

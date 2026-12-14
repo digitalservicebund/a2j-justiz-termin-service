@@ -737,8 +737,9 @@ Use `log` and `logAudit` from `app/lib/infra/logging.ts`; oxlint rejects `consol
   public holidays, also uncertain ones, do not count). From 00:00 on the next day, an open
   Terminanfrage shows "Rückmeldedatum erreicht"; this is worked out from the date, no job sets it.
   Terminanfragen from before migration `0022` have none.
-- Two e-mails go out about the Rückmeldedatum of an open Terminanfrage, from 08:00 Berlin time
-  (`app/lib/deadline/deadline-mails.ts`). On the deadline day every guest with a personal link, an
+- Two e-mails go out about the Rückmeldedatum of an open Terminanfrage, from 01:00 Berlin time
+  (`app/lib/deadline/deadline-mails.ts`), so that guests who work at night still have most of the
+  deadline day. On the deadline day every guest with a personal link, an
   e-mail address and no answer yet gets a reminder with their link. On the day after it the judge
   is told that the deadline was reached, if guests have still not answered and the setting
   "Rückmeldedatum erreicht" is on (default). Each server looks for due mails at startup and every

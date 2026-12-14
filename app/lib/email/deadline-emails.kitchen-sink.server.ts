@@ -16,7 +16,7 @@ export const deadlineReminderEmailEntry: KitchenSinkEmailEntry = {
   id: "erinnerung-rueckmeldedatum",
   title: "E-Mail: Erinnerung am Rückmeldedatum",
   sentWhen:
-    "An Verfahrensbeteiligte mit E-Mail-Adresse, die noch nicht geantwortet haben, am Rückmeldedatum ab 8 Uhr",
+    "An Verfahrensbeteiligte mit E-Mail-Adresse, die noch nicht geantwortet haben, am Rückmeldedatum ab 1 Uhr",
   figma: figma("2971-148263"),
   states: {
     standard: {
@@ -35,7 +35,7 @@ export const deadlineReachedEmailEntry: KitchenSinkEmailEntry = {
   id: "rueckmeldedatum-erreicht",
   title: "E-Mail: Rückmeldedatum erreicht",
   sentWhen:
-    "An die Richterin oder den Richter am Tag nach dem Rückmeldedatum ab 8 Uhr, wenn noch nicht alle geantwortet haben und die Einstellung an ist",
+    "An die Richterin oder den Richter am Tag nach dem Rückmeldedatum ab 1 Uhr, wenn noch nicht alle geantwortet haben und die Einstellung an ist",
   figma: figma("2929-133901"),
   states: {
     standard: {
