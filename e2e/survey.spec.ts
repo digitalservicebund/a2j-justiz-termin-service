@@ -226,6 +226,8 @@ test("a guest who has no time at all is told that no option works", async ({ pag
   await expect(page.getByText(/– verfügbar$/)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
+  // The Terminanfrage stays open, so the guest may share Abwesenheiten first.
+  await skipAbsences(page);
 
   await expect(page).toHaveURL(new RegExp(`/anfrage/${token}/naechste-schritte\\?teilnehmer=`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -299,6 +301,7 @@ test("every answer raises the calendar sequence, and every guest is offered ever
   await guest.getByRole("checkbox", { name: "Kein Zeitfenster passt" }).check();
   await guest.getByRole("button", { name: "Weiter" }).click();
   await guest.getByRole("button", { name: "Terminanfrage abschließen" }).click();
+  await skipAbsences(guest);
   await expect(guest.getByRole("heading", { level: 1 })).toHaveText(
     "Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben.",
   );

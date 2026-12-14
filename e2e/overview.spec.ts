@@ -111,8 +111,9 @@ test("overview lists the user's termin surveys with their status, grouped by sta
   // By status: what needs the judge first, then open, upcoming, drafts and the past.
   await expect(page.locator("tbody tr td:first-child")).toHaveText([
     "574 C 1/26",
-    "574 C 2/26",
+    // Both open: newest first.
     "574 C 6/26",
+    "574 C 2/26",
     "574 C 3/26",
     "574 C 5/26",
     "574 C 4/26",
