@@ -362,7 +362,7 @@ function Field(label: string, value: string, width: string) {
 // Rückmeldedatum. A row with one fact takes the whole width. Each row is a table of its own, so a
 // single fact below does not squeeze the two above it.
 export function Facts(facts: ReadonlyArray<readonly [label: string, value: string]>) {
-  const rows: Array<readonly [string, string]>[] = [];
+  const rows: Array<Array<readonly [string, string]>> = [];
   for (let index = 0; index < facts.length; index += 2) rows.push(facts.slice(index, index + 2));
   return rows
     .map(
