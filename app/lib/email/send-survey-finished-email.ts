@@ -1,7 +1,7 @@
 import type { ResponseOverview } from "../../core/domain/availability.ts";
 import { courtName } from "../../core/domain/court/court.ts";
 import type { FinishedReason } from "../../core/domain/notification-settings.ts";
-import { appointmentUrl, newAppointmentUrl } from "../web/paths.ts";
+import { appointmentUrl } from "../web/paths.ts";
 import { deliverEmail } from "./deliver-email.ts";
 import { renderSurveyFinishedEmail } from "./survey-finished-email.ts";
 
@@ -17,13 +17,12 @@ export function sendSurveyFinishedEmail(
     audit: { kind: "survey-finished", actorId, appointmentId: overview.appointmentId },
     link: (baseUrl) => appointmentUrl(baseUrl, overview.appointmentId),
     failure: "Failed to send survey-finished email",
-    render: ({ url, from, baseUrl }) =>
+    render: ({ url, from }) =>
       renderSurveyFinishedEmail({
         reason,
         overview,
         court: courtName(overview.courtCode) ?? null,
         terminUrl: url,
-        newTerminUrl: newAppointmentUrl(baseUrl),
         organizerEmail: from,
       }),
   });

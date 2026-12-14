@@ -24,19 +24,5 @@ export const surveyFinishedEmailEntry: KitchenSinkEmailEntry = {
           ...previewLinks,
         }),
     },
-    "kein-zeitfenster": {
-      title: "Kein Zeitfenster passt",
-      status: {
-        kind: "needs-design",
-        reason: "Kein Figma-Entwurf; Wortlaut von Betreff und Überschrift vorläufig",
-      },
-      render: () =>
-        renderSurveyFinishedEmail({
-          reason: "no-window",
-          overview: previewOverview(false),
-          court: previewCourt,
-          ...previewLinks,
-        }),
-    },
   },
 };

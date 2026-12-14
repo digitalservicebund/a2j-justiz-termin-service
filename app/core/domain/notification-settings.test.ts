@@ -47,11 +47,9 @@ describe("judgeEmailFor", () => {
   it.each([
     [true, false, null, null],
     [true, false, "all-answered", "finished"],
-    [true, false, "no-window", "finished"],
     [true, true, null, "answer"],
     [true, true, "all-answered", "finished"],
     [false, true, null, "answer"],
-    [false, true, "no-window", null],
     [false, false, null, null],
     [false, false, "all-answered", null],
   ] as const)(

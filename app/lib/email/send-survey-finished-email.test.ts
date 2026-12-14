@@ -33,19 +33,18 @@ describe("sendSurveyFinishedEmail", () => {
     sendMail.mockResolvedValue({});
   });
 
-  it("mails the judge with links to the Termin and to a new Terminanfrage", async () => {
-    expect(await sendSurveyFinishedEmail(overview, "no-window", "p1")).toBe(true);
+  it("mails the judge with a link to the Termin", async () => {
+    expect(await sendSurveyFinishedEmail(overview, "all-answered", "p1")).toBe(true);
 
     const message = sendMail.mock.calls[0]![0];
     expect(message).toMatchObject({
       from: { name: "Verhandlungstermin-Finder", address: "sender@example.com" },
       to: "judge.a@example.com",
-      subject: "Kein Zeitfenster passt allen Verfahrensbeteiligten. 574 C 65412/26.",
+      subject: "Alle Verfahrensbeteiligten haben ihre Verfügbarkeiten angegeben. 574 C 65412/26.",
     });
     expect(message.text).toContain(
       "http://localhost:3000/verhandlungstermin-finder/overview/a%201",
     );
-    expect(message.text).toContain("http://localhost:3000/verhandlungstermin-finder/overview/new");
     expect(message.attachments.map(({ filename }: { filename: string }) => filename)).toContain(
       "terminanfrage.ics",
     );

@@ -16,7 +16,6 @@ const state = (overrides: Partial<SurveyState> = {}): SurveyState => ({
     { id: "s1", ...range("11:00", "15:00") },
     { id: "s2", ...range("16:00", "18:00") },
   ],
-  answers: [],
   // Two invited guests, one of whom has not answered yet.
   invited: 2,
   waitingFor: 1,
@@ -53,9 +52,8 @@ describe("stateAfterAnswer", () => {
     });
   });
 
-  it("rejects a window outside what the other answers leave", () => {
-    const others = state({ answers: [{ slotId: "s1", windows: [range("12:00", "13:00")] }] });
-    expect(stateAfterAnswer(others, [window("s1", "11:00", "12:30")])).toEqual({
+  it("rejects a window outside the proposed slots", () => {
+    expect(stateAfterAnswer(state(), [window("s1", "10:00", "12:00")])).toEqual({
       ok: false,
       reason: "unavailable",
     });
@@ -81,35 +79,12 @@ describe("stateAfterAnswer", () => {
           { slotId: "s2", available: false },
         ],
         windows: [window("s1", "12:00", "14:00")],
-        remaining: [window("s1", "12:00", "14:00")],
-        cancelled: false,
         finished: null,
       },
     });
   });
 
-  it("gives no answer for a slot the other answers already ruled out", () => {
-    const others = state({ answers: [{ slotId: "s2", windows: [] }] });
-    const result = stateAfterAnswer(others, [window("s1", "11:00", "15:00")]);
-
-    expect(result.ok && result.answer.responses).toEqual([{ slotId: "s1", available: true }]);
-  });
-
-  it("only leaves the time everyone who answered is available", () => {
-    const others = state({ answers: [{ slotId: "s1", windows: [range("11:00", "13:00")] }] });
-    const result = stateAfterAnswer(others, [
-      window("s1", "12:00", "13:00"),
-      window("s2", "16:00", "18:00"),
-    ]);
-
-    expect(result.ok && result.answer.remaining).toEqual([
-      window("s1", "12:00", "13:00"),
-      window("s2", "16:00", "18:00"),
-    ]);
-    expect(result.ok && result.answer.cancelled).toBe(false);
-  });
-
-  it("cancels the Terminanfrage when the guest is available in none of the slots", () => {
+  it('answers with "not available" in every slot when the guest has time in none', () => {
     const result = stateAfterAnswer(state(), []);
 
     expect(result).toEqual({
@@ -120,31 +95,9 @@ describe("stateAfterAnswer", () => {
           { slotId: "s2", available: false },
         ],
         windows: [],
-        remaining: [],
-        cancelled: true,
-        finished: "no-window",
+        finished: null,
       },
     });
-  });
-
-  it("cancels the Terminanfrage when the last remaining window is ruled out", () => {
-    const others = state({
-      answers: [
-        { slotId: "s1", windows: [range("11:00", "12:00")] },
-        { slotId: "s2", windows: [] },
-      ],
-    });
-    const result = stateAfterAnswer(others, []);
-
-    expect(result.ok && result.answer.responses).toEqual([{ slotId: "s1", available: false }]);
-    expect(result.ok && result.answer.cancelled).toBe(true);
-  });
-
-  it("keeps the Terminanfrage open while one slot is left", () => {
-    const result = stateAfterAnswer(state(), [window("s2", "16:00", "17:00")]);
-
-    expect(result.ok && result.answer.remaining).toEqual([window("s2", "16:00", "17:00")]);
-    expect(result.ok && result.answer.cancelled).toBe(false);
   });
 
   describe("finished", () => {
@@ -156,22 +109,18 @@ describe("stateAfterAnswer", () => {
       expect(finished({ invited: 2, waitingFor: 0 })).toBe("all-answered");
     });
 
-    it("is finished when no window is left, even while invited guests are still to answer", () => {
-      expect(finished({ invited: 2, waitingFor: 1 }, [])).toBe("no-window");
-    });
-
-    it("says no window is left rather than that everyone answered when both are true", () => {
-      expect(finished({ invited: 1, waitingFor: 0 }, [])).toBe("no-window");
+    it("is not finished when the answers leave no window for everyone", () => {
+      expect(finished({ invited: 2, waitingFor: 1 }, [])).toBeNull();
+      expect(finished({ invited: 1, waitingFor: 0 }, [])).toBe("all-answered");
     });
 
     it("never counts guests of the universal link as everyone", () => {
       expect(finished({ invited: 0, waitingFor: 0 })).toBeNull();
-      expect(finished({ invited: 0, waitingFor: 0 }, [])).toBe("no-window");
+      expect(finished({ invited: 0, waitingFor: 0 }, [])).toBeNull();
     });
 
     it("is not reported again once the judge was told", () => {
       expect(finished({ invited: 2, waitingFor: 0, finishedNotified: true })).toBeNull();
-      expect(finished({ finishedNotified: true }, [])).toBeNull();
     });
 
     it("leaves a rejected answer without an outcome", () => {

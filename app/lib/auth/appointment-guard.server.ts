@@ -19,7 +19,7 @@ type StatusGuard = {
 };
 
 // Every state but a draft: the Terminanfrage has been published.
-export const PUBLISHED: readonly AppointmentStatus[] = ["open", "confirmed", "cancelled"];
+export const PUBLISHED: readonly AppointmentStatus[] = ["open", "confirmed"];
 
 // The id of the Terminanfrage a page is about. A missing id matches no appointment.
 export const appointmentIdOf = (params: AppointmentParams) => params.appointmentId ?? "";

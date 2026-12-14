@@ -5,7 +5,6 @@ import { toAnsweredSlot, type ResponseOverview } from "../../core/domain/availab
 
 export const previewLinks = {
   terminUrl: "https://example.com/verhandlungstermin-finder/overview/kitchen-sink",
-  newTerminUrl: "https://example.com/verhandlungstermin-finder/overview/new",
   organizerEmail: "termine@example.com",
 };
 

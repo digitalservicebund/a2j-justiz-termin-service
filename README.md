@@ -585,7 +585,7 @@ answers `404`. Never log the token or share the address. There is no way yet to 
 revoking a leaked address means changing the token in the database.
 
 Responses use `Content-Type: text/calendar; charset=utf-8; method=PUBLISH` and
-`Cache-Control: no-store`. Drafts and cancelled appointments are not part of the feed.
+`Cache-Control: no-store`. Drafts are not part of the feed.
 `appointment.calendar_sequence` is raised for every calendar file sent by e-mail; the feed reads
 it without raising it.
 
@@ -750,10 +750,12 @@ Tasks live in `app/jobs/`. To add one, write a `DailyTask` there and list it in 
   it, or one or more smaller windows. A window is at least the minimum duration long. Windows of
   one slot that overlap or touch are merged, in the survey and in the database.
 - What is left of a slot is the time at which every participant who answered is available, in
-  stretches of at least the minimum duration. Later participants are only offered what is left,
-  and can only answer within it.
-- Once nothing is left of any slot, the Terminanfrage is cancelled. It makes no difference
-  whether a participant ruled a slot out or the participants have no time in common.
+  stretches of at least the minimum duration. The judge chooses the Termin from it. Participants
+  are always offered every proposed slot, whatever the others answered.
+- A Terminanfrage stays open when nothing is left of any slot: the judge decides what to do. Once
+  every invited guest has answered, the judge gets the e-mail "Alle haben ihre Verfügbarkeiten
+  angegeben" (unless switched off in the settings). Until migration `0026` such a Terminanfrage
+  was closed as `cancelled`; that migration opened them again.
 - Every Terminanfrage has a Rückmeldedatum (`appointment.response_deadline`), a Berlin calendar
   day by which the guests are asked to answer. It ends at 23:59 Berlin time and is shown that way
   everywhere ("Montag, 30. November 2026, 23:59 Uhr"). The draft page proposes the last of the
@@ -770,8 +772,8 @@ Tasks live in `app/jobs/`. To add one, write a `DailyTask` there and list it in 
   `remainingWindows()` in `app/core/domain/availability.ts`, read through
   `app/adapters/appointments/availability.server.ts`. Answers and the confirmation are checked
   against it under a lock on the appointment row.
-- Whether an answer is taken, what it leaves of the slots and whether the Terminanfrage is
-  cancelled is decided by `stateAfterAnswer()` in `app/core/domain/survey.ts`, without a database.
+- Whether an answer is taken and whether it finishes the Terminanfrage is decided by
+  `stateAfterAnswer()` in `app/core/domain/survey.ts`, without a database.
   `app/adapters/appointments/survey.server.ts` only reads and writes the rows.
 
 ### Glossary

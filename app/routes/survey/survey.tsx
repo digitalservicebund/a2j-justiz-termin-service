@@ -32,10 +32,8 @@ import { courtName } from "~/core/domain/court/court";
 import { requireSurvey } from "~/lib/auth/survey-guard.server";
 import { surveyPath, surveyResultPath, surveySummaryPath } from "~/lib/web/paths";
 
-import { NoOption } from "./result";
 import {
   groupWindows,
-  windowRows,
   MAX_NAME_LENGTH,
   offerViews,
   readValues,
@@ -66,8 +64,6 @@ export async function loader({ request, params }: { request: Request } & Params)
     days: groupWindows(survey.slots),
     // Cancelling throws the draft away: the survey starts afresh.
     cancelHref: surveyPath(token),
-    // Only listed once every window is ruled out, on the sorry page.
-    proposedWindows: survey.slots.length === 0 ? windowRows(survey.proposedSlots) : [],
     // Going back from the review brings the earlier answer along.
     values: readValues(new URL(request.url).searchParams),
   };
@@ -106,7 +102,6 @@ export default function Survey() {
     responseDeadline,
     needsName,
     days,
-    proposedWindows,
     cancelHref,
     values: saved,
   } = useLoaderData<typeof loader>();
@@ -121,18 +116,6 @@ export default function Survey() {
     days.flatMap(({ windows }) => windows.map(({ id }) => id)),
     values.available,
   );
-
-  // Without any window left there is nothing to answer, so the guest hears that right away.
-  if (days.length === 0) {
-    return (
-      <NoOption
-        aktenzeichen={aktenzeichen}
-        court={court}
-        responseDeadline={responseDeadline}
-        windows={proposedWindows}
-      />
-    );
-  }
 
   return (
     <AppShell breadcrumbs={surveyBreadcrumbs}>

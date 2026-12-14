@@ -182,21 +182,6 @@ describe("overview detail route", () => {
         progress: "noAnswers",
       });
     });
-
-    it("returns the Rückmeldedatum of confirmed and cancelled appointments without a progress", async () => {
-      vi.mocked(getAppointment).mockResolvedValue({
-        id: "a1",
-        status: "cancelled",
-        aktenzeichen: "A 1",
-        responseDeadline: "2026-11-30",
-        slots,
-      });
-
-      const result = await loader({ request: request(), params });
-
-      expect(result).toMatchObject({ state: "cancelled", responseDeadline: "2026-11-30" });
-      expect(result).not.toHaveProperty("progress");
-    });
   });
 
   it("marks a confirmed appointment as past once its slot is over and returns the windows", async () => {
@@ -276,17 +261,18 @@ describe("overview detail route", () => {
     expect(thrown).toMatchObject({ thrown: true, status: 302, location: "/overview/a1/confirm" });
   });
 
-  it("returns the Aktenzeichen and one row per window for a cancelled appointment", async () => {
+  it("returns the Aktenzeichen and one row per window for an open appointment", async () => {
     vi.mocked(getAppointment).mockResolvedValue({
       id: "a1",
-      status: "cancelled",
+      status: "open",
+      universalToken: "tok1",
       aktenzeichen: "574 C 65412/26",
       slots,
     });
 
     const result = await loader({ request: request(), params });
 
-    expect(result).toMatchObject({ state: "cancelled", aktenzeichen: "574 C 65412/26" });
+    expect(result).toMatchObject({ state: "open", aktenzeichen: "574 C 65412/26" });
     expect(result.windows).toEqual([
       {
         key: "s2",
@@ -436,30 +422,21 @@ describe("OverviewDetail", () => {
     courtCode: "B2402",
     slots,
   };
-  const cancelled = {
-    id: "a1",
-    status: "cancelled" as const,
-    aktenzeichen: "574 C 65412/26",
-    slots,
-  };
 
   it.each([
-    ["a past appointment", past, ".result-banner--default", false],
-    ["a confirmed appointment", confirmed, ".kern-alert--success", false],
-    ["an open appointment", open, ".kern-alert--info", false],
-    ["a cancelled appointment", cancelled, ".kern-alert--warning", true],
+    ["a past appointment", past, ".result-banner--default"],
+    ["a confirmed appointment", confirmed, ".kern-alert--success"],
+    ["an open appointment", open, ".kern-alert--info"],
   ])(
-    "shows %s in its banner, and offers a new Terminanfrage only when no slot fits",
-    async (_name, appointment, banner, offersNew) => {
+    "shows %s in its banner, without offering a new Terminanfrage",
+    async (_name, appointment, banner) => {
       vi.mocked(getAppointment).mockResolvedValue(appointment);
 
       renderDetail();
 
       const heading = await screen.findByRole("heading", { level: 1 });
       expect(document.querySelector(banner)).toContainElement(heading);
-      const create = screen.queryByRole("link", { name: "Terminanfrage erstellen" });
-      if (offersNew) expect(create).toHaveAttribute("href", "/overview/new");
-      else expect(create).toBeNull();
+      expect(screen.queryByRole("link", { name: "Terminanfrage erstellen" })).toBeNull();
     },
   );
 
@@ -534,19 +511,6 @@ describe("OverviewDetail", () => {
     expect(screen.getByText("Montag, 9. November 2099 um 15:30", { selector: "dd" })).toBeVisible();
   });
 
-  it("tells a cancelled appointment that no window suits everyone", async () => {
-    vi.mocked(getAppointment).mockResolvedValue(cancelled);
-
-    renderDetail();
-
-    expect(
-      await screen.findByRole("heading", {
-        level: 1,
-        name: "Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben.",
-      }),
-    ).toBeVisible();
-  });
-
   it("lists the time windows in a table, one row per window, with an arrow to each", async () => {
     vi.mocked(getAppointment).mockResolvedValue(open);
 
@@ -599,11 +563,8 @@ describe("OverviewDetail", () => {
     },
   );
 
-  it.each([
-    ["a past appointment", past],
-    ["a cancelled appointment", cancelled],
-  ])("offers no calendar file for %s", async (_name, appointment) => {
-    vi.mocked(getAppointment).mockResolvedValue(appointment);
+  it("offers no calendar file for a past appointment", async () => {
+    vi.mocked(getAppointment).mockResolvedValue(past);
 
     renderDetail();
 
@@ -681,8 +642,8 @@ describe("OverviewDetail", () => {
       expect(screen.queryByRole("heading", { name: REACHED })).not.toBeInTheDocument();
     });
 
-    it("shows the date of a confirmed and a cancelled appointment", async () => {
-      for (const appointment of [confirmed, cancelled]) {
+    it("shows the date of a confirmed appointment", async () => {
+      for (const appointment of [confirmed]) {
         vi.mocked(getAppointment).mockResolvedValue({
           ...appointment,
           responseDeadline: "2026-11-30",
@@ -695,17 +656,6 @@ describe("OverviewDetail", () => {
         unmount();
       }
     });
-  });
-
-  it("names a cancelled appointment by its Aktenzeichen, not by a status badge", async () => {
-    vi.mocked(getAppointment).mockResolvedValue(cancelled);
-
-    renderDetail();
-
-    expect(await screen.findByText("574 C 65412/26", { selector: "dd" })).toBeVisible();
-    expect(screen.queryByText("Kein Zeitfenster passt")).toBeNull();
-    // Terminanfragen from before courts existed have none.
-    expect(screen.queryByText("Gericht", { selector: "dt" })).toBeNull();
   });
 });
 
@@ -863,9 +813,10 @@ describe("guest invitations", () => {
     vi.mocked(listGuests).mockResolvedValue([ervGuest("failed", new Date())]);
     vi.mocked(getAppointment).mockResolvedValue({
       id: "a1",
-      status: "cancelled",
+      status: "confirmed",
       aktenzeichen: "574 C 65412/26",
       slots,
+      confirmedSlot: { start: slots[0]!.start, end: slots[0]!.end },
     });
 
     const result = await loader({ request: request(), params });

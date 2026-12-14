@@ -44,7 +44,13 @@ const summary = (
   responseDeadline,
   status,
   confirmedSlot: status === "confirmed" ? slot : null,
+  responses: 0,
+  allAnswered: false,
 });
+const badgeOf = async (aktenzeichen: string) => {
+  const row = (await screen.findByRole("cell", { name: aktenzeichen })).closest("tr");
+  return row?.querySelector(".kern-badge");
+};
 const statusOf = async (aktenzeichen: string) => {
   const row = (await screen.findByRole("cell", { name: aktenzeichen })).closest("tr")!;
   return within(row).getAllByRole("cell")[1]!.textContent;
@@ -99,6 +105,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "draft",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
       {
         id: "b",
@@ -107,6 +115,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "open",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
       {
         id: "c",
@@ -115,14 +125,18 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "confirmed",
         confirmedSlot: slot,
+        responses: 0,
+        allAnswered: false,
       },
       {
         id: "d",
         aktenzeichen: "574 C 4/26",
         courtCode: null,
         responseDeadline: null,
-        status: "cancelled",
+        status: "open",
         confirmedSlot: null,
+        responses: 3,
+        allAnswered: true,
       },
     ]);
 
@@ -136,8 +150,8 @@ describe("Overview", () => {
         .map((cell) => cell.textContent),
     );
     expect(cells).toEqual([
-      ["574 C 4/26", "Kein Zeitfenster passt"],
-      ["574 C 2/26", "Offen für Rückmeldungen"],
+      ["574 C 4/26", "Alle haben ihre Verfügbarkeiten angegeben"],
+      ["574 C 2/26", "0 Rückmeldungen"],
       ["574 C 3/26", expect.stringMatching(/^Termin ist \p{L}+, 9\. November 2099 um 15:30$/u)],
       ["574 C 1/26", "Entwurf"],
     ]);
@@ -153,6 +167,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "draft",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
       {
         id: "b",
@@ -161,14 +177,18 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "open",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
       {
         id: "c",
         aktenzeichen: "574 C 3/26",
         courtCode: null,
         responseDeadline: null,
-        status: "cancelled",
+        status: "open",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
       {
         id: "d",
@@ -177,6 +197,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "confirmed",
         confirmedSlot: slot,
+        responses: 0,
+        allAnswered: false,
       },
     ]);
 
@@ -203,6 +225,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "open",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
       {
         id: "b",
@@ -211,6 +235,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "open",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
     ]);
 
@@ -231,6 +257,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "open",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
     ]);
 
@@ -272,6 +300,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "open",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
     ]);
 
@@ -290,8 +320,10 @@ describe("Overview", () => {
         aktenzeichen: "574 C 9/26",
         courtCode: null,
         responseDeadline: null,
-        status: "cancelled",
+        status: "open",
         confirmedSlot: null,
+        responses: 2,
+        allAnswered: true,
       },
       {
         id: "b",
@@ -300,6 +332,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "draft",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
     ]);
 
@@ -318,6 +352,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "draft",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
       {
         id: "b",
@@ -329,16 +365,47 @@ describe("Overview", () => {
           start: new Date("2001-11-12T12:30:00Z"),
           end: new Date("2001-11-12T14:00:00Z"),
         },
+        responses: 0,
+        allAnswered: false,
       },
     ]);
 
     renderPage();
-    const badgeOf = async (aktenzeichen: string) => {
-      const row = (await screen.findByRole("cell", { name: aktenzeichen })).closest("tr");
-      return row?.querySelector(".kern-badge");
-    };
     expect((await badgeOf("574 C 1/26"))?.querySelector(".kern-icon--edit")).not.toBeNull();
     expect((await badgeOf("574 C 2/26"))?.querySelector(".a2j-icon--history")).not.toBeNull();
+  });
+
+  it("counts the answers of an open Terminanfrage in its badge", async () => {
+    vi.mocked(listAppointments).mockResolvedValue([
+      { ...summary("1", "open", null), responses: 1 },
+      { ...summary("2", "open", null), responses: 2 },
+    ]);
+
+    renderPage();
+
+    expect(await statusOf("574 C 1/26")).toBe("1 Rückmeldung");
+    expect(await statusOf("574 C 2/26")).toBe("2 Rückmeldungen");
+  });
+
+  it("offers the filter options in the order of the status sort", async () => {
+    vi.mocked(listAppointments).mockResolvedValue([]);
+
+    renderPage();
+
+    const filter = await screen.findByLabelText("Filter");
+    expect(
+      within(filter)
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual([
+      "Keine",
+      "Alle haben ihre Verfügbarkeiten angegeben",
+      "Rückmeldedatum erreicht",
+      "Offen für Rückmeldungen",
+      "Termin bestätigt",
+      "Entwurf",
+      "Termin vergangen",
+    ]);
   });
 
   it("reads the sort and filter from the URL and shows them in the selects", async () => {
@@ -350,6 +417,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "open",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
       {
         id: "b",
@@ -358,6 +427,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "open",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
       {
         id: "c",
@@ -366,6 +437,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "draft",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
     ]);
 
@@ -386,6 +459,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "open",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
     ]);
 
@@ -405,6 +480,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "open",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
       {
         id: "b",
@@ -413,6 +490,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "draft",
         confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
       },
     ]);
 
@@ -471,8 +550,8 @@ describe("Overview", () => {
       renderPage();
 
       expect(await statusOf("574 C 1/26")).toBe("Rückmeldedatum erreicht");
-      expect(await statusOf("574 C 2/26")).toBe("Offen für Rückmeldungen");
-      expect(await statusOf("574 C 3/26")).toBe("Offen für Rückmeldungen");
+      expect(await statusOf("574 C 2/26")).toBe("0 Rückmeldungen");
+      expect(await statusOf("574 C 3/26")).toBe("0 Rückmeldungen");
     });
 
     it("keeps an open Terminanfrage open until 23:59 on the Rückmeldedatum", async () => {
@@ -482,7 +561,7 @@ describe("Overview", () => {
 
       renderPage();
 
-      expect(await statusOf("574 C 1/26")).toBe("Offen für Rückmeldungen");
+      expect(await statusOf("574 C 1/26")).toBe("0 Rückmeldungen");
     });
 
     it("does not change the status of drafts and confirmed Termine", async () => {

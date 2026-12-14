@@ -28,16 +28,30 @@ describe("describeStatus", () => {
     expect(describeStatus({ status: "open", confirmedSlot: null })).toEqual({
       type: "info",
       icon: { set: "kern", name: "info" },
-      text: "Offen für Rückmeldungen",
+      text: "0 Rückmeldungen",
     });
   });
 
-  it("marks cancelled appointments as a warning, not an error", () => {
-    expect(describeStatus({ status: "cancelled", confirmedSlot: null })).toEqual({
+  it("counts the answers of an open appointment", () => {
+    const open = { status: "open" as const, confirmedSlot: null };
+    expect(describeStatus({ ...open, responses: 1 }).text).toBe("1 Rückmeldung");
+    expect(describeStatus({ ...open, responses: 4 }).text).toBe("4 Rückmeldungen");
+  });
+
+  it("warns that everyone answered, also past the Rückmeldedatum", () => {
+    const allAnswered = { status: "open" as const, confirmedSlot: null, allAnswered: true };
+    const expected = {
       type: "warning",
       icon: { set: "kern", name: "warning" },
-      text: "Kein Zeitfenster passt",
-    });
+      text: "Alle haben ihre Verfügbarkeiten angegeben",
+    };
+    expect(describeStatus({ ...allAnswered, responses: 2 })).toEqual(expected);
+    expect(
+      describeStatus(
+        { ...allAnswered, responseDeadline: "2026-11-30" },
+        new Date("2026-12-24T12:00:00+01:00"),
+      ),
+    ).toEqual(expected);
   });
 
   it("shows the date of an upcoming confirmed appointment in Berlin time", () => {
@@ -99,7 +113,7 @@ describe("describeStatus", () => {
         {
           type: "info",
           icon: { set: "kern", name: "info" },
-          text: "Offen für Rückmeldungen",
+          text: "0 Rückmeldungen",
         },
       );
     });
@@ -131,12 +145,6 @@ describe("describeStatus", () => {
           late,
         ).text,
       ).toBe("Entwurf");
-      expect(
-        describeStatus(
-          { status: "cancelled", confirmedSlot: null, responseDeadline: "2026-11-30" },
-          late,
-        ).text,
-      ).toBe("Kein Zeitfenster passt");
       expect(
         describeStatus(
           { status: "confirmed", confirmedSlot: slot, responseDeadline: "2026-11-30" },

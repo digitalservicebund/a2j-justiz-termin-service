@@ -30,35 +30,20 @@ export type SurveyFinishedEmail = {
   // The name of the court. Older Terminanfragen have none.
   court: string | null;
   terminUrl: string;
-  // Where the judge starts a new Terminanfrage.
-  newTerminUrl: string;
   organizerEmail: string;
 };
 
 // What the mail says, apart from layout: kept as plain strings so the text and HTML versions agree.
-// "all-answered" follows Figma node 2874:128446; "no-window" has no design yet.
-function summarize({ reason, overview, court, terminUrl, newTerminUrl }: SurveyFinishedEmail) {
+// Follows Figma node 2874:128446.
+function summarize({ overview, court, terminUrl }: SurveyFinishedEmail) {
   const { aktenzeichen } = overview;
-  if (reason === "all-answered") {
-    return {
-      subject: `Alle Verfahrensbeteiligten haben ihre Verfügbarkeiten angegeben. ${aktenzeichen}.`,
-      heading: "Alle haben ihre Verfügbarkeiten angegeben.",
-      body: "Wählen Sie jetzt einen Termin aus, um die blockierten Zeitfenster wieder freizugeben.",
-      links: [{ label: "Zeitfenster überprüfen", url: terminUrl }] as EmailLink[],
-      calendarHint:
-        "Der Kalenderanhang aktualisiert Ihre Einträge: Abgesagte Zeitfenster sind als abgesagt markiert, die übrigen zeigen den noch möglichen Zeitraum und wer verfügbar ist.",
-      court,
-    };
-  }
   return {
-    subject: `Kein Zeitfenster passt allen Verfahrensbeteiligten. ${aktenzeichen}.`,
-    heading: "Kein Zeitfenster passt.",
-    body: "Es gibt kein Zeitfenster mehr, das allen Verfahrensbeteiligten passt. Die Terminanfrage ist beendet. Starten Sie eine neue Terminanfrage mit anderen Zeitfenstern.",
-    links: [
-      { label: "Termin öffnen", url: terminUrl },
-      { label: "Neue Terminanfrage starten", url: newTerminUrl },
-    ] as EmailLink[],
-    calendarHint: "Der Kalenderanhang sagt die vorgeschlagenen Zeitfenster in Ihrem Kalender ab.",
+    subject: `Alle Verfahrensbeteiligten haben ihre Verfügbarkeiten angegeben. ${aktenzeichen}.`,
+    heading: "Alle haben ihre Verfügbarkeiten angegeben.",
+    body: "Wählen Sie jetzt einen Termin aus, um die blockierten Zeitfenster wieder freizugeben.",
+    links: [{ label: "Zeitfenster überprüfen", url: terminUrl }] as EmailLink[],
+    calendarHint:
+      "Der Kalenderanhang aktualisiert Ihre Einträge: Abgesagte Zeitfenster sind als abgesagt markiert, die übrigen zeigen den noch möglichen Zeitraum und wer verfügbar ist.",
     court,
   };
 }

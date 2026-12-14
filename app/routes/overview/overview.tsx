@@ -27,14 +27,14 @@ import { getDb } from "~/database/database";
 import type { AppointmentStatus } from "~/database/types";
 import { appointmentPath, draftPath, NEW_APPOINTMENT_PATH, SETUP_PATH } from "~/lib/web/paths";
 
+import { applyOverviewQuery, parseOverviewQuery, sortLabels } from "./query";
 import {
-  applyOverviewQuery,
-  parseOverviewQuery,
-  sortLabels,
-  statusFilterLabels,
-  statusOrder,
-} from "./query";
-import { describeStatus, overviewState, type BadgeIcon } from "./status";
+  describeStatus,
+  overviewState,
+  overviewStateLabels,
+  overviewStateOrder,
+  type BadgeIcon,
+} from "./status";
 
 import "./overview.css";
 
@@ -67,13 +67,13 @@ export async function loader({ request }: { request: Request }) {
         state: overviewState(appointment, now),
       })),
       query,
-    ).map(({ id, aktenzeichen, courtCode, status, confirmedSlot, responseDeadline }) => ({
+    ).map(({ id, aktenzeichen, courtCode, status, state: _state, ...appointment }) => ({
       id,
       // A draft can be saved before an Aktenzeichen is entered.
       aktenzeichen: aktenzeichen.trim() === "" ? NO_AKTENZEICHEN : aktenzeichen,
       court: courtName(courtCode) ?? null,
       href: detailHref(id, status),
-      badge: describeStatus({ status, confirmedSlot, responseDeadline }, now),
+      badge: describeStatus({ status, ...appointment }, now),
     })),
   };
 }
@@ -116,9 +116,9 @@ export default function Overview() {
             </KernFormSelect>
             <KernFormSelect id="filter" name="filter" label="Filter" defaultValue={query.filter}>
               <option value="none">Keine</option>
-              {statusOrder.map((status) => (
-                <option key={status} value={status}>
-                  {statusFilterLabels[status]}
+              {overviewStateOrder.map((state) => (
+                <option key={state} value={state}>
+                  {overviewStateLabels[state]}
                 </option>
               ))}
             </KernFormSelect>

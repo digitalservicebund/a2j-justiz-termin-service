@@ -187,7 +187,7 @@ describe("person page loader", () => {
   });
 
   it("does not offer to send again once the survey is closed", async () => {
-    vi.mocked(getAppointment).mockResolvedValue({ ...open, status: "cancelled" });
+    vi.mocked(getAppointment).mockResolvedValue({ ...open, status: "confirmed" });
 
     const result = await loader({ request: new Request(url), params });
 

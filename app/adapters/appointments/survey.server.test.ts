@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { fakeDb, type SentQuery } from "~tests/fake-db";
 
 import { toAnsweredSlot } from "../../core/domain/availability.ts";
-import { logAudit } from "../../lib/infra/logging.ts";
 import { readAvailability } from "./availability.server.ts";
 import { saveAnswer, type Answer } from "./survey.server.ts";
 
@@ -101,7 +100,6 @@ describe("saveAnswer", () => {
     await saveAnswer(db, available);
 
     expect(queries.some(({ sql }) => sql.includes('set "status"'))).toBe(false);
-    expect(logAudit).not.toHaveBeenCalledWith("appointment.cancelled", expect.anything());
   });
 
   it("counts only the invited guests, not the one answering or guests of the universal link", async () => {
@@ -116,15 +114,15 @@ describe("saveAnswer", () => {
     expect(count.parameters).toContain("p1");
   });
 
-  it("finishes it when no window is left, and cancels it", async () => {
+  it("keeps it open and unfinished when the answer leaves no window for everyone", async () => {
     const { db, queries } = database({ invited: 3, waitingFor: 2 });
 
-    expect(await saveAnswer(db, unavailable)).toMatchObject({ saved: true, finished: "no-window" });
-    expect(queries.some(({ sql }) => sql.includes('set "status"'))).toBe(true);
-    expect(marks(queries)).toHaveLength(1);
+    expect(await saveAnswer(db, unavailable)).toMatchObject({ saved: true, finished: null });
+    expect(queries.some(({ sql }) => sql.includes('set "status"'))).toBe(false);
+    expect(marks(queries)).toEqual([]);
   });
 
-  it("never finishes a Terminanfrage with only guests of the universal link while a window is left", async () => {
+  it("never finishes a Terminanfrage with only guests of the universal link", async () => {
     const { db } = database({ invited: 0, waitingFor: 0 });
 
     expect(await saveAnswer(db, { ...available, participantId: undefined })).toMatchObject({
@@ -133,13 +131,18 @@ describe("saveAnswer", () => {
     });
   });
 
-  it("finishes one with only guests of the universal link when no window is left", async () => {
-    const { db } = database({ invited: 0, waitingFor: 0 });
-
-    expect(await saveAnswer(db, { ...unavailable, participantId: undefined })).toMatchObject({
-      saved: true,
-      finished: "no-window",
+  it("offers every proposed window, whatever the others answered", async () => {
+    const { db } = database({ invited: 2, waitingFor: 1 });
+    vi.mocked(readAvailability).mockResolvedValue({
+      minDurationMinutes: null,
+      slots: [
+        toAnsweredSlot(slot, [
+          { participantId: "p2", name: "Guest E", available: false, windows: [] },
+        ]),
+      ],
     });
+
+    expect(await saveAnswer(db, available)).toMatchObject({ saved: true });
   });
 
   it("does not finish it again once the judge was told", async () => {
@@ -162,16 +165,17 @@ describe("saveAnswer", () => {
 
   it("marks nothing for an answer it does not take", async () => {
     const { db, queries } = database({ invited: 1, waitingFor: 0 });
-    vi.mocked(readAvailability).mockResolvedValue({
-      minDurationMinutes: null,
-      slots: [
-        toAnsweredSlot(slot, [
-          { participantId: "p2", name: "Guest E", available: false, windows: [] },
-        ]),
-      ],
-    });
+    // Starts an hour before the slot.
+    const outside = {
+      slotId: slot.id,
+      start: new Date(slot.start.getTime() - 3_600_000),
+      end: slot.end,
+    };
 
-    expect(await saveAnswer(db, available)).toEqual({ saved: false, reason: "unavailable" });
+    expect(await saveAnswer(db, { ...available, availability: [outside] })).toEqual({
+      saved: false,
+      reason: "unavailable",
+    });
     expect(marks(queries)).toEqual([]);
   });
 });

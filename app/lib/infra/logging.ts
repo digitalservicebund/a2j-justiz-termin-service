@@ -97,7 +97,6 @@ export type AuditEvent =
   | "appointment.created"
   | "appointment.published"
   | "appointment.confirmed"
-  | "appointment.cancelled"
   | "participant.removed"
   | "participant.invited"
   | "participant.invitation-pdf-created"

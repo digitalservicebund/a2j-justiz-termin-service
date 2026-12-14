@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 
-import { sql, type Kysely } from "kysely";
+import { sql, type ExpressionBuilder, type Kysely } from "kysely";
 
 import {
   contains,
@@ -333,7 +333,21 @@ export type AppointmentSummary = {
   status: AppointmentStatus;
   // The chosen window, once the appointment is confirmed.
   confirmedSlot: TimeRange | null;
+  // How many people answered so far, behind personal links and the universal link.
+  responses: number;
+  // Whether everyone the judge invited answered. False without invited guests, as anyone with the
+  // universal link could still answer.
+  allAnswered: boolean;
 };
+
+// Whether the participant of the row has answered.
+const answered = (eb: ExpressionBuilder<Database, "participant">) =>
+  eb.exists(
+    eb
+      .selectFrom("participant_response")
+      .select("participant_response.id")
+      .whereRef("participant_response.participant_id", "=", "participant.id"),
+  );
 
 // The user's own appointments, newest first.
 export async function listAppointments(
@@ -350,6 +364,29 @@ export async function listAppointments(
       "appointment.status",
       "appointment.confirmed_start_time",
       "appointment.confirmed_end_time",
+      // A participant has answered once there is a response of theirs.
+      (eb) =>
+        eb
+          .selectFrom("participant")
+          .select(eb.fn.countAll<string>().as("count"))
+          .whereRef("participant.appointment_id", "=", "appointment.id")
+          .where(answered)
+          .as("responses"),
+      (eb) =>
+        eb
+          .selectFrom("participant")
+          .select(eb.fn.countAll<string>().as("count"))
+          .whereRef("participant.appointment_id", "=", "appointment.id")
+          .where("participant.type", "=", "individual")
+          .as("invited"),
+      (eb) =>
+        eb
+          .selectFrom("participant")
+          .select(eb.fn.countAll<string>().as("count"))
+          .whereRef("participant.appointment_id", "=", "appointment.id")
+          .where("participant.type", "=", "individual")
+          .where((inner) => inner.not(answered(inner)))
+          .as("waiting_for"),
     ])
     .where("appointment.user_id", "=", userId)
     .orderBy("appointment.created_at", "desc")
@@ -362,12 +399,17 @@ export async function listAppointments(
       confirmed_end_time,
       court_code,
       response_deadline,
+      responses,
+      invited,
+      waiting_for,
       ...appointment
     }) => ({
       ...appointment,
       courtCode: court_code,
       responseDeadline: response_deadline,
       confirmedSlot: confirmedWindow({ confirmed_start_time, confirmed_end_time }),
+      responses: Number(responses ?? 0),
+      allAnswered: Number(invited ?? 0) > 0 && Number(waiting_for ?? 0) === 0,
     }),
   );
 }

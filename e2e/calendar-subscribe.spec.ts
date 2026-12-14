@@ -9,7 +9,7 @@ async function seed(
   db: Kysely<Database>,
   userId: string,
   aktenzeichen: string,
-  status: "draft" | "open" | "confirmed" | "cancelled",
+  status: "draft" | "open" | "confirmed",
 ) {
   const { id } = await db
     .insertInto("appointment")
@@ -96,7 +96,6 @@ test("the feed holds the open and confirmed appointments of its user only", asyn
   await seed(db, user.id, "574 C 1/26", "open");
   await seed(db, user.id, "574 C 2/26", "confirmed");
   await seed(db, user.id, "574 C 3/26", "draft");
-  await seed(db, user.id, "574 C 4/26", "cancelled");
   await seed(db, other.id, "574 C 9/26", "open");
 
   const response = await request.get(
@@ -111,7 +110,6 @@ test("the feed holds the open and confirmed appointments of its user only", asyn
   expect(body).toContain("SUMMARY:Bestätigt: Verhandlung 574 C 2/26");
   expect(body).toContain("Zuletzt synchronisiert:");
   expect(body).not.toContain("574 C 3/26");
-  expect(body).not.toContain("574 C 4/26");
   expect(body).not.toContain("574 C 9/26");
 });
 

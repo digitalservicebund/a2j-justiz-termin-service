@@ -113,7 +113,7 @@ describe("Zeitfenster überprüfen loader", () => {
     expect(getAppointment).toHaveBeenCalledWith({ db: true }, "1", "a1");
   });
 
-  it.each(["draft", "confirmed", "cancelled"] as const)(
+  it.each(["draft", "confirmed"] as const)(
     "sends a %s appointment back to its detail page",
     async (status) => {
       vi.mocked(getAppointment).mockResolvedValue({ ...open, status });

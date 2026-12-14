@@ -1,4 +1,4 @@
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -251,80 +251,13 @@ describe("survey page", () => {
     expect(screen.queryByRole("textbox", { name: "Ihr Name" })).not.toBeInTheDocument();
   });
 
-  it("offers no window another participant ruled out", async () => {
+  it("offers the windows of the survey", async () => {
     vi.mocked(findSurvey).mockResolvedValue({ ...universal, slots: universal.slots.slice(0, 1) });
     renderSurvey();
 
     await screen.findByRole("heading", { level: 1 });
     expect(screen.getAllByRole("checkbox", { name: /^Verfügbar/ })).toHaveLength(1);
     expect(screen.queryByText("21. September 2026")).not.toBeInTheDocument();
-  });
-
-  it("shows the sorry page right away when every window is ruled out", async () => {
-    vi.mocked(findSurvey).mockResolvedValue({ ...universal, slots: [] });
-    renderSurvey();
-
-    expect(
-      await screen.findByRole("heading", {
-        level: 1,
-        name: "Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben.",
-      }),
-    ).toBeVisible();
-    expect(
-      screen.getByText("Das Gericht wird wahrscheinlich eine neue Terminanfrage erstellen."),
-    ).toBeVisible();
-    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Weiter" })).not.toBeInTheDocument();
-    // Guests have no sidebar and nothing to start; they can only report a problem.
-    expect(screen.queryByRole("navigation", { name: "Bereiche" })).toBeNull();
-    expect(screen.queryByRole("link", { name: "Terminanfrage erstellen" })).toBeNull();
-    expect(screen.getByRole("button", { name: "Problem mit dieser Seite melden" })).toBeVisible();
-
-    const facts = screen.getByRole("heading", { name: "Verhandlungsdaten" }).closest("section")!;
-    expect(within(facts).getByText("Aktenzeichen")).toBeVisible();
-    expect(within(facts).getByText("574 C 65412/26")).toBeVisible();
-    expect(within(facts).getByText("Gericht")).toBeVisible();
-    expect(within(facts).getByText("Amtsgericht Biberach an der Riß")).toBeVisible();
-
-    expect(within(facts).getByText("Rückmeldung spätestens am")).toBeVisible();
-    expect(within(facts).getByText("Montag, 30. November 2026, 23:59 Uhr")).toBeVisible();
-
-    const windows = screen.getByRole("table", { name: "Zeitfenster" });
-    expect(
-      within(windows)
-        .getAllByRole("row")
-        .slice(1)
-        .map((row) => row.textContent),
-    ).toEqual([
-      "Donnerstag, 17. September 202610:00 bis 14:00",
-      "Montag, 21. September 202609:00 bis 11:00",
-      "Montag, 21. September 202615:30 bis 17:00",
-    ]);
-    expect(screen.getByRole("navigation", { name: "Brotkrumen" })).toHaveTextContent(
-      "Verhandlungstermin-FinderTerminanfrage",
-    );
-  });
-
-  it("lists no Zeitfenster on the sorry page when nothing was proposed", async () => {
-    vi.mocked(findSurvey).mockResolvedValue({ ...universal, slots: [], proposedSlots: [] });
-    renderSurvey();
-
-    await screen.findByRole("heading", { level: 1 });
-    expect(screen.getByRole("heading", { name: "Verhandlungsdaten" })).toBeVisible();
-    expect(screen.queryByRole("heading", { name: "Zeitfenster" })).toBeNull();
-  });
-
-  it("offers the ruled-out windows to the page only once none is left", async () => {
-    const open = await loader({ request: new Request(url), params });
-    expect(open.proposedWindows).toEqual([]);
-
-    vi.mocked(findSurvey).mockResolvedValue({ ...universal, slots: [] });
-    const cancelled = await loader({ request: new Request(url), params });
-    expect(cancelled.proposedWindows.map(({ date }) => date)).toEqual([
-      "Donnerstag, 17. September 2026",
-      "Montag, 21. September 2026",
-      "Montag, 21. September 2026",
-    ]);
   });
 
   it("keeps an earlier answer when the guest comes back from the review", async () => {

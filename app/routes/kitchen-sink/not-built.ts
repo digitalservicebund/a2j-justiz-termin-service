@@ -30,11 +30,6 @@ export const notBuiltScreens: readonly NotBuiltScreen[] = [
     figma: figma("2637-214056"),
   },
   {
-    title: "Übersicht: Alle haben geantwortet",
-    description: "Status „Alle haben ihre Verfügbarkeiten angegeben“ in der Übersicht",
-    figma: figma("2637-189192"),
-  },
-  {
     title: "Anfrage: Zusammenfassung mit Namen",
     description: "Zusammenfassung für einen persönlichen Link mit „Persönliche Daten“",
     figma: figma("2637-180460"),

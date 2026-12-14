@@ -122,8 +122,8 @@ function Positive({
   );
 }
 
-// Also shown right away when no window is left to answer.
-export function NoOption({
+// Shown when the guest has time in none of the windows: then none suits everyone.
+function NoOption({
   aktenzeichen,
   court,
   responseDeadline,

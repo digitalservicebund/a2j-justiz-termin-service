@@ -24,7 +24,7 @@ export async function readCalendarFeed(
 }
 
 // The user's appointments for the calendar: open ones with all their slots and confirmed ones with
-// the chosen window. Drafts and cancelled appointments have nothing to show. The feed and the
+// the chosen window. Drafts have nothing to show. The feed and the
 // calendar page both read them here, so they always agree.
 export async function readFeedAppointments(
   db: Kysely<Database>,

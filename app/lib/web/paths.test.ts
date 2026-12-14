@@ -9,7 +9,6 @@ import {
   draftPath,
   kitchenSinkEmailPath,
   NEW_ITEM,
-  newAppointmentUrl,
   participantPath,
   newParticipantPath,
   adminDomainPath,
@@ -86,12 +85,6 @@ describe("appointment paths", () => {
 
   it("builds the path of an e-mail preview in the kitchen sink", () => {
     expect(kitchenSinkEmailPath("mail/a", "b c")).toBe("/kitchen-sink/e-mail/mail%2Fa/b%20c");
-  });
-
-  it("builds the full link of a new Terminanfrage below the base path", () => {
-    expect(newAppointmentUrl("https://example.com")).toBe(
-      "https://example.com/verhandlungstermin-finder/overview/new",
-    );
   });
 });
 
