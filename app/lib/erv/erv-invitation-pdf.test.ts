@@ -6,8 +6,11 @@ import { describe, expect, it } from "vitest";
 import {
   DESCRIPTION,
   HEADING,
+  LINK_CONTENTS,
   LINK_HINT,
+  LOGO_ALT,
   NO_REPLY,
+  QR_ALT,
   qrCodeSquares,
   renderErvInvitationPdf,
   type ErvInvitationPdf,
@@ -94,6 +97,43 @@ describe("renderErvInvitationPdf", () => {
     const raw = pdf.toString("latin1");
     expect(raw).toContain("/MarkInfo");
     expect(raw).toContain("/Lang (de-DE)");
+  });
+
+  it("declares PDF/UA-1 in a way PDF/A-2 accepts", async () => {
+    const { pdf, doc } = await render();
+
+    const { metadata } = await getMeta(doc);
+    expect(metadata?.get("pdfuaid:part")).toBe("1");
+    // PDF/A-2 only allows the property together with an extension schema that describes it. The
+    // XMP metadata is not compressed.
+    expect(pdf.toString("utf8")).toContain("<pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix>");
+  });
+
+  it("describes every link for assistive technology", async () => {
+    const { doc } = await render();
+
+    const annotations = await (await doc.getPage(1)).getAnnotations();
+    const links = annotations.filter((annotation) => annotation.subtype === "Link");
+    expect(links.length).toBeGreaterThan(0);
+    for (const link of links) expect(link.contentsObj.str).toBe(LINK_CONTENTS);
+  });
+
+  it("tags a heading, a list, the link and both figures with their alternative texts", async () => {
+    const { doc } = await render();
+
+    type Node = { role?: string; alt?: string; children?: Node[] };
+    const nodes: Node[] = [];
+    const walk = (node: Node) => {
+      nodes.push(node);
+      node.children?.forEach(walk);
+    };
+    walk((await (await doc.getPage(1)).getStructTree()) as Node);
+
+    const roles = nodes.map((node) => node.role);
+    expect(roles.filter((role) => role === "H1")).toHaveLength(1);
+    expect(roles).toEqual(expect.arrayContaining(["L", "LI", "Lbl", "LBody", "Link"]));
+    const figures = nodes.filter((node) => node.role === "Figure").map((node) => node.alt);
+    expect(figures).toEqual([LOGO_ALT, QR_ALT]);
   });
 
   it("embeds Fira Sans and no standard font", async () => {
