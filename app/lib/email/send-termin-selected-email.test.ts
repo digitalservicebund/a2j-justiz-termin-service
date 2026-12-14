@@ -32,7 +32,7 @@ describe("sendTerminSelectedEmail", () => {
     expect(sendMail).toHaveBeenCalledOnce();
     const message = sendMail.mock.calls[0]![0];
     expect(message).toMatchObject({
-      from: "sender@example.com",
+      from: { name: "Verhandlungstermin-Finder", address: "sender@example.com" },
       to: "person.a@example.com",
       subject: "Court X hat einen Termin ausgewählt. 574 C 65412/26.",
     });

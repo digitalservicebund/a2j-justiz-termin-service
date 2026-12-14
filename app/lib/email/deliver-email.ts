@@ -4,6 +4,7 @@ import { requireEnv } from "../infra/env.ts";
 import { log } from "../infra/logging.ts";
 import { requireSecret } from "../infra/secrets.ts";
 import { createSmtpTransport } from "../infra/smtp.ts";
+import { PRODUCT_NAME } from "../web/page-meta.ts";
 
 type Rendered = { subject: string; text: string; html: string; attachments: Attachment[] };
 
@@ -22,14 +23,15 @@ type Delivery = {
   render: (context: { url: string; from: string; baseUrl: string }) => Rendered;
 };
 
-// Sends one mail from the SMTP account. Throws when it does not go out.
+// Sends one mail from the SMTP account, under the product name so mail clients do not show the
+// local part of the address ("info") as the sender. Throws when it does not go out.
 export async function sendEmail({ to, render }: Message): Promise<void> {
   const from = requireSecret("smtp", "SMTP_USER");
   const { subject, text, html, attachments } = render({ from });
   const transport = createSmtpTransport();
   try {
     await transport.sendMail({
-      from,
+      from: { name: PRODUCT_NAME, address: from },
       to: to.trim().toLowerCase(),
       subject,
       text,
