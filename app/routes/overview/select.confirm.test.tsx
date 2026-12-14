@@ -289,6 +289,7 @@ describe("overview select confirm route", () => {
         termin,
         appointmentId: "a1",
         participantId: "p1",
+        actorId: "1",
       },
       {
         to: "guest.f@example.com",
@@ -297,6 +298,7 @@ describe("overview select confirm route", () => {
         termin,
         appointmentId: "a1",
         participantId: "p6",
+        actorId: "1",
       },
     ]);
   });

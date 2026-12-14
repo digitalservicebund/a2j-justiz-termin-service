@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toAnsweredSlot, type ResponseOverview } from "../../core/domain/availability.ts";
-import { log } from "../infra/logging.ts";
+import { log, logAudit } from "../infra/logging.ts";
 import { sendSurveyFinishedEmail } from "./send-survey-finished-email.ts";
 
 const { sendMail, close } = vi.hoisted(() => ({ sendMail: vi.fn(), close: vi.fn() }));
@@ -34,7 +34,7 @@ describe("sendSurveyFinishedEmail", () => {
   });
 
   it("mails the judge with links to the Termin and to a new Terminanfrage", async () => {
-    expect(await sendSurveyFinishedEmail(overview, "no-window")).toBe(true);
+    expect(await sendSurveyFinishedEmail(overview, "no-window", "p1")).toBe(true);
 
     const message = sendMail.mock.calls[0]![0];
     expect(message).toMatchObject({
@@ -52,8 +52,19 @@ describe("sendSurveyFinishedEmail", () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it("records the mail in the audit log, with the guest who finished it as the actor", async () => {
+    await sendSurveyFinishedEmail(overview, "all-answered", "p1");
+
+    expect(logAudit).toHaveBeenCalledExactlyOnceWith("email.sent", {
+      kind: "survey-finished",
+      actorId: "p1",
+      appointmentId: "a 1",
+      status: "sent",
+    });
+  });
+
   it("names the court of the code in GDS.Gerichte", async () => {
-    await sendSurveyFinishedEmail({ ...overview, courtCode: "B2402" }, "all-answered");
+    await sendSurveyFinishedEmail({ ...overview, courtCode: "B2402" }, "all-answered", "p1");
 
     expect(sendMail.mock.calls[0]![0].text).toContain("Amtsgericht Biberach an der Riß");
   });
@@ -62,10 +73,14 @@ describe("sendSurveyFinishedEmail", () => {
     const failure = new Error("SMTP down");
     sendMail.mockRejectedValue(failure);
 
-    expect(await sendSurveyFinishedEmail(overview, "all-answered")).toBe(false);
+    expect(await sendSurveyFinishedEmail(overview, "all-answered", "p1")).toBe(false);
     expect(log.error).toHaveBeenCalledWith(
-      { err: failure },
+      { err: failure, appointmentId: "a 1" },
       "Failed to send survey-finished email",
+    );
+    expect(logAudit).toHaveBeenCalledExactlyOnceWith(
+      "email.sent",
+      expect.objectContaining({ kind: "survey-finished", status: "failed" }),
     );
   });
 });

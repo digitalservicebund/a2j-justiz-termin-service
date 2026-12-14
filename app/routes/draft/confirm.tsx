@@ -83,6 +83,7 @@ async function notifyJudge(userId: string, email: string, id: string) {
   await sendTerminCreatedEmail({
     to: email,
     appointmentId: appointment.id,
+    actorId: userId,
     aktenzeichen: appointment.aktenzeichen,
     court: courtName(appointment.courtCode) ?? null,
     slots: appointment.slots,

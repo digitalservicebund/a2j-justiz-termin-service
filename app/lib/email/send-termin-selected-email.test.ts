@@ -18,6 +18,7 @@ const notification = {
   termin: { start: new Date("2027-01-21T14:30:00Z"), end: new Date("2027-01-21T16:00:00Z") },
   appointmentId: "a1",
   participantId: "p1",
+  actorId: "judge-1",
 };
 
 describe("sendTerminSelectedEmail", () => {
@@ -43,6 +44,18 @@ describe("sendTerminSelectedEmail", () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it("records the mail in the audit log with ids only", async () => {
+    await sendTerminSelectedEmail(notification);
+
+    expect(logAudit).toHaveBeenCalledExactlyOnceWith("email.sent", {
+      kind: "termin-selected",
+      actorId: "judge-1",
+      appointmentId: "a1",
+      participantId: "p1",
+      status: "sent",
+    });
+  });
+
   it("logs a failure with ids only instead of throwing", async () => {
     const failure = new Error("SMTP down");
     sendMail.mockRejectedValue(failure);
@@ -52,6 +65,10 @@ describe("sendTerminSelectedEmail", () => {
     expect(log.error).toHaveBeenCalledWith(
       { err: failure, appointmentId: "a1", participantId: "p1" },
       "Failed to send Termin-selected email",
+    );
+    expect(logAudit).toHaveBeenCalledExactlyOnceWith(
+      "email.sent",
+      expect.objectContaining({ kind: "termin-selected", status: "failed" }),
     );
     const logged = allLogged(log, logAudit);
     expect(logged).not.toContain("example.com");

@@ -84,6 +84,9 @@ async function send(
     const sent = await sendInvitationEmail({
       to: invitee.email,
       token: invitee.token,
+      actorId: userId,
+      appointmentId,
+      participantId: invitee.id,
       aktenzeichen: invitee.aktenzeichen,
       court,
       responseDeadline: invitee.responseDeadline,

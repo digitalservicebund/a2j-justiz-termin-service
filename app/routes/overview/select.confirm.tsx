@@ -122,6 +122,7 @@ async function notifyGuests(
       if (!to) continue;
       await sendTerminSelectedEmail({
         to,
+        actorId: userId,
         aktenzeichen,
         court,
         termin,

@@ -2,7 +2,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toAnsweredSlot, type ResponseOverview } from "../../core/domain/availability.ts";
-import { log } from "../infra/logging.ts";
+import { log, logAudit } from "../infra/logging.ts";
 import { sendAnswerReceivedEmail } from "./send-answer-received-email.ts";
 
 const { sendMail, close } = vi.hoisted(() => ({ sendMail: vi.fn(), close: vi.fn() }));
@@ -51,6 +51,17 @@ describe("sendAnswerReceivedEmail", () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it("records the mail in the audit log, with the guest who answered as the actor", async () => {
+    await sendAnswerReceivedEmail(overview, { id: "p1", name: "Guest A" });
+
+    expect(logAudit).toHaveBeenCalledExactlyOnceWith("email.sent", {
+      kind: "answer-received",
+      actorId: "p1",
+      appointmentId: "a 1",
+      status: "sent",
+    });
+  });
+
   it("names the court of the code in GDS.Gerichte", async () => {
     await sendAnswerReceivedEmail(
       { ...overview, courtCode: "B2402" },
@@ -66,8 +77,12 @@ describe("sendAnswerReceivedEmail", () => {
 
     expect(await sendAnswerReceivedEmail(overview, { id: "p1", name: "Guest A" })).toBe(false);
     expect(log.error).toHaveBeenCalledWith(
-      { err: failure },
+      { err: failure, appointmentId: "a 1" },
       "Failed to send answer-received email",
+    );
+    expect(logAudit).toHaveBeenCalledExactlyOnceWith(
+      "email.sent",
+      expect.objectContaining({ kind: "answer-received", status: "failed" }),
     );
     expect(close).toHaveBeenCalledOnce();
   });

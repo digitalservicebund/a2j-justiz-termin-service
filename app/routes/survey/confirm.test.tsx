@@ -255,7 +255,7 @@ describe("survey confirm route", () => {
         await action({ request: postRequest(finish), params });
 
         expect(issueResponseOverview).toHaveBeenCalledWith({ db: true }, "a1");
-        expect(sendSurveyFinishedEmail).toHaveBeenCalledWith(overview, reason);
+        expect(sendSurveyFinishedEmail).toHaveBeenCalledWith(overview, reason, "p9");
         expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
       },
     );
@@ -266,7 +266,7 @@ describe("survey confirm route", () => {
 
       await action({ request: postRequest(finish), params });
 
-      expect(sendSurveyFinishedEmail).toHaveBeenCalledWith(overview, "all-answered");
+      expect(sendSurveyFinishedEmail).toHaveBeenCalledWith(overview, "all-answered", "p9");
     });
 
     it("sends nothing for the last answer when the judge switched the finished e-mail off", async () => {
