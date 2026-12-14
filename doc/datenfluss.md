@@ -193,6 +193,10 @@ flowchart TB
 
     %% ===== Abschluss =====
     R12["Antworten der Verfahrensbeteiligten<br>kommen an (siehe unten)"]
+    R12A["📧 Am Rückmeldedatum ab 8 Uhr:<br>VB mit E-Mail-Adresse, die noch nicht<br>geantwortet haben, werden erinnert (einmal)"]
+    R12AS["An den Mailserver:<br>• E-Mail-Adresse der VB<br>• Aktenzeichen, Gericht, Rückmeldedatum<br>• Persönlicher Link<br>Kein Name"]:::sent
+    R12B["📧 Am Tag nach dem Rückmeldedatum ab 8 Uhr,<br>wenn noch nicht alle geantwortet haben:<br>Richter:in wird informiert (einmal;<br>abschaltbar, standardmäßig an)"]
+    R12BS["An den Mailserver:<br>• E-Mail-Adresse der Richter:in<br>• Aktenzeichen, Gericht, Rückmeldedatum<br>• Link zur Terminanfrage<br>Keine Namen der VB"]:::sent
     R13["Seite Auswahl des Termins<br>(/overview/…/select):<br>Richter:in wählt den Termin"]
     R13D[("• Gewähltes Zeitfenster<br>• Kalender-Sequenz")]:::data
     R14["📧 VB mit E-Mail-Einladung<br>bekommen den Termin per E-Mail"]
@@ -200,6 +204,10 @@ flowchart TB
     R15["Kalender-Abo zeigt den Termin<br>(siehe Kalender-Abo unten)"]
 
     R11A & R11B & R11C --> R12
+    R12 --> R12A
+    R12A -.- R12AS
+    R12A --> R12B
+    R12B -.- R12BS
     R12 --> R13
     R13 -.- R13D
     R13 --> R14
@@ -326,7 +334,6 @@ Dokumentation erfolgt, sobald diese Themen implementiert sind.
 
 - **Tracking:** PostHog
 - **Fehlerüberwachung:** Sentry
-- **Erinnerungs-E-Mails:** wie z.B. „Rückmeldedatum erreicht“ an Richter:in.
 
 ## Betrieb (hier nicht behandelt)
 

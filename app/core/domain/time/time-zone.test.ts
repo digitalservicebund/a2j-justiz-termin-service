@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { berlinDay } from "./time-zone.ts";
+import { berlinDay, berlinHour } from "./time-zone.ts";
 
 describe("berlinDay", () => {
   it.each([
@@ -22,5 +22,19 @@ describe("berlinDay", () => {
 
   it("pads month and day so that days sort as strings", () => {
     expect(berlinDay(new Date("2026-01-05T12:00:00Z"))).toBe("2026-01-05");
+  });
+});
+
+describe("berlinHour", () => {
+  it.each([
+    // Winter time, UTC+1.
+    ["2026-12-14T06:59:00Z", 7],
+    ["2026-12-14T07:00:00Z", 8],
+    ["2026-12-14T23:30:00Z", 0],
+    // Summer time, UTC+2.
+    ["2026-06-30T06:00:00Z", 8],
+    ["2026-06-30T21:59:00Z", 23],
+  ])("%s is hour %i in Berlin", (instant, hour) => {
+    expect(berlinHour(new Date(instant))).toBe(hour);
   });
 });

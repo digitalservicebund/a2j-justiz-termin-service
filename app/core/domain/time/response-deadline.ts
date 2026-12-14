@@ -1,4 +1,4 @@
-import { berlinDay } from "./time-zone.ts";
+import { berlinDay, berlinHour } from "./time-zone.ts";
 
 // The Rückmeldedatum of a Terminanfrage: the last Berlin day on which the guests are asked to give
 // their availability. It is a calendar day "YYYY-MM-DD" and ends at 23:59 Berlin time on that
@@ -18,6 +18,13 @@ const toDay = (date: Date) => date.toISOString().slice(0, 10);
 export function nextDay(day: string): string {
   const date = toDate(day);
   date.setUTCDate(date.getUTCDate() + 1);
+  return toDay(date);
+}
+
+// The calendar day before "YYYY-MM-DD".
+export function previousDay(day: string): string {
+  const date = toDate(day);
+  date.setUTCDate(date.getUTCDate() - 1);
   return toDay(date);
 }
 
@@ -63,3 +70,15 @@ export const dayBeforeDeadlineEnds = (day: string, deadline: string): boolean =>
 // Whether a time slot starts before the deadline ends.
 export const startsBeforeDeadlineEnds = (start: Date, deadline: string): boolean =>
   dayBeforeDeadlineEnds(berlinDay(start), deadline);
+
+// From this Berlin hour on, the mails about the deadline go out, so that nobody gets one at night.
+const DEADLINE_MAIL_HOUR = 8;
+
+// Which Terminanfragen are due a mail about their deadline at `now`, by their Rückmeldedatum: the
+// guests are reminded on the deadline day itself, the judge is told on the day after it. Both from
+// DEADLINE_MAIL_HOUR on, and nothing before.
+export function deadlineMailDays(now: Date): { remind: string; notify: string } | null {
+  if (berlinHour(now) < DEADLINE_MAIL_HOUR) return null;
+  const today = berlinDay(now);
+  return { remind: today, notify: previousDay(today) };
+}

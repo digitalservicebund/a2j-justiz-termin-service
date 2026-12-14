@@ -736,9 +736,16 @@ Use `log` and `logAudit` from `app/lib/infra/logging.ts`; oxlint rejects `consol
   Tuesday the 8th is Thursday the 10th (settings, 1 to 60, default 3; weekends and the court's
   public holidays, also uncertain ones, do not count). From 00:00 on the next day, an open
   Terminanfrage shows "Rückmeldedatum erreicht"; this is worked out from the date, no job sets it.
-  Terminanfragen from before migration `0022` have none. Nothing sends e-mails about the deadline
-  yet: `appointment.reminder_sent_at` and `deadline_notified_at` are there for the nightly job
-  that will.
+  Terminanfragen from before migration `0022` have none.
+- Two e-mails go out about the Rückmeldedatum of an open Terminanfrage, from 08:00 Berlin time
+  (`app/lib/deadline/deadline-mails.ts`). On the deadline day every guest with a personal link, an
+  e-mail address and no answer yet gets a reminder with their link. On the day after it the judge
+  is told that the deadline was reached, if guests have still not answered and the setting
+  "Rückmeldedatum erreicht" is on (default). Each server looks for due mails at startup and every
+  15 minutes. A Terminanfrage is claimed for each mail by setting `appointment.reminder_sent_at`
+  or `deadline_notified_at` in the same statement that finds it, so the mail goes out at most once,
+  even with several replicas; a mail that fails is logged and not sent again. Nothing is sent for
+  deadlines further back, for example after an outage of more than a day.
 - The `richter` explicitly confirms the final appointment: a start time within what is left of
   one slot. The appointment runs until that remaining window ends and is at least the minimum
   duration long.

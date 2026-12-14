@@ -6,8 +6,8 @@ export type NotificationSettings = {
   onFinished: boolean;
   // An e-mail for every answer, except the one that finished the Terminanfrage.
   onEachAnswer: boolean;
-  // An e-mail on the day after the Rückmeldedatum. Stored only: the nightly job that sends it is
-  // not built yet.
+  // An e-mail on the day after the Rückmeldedatum, if guests have still not answered (see
+  // lib/deadline/deadline-mails.ts).
   onDeadlineReached: boolean;
 };
 

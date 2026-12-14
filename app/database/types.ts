@@ -36,8 +36,9 @@ type AppointmentsTable = {
   // deadline ends at 23:59 Berlin time on that day. Terminanfragen from before it existed, and
   // drafts the judge has not gone on from, have none.
   response_deadline: string | null;
-  // For the nightly job about the Rückmeldedatum (not built yet): when the guests were reminded on
-  // the deadline day, and when the judge was told that the deadline was reached. Set once each.
+  // For the mails about the Rückmeldedatum (lib/deadline/deadline-mails.ts): when the guests were
+  // reminded on the deadline day, and when the judge was told that the deadline was reached. Set
+  // once each, when the Terminanfrage is claimed for the mail.
   reminder_sent_at: Date | string | null;
   deadline_notified_at: Date | string | null;
   created_at: Generated<Date>;

@@ -3,6 +3,7 @@ import "react-router";
 
 import { settleErvInvitation } from "~/adapters/appointments/invitations.server";
 import { getDb } from "~/database/database";
+import { startDeadlineMails, stopDeadlineMails } from "~/lib/deadline/deadline-mails";
 import { ervReplyHandler } from "~/lib/erv/erv-replies";
 import { startErvVersand, stopErvVersand } from "~/lib/infra/erv-versand/erv-versand-connection";
 
@@ -16,9 +17,11 @@ export async function routeManifest() {
 }
 
 // Work beside the requests, started once by server.js: settling ERV invitations with the replies
-// of the Basisdienst: ERV Versand. It reconnects by itself, so a broker that is down does not stop
-// the server.
+// of the Basisdienst: ERV Versand, and sending the mails about the Rückmeldedatum when they are
+// due. The ERV Versand connection reconnects by itself, so a broker that is down does not stop the
+// server.
 export function startBackgroundWork(): void {
+  startDeadlineMails();
   startErvVersand(
     ervReplyHandler((correlationId, settlement) =>
       settleErvInvitation(getDb(), correlationId, settlement),
@@ -29,6 +32,7 @@ export function startBackgroundWork(): void {
 // Closes the connections the app holds, when server.js shuts down: the ERV Versand's and the
 // database pool. Requests in flight have finished by then.
 export async function closeConnections(): Promise<void> {
+  stopDeadlineMails();
   await stopErvVersand();
   await getDb().destroy();
 }

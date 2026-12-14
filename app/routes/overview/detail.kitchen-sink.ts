@@ -86,7 +86,7 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
     },
     "rueckmeldedatum-erreicht": {
       title: "Rückmeldedatum erreicht",
-      figma: figma("2874-128517"),
+      figma: figma("2929-133903"),
       status: { kind: "differs", reason: `${linkBelowBanner}; ${common}` },
       loaderData: { ...open, progress: "deadlineReached", people: peopleWaiting },
     },

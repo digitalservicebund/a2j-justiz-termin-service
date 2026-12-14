@@ -3,11 +3,13 @@ import { describe, expect, it } from "vitest";
 import { holidayAt } from "../court/holidays.server.ts";
 import {
   dayBeforeDeadlineEnds,
+  deadlineMailDays,
   isoWeekdayOf,
   isResponseDeadlineReached,
   isWeekend,
   nextDay,
   nthWorkingDay,
+  previousDay,
   startsBeforeDeadlineEnds,
 } from "./response-deadline.ts";
 
@@ -173,5 +175,38 @@ describe("startsBeforeDeadlineEnds", () => {
   it("goes by the Berlin day of the slot, not the UTC day", () => {
     // 23:30 UTC on 30 November is 00:30 on 1 December in Berlin.
     expect(startsBeforeDeadlineEnds(new Date("2026-11-30T23:30:00Z"), deadline)).toBe(false);
+  });
+});
+
+describe("previousDay", () => {
+  it.each([
+    ["2026-12-14", "2026-12-13"],
+    ["2027-01-01", "2026-12-31"],
+    ["2028-03-01", "2028-02-29"],
+    // The clock change in Berlin does not move a day.
+    ["2026-03-30", "2026-03-29"],
+  ])("the day before %s is %s", (day, before) => {
+    expect(previousDay(day)).toBe(before);
+  });
+});
+
+describe("deadlineMailDays", () => {
+  it("names nothing before 08:00 Berlin time", () => {
+    expect(deadlineMailDays(new Date("2026-12-14T06:59:00Z"))).toBeNull();
+  });
+
+  it("reminds about today's deadline and tells the judge about yesterday's from 08:00", () => {
+    expect(deadlineMailDays(new Date("2026-12-14T07:00:00Z"))).toEqual({
+      remind: "2026-12-14",
+      notify: "2026-12-13",
+    });
+  });
+
+  it("goes by the Berlin day, not the UTC day, late in the evening", () => {
+    expect(deadlineMailDays(new Date("2026-12-14T23:30:00Z"))).toBeNull();
+    expect(deadlineMailDays(new Date("2026-06-30T21:30:00Z"))).toEqual({
+      remind: "2026-06-30",
+      notify: "2026-06-29",
+    });
   });
 });
