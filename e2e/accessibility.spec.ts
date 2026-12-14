@@ -181,7 +181,9 @@ test.beforeEach(async ({ context, baseURL }) => {
 });
 
 for (const colorScheme of ["light", "dark"] as const) {
-  test.describe(`in the ${colorScheme} colour scheme`, () => {
+  // The tag lets CI give these slow tests runners of their own (see the e2e job in
+  // .github/workflows/pipeline.yml).
+  test.describe(`in the ${colorScheme} colour scheme`, { tag: "@accessibility" }, () => {
     test.use({ colorScheme });
 
     test("the public pages are accessible", async ({ page, users, db }) => {
