@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { log } from "../infra/logging.ts";
+import { log, logAudit } from "../infra/logging.ts";
 import { createSmtpTransport } from "../infra/smtp.ts";
 import { sendTerminCreatedEmail } from "./send-termin-created-email.ts";
 
@@ -15,6 +15,7 @@ vi.mock("../infra/logging.ts", async () => (await import("~tests/logging")).logg
 const notification = {
   to: " Judge.A@Example.com ",
   appointmentId: "a 1",
+  actorId: "judge-1",
   aktenzeichen: "574 C 65412/26",
   court: null,
   sequence: 4,
@@ -60,12 +61,30 @@ describe("sendTerminCreatedEmail", () => {
     expect(calendar).toContain("SEQUENCE:4");
   });
 
+  it("records the mail in the audit log with ids only", async () => {
+    await sendTerminCreatedEmail(notification);
+
+    expect(logAudit).toHaveBeenCalledExactlyOnceWith("email.sent", {
+      kind: "termin-created",
+      actorId: "judge-1",
+      appointmentId: "a 1",
+      status: "sent",
+    });
+  });
+
   it("logs a delivery failure instead of throwing, and still closes the transport", async () => {
     const failure = new Error("SMTP down");
     sendMail.mockRejectedValue(failure);
 
     expect(await sendTerminCreatedEmail(notification)).toBe(false);
-    expect(log.error).toHaveBeenCalledWith({ err: failure }, expect.any(String));
+    expect(log.error).toHaveBeenCalledWith(
+      { err: failure, appointmentId: "a 1" },
+      "Failed to send Terminanfrage-created email",
+    );
+    expect(logAudit).toHaveBeenCalledExactlyOnceWith(
+      "email.sent",
+      expect.objectContaining({ kind: "termin-created", status: "failed" }),
+    );
     expect(close).toHaveBeenCalledOnce();
   });
 
@@ -76,7 +95,10 @@ describe("sendTerminCreatedEmail", () => {
     });
 
     expect(await sendTerminCreatedEmail(notification)).toBe(false);
-    expect(log.error).toHaveBeenCalledWith({ err: failure }, expect.any(String));
+    expect(log.error).toHaveBeenCalledWith(
+      { err: failure, appointmentId: "a 1" },
+      "Failed to send Terminanfrage-created email",
+    );
     expect(sendMail).not.toHaveBeenCalled();
   });
 });

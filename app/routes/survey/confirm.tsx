@@ -71,8 +71,9 @@ async function notifyJudge(
   // Only a mail that goes out takes the next calendar SEQUENCE.
   const overview = await issueResponseOverview(getDb(), appointmentId);
   if (!overview) return;
-  if (email === "finished" && finished) await sendSurveyFinishedEmail(overview, finished);
-  else await sendAnswerReceivedEmail(overview, responder);
+  if (email === "finished" && finished) {
+    await sendSurveyFinishedEmail(overview, finished, responder.id);
+  } else await sendAnswerReceivedEmail(overview, responder);
 }
 
 export async function action({ request, params }: { request: Request } & Params) {

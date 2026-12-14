@@ -1,7 +1,7 @@
 import type { Attachment } from "nodemailer/lib/mailer/index.js";
 
 import { requireEnv } from "../infra/env.ts";
-import { log } from "../infra/logging.ts";
+import { log, logAudit } from "../infra/logging.ts";
 import { requireSecret } from "../infra/secrets.ts";
 import { createSmtpTransport } from "../infra/smtp.ts";
 import { PRODUCT_NAME } from "../web/page-meta.ts";
@@ -13,8 +13,36 @@ type Message = {
   render: (context: { from: string }) => Rendered;
 };
 
+// Which mail the app sent, for the audit log. The magic link for signing in is not audited.
+export type EmailKind =
+  | "invitation"
+  | "termin-created"
+  | "answer-received"
+  | "survey-finished"
+  | "termin-selected";
+
+// Who caused the mail and what it is about, with ids only. participantId names the guest the mail
+// is about or goes to, if any.
+export type EmailAudit = {
+  kind: EmailKind;
+  actorId: string;
+  appointmentId: string;
+  participantId?: string;
+};
+
+// Records in the audit log that a mail went out or failed, like `participant.invited` does for the
+// ERV. Never the address: ids only.
+export function auditEmail({ participantId, ...audit }: EmailAudit, sent: boolean): void {
+  logAudit("email.sent", {
+    ...audit,
+    ...(participantId ? { participantId } : {}),
+    status: sent ? "sent" : "failed",
+  });
+}
+
 type Delivery = {
   to: string;
+  audit: EmailAudit;
   // The full URL of the page the mail links to, built from BASE_URL.
   link: (baseUrl: string) => string;
   // What went wrong, for the log.
@@ -43,16 +71,25 @@ export async function sendEmail({ to, render }: Message): Promise<void> {
   }
 }
 
-// Mails someone about an appointment, with a link into the app. A mail problem never undoes what
-// triggered it, so failures are logged, not thrown.
-export async function deliverEmail({ to, link, failure, render }: Delivery): Promise<boolean> {
+// Mails someone about an appointment, with a link into the app, and records it in the audit log.
+// A mail problem never undoes what triggered it, so failures are logged, not thrown.
+export async function deliverEmail({
+  to,
+  audit,
+  link,
+  failure,
+  render,
+}: Delivery): Promise<boolean> {
+  let sent = false;
   try {
     const baseUrl = requireEnv("BASE_URL");
     const url = link(baseUrl);
     await sendEmail({ to, render: ({ from }) => render({ url, from, baseUrl }) });
-    return true;
+    sent = true;
   } catch (error) {
-    log.error({ err: error }, failure);
-    return false;
+    const { appointmentId, participantId } = audit;
+    log.error({ err: error, appointmentId, ...(participantId ? { participantId } : {}) }, failure);
   }
+  auditEmail(audit, sent);
+  return sent;
 }

@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-import { log } from "../infra/logging.ts";
+import { log, logAudit } from "../infra/logging.ts";
 import { sendInvitationEmail } from "./send-invitation-email.ts";
 
 const { sendMail, close } = vi.hoisted(() => ({ sendMail: vi.fn(), close: vi.fn() }));
@@ -14,6 +14,9 @@ vi.mock("../infra/logging.ts", async () => (await import("~tests/logging")).logg
 const invitation = {
   to: " Guest.A@Example.com ",
   token: "tok/1",
+  actorId: "judge-1",
+  appointmentId: "a1",
+  participantId: "p1",
   aktenzeichen: "574 C 65412/26",
   court: null,
   responseDeadline: "2026-09-10",
@@ -48,6 +51,18 @@ describe("sendInvitationEmail", () => {
     expect(close).toHaveBeenCalledOnce();
   });
 
+  it("records the mail in the audit log with ids only", async () => {
+    await sendInvitationEmail(invitation);
+
+    expect(logAudit).toHaveBeenCalledExactlyOnceWith("email.sent", {
+      kind: "invitation",
+      actorId: "judge-1",
+      appointmentId: "a1",
+      participantId: "p1",
+      status: "sent",
+    });
+  });
+
   it("tells the guest the Rückmeldedatum", async () => {
     await sendInvitationEmail(invitation);
 
@@ -61,6 +76,13 @@ describe("sendInvitationEmail", () => {
     sendMail.mockRejectedValue(failure);
 
     expect(await sendInvitationEmail(invitation)).toBe(false);
-    expect(log.error).toHaveBeenCalledWith({ err: failure }, "Failed to send invitation email");
+    expect(log.error).toHaveBeenCalledWith(
+      { err: failure, appointmentId: "a1", participantId: "p1" },
+      "Failed to send invitation email",
+    );
+    expect(logAudit).toHaveBeenCalledExactlyOnceWith(
+      "email.sent",
+      expect.objectContaining({ kind: "invitation", status: "failed" }),
+    );
   });
 });

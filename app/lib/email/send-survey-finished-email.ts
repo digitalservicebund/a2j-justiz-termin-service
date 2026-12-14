@@ -5,10 +5,16 @@ import { appointmentUrl, newAppointmentUrl } from "../web/paths.ts";
 import { deliverEmail } from "./deliver-email.ts";
 import { renderSurveyFinishedEmail } from "./survey-finished-email.ts";
 
-// Tells the judge that the Terminanfrage is finished and where it stands now.
-export function sendSurveyFinishedEmail(overview: ResponseOverview, reason: FinishedReason) {
+// Tells the judge that the Terminanfrage is finished and where it stands now. actorId is the guest
+// whose answer finished it.
+export function sendSurveyFinishedEmail(
+  overview: ResponseOverview,
+  reason: FinishedReason,
+  actorId: string,
+) {
   return deliverEmail({
     to: overview.judgeEmail,
+    audit: { kind: "survey-finished", actorId, appointmentId: overview.appointmentId },
     link: (baseUrl) => appointmentUrl(baseUrl, overview.appointmentId),
     failure: "Failed to send survey-finished email",
     render: ({ url, from, baseUrl }) =>

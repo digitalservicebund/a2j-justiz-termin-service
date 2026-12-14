@@ -301,6 +301,7 @@ describe("create-termin confirm route", () => {
       expect(sendTerminCreatedEmail).toHaveBeenCalledWith({
         to: "judge.a@example.com",
         appointmentId: "d1",
+        actorId: "1",
         aktenzeichen: "574 C 65412/26",
         court: "Amtsgericht Biberach an der Riß",
         slots: published.slots,

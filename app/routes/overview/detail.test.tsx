@@ -904,6 +904,9 @@ describe("guest invitations", () => {
     expect(sendInvitationEmail).toHaveBeenCalledWith({
       to: "person.a@example.com",
       token: "tok-p1",
+      actorId: "1",
+      appointmentId: "a1",
+      participantId: "p1",
       aktenzeichen: "574 C 65412/26",
       court: "Amtsgericht Biberach an der Riß",
       responseDeadline: "2026-09-10",
