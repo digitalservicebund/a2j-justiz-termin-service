@@ -129,12 +129,15 @@ test("overview lists the user's termin surveys with their status, grouped by sta
   await expect(page.getByRole("row", { name: /574 C 2\/26.*2 Rückmeldungen/ })).toBeVisible();
   await expect(page.getByRole("row", { name: /574 C 6\/26.*0 Rückmeldungen/ })).toBeVisible();
   await expect(
-    page.getByRole("row", { name: /574 C 3\/26.*Termin ist \p{L}+, 9\. November 2099 um 15:30/u }),
+    page.getByRole("row", { name: /574 C 3\/26.*\p{L}+, 9\. November 2099 um 15:30/u }),
   ).toBeVisible();
-  // An appointment that is over loses the announcement and is greyed out.
+  // An appointment that is over is greyed out; an upcoming one is green.
   const past = page.getByRole("row", { name: /574 C 4\/26/ });
   await expect(past).toContainText(/\p{L}+, 3\. August 2020 um 13:30/u);
-  await expect(past).not.toContainText("Termin ist");
+  await expect(past.locator(".kern-badge--custom-grey")).toBeVisible();
+  await expect(
+    page.getByRole("row", { name: /574 C 3\/26/ }).locator(".kern-badge--success"),
+  ).toBeVisible();
   await expect(past.locator(".a2j-icon--history")).toBeVisible();
   // Only the judge's own appointments are listed.
   await expect(page.getByText("574 C 9/26")).toHaveCount(0);
@@ -257,7 +260,10 @@ test("a confirmed termin survey opens a detail page announcing the date", async 
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     /^Der Termin ist am \p{L}+, dem 9\. November 2099 um 15:30\.$/u,
   );
-  await expect(page.getByText(/^Termin ist \p{L}+, 9\. November 2099 um 15:30$/u)).toHaveCount(0);
+  // The detail page has no status badge of its own.
+  await expect(page.locator(".kern-badge", { hasText: "9. November 2099 um 15:30" })).toHaveCount(
+    0,
+  );
   await expect(page.getByText("574 C 65412/26", { exact: true }).last()).toBeVisible();
   await expect(page.getByRole("heading", { name: "Zeitfenster" })).toBeVisible();
   await expect(page.getByRole("link", { name: "Zurück zu den Terminanfragen" })).toHaveCount(0);

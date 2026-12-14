@@ -90,7 +90,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       title: "Terminanfragen in allen Status",
       status: {
         kind: "differs",
-        reason: `Bevorstehender Termin mit „Termin ist …“ vor dem Datum; Gericht unter dem Aktenzeichen; nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
+        reason: `Gericht unter dem Aktenzeichen; nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
       },
       loaderData: { user: judge, query, hasAppointments: true, entries },
     },
@@ -135,7 +135,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2637-209299"),
       status: {
         kind: "differs",
-        reason: `Status mit „Termin ist …“ vor dem Datum; Gericht unter dem Aktenzeichen; Breadcrumb „Übersicht“ (Figma zeigt „Auswahl des Termins“); ${common}`,
+        reason: `Gericht unter dem Aktenzeichen; Breadcrumb „Übersicht“ (Figma zeigt „Auswahl des Termins“); ${common}`,
       },
       loaderData: { user: judge, query, hasAppointments: true, entries: [upcoming] },
     },

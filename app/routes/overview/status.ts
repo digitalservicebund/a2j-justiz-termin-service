@@ -86,7 +86,7 @@ export function describeStatus(appointment: StatusInput, now: Date = new Date())
       return {
         type: "success",
         icon: kern("success"),
-        text: when ? `Termin ist ${when}` : "Termin ist bestätigt",
+        text: when ?? overviewStateLabels.upcoming,
       };
     case "past":
       // Once it is over, the appointment is history and no longer worth a highlight.

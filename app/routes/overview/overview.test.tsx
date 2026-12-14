@@ -152,7 +152,7 @@ describe("Overview", () => {
     expect(cells).toEqual([
       ["574 C 4/26", "Alle haben ihre Verfügbarkeiten angegeben"],
       ["574 C 2/26", "0 Rückmeldungen"],
-      ["574 C 3/26", expect.stringMatching(/^Termin ist \p{L}+, 9\. November 2099 um 15:30$/u)],
+      ["574 C 3/26", expect.stringMatching(/^\p{L}+, 9\. November 2099 um 15:30$/u)],
       ["574 C 1/26", "Entwurf"],
     ]);
     expect(listAppointments).toHaveBeenCalledWith({ db: true }, "u1");
@@ -575,7 +575,7 @@ describe("Overview", () => {
       renderPage();
 
       expect(await statusOf("574 C 1/26")).toBe("Entwurf");
-      expect(await statusOf("574 C 2/26")).toMatch(/^Termin ist /);
+      expect(await statusOf("574 C 2/26")).toMatch(/^\p{L}+, \d+\. \p{L}+ \d{4} um \d\d:\d\d$/u);
     });
   });
 });

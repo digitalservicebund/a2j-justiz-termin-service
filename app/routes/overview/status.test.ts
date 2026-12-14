@@ -58,11 +58,11 @@ describe("describeStatus", () => {
     expect(describeStatus({ status: "confirmed", confirmedSlot: slot }, before)).toEqual({
       type: "success",
       icon: { set: "kern", name: "success" },
-      text: "Termin ist Montag, 9. November 2026 um 15:30",
+      text: "Montag, 9. November 2026 um 15:30",
     });
   });
 
-  it("greys out a confirmed appointment that is over, with a history icon and without the announcement", () => {
+  it("greys out a confirmed appointment that is over, with a history icon", () => {
     const after = new Date("2026-11-09T15:31:00Z");
     expect(describeStatus({ status: "confirmed", confirmedSlot: slot }, after)).toEqual({
       type: "custom-grey",
@@ -88,7 +88,7 @@ describe("describeStatus", () => {
         { status: "confirmed", confirmedSlot: summer },
         new Date("2026-07-01T12:00:00Z"),
       ).text,
-    ).toBe("Termin ist Montag, 3. August 2026 um 13:30");
+    ).toBe("Montag, 3. August 2026 um 13:30");
   });
   describe("Rückmeldedatum", () => {
     it("warns about an open appointment from 00:00 Berlin time on the day after the deadline", () => {
@@ -153,7 +153,7 @@ describe("describeStatus", () => {
       ).toEqual({
         type: "success",
         icon: { set: "kern", name: "success" },
-        text: "Termin ist Montag, 9. November 2026 um 15:30",
+        text: "Montag, 9. November 2026 um 15:30",
       });
     });
   });
