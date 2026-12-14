@@ -122,21 +122,15 @@ describe("reminderChannels", () => {
 });
 
 describe("judgeGetsDeadlineNotice", () => {
-  it("tells the judge when the setting is on and not everyone answered", () => {
-    expect(
-      judgeGetsDeadlineNotice({ notifyOnDeadlineReached: true, finishedNotified: false }),
-    ).toBe(true);
+  it("tells the judge when the setting is on and a guest has not answered", () => {
+    expect(judgeGetsDeadlineNotice({ notifyOnDeadlineReached: true, waitingFor: 1 })).toBe(true);
   });
 
   it("does not tell the judge who switched it off", () => {
-    expect(
-      judgeGetsDeadlineNotice({ notifyOnDeadlineReached: false, finishedNotified: false }),
-    ).toBe(false);
+    expect(judgeGetsDeadlineNotice({ notifyOnDeadlineReached: false, waitingFor: 2 })).toBe(false);
   });
 
-  it("does not tell the judge again once the Terminanfrage finished", () => {
-    expect(judgeGetsDeadlineNotice({ notifyOnDeadlineReached: true, finishedNotified: true })).toBe(
-      false,
-    );
+  it("does not tell the judge when nobody is left to wait for", () => {
+    expect(judgeGetsDeadlineNotice({ notifyOnDeadlineReached: true, waitingFor: 0 })).toBe(false);
   });
 });

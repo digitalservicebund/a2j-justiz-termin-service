@@ -130,7 +130,7 @@ async function sendDeadlineNotices({ db }: DailyContext, today: string): Promise
           {
             appointmentId,
             notifyOnDeadlineReached: notice.notifyOnDeadlineReached,
-            finishedNotified: notice.finishedNotified,
+            waitingFor: notice.waitingFor,
           },
           "Deadline notice not mailed",
         );
