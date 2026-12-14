@@ -11,6 +11,7 @@ import {
   MessageStore,
   parsePayload,
   receivedMessage,
+  retry,
   route,
 } from "./fake-erv-versand-core.ts";
 
@@ -18,11 +19,17 @@ const REQUEST_EXCHANGE = "requests";
 const REQUEST_BINDING_KEY = "";
 const REQUEST_QUEUE = "erv-versand.requests";
 const HTTP_PORT = Number.parseInt(process.env.HTTP_PORT ?? "8080", 10);
+// How long to keep trying to reach RabbitMQ at startup. Its container can report healthy a moment
+// before it accepts connections, and in development it may start after this fake.
+const CONNECT_TIMEOUT_MS = 60_000;
+const CONNECT_RETRY_DELAY_MS = 500;
 
 const store = new MessageStore();
 let ready = false;
+let stopping = false;
+let connection: Awaited<ReturnType<typeof connectRabbitMq>> | undefined;
 
-createServer((request, response) => {
+const server = createServer((request, response) => {
   const { status, headers, body } = route(
     store,
     ready,
@@ -32,8 +39,39 @@ createServer((request, response) => {
   response.writeHead(status, headers).end(body);
 }).listen(HTTP_PORT, () => log.info({ port: HTTP_PORT }, "fake ERV Versand: HTTP API listening"));
 
+// `docker compose down` sends SIGTERM, Ctrl+C sends SIGINT. Close the connection, so RabbitMQ
+// requeues nothing half-handled, and stop right away instead of waiting to be killed.
+async function stop(signal: NodeJS.Signals) {
+  if (stopping) return;
+  stopping = true;
+  ready = false;
+  log.info({ signal }, "fake ERV Versand: stopping");
+  server.close();
+  try {
+    await connection?.close();
+  } catch (error) {
+    log.warn({ err: error }, "fake ERV Versand: could not close the RabbitMQ connection");
+  }
+  process.exit(0);
+}
+process.once("SIGTERM", (signal) => void stop(signal));
+process.once("SIGINT", (signal) => void stop(signal));
+
 try {
-  const connection = await connectRabbitMq();
+  connection = await retry(connectRabbitMq, {
+    timeoutMs: CONNECT_TIMEOUT_MS,
+    delayMs: CONNECT_RETRY_DELAY_MS,
+    onRetry: (error, attempt) =>
+      log.warn({ err: error, attempt }, "fake ERV Versand: RabbitMQ not reachable yet, retrying"),
+  });
+  // Without its connection the fake answers nothing, so /health must not stay at 200. Exit, and
+  // the restart policy starts it again.
+  connection.on("close", () => {
+    if (stopping) return;
+    log.error("fake ERV Versand: RabbitMQ connection closed");
+    process.exit(1);
+  });
+  connection.on("error", (error) => log.error({ err: error }, "fake ERV Versand: RabbitMQ error"));
   const channel = await connection.createChannel();
   await channel.assertExchange(REQUEST_EXCHANGE, "direct", { durable: true });
   await channel.assertQueue(REQUEST_QUEUE, { durable: true });

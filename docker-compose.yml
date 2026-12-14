@@ -59,7 +59,9 @@ services:
       # Management UI.
       - "${COMPOSE_BIND_ADDRESS:-127.0.0.1}:${RABBITMQ_MANAGEMENT_HOST_PORT:-15673}:15672"
     healthcheck:
-      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      # Healthy once every listener accepts connections. `ping` only checks that the node runs, and
+      # passes a moment before AMQP on 5672 accepts connections.
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
       interval: 5s
       timeout: 5s
       retries: 20
