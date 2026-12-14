@@ -25,7 +25,9 @@ const UNKNOWN_SAFE_ID = "DE.Example.00000000-0000-0000-0000-000000000000.0000";
 // Not a SAFE-ID at all: the app does not hand it to the ERV.
 const MALFORMED_SAFE_ID = "DE.Example.1";
 
-const safeIdRow = (page: Page, safeId: string) => page.getByRole("row").filter({ hasText: safeId });
+// Matches the SAFE-ID exactly: "DE.Example.1" is a prefix of a random SAFE-ID that starts with "1".
+const safeIdRow = (page: Page, safeId: string) =>
+  page.getByRole("row").filter({ has: page.getByText(safeId, { exact: true }) });
 
 // The page of a guest, with all their invitations, reached from the arrow in their row.
 async function openGuest(page: Page, appointmentId: string, who: string) {
