@@ -24,19 +24,19 @@ export function MainNav({ current, user }: Readonly<MainNavProps>) {
   const items: SideNavItem[] = [
     {
       label: "Übersicht",
-      icon: <KernIcon name="home" size="large" />,
+      icon: <KernIcon name="home" />,
       to: OVERVIEW_PATH,
       current: current === "overview",
     },
     {
       label: "Kalender",
-      icon: <KernIcon name="calendar-today" size="large" />,
+      icon: <KernIcon name="calendar-today" />,
       to: CALENDAR_PATH,
       current: current === "agenda",
     },
     {
       label: "Kalender abonnieren",
-      icon: <A2JIcon name="calendar-add" size="large" />,
+      icon: <A2JIcon name="calendar-add" />,
       to: CALENDAR_SUBSCRIBE_PATH,
       current: current === "calendar",
     },
@@ -44,7 +44,7 @@ export function MainNav({ current, user }: Readonly<MainNavProps>) {
   if (hasRole(user, "richter")) {
     items.push({
       label: "Einstellungen",
-      icon: <A2JIcon name="settings" size="large" />,
+      icon: <A2JIcon name="settings" />,
       to: SETTINGS_PATH,
       current: current === "settings",
     });

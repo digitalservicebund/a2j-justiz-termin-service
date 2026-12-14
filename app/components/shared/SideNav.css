@@ -1,12 +1,23 @@
+/* The links are KERN links with a leading icon, styled by KERN alone (as on
+   https://www.kern-ux.de/komponenten/link). Long labels may break anywhere in the narrow sidebar. */
 .side-nav__item {
   min-inline-size: 0;
   overflow-wrap: anywhere;
-  color: var(--kern-color-action-default);
-  font-size: var(--kern-typography-font-size-large-static);
-  line-height: var(--kern-metric-dimension-x-large);
 }
 
-.side-nav__item .kern-icon {
+/* An entry without a destination is laid out like a KERN link, without looking like one. */
+.side-nav__item--static {
+  display: inline-flex;
+  gap: var(--kern-metric-space-x-small);
+  align-items: baseline;
+  padding-block: var(--kern-metric-baseline-body-default-padding-top)
+    var(--kern-metric-baseline-body-default-padding-bottom);
+  font-size: var(--kern-typography-font-size-medium-static);
+  line-height: var(--kern-typography-line-height-medium-static);
+}
+
+.side-nav__item--static .kern-icon {
+  align-self: self-start;
   background-color: currentColor;
 }
 

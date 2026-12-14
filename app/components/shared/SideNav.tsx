@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { Link } from "react-router";
 
 import { KernStack } from "./kern/KernStack";
-import { classNames, clusterClassName } from "./kern/layout";
 
 import "./SideNav.css";
 
@@ -19,8 +18,6 @@ type SideNavProps = {
   items: SideNavItem[];
 };
 
-const itemLayout = clusterClassName({ inline: true, wrap: false, gap: "sm", align: "center" });
-
 export function SideNav({ label, items }: Readonly<SideNavProps>) {
   return (
     <nav aria-label={label} className="side-nav">
@@ -30,14 +27,14 @@ export function SideNav({ label, items }: Readonly<SideNavProps>) {
             {to ? (
               <Link
                 to={to}
-                className={classNames("side-nav__item kern-link", itemLayout)}
+                className="side-nav__item kern-link"
                 aria-current={current ? "page" : undefined}
               >
                 {icon}
                 {itemLabel}
               </Link>
             ) : (
-              <span className={classNames("side-nav__item", itemLayout)}>
+              <span className="side-nav__item side-nav__item--static">
                 {icon}
                 {itemLabel}
               </span>
