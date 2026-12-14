@@ -18,6 +18,10 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+      # While the container starts, check every second instead of every interval, so
+      # `docker compose up --wait` (E2E, CI) goes on as soon as the service is ready.
+      start_period: 30s
+      start_interval: 1s
 
   # Local SMTP mock: accepts any mail and keeps it in the container only, nothing is relayed.
   mailpit:
@@ -38,6 +42,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 10
+      start_period: 30s
+      start_interval: 1s
 
   # Local RabbitMQ broker without TLS. No volume: queues and messages are lost with the container.
   rabbitmq:
@@ -57,6 +63,8 @@ services:
       interval: 5s
       timeout: 5s
       retries: 20
+      start_period: 60s
+      start_interval: 1s
 
   # Local stand-in for the Basisdienst: ERV Versand (tests/mock-services/fake-erv-versand.ts).
   # It sets up the exchange and queues on the local RabbitMQ and answers every request without
@@ -90,6 +98,8 @@ services:
       interval: 2s
       timeout: 5s
       retries: 30
+      start_period: 60s
+      start_interval: 1s
 
 volumes:
   postgres_data:
