@@ -27,7 +27,7 @@ import {
 const SUBJECT = "Neue Antwort auf Ihre Terminanfrage";
 const BUTTON = "Termin öffnen";
 const CALENDAR_HINT =
-  "Der Kalenderanhang aktualisiert Ihre Einträge: Abgesagte Zeitfenster sind als abgesagt markiert, die übrigen zeigen den noch möglichen Zeitraum und wer verfügbar ist.";
+  "Der Kalenderanhang aktualisiert Ihre Einträge: Abgesagte Zeitfenster sind als abgesagt markiert, die übrigen zeigen den noch möglichen Zeitraum.";
 const CALENDAR_FILENAME = "terminanfrage.ics";
 
 export type AnswerReceivedEmail = {

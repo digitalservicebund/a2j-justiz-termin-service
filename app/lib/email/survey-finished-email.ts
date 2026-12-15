@@ -43,7 +43,7 @@ function summarize({ overview, court, terminUrl }: SurveyFinishedEmail) {
     body: "Wählen Sie jetzt einen Termin aus, um die blockierten Zeitfenster wieder freizugeben.",
     links: [{ label: "Zeitfenster überprüfen", url: terminUrl }] as EmailLink[],
     calendarHint:
-      "Der Kalenderanhang aktualisiert Ihre Einträge: Abgesagte Zeitfenster sind als abgesagt markiert, die übrigen zeigen den noch möglichen Zeitraum und wer verfügbar ist.",
+      "Der Kalenderanhang aktualisiert Ihre Einträge: Abgesagte Zeitfenster sind als abgesagt markiert, die übrigen zeigen den noch möglichen Zeitraum.",
     court,
   };
 }

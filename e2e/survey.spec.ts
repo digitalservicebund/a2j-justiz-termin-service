@@ -198,14 +198,14 @@ test("a guest of the universal link gives a name and availabilities, reviews the
   expect(responses.map((response) => response.status)).toEqual(["yes", "no", "yes"]);
 
   // The judge is told who answered. The window Guest C is unavailable for is cancelled in the
-  // calendar; the others list Guest C as available.
+  // calendar; the calendar does not name Guest C.
   const mail = await readMail(page.request, judge.email, ANSWER_SUBJECT);
   expect(mail.text).toContain("Guest C hat auf Ihre Terminanfrage geantwortet.");
   expect(mail.text).toContain("verfügbar: Guest C");
   expect(mail.text).toContain("Diese Zeitfenster wurden abgesagt.");
   const calendar = mail.attachments["terminanfrage.ics"]!;
   expect(eventStatuses(calendar)).toEqual(["TENTATIVE", "CANCELLED", "TENTATIVE"]);
-  expect(calendar.replace(/\r\n /g, "")).toContain("Verfügbar: Guest C");
+  expect(calendar.replace(/\r\n /g, "")).not.toContain("Guest C");
   expect(calendar).toContain("SEQUENCE:1");
 });
 
@@ -463,11 +463,10 @@ test("a window another participant has no time for is still offered", async ({
   );
 
   // Guest E's earlier answer keeps the first window cancelled, Guest C cancels the second, and
-  // the third lists both guests.
+  // the third stays tentative.
   const mail = await readMail(page.request, judge.email, ANSWER_SUBJECT);
   const calendar = mail.attachments["terminanfrage.ics"]!;
   expect(eventStatuses(calendar)).toEqual(["CANCELLED", "CANCELLED", "TENTATIVE"]);
-  expect(calendar.replace(/\r\n /g, "")).toContain("Verfügbar: Guest E\\, Guest C");
   expect(calendar).toContain("SEQUENCE:1");
 });
 

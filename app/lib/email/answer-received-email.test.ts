@@ -184,10 +184,11 @@ describe("renderAnswerReceivedEmail", () => {
       }
     });
 
-    it("lists who is available in the description of an open window", () => {
+    it("does not name the participants in the description of an open window", () => {
       const [s1] = events(render());
       const description = String(s1!.getFirstPropertyValue("description"));
-      expect(description).toContain("Verfügbar: Guest A, Guest B");
+      expect(description).not.toContain("Guest A");
+      expect(description).not.toContain("Guest B");
       expect(description).toContain(terminUrl);
     });
 

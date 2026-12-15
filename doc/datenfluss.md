@@ -233,7 +233,7 @@ flowchart TB
     K3A["Die App auf dem Gerät<br>(z. B. klassisches Outlook)"]
     K3B["Die Server des Anbieters<br>(z. B. Exchange)"]
     K4["📅 Feed wird alle x Minuten abgerufen"]
-    K4S["Im Feed:<br>• Aktenzeichen, Gericht<br>• Zeitfenster offener Terminanfragen,<br>abgesagte Zeitfenster markiert<br>• <strong>Namen der VB</strong>, die je Zeitfenster<br>verfügbar sind<br>• Mögliche Zeiträume<br>• Bestätigte Termine<br>• Link zur Terminanfrage<br>Keine E-Mail-Adressen, keine SAFE-IDs"]:::sent
+    K4S["Im Feed:<br>• Aktenzeichen, Gericht<br>• Zeitfenster offener Terminanfragen,<br>abgesagte Zeitfenster markiert<br>• Mögliche Zeiträume<br>• Bestätigte Termine<br>• Link zur Terminanfrage<br>Keine Namen, keine E-Mail-Adressen,<br>keine SAFE-IDs"]:::sent
     K4DB["Kopien in der Kalender-App und<br>beim Anbieter liegen außerhalb<br>der App und werden nicht<br>von uns gelöscht"]:::deletion
     K5["Abo-Adresse im Browser geöffnet:<br>Weiterleitung auf eine Erklärseite,<br>kein Feed"]
 
@@ -271,7 +271,7 @@ flowchart TB
     G6["Seite Nächste Schritte:<br>VB lädt eine Kalenderdatei<br>herunter (optional)"]
     G6S["In der Datei (terminblocker.ics):<br>• Zeitfenster, in denen die VB<br>verfügbar ist<br>• Aktenzeichen, Gericht<br>Kein Name, kein Link"]:::sent
     G7["📧 Richter:in wird per E-Mail informiert:<br>• Terminanfrage abgeschlossen (einmal;<br>abschaltbar, standardmäßig an)<br>• Jede Antwort (einschaltbar,<br>standardmäßig aus)"]
-    G7S["An den Mailserver:<br>• E-Mail-Adresse der Richter:in<br>• Aktenzeichen, Gericht, Zeitfenster<br>• Namen der VB, die je Zeitfenster<br>verfügbar sind (auch in der Kalenderdatei)<br>• Bei jeder Antwort: Name<br>der antwortenden Person<br>• Link zur Terminanfrage"]:::sent
+    G7S["An den Mailserver:<br>• E-Mail-Adresse der Richter:in<br>• Aktenzeichen, Gericht, Zeitfenster<br>• Namen der VB, die je Zeitfenster<br>verfügbar sind (nicht in der<br>Kalenderdatei)<br>• Bei jeder Antwort: Name<br>der antwortenden Person<br>• Link zur Terminanfrage"]:::sent
     GDB["Gelöscht mit dem Konto<br>der Richter:in<br>📋 TODO:<br>Automatische Löschung<br>30 Tage nach der<br>letzten Bearbeitung"]:::deletion
 
     G1 --> G2

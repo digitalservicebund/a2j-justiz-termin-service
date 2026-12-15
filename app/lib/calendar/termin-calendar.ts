@@ -28,8 +28,6 @@ export type CalendarSlot = Slot & {
   cancelled?: boolean;
   // The slot the Termin was confirmed for: its event is confirmed and covers the chosen window.
   confirmed?: boolean;
-  // Who said they are available. Left out while nobody has answered yet.
-  availableNames?: string[];
   // The remaining windows within the event, when the answers left more than one.
   windows?: TimeRange[];
 };
@@ -75,7 +73,8 @@ export const availableNames = ({ responses }: Pick<AnsweredSlot, "responses">) =
 
 // The event of a slot in the judge's calendar. It keeps the id of the slot and shrinks to what is
 // left of it: from the start of the first remaining window to the end of the last one. A cancelled
-// slot keeps its proposed times.
+// slot keeps its proposed times. It does not name the participants: calendars are shared and
+// synchronized to other services, so their names stay in the app and the mails.
 export function toCalendarSlot(slot: AnsweredSlot): CalendarSlot {
   const first = slot.remaining.at(0);
   const last = slot.remaining.at(-1);
@@ -84,7 +83,6 @@ export function toCalendarSlot(slot: AnsweredSlot): CalendarSlot {
     id: slot.id,
     start: first.start,
     end: last.end,
-    availableNames: availableNames(slot),
     ...(slot.remaining.length > 1 ? { windows: slot.remaining } : {}),
   };
 }
@@ -94,7 +92,7 @@ export const TERMIN_CALENDAR_CONTENT_TYPE = "text/calendar; charset=utf-8; metho
 // One tentative event per proposed time slot, so the judge's calendar shows them as busy until a
 // slot is confirmed. Times are UTC, which spares the calendar a time zone definition.
 function describe(
-  { cancelled, confirmed, availableNames, windows }: CalendarSlot,
+  { cancelled, confirmed, windows }: CalendarSlot,
   { aktenzeichen, court, terminUrl, synchronizedAt }: TerminEvents,
 ) {
   const link = `Termin öffnen, ändern oder bestätigen: ${terminUrl}`;
@@ -123,9 +121,6 @@ function describe(
   return [
     `Vorläufiger Zeitraum für die Verhandlung ${aktenzeichen}.`,
     ...courtLine,
-    ...(availableNames
-      ? [`Verfügbar: ${availableNames.length > 0 ? availableNames.join(", ") : "–"}`]
-      : []),
     ...(windows
       ? [
           `Mögliche Zeiträume: ${windows.map(({ start, end }) => `${formatTime(start)} bis ${formatTime(end)}`).join(", ")}`,
