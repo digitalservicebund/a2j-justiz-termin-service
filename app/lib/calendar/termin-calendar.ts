@@ -68,9 +68,6 @@ function fold(line: string): string[] {
 export const isCancelled = ({ remaining }: Pick<AnsweredSlot, "remaining">) =>
   remaining.length === 0;
 
-export const availableNames = ({ responses }: Pick<AnsweredSlot, "responses">) =>
-  responses.filter(({ available }) => available).map(({ name }) => name);
-
 // The event of a slot in the judge's calendar. It keeps the id of the slot and shrinks to what is
 // left of it: from the start of the first remaining window to the end of the last one. A cancelled
 // slot keeps its proposed times. It does not name the participants: calendars are shared and

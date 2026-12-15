@@ -158,6 +158,10 @@ export type AnsweredSlot = Slot & {
   remaining: TimeRange[];
 };
 
+// The names of the participants who said they are available for the slot.
+export const availableNames = ({ responses }: Pick<AnsweredSlot, "responses">) =>
+  responses.filter(({ available }) => available).map(({ name }) => name);
+
 export type Availability = {
   minDurationMinutes: number | null;
   // Sorted by start.

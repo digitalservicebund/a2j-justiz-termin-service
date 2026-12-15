@@ -1,8 +1,11 @@
-import type { AnsweredSlot, FeedAppointment } from "~/core/domain/availability";
+import {
+  availableNames,
+  type AnsweredSlot,
+  type FeedAppointment,
+} from "~/core/domain/availability";
 import { formatDayWithWeekday, formatTime } from "~/core/domain/time/format";
 import type { TimeRange } from "~/core/domain/time/time-range";
 import { berlinDay } from "~/core/domain/time/time-zone";
-import { availableNames } from "~/lib/calendar/termin-calendar";
 
 type Status = "confirmed" | "tentative" | "cancelled";
 

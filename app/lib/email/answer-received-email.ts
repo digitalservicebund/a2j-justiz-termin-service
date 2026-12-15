@@ -1,10 +1,9 @@
 import html from "html-template-tag";
 
-import type { ResponseOverview } from "../../core/domain/availability.ts";
+import { availableNames, type ResponseOverview } from "../../core/domain/availability.ts";
 import { formatRange, formatTime } from "../../core/domain/time/format.ts";
 import type { TimeRange } from "../../core/domain/time/time-range.ts";
 import {
-  availableNames,
   createTerminCalendar,
   isCancelled,
   TERMIN_CALENDAR_CONTENT_TYPE,
