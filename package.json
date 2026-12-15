@@ -36,6 +36,7 @@
     "compression": "1.8.2",
     "express": "5.3.0",
     "html-template-tag": "5.0.0",
+    "imapflow": "2.12.4",
     "isbot": "5.2.5",
     "kysely": "0.29.9",
     "nodemailer": "10.6.6",
