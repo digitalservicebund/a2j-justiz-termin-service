@@ -9,10 +9,13 @@ import { xjustizErrors } from "../tests/xjustiz.ts";
 import {
   BASE_PATH,
   baseURL,
+  deliverToMailbox,
   ervMessages,
   expect,
+  mailboxMessages,
   readErvMessage,
   readMail,
+  runDailyJob,
   signIn,
   test,
 } from "./fixtures.ts";
@@ -282,6 +285,84 @@ test("an ERV invitation the ERV does not deliver shows as not delivered and can 
       return invitationSection(page).getByText("Per ERV: nicht zugestellt").count();
     })
     .toBe(2);
+});
+
+// What the guest's mail server sends back when it cannot deliver a mail after it accepted it: a
+// delivery status notification (RFC 3464) that quotes the headers of the mail.
+function bounceOf(email: string, messageId: string, status: string) {
+  return [
+    "From: Mail Delivery System <mailer-daemon@example.com>",
+    "To: jts@example.com",
+    "Subject: Undelivered Mail Returned to Sender",
+    'Content-Type: multipart/report; report-type=delivery-status; boundary="B"',
+    "",
+    "--B",
+    "Content-Type: text/plain",
+    "",
+    "Your message could not be delivered.",
+    "--B",
+    "Content-Type: message/delivery-status",
+    "",
+    "Reporting-MTA: dns; mx.example.com",
+    "",
+    `Final-Recipient: rfc822; ${email}`,
+    `Action: ${status.startsWith("5.") ? "failed" : "delayed"}`,
+    `Status: ${status}`,
+    "",
+    "--B",
+    "Content-Type: text/rfc822-headers",
+    "",
+    `To: ${email}`,
+    `Message-ID: <${messageId}>`,
+    "Subject: Einladung zur Terminanfrage",
+    "--B--",
+    "",
+  ].join("\r\n");
+}
+
+test("an e-mail invitation that bounces shows as not sent after the daily job, which deletes the bounce", async ({
+  page,
+  users,
+  db,
+}) => {
+  const judge = await users.create({ roles: ["richter"] });
+  const guestEmail = users.email();
+  const { id } = await seed(db, judge.id, guestEmail, "draft");
+  await signIn(page, judge);
+  await create(page, id);
+
+  // The invitation is recorded with the id of its Message-ID, which the bounce quotes.
+  const { messageId } = await readMail(page.request, guestEmail, "Einladung zur Terminanfrage");
+  const invitation = await db
+    .selectFrom("participant_invitation")
+    .innerJoin("participant", "participant.id", "participant_invitation.participant_id")
+    .select(["participant_invitation.id", "correlation_id"])
+    .where("participant.email", "=", guestEmail)
+    .executeTakeFirstOrThrow();
+  expect(messageId).toMatch(new RegExp(`^${invitation.correlation_id}@`));
+
+  const delayed = bounceOf(guestEmail, messageId, "4.4.1");
+  await deliverToMailbox(page.request, delayed);
+  await deliverToMailbox(page.request, bounceOf(guestEmail, messageId, "5.1.1"));
+
+  const run = runDailyJob();
+  expect(run.status, run.output).toBe(0);
+  // The log names no address.
+  expect(run.output).not.toContain(guestEmail);
+
+  const bounced = await db
+    .selectFrom("participant_invitation")
+    .select(["status", "failure"])
+    .where("id", "=", invitation.id)
+    .executeTakeFirstOrThrow();
+  expect(bounced).toEqual({ status: "failed", failure: "bounced" });
+  await openGuest(page, id, "Person A");
+  await expect(invitationSection(page)).toContainText("Per E-Mail: nicht gesendet");
+
+  // The permanent bounce is gone; a delay report is not a bounce and stays.
+  const left = (await mailboxMessages(page.request)).map(({ raw }) => raw);
+  expect(left).toContain(delayed);
+  expect(left.filter((raw) => raw.includes(messageId))).toEqual([delayed]);
 });
 
 test("a closed Terminanfrage shows the guests but cannot send invitations again", async ({

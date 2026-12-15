@@ -1,4 +1,3 @@
-import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
 import type { Kysely } from "kysely";
@@ -12,6 +11,7 @@ import {
   readErvMessage,
   readMail,
   ervMessages,
+  runDailyJob,
   test,
 } from "./fixtures.ts";
 
@@ -31,16 +31,6 @@ const twoDaysAgo = new Date(Date.now() - 2 * DAY_MS);
 // Obviously fake contacts, new per test, so each test finds its own mails and ERV messages.
 const newEmail = (who: string) => `${who}.${randomUUID()}@example.com`;
 const newSafeId = () => `DE.Example.${randomUUID()}.0001`;
-
-// Runs the job once, as the CronJob does, with the E2E settings Playwright loaded.
-function runDailyJob() {
-  const result = spawnSync("node", ["build/server/daily.js"], {
-    env: process.env,
-    encoding: "utf8",
-    timeout: 60_000,
-  });
-  return { status: result.status, output: `${result.stdout}${result.stderr}` };
-}
 
 async function seedAppointment(
   db: Kysely<Database>,

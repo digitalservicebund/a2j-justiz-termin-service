@@ -1,4 +1,4 @@
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
 import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
@@ -102,6 +102,8 @@ const messageListSchema = z.object({
   messages: z.array(
     z.object({
       ID: z.string(),
+      // The Message-ID header without its angle brackets.
+      MessageID: z.string(),
       To: z.array(z.object({ Address: z.string() })),
       Subject: z.string(),
     }),
@@ -141,7 +143,7 @@ export async function readMail(request: APIRequestContext, email: string, subjec
   const find = async () =>
     (await messages(request, email)).find((message) => message.Subject === subject);
   await expect.poll(find).toBeDefined();
-  const { ID } = (await find())!;
+  const { ID, MessageID } = (await find())!;
   const response = await request.get(`${mailpitURL}/api/v1/message/${ID}`, {
     headers: { Origin: mailpitURL },
   });
@@ -158,7 +160,7 @@ export async function readMail(request: APIRequestContext, email: string, subjec
     expect(part.status()).toBe(200);
     attachments[FileName] = await part.text();
   }
-  return { text: mail.Text, attachments };
+  return { text: mail.Text, attachments, messageId: MessageID };
 }
 
 // The mails to the address with this subject.
@@ -173,6 +175,34 @@ export async function notifyOnEachAnswer(db: Kysely<Database>, userId: string) {
     .values({ user_id: userId, notify_on_each_answer: true })
     .onConflict((oc) => oc.column("user_id").doUpdateSet({ notify_on_each_answer: true }))
     .execute();
+}
+
+// Runs the daily job once, as the CronJob does: the built build/server/daily.js with the E2E
+// settings Playwright loaded.
+export function runDailyJob() {
+  const result = spawnSync("node", ["build/server/daily.js"], {
+    env: process.env,
+    encoding: "utf8",
+    timeout: 60_000,
+  });
+  return { status: result.status, output: `${result.stdout}${result.stderr}` };
+}
+
+const imapApiURL = requireEnv("IMAP_API_URL");
+
+// The mails in the mailbox the daily job reads the bounces from (the fake IMAP), oldest first.
+export async function mailboxMessages(request: APIRequestContext) {
+  const response = await request.get(`${imapApiURL}/messages`);
+  expect(response.status()).toBe(200);
+  return z
+    .object({ messages: z.array(z.object({ uid: z.number(), raw: z.string() })) })
+    .parse(await response.json()).messages;
+}
+
+// Puts a raw mail into that mailbox, as a mail server does that sends a bounce back.
+export async function deliverToMailbox(request: APIRequestContext, raw: string) {
+  const response = await request.post(`${imapApiURL}/messages`, { data: raw });
+  expect(response.status()).toBe(201);
 }
 
 const ervVersandURL = requireEnv("ERV_VERSAND_URL");
