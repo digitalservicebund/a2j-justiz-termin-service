@@ -94,7 +94,6 @@ const key = (slotId: string, start: string, end: string) =>
   windowKey({ slotId, start: new Date(start), end: new Date(end) });
 
 const ANSWER_SUBJECT = "Neue Antwort auf Ihre Terminanfrage";
-const NO_WINDOW_SUBJECT = "Kein Zeitfenster passt allen Verfahrensbeteiligten. 574 C 65412/26.";
 
 // The events of the calendar in a mail, with folded lines joined and the status of each.
 const eventStatuses = (calendar: string) =>
@@ -227,6 +226,8 @@ test("a guest who has no time at all is told that no option works", async ({ pag
   await expect(page.getByText(/– verfügbar$/)).toHaveCount(0);
 
   await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
+  // The Terminanfrage stays open, so the guest may share Abwesenheiten first.
+  await skipAbsences(page);
 
   await expect(page).toHaveURL(new RegExp(`/anfrage/${token}/naechste-schritte\\?teilnehmer=`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
@@ -244,30 +245,19 @@ test("a guest who has no time at all is told that no option works", async ({ pag
     .execute();
   expect(statuses.map((response) => response.status)).toEqual(["no", "no", "no"]);
 
-  // No window is left, so the appointment is cancelled and the judge is told that the survey is
-  // finished. With the defaults that is the only mail.
+  // No window is left for everyone, but the appointment stays open: the judge decides. Nobody was
+  // invited by name, so the survey is not finished, and with the defaults the judge gets no mail.
   const { status, finished_notified_at } = await db
     .selectFrom("appointment")
     .select(["status", "finished_notified_at"])
     .where("id", "=", id)
     .executeTakeFirstOrThrow();
-  expect(status).toBe("cancelled");
-  expect(finished_notified_at).not.toBeNull();
-  const mail = await readMail(page.request, judge.email, NO_WINDOW_SUBJECT);
-  expect(mail.text).toContain("Kein Zeitfenster passt.");
-  // Mailpit gives the text with CRLF line ends.
-  expect(mail.text).toContain(
-    `Neue Terminanfrage starten:\r\n${new URL(`${BASE_PATH}/overview/new`, page.url()).href}\r\n`,
-  );
+  expect(status).toBe("open");
+  expect(finished_notified_at).toBeNull();
   expect(await mailsWithSubject(page.request, judge.email, ANSWER_SUBJECT)).toEqual([]);
-  expect(eventStatuses(mail.attachments["terminanfrage.ics"]!)).toEqual([
-    "CANCELLED",
-    "CANCELLED",
-    "CANCELLED",
-  ]);
 });
 
-test("every answer raises the calendar sequence, and the last window being ruled out cancels the appointment", async ({
+test("every answer raises the calendar sequence, and every guest is offered every window", async ({
   page,
   browser,
   users,
@@ -280,7 +270,7 @@ test("every answer raises the calendar sequence, and the last window being ruled
     (
       await db
         .selectFrom("appointment")
-        .select(["calendar_sequence", "status"])
+        .select("calendar_sequence")
         .where("id", "=", id)
         .executeTakeFirstOrThrow()
     ).calendar_sequence;
@@ -303,50 +293,37 @@ test("every answer raises the calendar sequence, and the last window being ruled
   ]);
   expect(await sequence()).toBe(1);
 
-  // Guest D is only offered the first window and cannot attend it either.
+  // Guest D is still offered all three windows, and cannot attend any of them.
   const guest = await browser.newPage();
   await guest.goto(`${BASE_PATH}/anfrage/${token}`);
-  await expect(guest.getByRole("checkbox", { name: /^Verfügbar/ })).toHaveCount(1);
+  await expect(guest.getByRole("checkbox", { name: /^Verfügbar/ })).toHaveCount(3);
   await guest.getByRole("textbox", { name: "Ihr Name" }).fill("Guest D");
   await guest.getByRole("checkbox", { name: "Kein Zeitfenster passt" }).check();
   await guest.getByRole("button", { name: "Weiter" }).click();
   await guest.getByRole("button", { name: "Terminanfrage abschließen" }).click();
-
-  // The guest who ruled out the last window still gets the sorry page, not a 404.
+  await skipAbsences(guest);
   await expect(guest.getByRole("heading", { level: 1 })).toHaveText(
     "Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben.",
   );
   await guest.close();
 
-  // The answer that leaves no window gets only the mail about the finished survey, not a second
-  // mail about the answer.
-  const second = await readMail(page.request, judge.email, NO_WINDOW_SUBJECT);
-  expect(second.attachments["terminanfrage.ics"]).toContain("SEQUENCE:2");
-  expect(await mailsWithSubject(page.request, judge.email, ANSWER_SUBJECT)).toHaveLength(1);
-  expect(eventStatuses(second.attachments["terminanfrage.ics"]!)).toEqual([
-    "CANCELLED",
-    "CANCELLED",
-    "CANCELLED",
-  ]);
+  // No window is left for everyone. The judge gets the mail about the answer, and the appointment
+  // stays open.
+  await expect
+    .poll(async () => (await mailsWithSubject(page.request, judge.email, ANSWER_SUBJECT)).length)
+    .toBe(2);
   expect(await sequence()).toBe(2);
   expect(
     (await db.selectFrom("appointment").select("status").where("id", "=", id).executeTakeFirst())
       ?.status,
-  ).toBe("cancelled");
+  ).toBe("open");
 
-  // The survey of a cancelled appointment keeps telling later guests the same.
+  // A later guest is still offered every window.
   await page.goto(`${BASE_PATH}/anfrage/${token}`);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben.",
+    "Geben Sie Ihre Verfügbarkeiten an",
   );
-  // It names the court and lists what was proposed, but has no sidebar.
-  await expect(page.getByRole("navigation", { name: "Bereiche" })).toHaveCount(0);
-  await expect(page.getByRole("navigation", { name: "Brotkrumen" })).toContainText("Terminanfrage");
-  await expect(page.getByText("574 C 65412/26")).toBeVisible();
-  await expect(page.getByText("Gericht", { exact: true })).toBeVisible();
-  await expect(page.getByText("Amtsgericht Biberach an der Riß")).toBeVisible();
-  await expect(page.getByText(/^\d\d:\d\d bis \d\d:\d\d$/)).toHaveCount(3);
-  await expect(page.getByRole("button", { name: "Problem mit dieser Seite melden" })).toBeVisible();
+  await expect(page.getByRole("checkbox", { name: /^Verfügbar/ })).toHaveCount(3);
 });
 
 test("the form needs a name and an answer", async ({ page, users, db }) => {
@@ -453,7 +430,11 @@ test("a personal link knows the guest, asks for no name and answers once", async
   await expect(page).toHaveURL(new RegExp(`/anfrage/${token}/naechste-schritte\\?teilnehmer=`));
 });
 
-test("a window another participant has no time for is not offered", async ({ page, users, db }) => {
+test("a window another participant has no time for is still offered", async ({
+  page,
+  users,
+  db,
+}) => {
   const judge = await users.create({ roles: ["richter"] });
   await notifyOnEachAnswer(db, judge.id);
   const { id, token, slotIds } = await seedSurvey(db, judge.id);
@@ -469,9 +450,8 @@ test("a window another participant has no time for is not offered", async ({ pag
   ]);
 
   await page.goto(`${BASE_PATH}/anfrage/${token}`);
-  await expect(page.getByRole("checkbox", { name: /^Verfügbar/ })).toHaveCount(2);
-  await expect(page.getByRole("checkbox", { name: FIRST })).toHaveCount(0);
-  await expect(page.getByRole("heading", { level: 2, name: "9. November 2099" })).toHaveCount(0);
+  await expect(page.getByRole("checkbox", { name: /^Verfügbar/ })).toHaveCount(3);
+  await expect(page.getByRole("checkbox", { name: FIRST })).toBeVisible();
 
   await page.getByRole("textbox", { name: "Ihr Name" }).fill("Guest C");
   await page.getByRole("checkbox", { name: THIRD }).check();
@@ -491,7 +471,7 @@ test("a window another participant has no time for is not offered", async ({ pag
   expect(calendar).toContain("SEQUENCE:1");
 });
 
-test("a guest sees the sorry page right away when every window is ruled out", async ({
+test("a guest is offered every window even when the others leave none", async ({
   page,
   users,
   db,
@@ -511,16 +491,11 @@ test("a guest sees the sorry page right away when every window is ruled out", as
 
   await page.goto(`${BASE_PATH}/anfrage/${token}`);
 
-  await expect(page).toHaveURL(new RegExp(`/anfrage/${token}$`));
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben.",
+    "Geben Sie Ihre Verfügbarkeiten an",
   );
-  await expect(page.getByRole("checkbox")).toHaveCount(0);
-  await expect(page.getByRole("button", { name: "Weiter" })).toHaveCount(0);
-
-  // The review does not let anyone answer either.
-  await page.goto(`${BASE_PATH}/anfrage/${token}/zusammenfassung?name=Guest+C&keines=1`);
-  await expect(page).toHaveURL(new RegExp(`/anfrage/${token}$`));
+  await expect(page.getByRole("checkbox", { name: /^Verfügbar/ })).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Weiter" })).toBeVisible();
 });
 
 test("unknown, draft and closed surveys are not found", async ({ page, users, db }) => {
@@ -570,7 +545,7 @@ test("answering a survey that closed in the meantime stores nothing", async ({
   ).toEqual([]);
 });
 
-test("a smaller availability window is stored and narrows the slot for the next guest", async ({
+test("a smaller availability window is stored and narrows the slot in the judge's calendar", async ({
   page,
   browser,
   users,
@@ -637,95 +612,23 @@ test("a smaller availability window is stored and narrows the slot for the next 
   expect(calendar).toContain("DTSTART:20991109T150000Z");
   expect(calendar).toContain("DTEND:20991109T163000Z");
 
-  // Guest D is offered what is left: the first slot from 16:00 to 17:30 only.
+  // Guest D is still offered every slot as the judge proposed it.
   const guest = await browser.newPage();
   await guest.goto(`${BASE_PATH}/anfrage/${token}`);
-  await expect(guest.getByRole("checkbox", { name: /^Verfügbar/ })).toHaveCount(2);
-  await expect(
-    guest.getByRole("checkbox", { name: "Verfügbar am 9. November 2099, 16:00 bis 17:30" }),
-  ).toBeVisible();
-  await expect(guest.getByRole("checkbox", { name: FIRST })).toHaveCount(0);
+  await expect(guest.getByRole("checkbox", { name: /^Verfügbar/ })).toHaveCount(3);
+  await expect(guest.getByRole("checkbox", { name: FIRST })).toBeVisible();
 
-  // The whole slot cannot be answered any more, and neither can a window shorter than the
-  // minimum duration: both go back to the form.
-  for (const stale of [
-    key(slotIds[0]!, "2099-11-09T14:30:00Z", "2099-11-09T17:00:00Z"),
-    key(slotIds[0]!, "2099-11-09T15:00:00Z", "2099-11-09T15:59:00Z"),
-  ]) {
-    await guest.goto(
-      `${BASE_PATH}/anfrage/${token}/zusammenfassung?name=Guest+D&verfuegbar=${stale}`,
-    );
-    await expect(guest).toHaveURL(new RegExp(`/anfrage/${token}\\?name=Guest\\+D`));
-  }
+  // A window shorter than the minimum duration goes back to the form.
+  const short = key(slotIds[0]!, "2099-11-09T15:00:00Z", "2099-11-09T15:59:00Z");
+  await guest.goto(
+    `${BASE_PATH}/anfrage/${token}/zusammenfassung?name=Guest+D&verfuegbar=${short}`,
+  );
+  await expect(guest).toHaveURL(new RegExp(`/anfrage/${token}\\?name=Guest\\+D`));
   await guest.close();
 
   expect(
     await db.selectFrom("participant").select("id").where("appointment_id", "=", id).execute(),
   ).toHaveLength(1);
-});
-
-test("the appointment is cancelled when the guests have no time in common that is long enough", async ({
-  page,
-  users,
-  db,
-}) => {
-  const judge = await users.create({ roles: ["richter"] });
-  const { id, token, slotIds } = await seedSurvey(db, judge.id, "open", 60);
-  const { id: other } = await db
-    .insertInto("participant")
-    .values({ appointment_id: id, name: "Guest E", type: "universal" })
-    .returning("id")
-    .executeTakeFirstOrThrow();
-  // Guest E can only attend the first slot, from 15:30 to 17:00.
-  await seedResponses(db, other, [
-    {
-      slotId: slotIds[0]!,
-      status: "yes",
-      window: ["2099-11-09T14:30:00Z", "2099-11-09T16:00:00Z"],
-    },
-    { slotId: slotIds[1]!, status: "no" },
-    { slotId: slotIds[2]!, status: "no" },
-  ]);
-
-  // Guest C is offered that window and can attend its first hour only. Together with a second
-  // guest who can attend the last hour only, nothing would be left.
-  await page.goto(`${BASE_PATH}/anfrage/${token}`);
-  await expect(page.getByRole("checkbox", { name: /^Verfügbar/ })).toHaveCount(1);
-  const firstHour = key(slotIds[0]!, "2099-11-09T14:30:00Z", "2099-11-09T15:30:00Z");
-  await page.goto(
-    `${BASE_PATH}/anfrage/${token}/zusammenfassung?name=Guest+C&verfuegbar=${firstHour}`,
-  );
-  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
-  await skipAbsences(page);
-  await expect(page).toHaveURL(new RegExp(`/anfrage/${token}/naechste-schritte`));
-
-  const status = () =>
-    db
-      .selectFrom("appointment")
-      .select("status")
-      .where("id", "=", id)
-      .executeTakeFirstOrThrow()
-      .then((row) => row.status);
-  expect(await status()).toBe("open");
-
-  // Guest D can only attend from 16:15, which leaves 15 minutes with Guest C: less than the
-  // minimum duration, so the answer is not accepted as it stands. The form still shows the window,
-  // so Guest D can remove it. Saying no then cancels the appointment.
-  const lastPart = key(slotIds[0]!, "2099-11-09T15:15:00Z", "2099-11-09T15:30:00Z");
-  await page.goto(
-    `${BASE_PATH}/anfrage/${token}/zusammenfassung?name=Guest+D&verfuegbar=${lastPart}`,
-  );
-  await expect(page).toHaveURL(new RegExp(`/anfrage/${token}\\?name=Guest\\+D`));
-  await expect(page.getByText("16:15 bis 16:30 – verfügbar")).toBeVisible();
-  await page.getByRole("button", { name: /^Zeitfenster 16:15 bis 16:30 .* löschen$/ }).click();
-  await expect(page.getByText("16:15 bis 16:30 – verfügbar")).toHaveCount(0);
-  await page.getByRole("checkbox", { name: "Kein Zeitfenster passt" }).check();
-  await page.getByRole("button", { name: "Weiter" }).click();
-  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
-    "Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben.",
-  );
-  expect(await status()).toBe("cancelled");
 });
 
 test("a guest adds, changes and removes smaller windows and finishes with them", async ({

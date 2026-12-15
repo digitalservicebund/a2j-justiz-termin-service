@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import type { Kysely } from "kysely";
 
 import type { AppointmentStatus, Database } from "../app/database/types.ts";
-import { BASE_PATH, expect, signIn, test } from "./fixtures.ts";
+import { BASE_PATH, expect, signIn, skipAbsences, test } from "./fixtures.ts";
 
 // Every page runs through axe-core in the light and the dark colour scheme. The app follows the
 // system preference, so a colour that does not switch with it (a fixed palette token instead of a
@@ -249,6 +249,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page, colorScheme, "the survey review");
 
       await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
+      await skipAbsences(page);
       await expect(page).toHaveURL(/\/naechste-schritte\?teilnehmer=/);
       await expectAccessible(page, colorScheme, "the survey result");
     });

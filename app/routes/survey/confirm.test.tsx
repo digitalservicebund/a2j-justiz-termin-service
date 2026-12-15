@@ -83,7 +83,7 @@ const settings = (onFinished: boolean, onEachAnswer: boolean) =>
   vi
     .mocked(getJudgeNotificationSettings)
     .mockResolvedValue({ onFinished, onEachAnswer, onDeadlineReached: true });
-const finishWith = (finished: "all-answered" | "no-window" | null) =>
+const finishWith = (finished: "all-answered" | null) =>
   vi.mocked(saveAnswer).mockResolvedValue({ saved: true, participantId: "p9", finished });
 
 describe("survey confirm route", () => {
@@ -246,19 +246,16 @@ describe("survey confirm route", () => {
       expect(response.location).toBe("/anfrage/t1/abwesenheiten?teilnehmer=p9");
     });
 
-    it.each(["all-answered", "no-window"] as const)(
-      "sends only the finished e-mail for the answer that finished the survey (%s)",
-      async (reason) => {
-        settings(true, true);
-        finishWith(reason);
+    it("sends only the finished e-mail for the answer that finished the survey", async () => {
+      settings(true, true);
+      finishWith("all-answered");
 
-        await action({ request: postRequest(finish), params });
+      await action({ request: postRequest(finish), params });
 
-        expect(issueResponseOverview).toHaveBeenCalledWith({ db: true }, "a1");
-        expect(sendSurveyFinishedEmail).toHaveBeenCalledWith(overview, reason, "p9");
-        expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
-      },
-    );
+      expect(issueResponseOverview).toHaveBeenCalledWith({ db: true }, "a1");
+      expect(sendSurveyFinishedEmail).toHaveBeenCalledWith(overview, "all-answered", "p9");
+      expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
+    });
 
     it("sends the finished e-mail with the defaults", async () => {
       settings(true, false);
@@ -271,7 +268,7 @@ describe("survey confirm route", () => {
 
     it("sends nothing for the last answer when the judge switched the finished e-mail off", async () => {
       settings(false, true);
-      finishWith("no-window");
+      finishWith("all-answered");
 
       await action({ request: postRequest(finish), params });
 
@@ -291,7 +288,7 @@ describe("survey confirm route", () => {
 
     it("sends nothing at all with both switched off", async () => {
       settings(false, false);
-      for (const finished of [null, "all-answered", "no-window"] as const) {
+      for (const finished of [null, "all-answered"] as const) {
         finishWith(finished);
         await action({ request: postRequest(finish), params });
       }

@@ -7,8 +7,8 @@ import type { UserRole } from "../core/domain/user.ts";
 // "draft": user is still working on it
 // "open": waiting for other participants to respond
 // "confirmed": a given time_slot has been chosen
-// "cancelled": no time_slot was possible for all participants
-export type AppointmentStatus = "draft" | "open" | "confirmed" | "cancelled";
+// Until migration 0026 there was also "cancelled", when no time_slot was possible for all.
+export type AppointmentStatus = "draft" | "open" | "confirmed";
 // "yes": available in the windows of the response, which lie within the slot
 // "no": not available at any time in the slot
 type ResponseStatus = "yes" | "no";

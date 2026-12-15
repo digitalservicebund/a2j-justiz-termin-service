@@ -150,7 +150,7 @@ test("a judge sees when the Rückmeldedatum of an open Terminanfrage is reached"
   const row = (aktenzeichen: string) => page.locator("tbody tr", { hasText: aktenzeichen });
   await expect(row("574 C 7/99")).toContainText("Rückmeldedatum erreicht");
   // The deadline day itself is not over until 23:59.
-  await expect(row("574 C 9/99")).toContainText("Offen für Rückmeldungen");
+  await expect(row("574 C 9/99")).toContainText("0 Rückmeldungen");
 
   await page.goto(`${BASE_PATH}/overview/${reached}`);
   await expect(

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { describeStatus } from "./status";
+import { describeStatus, overviewState } from "./status";
 
 // 15:30 Berlin time in November is 14:30 UTC; Monday 9 November 2026.
 const slot = {
@@ -19,6 +19,7 @@ describe("describeStatus", () => {
   it("marks drafts as grey", () => {
     expect(describeStatus({ status: "draft", confirmedSlot: null })).toEqual({
       type: "custom-grey",
+      icon: { set: "kern", name: "edit" },
       text: "Entwurf",
     });
   });
@@ -26,28 +27,46 @@ describe("describeStatus", () => {
   it("marks open appointments as waiting for replies", () => {
     expect(describeStatus({ status: "open", confirmedSlot: null })).toEqual({
       type: "info",
-      text: "Offen für Rückmeldungen",
+      icon: { set: "kern", name: "info" },
+      text: "0 Rückmeldungen",
     });
   });
 
-  it("marks cancelled appointments as a warning, not an error", () => {
-    expect(describeStatus({ status: "cancelled", confirmedSlot: null })).toEqual({
+  it("counts the answers of an open appointment", () => {
+    const open = { status: "open" as const, confirmedSlot: null };
+    expect(describeStatus({ ...open, responses: 1 }).text).toBe("1 Rückmeldung");
+    expect(describeStatus({ ...open, responses: 4 }).text).toBe("4 Rückmeldungen");
+  });
+
+  it("warns that everyone answered, also past the Rückmeldedatum", () => {
+    const allAnswered = { status: "open" as const, confirmedSlot: null, allAnswered: true };
+    const expected = {
       type: "warning",
-      text: "Kein Zeitfenster passt",
-    });
+      icon: { set: "kern", name: "warning" },
+      text: "Alle haben ihre Verfügbarkeiten angegeben",
+    };
+    expect(describeStatus({ ...allAnswered, responses: 2 })).toEqual(expected);
+    expect(
+      describeStatus(
+        { ...allAnswered, responseDeadline: "2026-11-30" },
+        new Date("2026-12-24T12:00:00+01:00"),
+      ),
+    ).toEqual(expected);
   });
 
   it("shows the date of an upcoming confirmed appointment in Berlin time", () => {
     expect(describeStatus({ status: "confirmed", confirmedSlot: slot }, before)).toEqual({
       type: "success",
-      text: "Termin ist Montag, 9. November 2026 um 15:30",
+      icon: { set: "kern", name: "success" },
+      text: "Montag, 9. November 2026 um 15:30",
     });
   });
 
-  it("greys out a confirmed appointment that is over, without the announcement", () => {
+  it("greys out a confirmed appointment that is over, with a history icon", () => {
     const after = new Date("2026-11-09T15:31:00Z");
     expect(describeStatus({ status: "confirmed", confirmedSlot: slot }, after)).toEqual({
       type: "custom-grey",
+      icon: { set: "a2j", name: "history" },
       text: "Montag, 9. November 2026 um 15:30",
     });
   });
@@ -69,19 +88,21 @@ describe("describeStatus", () => {
         { status: "confirmed", confirmedSlot: summer },
         new Date("2026-07-01T12:00:00Z"),
       ).text,
-    ).toBe("Termin ist Montag, 3. August 2026 um 13:30");
+    ).toBe("Montag, 3. August 2026 um 13:30");
   });
   describe("Rückmeldedatum", () => {
     it("warns about an open appointment from 00:00 Berlin time on the day after the deadline", () => {
       expect(describeStatus(openWith("2026-11-30"), new Date("2026-12-01T00:00:00+01:00"))).toEqual(
         {
           type: "warning",
+          icon: { set: "kern", name: "warning" },
           text: "Rückmeldedatum erreicht",
         },
       );
       expect(describeStatus(openWith("2026-11-30"), new Date("2026-12-24T12:00:00+01:00"))).toEqual(
         {
           type: "warning",
+          icon: { set: "kern", name: "warning" },
           text: "Rückmeldedatum erreicht",
         },
       );
@@ -91,7 +112,8 @@ describe("describeStatus", () => {
       expect(describeStatus(openWith("2026-11-30"), new Date("2026-11-30T23:59:59+01:00"))).toEqual(
         {
           type: "info",
-          text: "Offen für Rückmeldungen",
+          icon: { set: "kern", name: "info" },
+          text: "0 Rückmeldungen",
         },
       );
     });
@@ -125,16 +147,33 @@ describe("describeStatus", () => {
       ).toBe("Entwurf");
       expect(
         describeStatus(
-          { status: "cancelled", confirmedSlot: null, responseDeadline: "2026-11-30" },
-          late,
-        ).text,
-      ).toBe("Kein Zeitfenster passt");
-      expect(
-        describeStatus(
           { status: "confirmed", confirmedSlot: slot, responseDeadline: "2026-11-30" },
           before,
         ),
-      ).toEqual({ type: "success", text: "Termin ist Montag, 9. November 2026 um 15:30" });
+      ).toEqual({
+        type: "success",
+        icon: { set: "kern", name: "success" },
+        text: "Montag, 9. November 2026 um 15:30",
+      });
+    });
+  });
+
+  describe("overviewState", () => {
+    it("tells upcoming from past by the end of the slot", () => {
+      expect(overviewState({ status: "confirmed", confirmedSlot: slot }, before)).toBe("upcoming");
+      expect(
+        overviewState(
+          { status: "confirmed", confirmedSlot: slot },
+          new Date("2026-11-09T15:31:00Z"),
+        ),
+      ).toBe("past");
+    });
+
+    it("tells an open appointment past its Rückmeldedatum from one still waiting", () => {
+      expect(overviewState(openWith("2026-11-30"), before)).toBe("open");
+      expect(overviewState(openWith("2026-11-30"), new Date("2026-12-01T12:00:00Z"))).toBe(
+        "deadline-reached",
+      );
     });
   });
 });

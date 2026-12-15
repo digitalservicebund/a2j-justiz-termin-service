@@ -41,8 +41,8 @@ export function notificationSettings(row: NotificationRow | undefined): Notifica
   };
 }
 
-// Why a Terminanfrage is finished: every invited guest answered, or no window is left for all.
-export type FinishedReason = "all-answered" | "no-window";
+// Why a Terminanfrage is finished: every invited guest answered.
+export type FinishedReason = "all-answered";
 
 // The e-mail the judge gets for an answer, if any. The answer that finished the Terminanfrage only
 // gets the e-mail about that, never the one about the answer as well.

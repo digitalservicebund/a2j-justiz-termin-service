@@ -22,7 +22,16 @@ const open = {
   aktenzeichen: "574 C 2/99",
   court: "Court X",
   href: appointmentPath("b"),
-  badge: describeStatus({ status: "open", confirmedSlot: null }),
+  badge: describeStatus({ status: "open", confirmedSlot: null, responses: 0 }),
+};
+
+// Open, and everyone the judge invited has answered.
+const allAnswered = {
+  id: "d",
+  aktenzeichen: "574 C 4/99",
+  court: null,
+  href: appointmentPath("d"),
+  badge: describeStatus({ status: "open", confirmedSlot: null, responses: 3, allAnswered: true }),
 };
 
 // Open, with the Rückmeldedatum over: shown from 00:00 on the day after it.
@@ -45,23 +54,18 @@ const upcoming = {
   badge: describeStatus({ status: "confirmed", confirmedSlot: upcomingSlot }),
 };
 
+// In the order "Sortieren: Status" puts them, as in the design.
 const entries = [
+  allAnswered,
+  deadlineReached,
+  open,
+  upcoming,
   {
     id: "a",
     aktenzeichen: "Ohne Aktenzeichen",
     court: null,
     href: draftPath("a"),
     badge: describeStatus({ status: "draft", confirmedSlot: null }),
-  },
-  open,
-  deadlineReached,
-  upcoming,
-  {
-    id: "d",
-    aktenzeichen: "574 C 4/99",
-    court: null,
-    href: appointmentPath("d"),
-    badge: describeStatus({ status: "cancelled", confirmedSlot: null }),
   },
   {
     id: "e",
@@ -86,7 +90,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       title: "Terminanfragen in allen Status",
       status: {
         kind: "differs",
-        reason: `Andere Status: „Entwurf“, „Offen für Rückmeldungen“ und „Kein Zeitfenster passt“ statt „0 Rückmeldungen“ und „Alle haben ihre Verfügbarkeiten angegeben“; bevorstehender Termin mit „Termin ist …“ vor dem Datum; vergangener Termin ohne Verlaufs-Symbol; Gericht unter dem Aktenzeichen; nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
+        reason: `Gericht unter dem Aktenzeichen; nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
       },
       loaderData: { user: judge, query, hasAppointments: true, entries },
     },
@@ -104,9 +108,18 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2632-84069"),
       status: {
         kind: "differs",
-        reason: `Status „Offen für Rückmeldungen“ statt „0 Rückmeldungen“; Gericht unter dem Aktenzeichen; nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
+        reason: `Gericht unter dem Aktenzeichen; nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
       },
       loaderData: { user: judge, query, hasAppointments: true, entries: [open] },
+    },
+    "alle-geantwortet": {
+      title: "Alle haben ihre Verfügbarkeiten angegeben",
+      figma: figma("2637-189192"),
+      status: {
+        kind: "differs",
+        reason: `Gericht unter dem Aktenzeichen; nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
+      },
+      loaderData: { user: judge, query, hasAppointments: true, entries: [allAnswered] },
     },
     "rueckmeldedatum-erreicht": {
       title: "Rückmeldedatum erreicht",
@@ -122,7 +135,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2637-209299"),
       status: {
         kind: "differs",
-        reason: `Status mit „Termin ist …“ vor dem Datum; Gericht unter dem Aktenzeichen; Breadcrumb „Übersicht“ (Figma zeigt „Auswahl des Termins“); ${common}`,
+        reason: `Gericht unter dem Aktenzeichen; Breadcrumb „Übersicht“ (Figma zeigt „Auswahl des Termins“); ${common}`,
       },
       loaderData: { user: judge, query, hasAppointments: true, entries: [upcoming] },
     },
@@ -131,7 +144,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       status: { kind: "needs-design" },
       loaderData: {
         user: judge,
-        query: { ...query, filter: "cancelled" },
+        query: { ...query, filter: "past" },
         hasAppointments: true,
         entries: [],
       },

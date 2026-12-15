@@ -90,11 +90,11 @@ describe("getOwnAppointment", () => {
   });
 
   it("accepts any of several states", async () => {
-    vi.mocked(getAppointment).mockResolvedValue(appointment("cancelled"));
+    vi.mocked(getAppointment).mockResolvedValue(appointment("confirmed"));
 
     await expect(
       getOwnAppointment("u1", "a/1", { status: PUBLISHED, otherwise: "/overview" }),
-    ).resolves.toEqual(appointment("cancelled"));
+    ).resolves.toEqual(appointment("confirmed"));
   });
 
   it("redirects an appointment in another state to the given path", async () => {

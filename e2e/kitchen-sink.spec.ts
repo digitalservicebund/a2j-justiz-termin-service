@@ -12,7 +12,7 @@ test("the kitchen sink lists the states of a page and opens one with its fixture
   await expect(page).toHaveURL(`${BASE_PATH}/kitchen-sink/uebersicht/liste`);
   await expect(page.getByRole("cell", { name: /^574 C 2\/99/ })).toBeVisible();
   const table = page.getByRole("region", { name: "Terminanfragen" });
-  await expect(table.getByText("Kein Zeitfenster passt")).toBeVisible();
+  await expect(table.getByText("Alle haben ihre Verfügbarkeiten angegeben")).toBeVisible();
 });
 
 test("a state that a form submission leads to renders its action data", async ({ page }) => {

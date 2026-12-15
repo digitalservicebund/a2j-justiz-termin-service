@@ -4,7 +4,7 @@ import type { Page } from "@playwright/test";
 import type { Kysely } from "kysely";
 
 import { markFinishedSurveys } from "../app/database/migrations/0021-judge-notifications.ts";
-import type { Database } from "../app/database/types.ts";
+import type { AppointmentStatus, Database } from "../app/database/types.ts";
 import {
   BASE_PATH,
   expect,
@@ -216,9 +216,14 @@ test("migration 0021 counts the surveys that are already finished as told", asyn
   db,
 }) => {
   const judge = await users.create({ roles: ["richter"] });
+  // "cancelled" was a status until migration 0026, which opened those Terminanfragen again.
   const seed = async (status: "draft" | "open" | "cancelled", guests: string[]) => {
     const { id } = await seedSurvey(db, judge.id, guests);
-    await db.updateTable("appointment").set({ status }).where("id", "=", id).execute();
+    await db
+      .updateTable("appointment")
+      .set({ status: status as AppointmentStatus })
+      .where("id", "=", id)
+      .execute();
     return id;
   };
   const answered = async (appointmentId: string, name: string) => {

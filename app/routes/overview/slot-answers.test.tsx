@@ -125,7 +125,7 @@ describe("Zeitfenster page loader", () => {
   });
 
   it("offers no choice once the survey is closed", async () => {
-    vi.mocked(getAppointment).mockResolvedValue({ ...open, status: "cancelled" });
+    vi.mocked(getAppointment).mockResolvedValue({ ...open, status: "confirmed" });
 
     expect(await loader({ request: new Request(url), params })).toMatchObject({
       select: "closed",

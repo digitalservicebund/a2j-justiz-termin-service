@@ -98,7 +98,7 @@ export async function action({ request, params }: { request: Request } & Params)
   // The window lies within what the answers of the ticked people leave. confirmAppointment checks
   // that again under the lock that answers are saved under.
   if (!(await confirmAppointment(getDb(), user.id, id, result.window, filters.required))) {
-    // It was confirmed or cancelled in the meantime, or an answer just took the window away; the
+    // It was confirmed in the meantime, or an answer just took the window away; the
     // detail page shows where the appointment stands.
     return redirect(appointmentPath(id));
   }

@@ -7,7 +7,6 @@ import type { FinishedReason } from "../../core/domain/notification-settings.ts"
 import { renderSurveyFinishedEmail } from "./survey-finished-email.ts";
 
 const terminUrl = "http://localhost:3000/verhandlungstermin-finder/overview/a1";
-const newTerminUrl = "http://localhost:3000/verhandlungstermin-finder/overview/new";
 
 // 09:00 to 10:30 and 14:00 to 15:00 Berlin time in summer.
 const s1 = { start: new Date("2026-09-17T07:00:00Z"), end: new Date("2026-09-17T08:30:00Z") };
@@ -38,7 +37,6 @@ const render = (reason: FinishedReason, court: string | null = "Court X") =>
     overview: overview(),
     court,
     terminUrl,
-    newTerminUrl,
     organizerEmail: "sender@example.com",
   });
 
@@ -77,37 +75,13 @@ describe("renderSurveyFinishedEmail", () => {
     });
   });
 
-  describe("when no window is left", () => {
-    it("says so in the subject", () => {
-      expect(render("no-window").subject).toBe(
-        "Kein Zeitfenster passt allen Verfahrensbeteiligten. 574 C 65412/26.",
-      );
-    });
-
-    it("links to the Termin and to a new Terminanfrage", () => {
-      const { html, text } = render("no-window");
-      for (const body of [html, text]) {
-        expect(body).toContain("Kein Zeitfenster passt.");
-        expect(body).toContain("Termin öffnen");
-        expect(body).toContain("Neue Terminanfrage starten");
-        expect(body).not.toContain("Alle haben ihre Verfügbarkeiten angegeben.");
-      }
-      expect(html).toContain(`href="${terminUrl}"`);
-      expect(html).toContain(`href="${newTerminUrl}"`);
-      expect(text).toContain(`Neue Terminanfrage starten:\n${newTerminUrl}\n`);
-    });
+  it("names the court and the Aktenzeichen", () => {
+    const { html, text } = render("all-answered");
+    expect(html).toContain("Court X");
+    expect(html).toContain(">Aktenzeichen<");
+    expect(text).toContain("Gericht: Court X\nAktenzeichen: 574 C 65412/26\n");
+    expect(events(render("all-answered"))[0]!.getFirstPropertyValue("location")).toBe("Court X");
   });
-
-  it.each<FinishedReason>(["all-answered", "no-window"])(
-    "names the court and the Aktenzeichen (%s)",
-    (reason) => {
-      const { html, text } = render(reason);
-      expect(html).toContain("Court X");
-      expect(html).toContain(">Aktenzeichen<");
-      expect(text).toContain("Gericht: Court X\nAktenzeichen: 574 C 65412/26\n");
-      expect(events(render(reason))[0]!.getFirstPropertyValue("location")).toBe("Court X");
-    },
-  );
 
   it("leaves the court out without one", () => {
     const { html, text } = render("all-answered", null);
@@ -122,7 +96,6 @@ describe("renderSurveyFinishedEmail", () => {
       overview: { ...overview(), aktenzeichen: '<script>alert("x")</script>' },
       court: null,
       terminUrl,
-      newTerminUrl,
       organizerEmail: "sender@example.com",
     });
     expect(mail.html).not.toContain("<script>");

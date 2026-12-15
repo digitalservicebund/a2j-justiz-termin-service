@@ -1,7 +1,6 @@
 import type { Kysely } from "kysely";
 
 import {
-  remainingOf,
   windowKey,
   type ResponseOverview,
   type Slot,
@@ -11,13 +10,13 @@ import type { FinishedReason } from "../../core/domain/notification-settings.ts"
 import { stateAfterAnswer, type SurveyState } from "../../core/domain/survey.ts";
 import { rowToRange } from "../../core/domain/time/time-range.ts";
 import type { Database } from "../../database/types.ts";
-import { logAudit, SYSTEM_ACTOR } from "../../lib/infra/logging.ts";
+import { logAudit } from "../../lib/infra/logging.ts";
 import { nextCalendarSequence } from "./appointments.server.ts";
 import { readAvailability } from "./availability.server.ts";
 import { participantName } from "./participants.server.ts";
 
-// A window a guest can answer or has answered: a remaining window of a slot, or an availability
-// window within one. The id is its window key.
+// A window a guest can answer or has answered: a proposed slot, or an availability window within
+// one. The id is its window key.
 export type SurveySlot = SlotWindow & { id: string };
 
 export type Survey = {
@@ -33,9 +32,9 @@ export type Survey = {
   participant?: { id: string; name: string };
   // A personal link can answer once; the universal link starts a new participant every time.
   answered: boolean;
-  // What is left of the proposed slots after the answers of the other participants.
+  // The proposed slots, which every guest is offered whatever the others answered.
   slots: SurveySlot[];
-  // Every slot the judge proposed, also those ruled out. Only the sorry page lists them.
+  // Every slot the judge proposed, as plain slots for the pages that list them.
   proposedSlots: Slot[];
 };
 
@@ -44,8 +43,7 @@ type Executor = Kysely<Database>;
 const toSurveySlot = (window: SlotWindow): SurveySlot => ({ id: windowKey(window), ...window });
 
 // The token is either the secret of a personal link or the universal_token of the appointment.
-// Returns undefined unless the appointment is open for replies, or cancelled: then every window is
-// ruled out, and guests are told so instead of finding nothing.
+// Returns undefined unless the appointment is open for replies.
 export async function findSurvey(db: Executor, token: string): Promise<Survey | undefined> {
   const personal = await db
     .selectFrom("participant")
@@ -61,7 +59,7 @@ export async function findSurvey(db: Executor, token: string): Promise<Survey | 
         ? qb.where("id", "=", personal.appointment_id)
         : qb.where("universal_token", "=", token),
     )
-    .where("status", "in", ["open", "cancelled"])
+    .where("status", "=", "open")
     .executeTakeFirst();
   if (!appointment) return undefined;
 
@@ -75,8 +73,7 @@ export async function findSurvey(db: Executor, token: string): Promise<Survey | 
       )
     : false;
 
-  // Your own earlier answer must not take anything away from you.
-  const availability = await readAvailability(db, appointment.id, personal?.id);
+  const availability = await readAvailability(db, appointment.id);
   return {
     appointmentId: appointment.id,
     aktenzeichen: appointment.aktenzeichen,
@@ -85,7 +82,7 @@ export async function findSurvey(db: Executor, token: string): Promise<Survey | 
     minDurationMinutes: appointment.min_duration_minutes,
     participant: personal ? { id: personal.id, name: personal.name } : undefined,
     answered,
-    slots: remainingOf(availability).map(toSurveySlot),
+    slots: availability.slots.map(({ id, start, end }) => toSurveySlot({ slotId: id, start, end })),
     proposedSlots: availability.slots.map(({ id, start, end }) => ({ id, start, end })),
   };
 }
@@ -111,7 +108,6 @@ async function readSurveyState(trx: Executor, answer: Answer): Promise<SurveySta
   const nothing = {
     minDurationMinutes: null,
     slots: [],
-    answers: [],
     invited: 0,
     waitingFor: 0,
     finishedNotified: false,
@@ -141,11 +137,7 @@ async function readSurveyState(trx: Executor, answer: Answer): Promise<SurveySta
     if (!known || responded) return { open: true, alreadyAnswered: true, ...nothing };
   }
 
-  const { minDurationMinutes, slots } = await readAvailability(
-    trx,
-    answer.appointmentId,
-    answer.participantId,
-  );
+  const { minDurationMinutes, slots } = await readAvailability(trx, answer.appointmentId);
   const { invited, waitingFor } = await countInvited(trx, answer);
   return {
     open: true,
@@ -155,9 +147,6 @@ async function readSurveyState(trx: Executor, answer: Answer): Promise<SurveySta
     finishedNotified: open.finished_notified_at !== null,
     minDurationMinutes,
     slots: slots.map(({ id, start, end }) => ({ id, start, end })),
-    answers: slots.flatMap(({ id, responses }) =>
-      responses.map(({ windows }) => ({ slotId: id, windows })),
-    ),
   };
 }
 
@@ -201,7 +190,7 @@ export async function saveAnswer(db: Executor, answer: Answer): Promise<SaveResu
   const result = await db.transaction().execute(async (trx): Promise<SaveResult> => {
     const outcome = stateAfterAnswer(await readSurveyState(trx, answer), answer.availability);
     if (!outcome.ok) return { saved: false, reason: outcome.reason };
-    const { responses, windows, cancelled, finished } = outcome.answer;
+    const { responses, windows, finished } = outcome.answer;
 
     const participantId =
       answer.participantId ??
@@ -239,19 +228,6 @@ export async function saveAnswer(db: Executor, answer: Answer): Promise<SaveResu
           )
           .execute();
       }
-    }
-
-    if (cancelled) {
-      await trx
-        .updateTable("appointment")
-        .set({ status: "cancelled", updated_at: new Date() })
-        .where("id", "=", answer.appointmentId)
-        .execute();
-      logAudit("appointment.cancelled", {
-        actorId: SYSTEM_ACTOR,
-        appointmentId: answer.appointmentId,
-        reason: "no window left",
-      });
     }
 
     // The appointment row is locked, and the update only takes while nobody was told, so two

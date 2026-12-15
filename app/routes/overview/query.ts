@@ -1,17 +1,7 @@
-import type { AppointmentStatus } from "~/database/types";
-
-// Workflow order of the statuses, which is also the order of the status filter.
-export const statusOrder: AppointmentStatus[] = ["draft", "open", "confirmed", "cancelled"];
-
-export const statusFilterLabels: Record<AppointmentStatus, string> = {
-  draft: "Entwurf",
-  open: "Offen für Rückmeldungen",
-  confirmed: "Termin bestätigt",
-  cancelled: "Kein Zeitfenster passt",
-};
+import { overviewStateOrder, type OverviewState } from "./status";
 
 export type SortKey = "status" | "aktenzeichen";
-export type StatusFilter = AppointmentStatus | "none";
+export type StatusFilter = OverviewState | "none";
 export type OverviewQuery = { sort: SortKey; filter: StatusFilter };
 
 export const sortLabels: Record<SortKey, string> = {
@@ -25,23 +15,23 @@ export function parseOverviewQuery(params: URLSearchParams): OverviewQuery {
   const filter = params.get("filter");
   return {
     sort: sort === "aktenzeichen" ? "aktenzeichen" : "status",
-    filter: statusOrder.find((status) => status === filter) ?? "none",
+    filter: overviewStateOrder.find((state) => state === filter) ?? "none",
   };
 }
 
 // Filters, then sorts. The sort is stable, so entries keep their incoming order (newest first)
-// within the same status.
-export function applyOverviewQuery<T extends { aktenzeichen: string; status: AppointmentStatus }>(
+// within the same state.
+export function applyOverviewQuery<T extends { aktenzeichen: string; state: OverviewState }>(
   entries: T[],
   { sort, filter }: OverviewQuery,
 ): T[] {
-  const filtered = filter === "none" ? entries : entries.filter(({ status }) => status === filter);
+  const filtered = filter === "none" ? entries : entries.filter(({ state }) => state === filter);
   if (sort === "aktenzeichen") {
     return [...filtered].sort((a, b) =>
       a.aktenzeichen.localeCompare(b.aktenzeichen, "de", { numeric: true }),
     );
   }
   return [...filtered].sort(
-    (a, b) => statusOrder.indexOf(a.status) - statusOrder.indexOf(b.status),
+    (a, b) => overviewStateOrder.indexOf(a.state) - overviewStateOrder.indexOf(b.state),
   );
 }

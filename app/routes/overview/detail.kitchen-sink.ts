@@ -155,10 +155,5 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
         people: peopleWaiting,
       },
     },
-    "kein-zeitfenster": {
-      title: "Kein Zeitfenster passt",
-      status: { kind: "needs-design" },
-      loaderData: { ...base, state: "cancelled", people: peopleAllShared },
-    },
   },
 });

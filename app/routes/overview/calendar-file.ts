@@ -13,7 +13,7 @@ export const APPOINTMENT_CALENDAR_FILENAME = "terminanfrage.ics";
 
 // The calendar file of the judge's own Terminanfrage, with the events the mails attach and the feed
 // holds: a tentative event per proposed slot while it is open, the Termin once it is confirmed.
-// Drafts and cancelled Terminanfragen have none, and those of other judges are not found alike.
+// Drafts have none, and those of other judges are not found alike.
 export async function loader({
   request,
   params,

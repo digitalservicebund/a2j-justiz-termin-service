@@ -26,14 +26,13 @@ import {
   appointmentCalendarPath,
   appointmentPath,
   confirmDraftPath,
-  NEW_APPOINTMENT_PATH,
   OVERVIEW_PATH,
   selectPath,
   surveyUrl,
 } from "~/lib/web/paths";
 import { notFound } from "~/lib/web/responses";
 
-import { personRows, slotRows, type PersonRow } from "./answers";
+import { personRows, slotRows } from "./answers";
 import { loadAnswers } from "./answers.server";
 import { GUESTS_ANCHOR } from "./guests";
 import { resendInvitation } from "./invite.server";
@@ -80,38 +79,27 @@ export async function loader({ request, params }: { request: Request } & Params)
     };
   }
 
-  if (appointment.status === "open") {
-    if (!appointment.universalToken) throw notFound();
-    const { origin } = new URL(request.url);
-    return {
-      user,
-      aktenzeichen,
-      court,
-      responseDeadline,
-      state: "open" as const,
-      progress: openProgress({
-        slots,
-        guestIds: guests.map(({ id: guestId }) => guestId),
-        // Guests are unlikely to answer any more, so the page asks the judge to look at the windows.
-        deadlineReached:
-          responseDeadline !== null && isResponseDeadlineReached(responseDeadline, now),
-      }),
-      selectUrl: selectPath(id),
-      calendarPath: appointmentCalendarPath(id),
-      windows,
-      people,
-      surveyUrl: surveyUrl(origin, appointment.universalToken),
-    };
-  }
-
+  // Every other published Terminanfrage is open.
+  if (!appointment.universalToken) throw notFound();
+  const { origin } = new URL(request.url);
   return {
     user,
     aktenzeichen,
     court,
     responseDeadline,
-    state: "cancelled" as const,
+    state: "open" as const,
+    progress: openProgress({
+      slots,
+      guestIds: guests.map(({ id: guestId }) => guestId),
+      // Guests are unlikely to answer any more, so the page asks the judge to look at the windows.
+      deadlineReached:
+        responseDeadline !== null && isResponseDeadlineReached(responseDeadline, now),
+    }),
+    selectUrl: selectPath(id),
+    calendarPath: appointmentCalendarPath(id),
     windows,
     people,
+    surveyUrl: surveyUrl(origin, appointment.universalToken),
   };
 }
 
@@ -207,7 +195,7 @@ export default function OverviewDetail() {
                 />
               )}
             </>
-          ) : detail.state === "open" ? (
+          ) : (
             <>
               <OpenBanner
                 progress={detail.progress}
@@ -229,8 +217,6 @@ export default function OverviewDetail() {
                 variant="accordion"
               />
             </>
-          ) : (
-            <NoOptionWorks {...facts} people={people} windows={detail.windows} />
           )}
         </KernStack>
       </SidebarPage>
@@ -300,43 +286,4 @@ function OpenBanner({
         />
       );
   }
-}
-
-function NoOptionWorks({
-  aktenzeichen,
-  court,
-  responseDeadline,
-  people,
-  windows,
-}: Readonly<{
-  aktenzeichen: string;
-  court: string | null;
-  responseDeadline: string | null;
-  people: PersonRow[];
-  windows: TimeWindowRow[];
-}>) {
-  return (
-    <>
-      <ResultBanner
-        inline
-        type="warning"
-        title="Es gibt leider kein Zeitfenster, an dem alle Verfahrensbeteiligten Zeit haben."
-        message="Starten Sie eine neue Terminanfrage."
-        actions={
-          <KernLinkButton to={NEW_APPOINTMENT_PATH}>
-            <KernIcon name="add" />
-            <KernLabel>Terminanfrage erstellen</KernLabel>
-          </KernLinkButton>
-        }
-      />
-      <OverviewLink />
-      <Verhandlungsdaten
-        aktenzeichen={aktenzeichen}
-        court={court}
-        responseDeadline={responseDeadline}
-      />
-      <People people={people} />
-      <Zeitfenster windows={windows} />
-    </>
-  );
 }

@@ -77,6 +77,26 @@ async function expectErvInvitation(page: Page, safeId: string, token: string) {
 // A Terminanfrage with two slots and four guests: one reachable by e-mail, one by a SAFE-ID that
 // the ERV accepts, one by a malformed SAFE-ID that nothing can deliver to, and one with a name only.
 // A draft is ready to be created; any other status is seeded as it is, without invitations.
+// Closes the Terminanfrage: the judge chose its first slot.
+async function confirmFirstSlot(db: Kysely<Database>, appointmentId: string) {
+  const slot = await db
+    .selectFrom("time_slot")
+    .select(["id", "start_time", "end_time"])
+    .where("appointment_id", "=", appointmentId)
+    .orderBy("start_time")
+    .executeTakeFirstOrThrow();
+  await db
+    .updateTable("appointment")
+    .set({
+      status: "confirmed",
+      confirmed_slot_id: slot.id,
+      confirmed_start_time: slot.start_time,
+      confirmed_end_time: slot.end_time,
+    })
+    .where("id", "=", appointmentId)
+    .execute();
+}
+
 async function seed(
   db: Kysely<Database>,
   userId: string,
@@ -270,7 +290,8 @@ test("a closed Terminanfrage shows the guests but cannot send invitations again"
   db,
 }) => {
   const judge = await users.create({ roles: ["richter"] });
-  const { id } = await seed(db, judge.id, users.email(), "cancelled");
+  const { id } = await seed(db, judge.id, users.email());
+  await confirmFirstSlot(db, id);
   const [guest] = await db
     .selectFrom("participant")
     .select("id")
@@ -360,7 +381,8 @@ const ervPdfPath = async (db: Kysely<Database>, appointmentId: string) =>
 
 test("the ERV PDF is not served for a closed Terminanfrage", async ({ page, users, db }) => {
   const judge = await users.create({ roles: ["richter"] });
-  const { id } = await seed(db, judge.id, users.email(), "cancelled");
+  const { id } = await seed(db, judge.id, users.email());
+  await confirmFirstSlot(db, id);
 
   await signIn(page, judge);
   const response = await page.request.get(await ervPdfPath(db, id));

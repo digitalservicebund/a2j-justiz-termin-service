@@ -139,4 +139,3 @@ export const appointmentUrl = (origin: string, id: string) =>
 export const surveyUrl = (origin: string, token: string) =>
   `${origin}${BASE_PATH}${surveyPath(token)}`;
 export const selectUrl = (origin: string, id: string) => `${origin}${BASE_PATH}${selectPath(id)}`;
-export const newAppointmentUrl = (origin: string) => `${origin}${BASE_PATH}${NEW_APPOINTMENT_PATH}`;

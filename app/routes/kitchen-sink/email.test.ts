@@ -65,16 +65,10 @@ describe("e-mail entries", () => {
         id: "alle-geantwortet",
         subject: "Alle Verfahrensbeteiligten haben ihre Verfügbarkeiten angegeben. 574 C 65412/26.",
       },
-      {
-        id: "kein-zeitfenster",
-        subject: "Kein Zeitfenster passt allen Verfahrensbeteiligten. 574 C 65412/26.",
-      },
     ]);
     expect(summary.states[0]).toMatchObject({
       figma: expect.stringContaining("node-id=2874-128446"),
       status: { kind: "differs" },
     });
-    expect(summary.states[1]).toMatchObject({ status: { kind: "needs-design" } });
-    expect(summary.states[1]?.figma).toBeUndefined();
   });
 });

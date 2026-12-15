@@ -2,8 +2,7 @@ import { windowKey, type SlotWindow } from "~/core/domain/availability";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
 import { deadlineDiffers, figma, responseDeadline } from "~/routes/kitchen-sink/fixtures";
 
-import { noOptionDiffers } from "./result.kitchen-sink";
-import { groupWindows, messages, windowRows, type SurveyValues } from "./schema";
+import { groupWindows, messages, type SurveyValues } from "./schema";
 import type * as route from "./survey";
 import Survey from "./survey";
 
@@ -51,7 +50,6 @@ const personal = {
   needsName: false,
   days,
   cancelHref: "#",
-  proposedWindows: [],
   values: empty,
 };
 const universal = { ...personal, needsName: true };
@@ -137,12 +135,6 @@ export const surveyEntry = kitchenSinkEntry<typeof route>({
         values: filledValues("Guest C ".repeat(26)),
         errors: { name: messages.nameLength },
       },
-    },
-    "kein-zeitfenster-mehr": {
-      title: "Kein Zeitfenster mehr übrig",
-      figma: figma("2330-76560"),
-      status: { kind: "differs", reason: noOptionDiffers },
-      loaderData: { ...personal, days: [], proposedWindows: windowRows(offers) },
     },
   },
 });
