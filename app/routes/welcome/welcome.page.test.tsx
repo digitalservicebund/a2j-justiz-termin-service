@@ -37,10 +37,26 @@ describe("Welcome", () => {
     expect(within(breadcrumb).queryByText("Übersicht")).not.toBeInTheDocument();
   });
 
+  it("names the login form, so the field and the button are announced as one group", async () => {
+    await renderPage();
+    const form = screen.getByRole("form", { name: "Beim Verhandlungstermin-Finder anmelden" });
+    expect(within(form).getByRole("textbox", { name: "E‑Mail-Adresse" })).toBeInTheDocument();
+    expect(within(form).getByRole("button", { name: "Anmelden" })).toBeInTheDocument();
+  });
+
+  it("introduces the service in one sentence, without a full stop as in the design", async () => {
+    await renderPage();
+    expect(
+      screen.getByText(
+        "Der Verhandlungstermin-Finder vereinfacht die Terminkoordination zwischen Gericht und Verfahrensbeteiligten",
+      ),
+    ).toBeInTheDocument();
+  });
+
   it("collapses the pilot notice by default and describes the invitation-only pilot", async () => {
     await renderPage();
     const summary = screen.getByText(
-      "Der Onlinedienst befindet sich in der Testphase (Pilotprojekt)",
+      "Der Onlinedienst befindet sich in der Erprobung (Pilotprojekt)",
     );
     const details = summary.closest("details");
     expect(details).not.toHaveAttribute("open");
@@ -49,7 +65,7 @@ describe("Welcome", () => {
     );
   });
 
-  it("lists the four steps in order", async () => {
+  it("lists the four steps in order, as paragraphs rather than headings", async () => {
     await renderPage();
     const section = screen.getByRole("heading", { name: "Der Ablauf" }).closest("section")!;
     const steps = within(section).getAllByRole("listitem");
@@ -59,11 +75,16 @@ describe("Welcome", () => {
       "Das Gericht wählt einen passenden Termin aus",
       "Die Servicestelle verschickt die Ladung",
     ]);
+    expect(within(section).getAllByRole("heading")).toHaveLength(1);
+    expect(within(section).getByText("Das Gericht erstellt die Terminanfrage").tagName).toBe("P");
   });
 
   it("invites visitors to take part in the research, in an information notice", async () => {
     await renderPage();
-    const title = screen.getByText("Gestalten Sie die digitalen Angebote der Justiz mit");
+    const title = screen.getByRole("heading", {
+      level: 2,
+      name: "Gestalten Sie die digitalen Angebote der Justiz mit",
+    });
     const notice = title.closest(".a2j-inline-notice")!;
     expect(notice).toHaveClass("a2j-inline-notice--information");
     expect(
@@ -142,7 +163,7 @@ describe("Welcome", () => {
       await renderPage();
       expect(screen.getByRole("heading", { name: "Der Ablauf" })).toBeInTheDocument();
       expect(
-        screen.getByText("Der Onlinedienst befindet sich in der Testphase (Pilotprojekt)"),
+        screen.getByText("Der Onlinedienst befindet sich in der Erprobung (Pilotprojekt)"),
       ).toBeInTheDocument();
     });
 
