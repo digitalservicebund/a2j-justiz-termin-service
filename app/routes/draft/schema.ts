@@ -9,8 +9,7 @@ import {
 import { calendarDateFrom } from "~/core/domain/time/calendar-date";
 import { formatCalendarDate, formatTimeOfDay } from "~/core/domain/time/format";
 import { minutesBetween, parseTimeOfDay } from "~/core/domain/time/time-of-day";
-import { berlinDay } from "~/core/domain/time/time-zone";
-import { checkWallClock, type WallClockKind } from "~/core/domain/time/wall-clock";
+import { berlinDay, checkBerlinTime, type BerlinTimeKind } from "~/core/domain/time/time-zone";
 import { courtMessages } from "~/lib/web/court-form";
 
 export const MIN_SLOTS = 2;
@@ -103,7 +102,7 @@ function parseDate(slot: Pick<SlotInput, "day" | "month" | "year">): Temporal.Pl
   });
 }
 
-const timeMessage: Record<Exclude<WallClockKind, "ok">, string> = {
+const timeMessage: Record<Exclude<BerlinTimeKind, "ok">, string> = {
   skipped: messages.skippedTime,
   repeated: messages.repeatedTime,
 };
@@ -111,9 +110,7 @@ const timeMessage: Record<Exclude<WallClockKind, "ok">, string> = {
 // The switch between summer and winter time skips or repeats an hour at night, and a wall-clock
 // time in it does not name one instant.
 function timeProblem(date: Temporal.PlainDate, time: Temporal.PlainTime): string | null {
-  const { year, month, day } = date;
-  const { hour, minute } = time;
-  const kind = checkWallClock({ year, month, day, hour, minute });
+  const kind = checkBerlinTime(date.toPlainDateTime(time));
   return kind === "ok" ? null : timeMessage[kind];
 }
 
@@ -130,7 +127,7 @@ type SlotIssue = { group: SlotErrorGroup; message: string };
 // minimum duration, any slot that ends after it starts is long enough.
 function checkSlot(
   slot: SlotInput,
-  now: Date,
+  now: Temporal.Instant,
   minDurationMinutes: number | null = null,
 ): { issues: SlotIssue[]; parsed?: Omit<CompleteSlot, "index"> } {
   const issues: SlotIssue[] = [];
@@ -171,7 +168,7 @@ const overlaps = (a: Omit<CompleteSlot, "index">, b: Omit<CompleteSlot, "index">
   Temporal.PlainTime.compare(a.start, b.end) < 0 &&
   Temporal.PlainTime.compare(b.start, a.end) < 0;
 
-function createTerminSchema(now: Date, minDurationRequired: boolean) {
+function createTerminSchema(now: Temporal.Instant, minDurationRequired: boolean) {
   return z
     .object({
       aktenzeichen: z
@@ -351,9 +348,9 @@ export function parseSlotForm(form: FormData): SlotInput {
 export function validateCreateTermin(
   values: CreateTerminValues,
   {
-    now = new Date(),
+    now = Temporal.Now.instant(),
     minDurationRequired = true,
-  }: { now?: Date; minDurationRequired?: boolean } = {},
+  }: { now?: Temporal.Instant; minDurationRequired?: boolean } = {},
 ): { success: true } | { success: false; errors: CreateTerminErrors } {
   const result = createTerminSchema(now, minDurationRequired).safeParse(values);
   if (result.success) return { success: true };
@@ -396,7 +393,7 @@ function describeComplete({ date, start, end }: Omit<CompleteSlot, "index">): st
 export function validateSlot(
   slot: SlotInput,
   others: SlotInput[],
-  now: Date = new Date(),
+  now: Temporal.Instant = Temporal.Now.instant(),
   minDurationMinutes: number | null = null,
 ): { success: true } | { success: false; errors: SlotErrors } {
   const { issues, parsed } = checkSlot(slot, now, minDurationMinutes);
@@ -405,7 +402,7 @@ export function validateSlot(
 
   if (parsed) {
     for (const other of others) {
-      const { parsed: otherParsed } = checkSlot(other, new Date(0));
+      const { parsed: otherParsed } = checkSlot(other, Temporal.Instant.fromEpochMilliseconds(0));
       if (otherParsed && overlaps(otherParsed, parsed)) {
         errors.overlap = messages.overlapWith(describeComplete(otherParsed));
         break;

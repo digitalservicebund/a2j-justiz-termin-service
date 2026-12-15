@@ -5,11 +5,12 @@ import {
   type AnsweredSlot,
   type FeedAppointment,
 } from "~/core/domain/availability";
+import type { TimeRange } from "~/core/domain/time/time-range";
 
 import { buildAgenda } from "./agenda-days";
 
 // Berlin is UTC+1 in winter.
-const at = (date: string, time: string) => new Date(`${date}T${time}:00+01:00`);
+const at = (date: string, time: string) => Temporal.Instant.from(`${date}T${time}:00+01:00`);
 const range = (date: string, from: string, to: string) => ({
   start: at(date, from),
   end: at(date, to),
@@ -20,7 +21,7 @@ const now = at("2026-12-14", "12:00");
 
 const slot = (
   id: string,
-  times: { start: Date; end: Date },
+  times: TimeRange,
   answers: Partial<Pick<AnsweredSlot, "responses" | "remaining">> = {},
 ): AnsweredSlot => ({ id, ...times, responses: [], remaining: [times], ...answers });
 

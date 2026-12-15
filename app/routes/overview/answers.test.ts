@@ -15,13 +15,13 @@ import type { GuestRow } from "./guests";
 // 10:00 to 14:00 and 15:00 to 17:00 Berlin time in November are an hour earlier in UTC.
 const s1 = {
   id: "s1",
-  start: new Date("2099-11-09T09:00:00Z"),
-  end: new Date("2099-11-09T13:00:00Z"),
+  start: Temporal.Instant.from("2099-11-09T09:00:00Z"),
+  end: Temporal.Instant.from("2099-11-09T13:00:00Z"),
 };
 const s2 = {
   id: "s2",
-  start: new Date("2099-11-02T14:00:00Z"),
-  end: new Date("2099-11-02T16:00:00Z"),
+  start: Temporal.Instant.from("2099-11-02T14:00:00Z"),
+  end: Temporal.Instant.from("2099-11-02T16:00:00Z"),
 };
 
 const guest = (id: string, extra: Partial<GuestRow> = {}): GuestRow => ({
@@ -51,8 +51,14 @@ describe("answerLabel", () => {
       answerLabel({
         state: "partial",
         windows: [
-          { start: new Date("2099-11-09T09:00:00Z"), end: new Date("2099-11-09T10:00:00Z") },
-          { start: new Date("2099-11-09T11:30:00Z"), end: new Date("2099-11-09T13:00:00Z") },
+          {
+            start: Temporal.Instant.from("2099-11-09T09:00:00Z"),
+            end: Temporal.Instant.from("2099-11-09T10:00:00Z"),
+          },
+          {
+            start: Temporal.Instant.from("2099-11-09T11:30:00Z"),
+            end: Temporal.Instant.from("2099-11-09T13:00:00Z"),
+          },
         ],
       }),
     ).toBe("Verfügbar von 10:00 bis 11:00 und von 12:30 bis 14:00");

@@ -6,7 +6,7 @@ import { toAnsweredSlot, type FeedAppointment } from "../../core/domain/availabi
 import type { TimeRange } from "../../core/domain/time/time-range.ts";
 import { calendarFeedPath, createCalendarFeed } from "./calendar-feed.ts";
 
-const now = new Date("2026-10-13T12:00:00Z");
+const now = Temporal.Instant.from("2026-10-13T12:00:00Z");
 const baseUrl = "http://localhost:3000";
 
 // Available for the given windows, and not at all without any.
@@ -17,8 +17,14 @@ const response = (name: string, ...windows: TimeRange[]) => ({
   windows,
 });
 
-const s1 = { start: new Date("2026-11-02T08:00:00Z"), end: new Date("2026-11-02T09:00:00Z") };
-const s2 = { start: new Date("2026-11-03T08:00:00Z"), end: new Date("2026-11-03T09:00:00Z") };
+const s1 = {
+  start: Temporal.Instant.from("2026-11-02T08:00:00Z"),
+  end: Temporal.Instant.from("2026-11-02T09:00:00Z"),
+};
+const s2 = {
+  start: Temporal.Instant.from("2026-11-03T08:00:00Z"),
+  end: Temporal.Instant.from("2026-11-03T09:00:00Z"),
+};
 
 const open: FeedAppointment = {
   id: "a1",
@@ -39,12 +45,16 @@ const confirmed: FeedAppointment = {
   calendarSequence: 1,
   confirmed: {
     slotId: "s3",
-    start: new Date("2026-11-04T08:30:00Z"),
-    end: new Date("2026-11-04T09:00:00Z"),
+    start: Temporal.Instant.from("2026-11-04T08:30:00Z"),
+    end: Temporal.Instant.from("2026-11-04T09:00:00Z"),
   },
   slots: [
     toAnsweredSlot(
-      { id: "s3", start: new Date("2026-11-04T08:00:00Z"), end: new Date("2026-11-04T10:00:00Z") },
+      {
+        id: "s3",
+        start: Temporal.Instant.from("2026-11-04T08:00:00Z"),
+        end: Temporal.Instant.from("2026-11-04T10:00:00Z"),
+      },
       [],
     ),
   ],
@@ -82,10 +92,13 @@ describe("createCalendarFeed", () => {
 
   it("shrinks the event of a slot to what the answers leave of it", () => {
     // 09:00 bis 17:00 in Berlin. Guest A can only attend early and late, Guest B not before 10:00.
-    const day = { start: new Date("2026-11-05T08:00:00Z"), end: new Date("2026-11-05T16:00:00Z") };
-    const early = { start: day.start, end: new Date("2026-11-05T11:00:00Z") };
-    const late = { start: new Date("2026-11-05T14:00:00Z"), end: day.end };
-    const fromTen = { start: new Date("2026-11-05T09:00:00Z"), end: day.end };
+    const day = {
+      start: Temporal.Instant.from("2026-11-05T08:00:00Z"),
+      end: Temporal.Instant.from("2026-11-05T16:00:00Z"),
+    };
+    const early = { start: day.start, end: Temporal.Instant.from("2026-11-05T11:00:00Z") };
+    const late = { start: Temporal.Instant.from("2026-11-05T14:00:00Z"), end: day.end };
+    const fromTen = { start: Temporal.Instant.from("2026-11-05T09:00:00Z"), end: day.end };
     const partial: FeedAppointment = {
       ...open,
       slots: [
@@ -99,8 +112,8 @@ describe("createCalendarFeed", () => {
     const [event] = events(createCalendarFeed([partial], baseUrl, now));
     const ical = new ICAL.Event(event!);
     expect(ical.uid).toBe("timeslot-s4");
-    expect(ical.startDate.toJSDate()).toEqual(fromTen.start);
-    expect(ical.endDate.toJSDate()).toEqual(day.end);
+    expect(ical.startDate.toJSDate().getTime()).toEqual(fromTen.start.epochMilliseconds);
+    expect(ical.endDate.toJSDate().getTime()).toEqual(day.end.epochMilliseconds);
     expect(event!.getFirstPropertyValue("status")).toBe("TENTATIVE");
     const description = String(event!.getFirstPropertyValue("description"));
     expect(description).not.toContain("Guest A");
@@ -109,7 +122,7 @@ describe("createCalendarFeed", () => {
   });
 
   it("cancels a slot in which the participants have no time in common", () => {
-    const morning = { start: s1.start, end: new Date("2026-11-02T08:30:00Z") };
+    const morning = { start: s1.start, end: Temporal.Instant.from("2026-11-02T08:30:00Z") };
     const later = { start: morning.end, end: s1.end };
     const disjoint: FeedAppointment = {
       ...open,
@@ -123,7 +136,9 @@ describe("createCalendarFeed", () => {
 
     const [event] = events(createCalendarFeed([disjoint], baseUrl, now));
     expect(event!.getFirstPropertyValue("status")).toBe("CANCELLED");
-    expect(new ICAL.Event(event!).startDate.toJSDate()).toEqual(s1.start);
+    expect(new ICAL.Event(event!).startDate.toJSDate().getTime()).toEqual(
+      s1.start.epochMilliseconds,
+    );
   });
 
   it("adds one confirmed event for the chosen window of a confirmed appointment", () => {
@@ -132,8 +147,10 @@ describe("createCalendarFeed", () => {
     expect(events(createCalendarFeed([confirmed], baseUrl, now))).toHaveLength(1);
     const ical = new ICAL.Event(event!);
     expect(ical.uid).toBe("timeslot-s3");
-    expect(ical.startDate.toJSDate()).toEqual(confirmed.confirmed!.start);
-    expect(ical.endDate.toJSDate()).toEqual(confirmed.confirmed!.end);
+    expect(ical.startDate.toJSDate().getTime()).toEqual(
+      confirmed.confirmed!.start.epochMilliseconds,
+    );
+    expect(ical.endDate.toJSDate().getTime()).toEqual(confirmed.confirmed!.end.epochMilliseconds);
     expect(event!.getFirstPropertyValue("status")).toBe("CONFIRMED");
     expect(event!.getFirstPropertyValue("summary")).toBe("Bestätigt: Verhandlung 574 C 2/26");
     expect(event!.getFirstPropertyValue("x-microsoft-cdo-busystatus")).toBe("BUSY");

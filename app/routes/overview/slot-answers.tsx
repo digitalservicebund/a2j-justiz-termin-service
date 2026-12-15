@@ -34,7 +34,7 @@ export async function loader({ request, params }: { request: Request } & Params)
     status: PUBLISHED,
     otherwise: confirmDraftPath,
   });
-  const { guests, slots } = await loadAnswers(user.id, id, new Date());
+  const { guests, slots } = await loadAnswers(user.id, id, Temporal.Now.instant());
   const slot = slots.find((candidate) => candidate.id === params.slotId);
   if (!slot) throw notFound();
 

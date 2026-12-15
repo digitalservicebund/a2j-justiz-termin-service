@@ -3,7 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { wallClockToInstant } from "~/core/domain/time/berlin.server";
+import { berlinInstant } from "~/core/domain/time/time-zone";
 
 import CreateTerminConfirm, { action as confirmAction, loader as confirmLoader } from "./confirm";
 import CreateTermin, { action, loader } from "./draft";
@@ -14,7 +14,7 @@ import CreateTerminParticipant, {
 import { MAX_PARTICIPANTS } from "./participant.schema";
 import CreateTerminSlot, { action as slotAction, loader as slotLoader } from "./slot";
 
-type Slot = { id: string; start: Date; end: Date };
+type Slot = { id: string; start: Temporal.Instant; end: Temporal.Instant };
 type Person = { id: string; email: string | null; safeId: string | null; name: string | null };
 type Draft = {
   id: string;
@@ -66,13 +66,26 @@ vi.mock("~/adapters/appointments/appointments.server", () => {
         return Boolean(draft);
       },
     ),
-    addDraftSlot: vi.fn(async (_db, _userId, id: string, range: { start: Date; end: Date }) => {
-      const draft = drafts.get(id);
-      draft?.slots.push({ id: `slot-${(counter += 1)}`, ...range });
-      return Boolean(draft);
-    }),
+    addDraftSlot: vi.fn(
+      async (
+        _db,
+        _userId,
+        id: string,
+        range: { start: Temporal.Instant; end: Temporal.Instant },
+      ) => {
+        const draft = drafts.get(id);
+        draft?.slots.push({ id: `slot-${(counter += 1)}`, ...range });
+        return Boolean(draft);
+      },
+    ),
     updateDraftSlot: vi.fn(
-      async (_db, _userId, id: string, slotId: string, range: { start: Date; end: Date }) => {
+      async (
+        _db,
+        _userId,
+        id: string,
+        slotId: string,
+        range: { start: Temporal.Instant; end: Temporal.Instant },
+      ) => {
         const slot = drafts.get(id)?.slots.find((candidate) => candidate.id === slotId);
         if (slot) Object.assign(slot, range);
         return Boolean(slot);
@@ -97,7 +110,7 @@ vi.mock("~/adapters/appointments/appointments.server", () => {
       return (
         draft && {
           ...draft,
-          slots: [...draft.slots].sort((a, b) => a.start.getTime() - b.start.getTime()),
+          slots: [...draft.slots].sort((a, b) => Temporal.Instant.compare(a.start, b.start)),
         }
       );
     }),
@@ -159,7 +172,7 @@ vi.mock("~/adapters/session/session", () => ({
 
 // Far in the future, so the "no past dates" rule never trips these tests.
 const at = (day: number, hour: number, minute = 0) =>
-  wallClockToInstant({ year: 2099, month: 1, day, hour, minute });
+  berlinInstant(Temporal.PlainDateTime.from({ year: 2099, month: 1, day, hour, minute }));
 
 function addSlot(day: number, hour: number, endHour: number) {
   drafts.get("abc")!.slots.push({
@@ -755,7 +768,7 @@ describe("CreateTermin Rückmeldedatum", () => {
 
   it("proposes the working days of the judge from today on and says it ends at 23:59", async () => {
     // A Monday, which counts as the first of 3 working days: Wednesday.
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers({ toFake: ["Date", "Temporal"] });
     vi.setSystemTime(new Date("2026-12-07T10:00:00+01:00"));
     renderPage();
 
@@ -770,7 +783,7 @@ describe("CreateTermin Rückmeldedatum", () => {
   });
 
   it("proposes the number of working days the judge chose", async () => {
-    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.useFakeTimers({ toFake: ["Date", "Temporal"] });
     vi.setSystemTime(new Date("2026-12-07T10:00:00+01:00"));
     richter.workingDays = 1;
     renderPage();

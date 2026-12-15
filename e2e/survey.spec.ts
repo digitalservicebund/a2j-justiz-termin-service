@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import type { Kysely } from "kysely";
 
 import { windowKey } from "../app/core/domain/availability.ts";
+import { instantFromSql } from "../app/core/domain/time/sql.ts";
 import type { AppointmentStatus, Database } from "../app/database/types.ts";
 import {
   BASE_PATH,
@@ -91,7 +92,7 @@ async function seedResponses(
 
 // The key of an availability window, as the survey form submits it.
 const key = (slotId: string, start: string, end: string) =>
-  windowKey({ slotId, start: new Date(start), end: new Date(end) });
+  windowKey({ slotId, start: instantFromSql(start), end: instantFromSql(end) });
 
 const ANSWER_SUBJECT = "Neue Antwort auf Ihre Terminanfrage";
 

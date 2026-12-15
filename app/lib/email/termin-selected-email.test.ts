@@ -8,7 +8,10 @@ import { renderTerminSelectedEmail } from "./termin-selected-email.ts";
 const email = {
   aktenzeichen: "574 C 65412/26",
   court: "Court X",
-  termin: { start: new Date("2027-01-21T14:30:00Z"), end: new Date("2027-01-21T16:00:00Z") },
+  termin: {
+    start: Temporal.Instant.from("2027-01-21T14:30:00Z"),
+    end: Temporal.Instant.from("2027-01-21T16:00:00Z"),
+  },
   appointmentId: "a1",
   participantId: "p1",
 };
@@ -85,8 +88,8 @@ describe("renderTerminSelectedEmail", () => {
     const content = String(calendar!.content);
     const [event] = new ICAL.Component(ICAL.parse(content)).getAllSubcomponents("vevent");
     const parsed = new ICAL.Event(event);
-    expect(parsed.startDate.toJSDate()).toEqual(email.termin.start);
-    expect(parsed.endDate.toJSDate()).toEqual(email.termin.end);
+    expect(parsed.startDate.toJSDate().getTime()).toEqual(email.termin.start.epochMilliseconds);
+    expect(parsed.endDate.toJSDate().getTime()).toEqual(email.termin.end.epochMilliseconds);
     expect(parsed.uid).toBe("termin-a1-p1");
     expect(event!.getFirstPropertyValue("status")).toBe("CONFIRMED");
     expect(content).not.toContain("http");

@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { dayFromSql, dayToSql, timeFromSql, timeToSql } from "./sql.ts";
+import {
+  dayFromSql,
+  dayToSql,
+  instantFromSql,
+  instantToSql,
+  timeFromSql,
+  timeToSql,
+} from "./sql.ts";
 
 describe("dayFromSql", () => {
   it("reads the text of a date column", () => {
@@ -67,5 +74,40 @@ describe("timeToSql", () => {
     expect(timeFromSql(timeToSql(Temporal.PlainTime.from("23:59")))).toEqual(
       Temporal.PlainTime.from("23:59"),
     );
+  });
+});
+
+describe("instantFromSql", () => {
+  it("reads the Date that pg returns for a timestamptz column", () => {
+    expect(instantFromSql(new Date("2026-09-17T07:30:00Z"))).toEqual(
+      Temporal.Instant.from("2026-09-17T07:30:00Z"),
+    );
+  });
+
+  it("reads the text Postgres sends", () => {
+    expect(instantFromSql("2026-09-17T09:30:00+02:00")).toEqual(
+      Temporal.Instant.from("2026-09-17T07:30:00Z"),
+    );
+  });
+
+  it("passes null through", () => {
+    expect(instantFromSql(null)).toBeNull();
+  });
+});
+
+describe("instantToSql", () => {
+  it("writes the instant as a Date", () => {
+    expect(instantToSql(Temporal.Instant.from("2026-09-17T07:30:00Z"))).toEqual(
+      new Date("2026-09-17T07:30:00Z"),
+    );
+  });
+
+  it("passes null through", () => {
+    expect(instantToSql(null)).toBeNull();
+  });
+
+  it("round-trips", () => {
+    const instant = Temporal.Instant.from("2026-10-25T00:59:00Z");
+    expect(instantFromSql(instantToSql(instant))).toEqual(instant);
   });
 });

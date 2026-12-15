@@ -38,8 +38,8 @@ const sitzungstag = (id: string, weekday: Weekday, hours: HearingHours | null): 
 const slot = {
   id: "k1",
   slotId: "s1",
-  start: new Date("2099-01-14T09:00:00Z"),
-  end: new Date("2099-01-14T13:00:00Z"),
+  start: Temporal.Instant.from("2099-01-14T09:00:00Z"),
+  end: Temporal.Instant.from("2099-01-14T13:00:00Z"),
 };
 
 // Behind the universal link: the guest is known by the participant the answer created.

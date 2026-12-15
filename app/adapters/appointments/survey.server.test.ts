@@ -13,8 +13,8 @@ vi.mock("../../lib/infra/logging.ts", async () => (await import("~tests/logging"
 // One slot, from 09:00 to 11:00 UTC, that nobody has answered yet.
 const slot = {
   id: "s1",
-  start: new Date("2099-11-09T09:00:00Z"),
-  end: new Date("2099-11-09T11:00:00Z"),
+  start: Temporal.Instant.from("2099-11-09T09:00:00Z"),
+  end: Temporal.Instant.from("2099-11-09T11:00:00Z"),
 };
 
 const available: Answer = {
@@ -168,7 +168,7 @@ describe("saveAnswer", () => {
     // Starts an hour before the slot.
     const outside = {
       slotId: slot.id,
-      start: new Date(slot.start.getTime() - 3_600_000),
+      start: slot.start.subtract({ hours: 1 }),
       end: slot.end,
     };
 

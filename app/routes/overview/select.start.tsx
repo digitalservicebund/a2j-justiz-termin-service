@@ -31,8 +31,6 @@ import "./select.css";
 
 type Params = { params: { appointmentId?: string } };
 
-const MINUTE = 60_000;
-
 // "Wählen Sie eine Startzeit aus" for one window of "Zeitfenster überprüfen". The window and the
 // filters it was found under come in the search. A window the filters do not leave (any more) sends
 // the judge back to the windows.
@@ -47,7 +45,7 @@ export async function loader({ request, params }: { request: Request } & Params)
 
   // The start leaves the Mindestdauer before the window ends.
   const minDuration = effectiveMinDuration(filters, availability.minDurationMinutes);
-  const latest = minDuration ? new Date(window.end.getTime() - minDuration * MINUTE) : window.end;
+  const latest = minDuration ? window.end.subtract({ minutes: minDuration }) : window.end;
   const [hour = "", minute = ""] = formatTime(window.start).split(":");
   return {
     user,

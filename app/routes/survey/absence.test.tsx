@@ -23,8 +23,8 @@ vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 const slot = {
   id: "k1",
   slotId: "s1",
-  start: new Date("2099-01-14T09:00:00Z"),
-  end: new Date("2099-01-14T13:00:00Z"),
+  start: Temporal.Instant.from("2099-01-14T09:00:00Z"),
+  end: Temporal.Instant.from("2099-01-14T13:00:00Z"),
 };
 
 const survey: Survey = {
@@ -74,7 +74,7 @@ const stored = [
 
 beforeEach(() => {
   vi.clearAllMocks();
-  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.useFakeTimers({ toFake: ["Date", "Temporal"] });
   vi.setSystemTime(new Date("2099-01-01T10:00:00Z"));
   vi.mocked(findSurvey).mockResolvedValue(survey);
   vi.mocked(getSavedAnswer).mockResolvedValue({ name: "Guest C", available: [slot] });

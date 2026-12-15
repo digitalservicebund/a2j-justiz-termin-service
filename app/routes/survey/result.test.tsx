@@ -41,8 +41,16 @@ const survey: Survey = {
   answered: false,
   slots: [],
   proposedSlots: [
-    { id: "s1", start: new Date("2026-09-17T08:00:00Z"), end: new Date("2026-09-17T12:00:00Z") },
-    { id: "s2", start: new Date("2026-09-21T07:00:00Z"), end: new Date("2026-09-21T09:00:00Z") },
+    {
+      id: "s1",
+      start: Temporal.Instant.from("2026-09-17T08:00:00Z"),
+      end: Temporal.Instant.from("2026-09-17T12:00:00Z"),
+    },
+    {
+      id: "s2",
+      start: Temporal.Instant.from("2026-09-21T07:00:00Z"),
+      end: Temporal.Instant.from("2026-09-21T09:00:00Z"),
+    },
   ],
 };
 
@@ -53,14 +61,14 @@ const available: SavedAnswer = {
     {
       id: "k1",
       slotId: "s1",
-      start: new Date("2026-09-17T08:00:00Z"),
-      end: new Date("2026-09-17T12:00:00Z"),
+      start: Temporal.Instant.from("2026-09-17T08:00:00Z"),
+      end: Temporal.Instant.from("2026-09-17T12:00:00Z"),
     },
     {
       id: "k3",
       slotId: "s3",
-      start: new Date("2026-09-24T12:00:00Z"),
-      end: new Date("2026-09-24T15:00:00Z"),
+      start: Temporal.Instant.from("2026-09-24T12:00:00Z"),
+      end: Temporal.Instant.from("2026-09-24T15:00:00Z"),
     },
   ],
 };

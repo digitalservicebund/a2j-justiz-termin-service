@@ -2,14 +2,18 @@ import type { Kysely } from "kysely";
 
 import type { Slot } from "../../core/domain/availability.ts";
 import type { ErvSettlement, InvitationStatus } from "../../core/domain/invitation.ts";
-import { dayFromSql } from "../../core/domain/time/sql.ts";
+import { dayFromSql, instantFromSql } from "../../core/domain/time/sql.ts";
 import { rowToRange } from "../../core/domain/time/time-range.ts";
 import type { Database, InvitationChannel } from "../../database/types.ts";
 import { logAudit } from "../../lib/infra/logging.ts";
 import { participantName } from "./participants.server.ts";
 
 // An invitation a guest got: how, when, and whether it went out.
-export type Invitation = { channel: InvitationChannel; at: Date; status: InvitationStatus };
+export type Invitation = {
+  channel: InvitationChannel;
+  at: Temporal.Instant;
+  status: InvitationStatus;
+};
 
 // A person the judge listed for the Terminanfrage. Only they have a personal link to invite them
 // with; guests who answered through the universal link came by themselves.
@@ -78,7 +82,11 @@ export async function listGuests(
     ...guest,
     invitations: invitations
       .filter(({ participant_id }) => participant_id === guest.id)
-      .map(({ channel, created_at, status }) => ({ channel, at: created_at, status })),
+      .map(({ channel, created_at, status }) => ({
+        channel,
+        at: instantFromSql(created_at),
+        status,
+      })),
   }));
 }
 

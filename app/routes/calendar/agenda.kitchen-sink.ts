@@ -1,4 +1,5 @@
 import type { AnsweredSlot, FeedAppointment } from "~/core/domain/availability";
+import type { TimeRange } from "~/core/domain/time/time-range";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
 import { judge } from "~/routes/kitchen-sink/fixtures";
 
@@ -8,16 +9,12 @@ import { buildAgenda } from "./agenda-days";
 
 // Berlin is UTC+1 in January.
 const range = (date: string, from: string, to: string) => ({
-  start: new Date(`${date}T${from}:00+01:00`),
-  end: new Date(`${date}T${to}:00+01:00`),
+  start: Temporal.Instant.from(`${date}T${from}:00+01:00`),
+  end: Temporal.Instant.from(`${date}T${to}:00+01:00`),
 });
 
 // A slot that Person A and Person B answered: both are available for `left` only.
-const slot = (
-  id: string,
-  times: { start: Date; end: Date },
-  left: Array<{ start: Date; end: Date }>,
-): AnsweredSlot => ({
+const slot = (id: string, times: TimeRange, left: TimeRange[]): AnsweredSlot => ({
   id,
   ...times,
   responses: ["Person A", "Person B"].map((name, index) => ({
@@ -53,7 +50,7 @@ const appointments: FeedAppointment[] = [
   },
 ];
 
-const now = new Date("2099-01-01T08:00:00+01:00");
+const now = Temporal.Instant.from("2099-01-01T08:00:00+01:00");
 
 export const agendaEntry = kitchenSinkEntry<typeof route>({
   id: "kalender",

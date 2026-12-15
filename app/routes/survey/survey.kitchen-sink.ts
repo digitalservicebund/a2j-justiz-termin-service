@@ -9,8 +9,8 @@ import Survey from "./survey";
 // The windows the court offers: one on 14 January, two on 18 January, one on 21 January 2099.
 const window = (slotId: string, start: string, end: string): SlotWindow => ({
   slotId,
-  start: new Date(start),
-  end: new Date(end),
+  start: Temporal.Instant.from(start),
+  end: Temporal.Instant.from(end),
 });
 export const offeredWindows = [
   window("s1", "2099-01-14T09:00:00Z", "2099-01-14T13:00:00Z"),

@@ -8,7 +8,7 @@ vi.mock("../lib/infra/logging.ts", async () => (await import("~tests/logging")).
 
 const context = {
   db: {},
-  now: new Date("2026-11-30T05:00:00Z"),
+  now: Temporal.Instant.from("2026-11-30T05:00:00Z"),
   ervClient: vi.fn(),
 } as unknown as DailyContext;
 

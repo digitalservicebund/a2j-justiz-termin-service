@@ -33,7 +33,7 @@ export async function action({ request }: { request: Request }) {
     keepWhenEmpty: true,
   });
   if (rejected) return data({ responseWorkingDays: rejected }, { status: 400 });
-  await completeSetup(getDb(), user.id, new Date());
+  await completeSetup(getDb(), user.id, Temporal.Now.instant());
   logAudit("setup.completed", { actorId: user.id });
   return redirect(SETUP_DONE_PATH);
 }

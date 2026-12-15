@@ -22,10 +22,26 @@ export { judge };
 // 10:00 to 14:00, 09:00 to 11:00, 14:00 to 17:00 and 15:30 to 17:00 Berlin time in November are an
 // hour earlier in UTC.
 export const slots: Slot[] = [
-  { id: "s1", start: new Date("2099-11-09T09:00:00Z"), end: new Date("2099-11-09T13:00:00Z") },
-  { id: "s2", start: new Date("2099-11-11T08:00:00Z"), end: new Date("2099-11-11T10:00:00Z") },
-  { id: "s3", start: new Date("2099-11-11T13:00:00Z"), end: new Date("2099-11-11T16:00:00Z") },
-  { id: "s4", start: new Date("2099-11-13T14:30:00Z"), end: new Date("2099-11-13T16:00:00Z") },
+  {
+    id: "s1",
+    start: Temporal.Instant.from("2099-11-09T09:00:00Z"),
+    end: Temporal.Instant.from("2099-11-09T13:00:00Z"),
+  },
+  {
+    id: "s2",
+    start: Temporal.Instant.from("2099-11-11T08:00:00Z"),
+    end: Temporal.Instant.from("2099-11-11T10:00:00Z"),
+  },
+  {
+    id: "s3",
+    start: Temporal.Instant.from("2099-11-11T13:00:00Z"),
+    end: Temporal.Instant.from("2099-11-11T16:00:00Z"),
+  },
+  {
+    id: "s4",
+    start: Temporal.Instant.from("2099-11-13T14:30:00Z"),
+    end: Temporal.Instant.from("2099-11-13T16:00:00Z"),
+  },
 ];
 
 export const windows = slotRows(appointmentId, slots);

@@ -11,8 +11,14 @@ export const previewLinks = {
 export const previewCourt = "Court X";
 
 // 10:00 to 12:00 and 14:00 to 16:00 Berlin time.
-const first = { start: new Date("2099-11-30T09:00:00Z"), end: new Date("2099-11-30T11:00:00Z") };
-const second = { start: new Date("2099-12-01T13:00:00Z"), end: new Date("2099-12-01T15:00:00Z") };
+const first = {
+  start: Temporal.Instant.from("2099-11-30T09:00:00Z"),
+  end: Temporal.Instant.from("2099-11-30T11:00:00Z"),
+};
+const second = {
+  start: Temporal.Instant.from("2099-12-01T13:00:00Z"),
+  end: Temporal.Instant.from("2099-12-01T15:00:00Z"),
+};
 
 // Person A could attend both windows. Person B answered last: available in the first window too
 // (bothAvailable), or in neither, which leaves no window.

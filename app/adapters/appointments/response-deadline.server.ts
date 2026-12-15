@@ -3,7 +3,7 @@ import { sql, type Kysely } from "kysely";
 import type { GuestToRemind } from "../../core/domain/deadline-reminder.ts";
 import type { ErvSettlement, InvitationStatus } from "../../core/domain/invitation.ts";
 import { notificationSettings } from "../../core/domain/notification-settings.ts";
-import { dayFromSql, dayToSql } from "../../core/domain/time/sql.ts";
+import { dayFromSql, dayToSql, instantFromSql } from "../../core/domain/time/sql.ts";
 import type { Database } from "../../database/types.ts";
 
 // What the daily job reads and claims around the Rückmeldedatum. Each step claims its Terminanfrage
@@ -117,7 +117,11 @@ export async function listGuestsToRemind(
             answered: Boolean(guest.answered),
             invitations: invitations
               .filter(({ participant_id }) => participant_id === guest.id)
-              .map(({ channel, status, created_at }) => ({ channel, status, at: created_at })),
+              .map(({ channel, status, created_at }) => ({
+                channel,
+                status,
+                at: instantFromSql(created_at),
+              })),
           },
         ]
       : [],

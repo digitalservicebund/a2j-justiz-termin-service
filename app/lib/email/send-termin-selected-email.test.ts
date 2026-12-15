@@ -15,7 +15,10 @@ const notification = {
   to: " Person.A@Example.com ",
   aktenzeichen: "574 C 65412/26",
   court: "Court X",
-  termin: { start: new Date("2027-01-21T14:30:00Z"), end: new Date("2027-01-21T16:00:00Z") },
+  termin: {
+    start: Temporal.Instant.from("2027-01-21T14:30:00Z"),
+    end: Temporal.Instant.from("2027-01-21T16:00:00Z"),
+  },
   appointmentId: "a1",
   participantId: "p1",
   actorId: "judge-1",

@@ -10,7 +10,7 @@ const message = {
   messageId: "00000000-0000-4000-8000-0000000000a1",
   documentId: "00000000-0000-4000-8000-0000000000d1",
   version: "0123abc",
-  now: new Date("2026-11-25T23:30:00Z"),
+  now: Temporal.Instant.from("2026-11-25T23:30:00Z"),
 };
 
 const text = (xml: string, element: string) =>

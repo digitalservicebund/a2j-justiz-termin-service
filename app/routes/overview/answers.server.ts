@@ -12,7 +12,7 @@ import { loadGuestRows } from "./invite.server";
 export async function loadAnswers(
   userId: string,
   appointmentId: string,
-  now: Date,
+  now: Temporal.Instant,
   { canResend = false }: { canResend?: boolean } = {},
 ): Promise<{ guests: GuestRow[]; slots: AnsweredSlot[]; absent: Set<string> }> {
   const db = getDb();

@@ -9,7 +9,7 @@ import {
   type RequiredParticipants,
   type Slot,
 } from "../../core/domain/availability.ts";
-import { dayFromSql, dayToSql } from "../../core/domain/time/sql.ts";
+import { dayFromSql, dayToSql, instantToSql } from "../../core/domain/time/sql.ts";
 import { confirmedWindow, rowToRange, type TimeRange } from "../../core/domain/time/time-range.ts";
 import type { AppointmentStatus, Database } from "../../database/types.ts";
 import { logAudit } from "../../lib/infra/logging.ts";
@@ -102,7 +102,7 @@ export async function addDraftSlot(
     if (!(await ownDraft(trx, userId, id).executeTakeFirst())) return false;
     await trx
       .insertInto("time_slot")
-      .values({ appointment_id: id, start_time: start, end_time: end })
+      .values({ appointment_id: id, start_time: instantToSql(start), end_time: instantToSql(end) })
       .execute();
     await touch(trx, id);
     return true;
@@ -121,7 +121,7 @@ export async function updateDraftSlot(
     if (!(await ownDraft(trx, userId, id).executeTakeFirst())) return false;
     const updated = await trx
       .updateTable("time_slot")
-      .set({ start_time: start, end_time: end })
+      .set({ start_time: instantToSql(start), end_time: instantToSql(end) })
       .where("id", "=", slotId)
       .where("appointment_id", "=", id)
       .returning("id")
@@ -271,8 +271,8 @@ export async function confirmAppointment(
       .set({
         status: "confirmed",
         confirmed_slot_id: slot.slotId,
-        confirmed_start_time: start,
-        confirmed_end_time: end,
+        confirmed_start_time: instantToSql(start),
+        confirmed_end_time: instantToSql(end),
         updated_at: new Date(),
       })
       .where("id", "=", id)

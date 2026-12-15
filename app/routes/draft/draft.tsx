@@ -81,7 +81,11 @@ async function responseDeadlineOf(
 ) {
   const day =
     stored ??
-    proposeResponseDeadline(courtCode, await getResponseWorkingDays(getDb(), userId), new Date());
+    proposeResponseDeadline(
+      courtCode,
+      await getResponseWorkingDays(getDb(), userId),
+      Temporal.Now.instant(),
+    );
   return { day, input: toDateInput(day), note: deadlineDayOf(courtCode, day) };
 }
 

@@ -15,7 +15,7 @@ import {
   type SlotInput,
 } from "./schema";
 
-const now = new Date("2026-10-21T10:00:00+02:00");
+const now = Temporal.Instant.from("2026-10-21T10:00:00+02:00");
 
 const slotOn = (overrides: Partial<SlotInput> = {}): SlotInput => ({
   day: "9",
@@ -112,7 +112,7 @@ describe("validateCreateTermin", () => {
 
     it("counts today in Berlin time, which is yesterday in UTC shortly after midnight", () => {
       // 00:30 on 22 October in Berlin is still 21 October in UTC.
-      const afterMidnight = new Date("2026-10-21T22:30:00Z");
+      const afterMidnight = Temporal.Instant.from("2026-10-21T22:30:00Z");
       expect(withDeadline(Temporal.PlainDate.from("2026-10-22"), afterMidnight)).toEqual({
         success: true,
       });
@@ -322,7 +322,7 @@ describe("validateCreateTermin", () => {
 
     it("uses the date in Berlin, not in UTC", () => {
       // 00:30 in Berlin on 22 October is still 21 October in UTC.
-      const lateNow = new Date("2026-10-21T22:30:00Z");
+      const lateNow = Temporal.Instant.from("2026-10-21T22:30:00Z");
       const yesterdayInBerlin = slotOn({ day: "21", month: "10" });
       const { rows } = errorsOf(
         validateCreateTermin(
@@ -401,7 +401,7 @@ describe("validateCreateTermin", () => {
 
     it("counts today in Berlin time, which is tomorrow in UTC late in the evening", () => {
       // 00:30 on 2026-10-22 in Berlin is still 2026-10-21 in UTC.
-      const afterMidnight = new Date("2026-10-21T22:30:00Z");
+      const afterMidnight = Temporal.Instant.from("2026-10-21T22:30:00Z");
       const slots = [slotOn({ day: "22", month: "10" }), slotOn({ day: "23", month: "10" })];
       expect(
         validateCreateTermin(

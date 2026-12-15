@@ -32,7 +32,7 @@ import { invitationLabel, parseResendIntent, type SendChannel } from "./invitati
 export async function loadGuestRows(
   userId: string,
   appointmentId: string,
-  now: Date,
+  now: Temporal.Instant,
   { canResend = false }: { canResend?: boolean } = {},
 ): Promise<GuestRow[]> {
   const guests = await listGuests(getDb(), userId, appointmentId);
@@ -119,7 +119,7 @@ async function send(
     slots: invitee.slots,
     token: invitee.token,
     correlationId,
-    now: new Date(),
+    now: Temporal.Now.instant(),
   });
   if (handedOver) return "sent";
   await settleErvInvitation(db, correlationId, { status: "failed", failure: "not handed over" });

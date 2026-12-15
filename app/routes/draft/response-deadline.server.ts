@@ -20,7 +20,7 @@ const isHolidayAt = (courtCode: string | null | undefined) => (day: Temporal.Pla
 export function proposeResponseDeadline(
   courtCode: string | null | undefined,
   workingDays: number,
-  now: Date,
+  now: Temporal.Instant,
 ): Temporal.PlainDate {
   return nthWorkingDay(berlinDay(now), workingDays, isHolidayAt(courtCode));
 }
@@ -39,5 +39,5 @@ export function deadlineDayOf(
 
 // Whether the slot starts before the Rückmeldedatum ends, so it may come before every guest
 // answered.
-export const beforeDeadline = (start: Date, deadline: Temporal.PlainDate | null) =>
+export const beforeDeadline = (start: Temporal.Instant, deadline: Temporal.PlainDate | null) =>
   deadline !== null && startsBeforeDeadlineEnds(start, deadline);

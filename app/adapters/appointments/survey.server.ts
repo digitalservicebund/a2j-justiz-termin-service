@@ -8,7 +8,7 @@ import {
 } from "../../core/domain/availability.ts";
 import type { FinishedReason } from "../../core/domain/notification-settings.ts";
 import { stateAfterAnswer, type SurveyState } from "../../core/domain/survey.ts";
-import { dayFromSql } from "../../core/domain/time/sql.ts";
+import { dayFromSql, instantToSql } from "../../core/domain/time/sql.ts";
 import { rowToRange } from "../../core/domain/time/time-range.ts";
 import type { Database } from "../../database/types.ts";
 import { logAudit } from "../../lib/infra/logging.ts";
@@ -223,8 +223,8 @@ export async function saveAnswer(db: Executor, answer: Answer): Promise<SaveResu
           .values(
             windows.map(({ slotId, start, end }) => ({
               response_id: responseIds.get(slotId)!,
-              start_time: start,
-              end_time: end,
+              start_time: instantToSql(start),
+              end_time: instantToSql(end),
             })),
           )
           .execute();

@@ -1,40 +1,26 @@
-import { toWallClock, wallClockToInstant } from "~/core/domain/time/berlin.server";
 import { formatCalendarDate } from "~/core/domain/time/format";
 import type { TimeRange } from "~/core/domain/time/time-range";
-import { berlinDay } from "~/core/domain/time/time-zone";
+import { berlinDay, berlinInstant, inBerlin } from "~/core/domain/time/time-zone";
 
 import type { SlotInput } from "./schema";
 
 // Expects a slot that passed validation, which includes that its times exist in Berlin.
 export function slotToRange(slot: SlotInput): TimeRange {
-  const [year, month, day] = [slot.year, slot.month, slot.day].map(Number) as [
-    number,
-    number,
-    number,
-  ];
-  return {
-    start: wallClockToInstant({
-      year,
-      month,
-      day,
-      hour: Number(slot.startHour),
-      minute: Number(slot.startMinute),
-    }),
-    end: wallClockToInstant({
-      year,
-      month,
-      day,
-      hour: Number(slot.endHour),
-      minute: Number(slot.endMinute),
-    }),
-  };
+  const date = Temporal.PlainDate.from({
+    year: Number(slot.year),
+    month: Number(slot.month),
+    day: Number(slot.day),
+  });
+  const at = (hour: string, minute: string) =>
+    berlinInstant(date.toPlainDateTime({ hour: Number(hour), minute: Number(minute) }));
+  return { start: at(slot.startHour, slot.startMinute), end: at(slot.endHour, slot.endMinute) };
 }
 
 const pad = (value: number) => String(value).padStart(2, "0");
 
 export function rangeToSlot({ start, end }: TimeRange): SlotInput {
-  const from = toWallClock(start);
-  const to = toWallClock(end);
+  const from = inBerlin(start);
+  const to = inBerlin(end);
   return {
     day: pad(from.day),
     month: pad(from.month),

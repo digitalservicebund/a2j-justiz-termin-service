@@ -12,10 +12,12 @@ export const ERV_REPLY_TIMEOUT_MS = 5 * 60 * 1000;
 
 // Whether an invitation went out, as the judge sees it at `now`.
 export function invitationState(
-  { status, at }: { status: InvitationStatus; at: Date },
-  now: Date,
+  { status, at }: { status: InvitationStatus; at: Temporal.Instant },
+  now: Temporal.Instant,
 ): InvitationStatus {
-  if (status === "pending" && now.getTime() - at.getTime() > ERV_REPLY_TIMEOUT_MS) return "failed";
+  if (status === "pending" && now.epochMilliseconds - at.epochMilliseconds > ERV_REPLY_TIMEOUT_MS) {
+    return "failed";
+  }
   return status;
 }
 
@@ -40,7 +42,7 @@ type SummaryGuest = {
   email: string | null;
   safeId: string | null;
   // Newest first.
-  invitations: ReadonlyArray<{ channel: string; status: InvitationStatus; at: Date }>;
+  invitations: ReadonlyArray<{ channel: string; status: InvitationStatus; at: Temporal.Instant }>;
 };
 
 // What the app's invitations to the guests came to as of `now`: how many guests it invited by
@@ -49,7 +51,7 @@ type SummaryGuest = {
 // SAFE-ID.
 export function invitationSummary(
   guests: readonly SummaryGuest[],
-  now: Date,
+  now: Temporal.Instant,
 ): { email: number; erv: number; notSent: string[] } {
   const newest = (guest: SummaryGuest, channel: string) => {
     const invitation = guest.invitations.find((candidate) => candidate.channel === channel);

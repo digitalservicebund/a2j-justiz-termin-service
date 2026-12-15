@@ -23,8 +23,8 @@ const day = (value: string) => Temporal.PlainDate.from(value);
 
 // 15:30 to 18:00 Berlin time in September.
 const range = {
-  start: new Date("2026-09-17T13:30:00Z"),
-  end: new Date("2026-09-17T16:00:00Z"),
+  start: Temporal.Instant.from("2026-09-17T13:30:00Z"),
+  end: Temporal.Instant.from("2026-09-17T16:00:00Z"),
 };
 
 describe("formatters", () => {
@@ -54,7 +54,7 @@ describe("formatters", () => {
   });
 
   it("move an instant just before midnight UTC to the next Berlin day", () => {
-    const instant = new Date("2026-09-17T22:30:00Z");
+    const instant = Temporal.Instant.from("2026-09-17T22:30:00Z");
     expect(formatDayWithoutWeekday(instant)).toBe("18. September 2026");
     expect(formatDayWithWeekday(instant)).toBe("Freitag, 18. September 2026");
     expect(formatWeekday(instant)).toBe("Freitag");
@@ -62,12 +62,12 @@ describe("formatters", () => {
   });
 
   it("show winter and summer time", () => {
-    expect(formatTime(new Date("2026-01-05T08:00:00Z"))).toBe("09:00");
-    expect(formatTime(new Date("2026-09-17T07:00:00Z"))).toBe("09:00");
+    expect(formatTime(Temporal.Instant.from("2026-01-05T08:00:00Z"))).toBe("09:00");
+    expect(formatTime(Temporal.Instant.from("2026-09-17T07:00:00Z"))).toBe("09:00");
   });
 
   it("show the time of a synchronization with seconds and zone", () => {
-    expect(formatSynchronizedAt(new Date("2026-09-17T07:00:05Z"))).toBe(
+    expect(formatSynchronizedAt(Temporal.Instant.from("2026-09-17T07:00:05Z"))).toBe(
       "17. September 2026 um 09:00:05 MESZ",
     );
   });
@@ -93,8 +93,8 @@ describe("formatRangeLong and formatRange", () => {
   it("name both days when the range ends after midnight in Berlin", () => {
     // 23:00 to 01:00 Berlin time.
     const overMidnight = {
-      start: new Date("2026-09-17T21:00:00Z"),
-      end: new Date("2026-09-17T23:00:00Z"),
+      start: Temporal.Instant.from("2026-09-17T21:00:00Z"),
+      end: Temporal.Instant.from("2026-09-17T23:00:00Z"),
     };
     expect(formatRangeLong(overMidnight)).toBe(
       "Donnerstag, 17. September 2026 von 23:00 bis Freitag, 18. September 2026, 01:00",
@@ -106,8 +106,8 @@ describe("formatRangeLong and formatRange", () => {
 
   it("keep a range that ends at 23:59 Berlin time on one day, though its UTC end is the same day", () => {
     const lateEvening = {
-      start: new Date("2026-12-31T21:00:00Z"),
-      end: new Date("2026-12-31T22:59:00Z"),
+      start: Temporal.Instant.from("2026-12-31T21:00:00Z"),
+      end: Temporal.Instant.from("2026-12-31T22:59:00Z"),
     };
     expect(formatRangeLong(lateEvening)).toBe("Donnerstag, 31. Dezember 2026 von 22:00 bis 23:59");
   });

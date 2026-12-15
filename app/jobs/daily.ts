@@ -8,7 +8,7 @@ import { log } from "../lib/infra/logging.ts";
 // Basisdienst: ERV Versand, which connects the first time a task asks for it.
 export type DailyContext = {
   db: Kysely<Database>;
-  now: Date;
+  now: Temporal.Instant;
   ervClient: () => Promise<ErvVersandClient>;
 };
 

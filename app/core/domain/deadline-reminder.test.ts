@@ -9,8 +9,8 @@ import {
 
 const deadline = Temporal.PlainDate.from("2026-11-30");
 // 23:00 UTC on the 29th is already the 30th in Berlin (UTC+1 in November).
-const deadlineDayEarly = new Date("2026-11-29T23:30:00Z");
-const dayBefore = new Date("2026-11-27T09:00:00Z");
+const deadlineDayEarly = Temporal.Instant.from("2026-11-29T23:30:00Z");
+const dayBefore = Temporal.Instant.from("2026-11-27T09:00:00Z");
 
 const guest = (overrides: Partial<GuestToRemind> = {}): GuestToRemind => ({
   email: "guest.a@example.com",
@@ -23,12 +23,12 @@ const guest = (overrides: Partial<GuestToRemind> = {}): GuestToRemind => ({
 describe("isReminderDay", () => {
   it("is the deadline day in Berlin, also just after midnight when UTC is still the day before", () => {
     expect(isReminderDay(deadline, deadlineDayEarly)).toBe(true);
-    expect(isReminderDay(deadline, new Date("2026-11-30T22:59:00Z"))).toBe(true);
+    expect(isReminderDay(deadline, Temporal.Instant.from("2026-11-30T22:59:00Z"))).toBe(true);
   });
 
   it("is not the day before or after", () => {
-    expect(isReminderDay(deadline, new Date("2026-11-29T22:59:00Z"))).toBe(false);
-    expect(isReminderDay(deadline, new Date("2026-11-30T23:00:00Z"))).toBe(false);
+    expect(isReminderDay(deadline, Temporal.Instant.from("2026-11-29T22:59:00Z"))).toBe(false);
+    expect(isReminderDay(deadline, Temporal.Instant.from("2026-11-30T23:00:00Z"))).toBe(false);
   });
 });
 

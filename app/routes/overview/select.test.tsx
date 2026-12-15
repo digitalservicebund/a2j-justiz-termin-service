@@ -34,13 +34,13 @@ const url = "http://localhost:3000/overview/a1/select";
 // 21 September 2026 are 13:30 to 16:00 and 07:00 to 11:00 UTC.
 const s1 = {
   id: "s1",
-  start: new Date("2026-09-17T13:30:00Z"),
-  end: new Date("2026-09-17T16:00:00Z"),
+  start: Temporal.Instant.from("2026-09-17T13:30:00Z"),
+  end: Temporal.Instant.from("2026-09-17T16:00:00Z"),
 };
 const s2 = {
   id: "s2",
-  start: new Date("2026-09-21T07:00:00Z"),
-  end: new Date("2026-09-21T11:00:00Z"),
+  start: Temporal.Instant.from("2026-09-21T07:00:00Z"),
+  end: Temporal.Instant.from("2026-09-21T11:00:00Z"),
 };
 
 const open = {
@@ -66,7 +66,10 @@ const answer = (participantId: string, windows: SlotResponse["windows"]): SlotRe
 
 // Person A can make the first slot from 16:00 to 17:00 only and the second not at all. Guest C
 // answered behind the general link and can make both whole. Person B has not answered.
-const narrowed = { start: new Date("2026-09-17T14:00:00Z"), end: new Date("2026-09-17T15:00:00Z") };
+const narrowed = {
+  start: Temporal.Instant.from("2026-09-17T14:00:00Z"),
+  end: Temporal.Instant.from("2026-09-17T15:00:00Z"),
+};
 const availability = {
   minDurationMinutes: null,
   slots: [
@@ -152,7 +155,11 @@ describe("Zeitfenster überprüfen loader", () => {
     expect(result.rows.map(({ key, time }) => [key, time])).toEqual([
       [windowKey({ slotId: "s1", ...s1 }), "15:30 bis 18:00"],
       [
-        windowKey({ slotId: "s2", start: new Date("2026-09-21T10:00:00Z"), end: s2.end }),
+        windowKey({
+          slotId: "s2",
+          start: Temporal.Instant.from("2026-09-21T10:00:00Z"),
+          end: s2.end,
+        }),
         "12:00 bis 13:00",
       ],
     ]);

@@ -34,11 +34,11 @@ const url = "http://localhost:3000/overview/a1/select/startzeit";
 // 10:00 to 14:00 Berlin time on Thursday 14 January 2027 is 09:00 to 13:00 UTC.
 const slot = {
   id: "s1",
-  start: new Date("2027-01-14T09:00:00Z"),
-  end: new Date("2027-01-14T13:00:00Z"),
+  start: Temporal.Instant.from("2027-01-14T09:00:00Z"),
+  end: Temporal.Instant.from("2027-01-14T13:00:00Z"),
 };
 // Person A can make 10:00 to 11:30 only.
-const narrowed = { start: slot.start, end: new Date("2027-01-14T10:30:00Z") };
+const narrowed = { start: slot.start, end: Temporal.Instant.from("2027-01-14T10:30:00Z") };
 
 const open = {
   id: "a1",

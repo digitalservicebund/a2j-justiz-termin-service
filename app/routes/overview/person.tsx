@@ -47,7 +47,7 @@ export async function loader({ request, params }: { request: Request } & Params)
 
   const open = appointment.status === "open";
   const [{ guests, slots }, absences] = await Promise.all([
-    loadAnswers(user.id, id, new Date(), { canResend: open }),
+    loadAnswers(user.id, id, Temporal.Now.instant(), { canResend: open }),
     listAbsences(db, person.id),
   ]);
   const guest = guests.find((row) => row.id === person.id);

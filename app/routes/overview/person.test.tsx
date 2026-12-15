@@ -52,8 +52,16 @@ const url = "http://localhost:3000/overview/a1/verfahrensbeteiligte/p1/angaben";
 
 // 10:00 to 14:00 and 09:00 to 11:00 Berlin time in January are an hour earlier in UTC.
 const slots = [
-  { id: "s2", start: new Date("2099-01-16T08:00:00Z"), end: new Date("2099-01-16T10:00:00Z") },
-  { id: "s1", start: new Date("2099-01-14T09:00:00Z"), end: new Date("2099-01-14T13:00:00Z") },
+  {
+    id: "s2",
+    start: Temporal.Instant.from("2099-01-16T08:00:00Z"),
+    end: Temporal.Instant.from("2099-01-16T10:00:00Z"),
+  },
+  {
+    id: "s1",
+    start: Temporal.Instant.from("2099-01-14T09:00:00Z"),
+    end: Temporal.Instant.from("2099-01-14T13:00:00Z"),
+  },
 ];
 
 const open = {
@@ -79,7 +87,7 @@ const guestA: Guest = {
   email: "person.a@example.com",
   safeId: null,
   name: "Person A",
-  invitations: [{ channel: "email", at: new Date(), status: "failed" }],
+  invitations: [{ channel: "email", at: Temporal.Now.instant(), status: "failed" }],
 };
 
 beforeEach(() => {
@@ -109,7 +117,7 @@ beforeEach(() => {
           participantId: "p1",
           name: "Person A",
           available: true,
-          windows: [{ start: slots[1]!.start, end: new Date("2099-01-14T11:00:00Z") }],
+          windows: [{ start: slots[1]!.start, end: Temporal.Instant.from("2099-01-14T11:00:00Z") }],
         },
       ]),
       toAnsweredSlot(slots[0]!, [

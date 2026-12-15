@@ -30,3 +30,20 @@ export function timeToSql(time: Temporal.PlainTime | null): string | null;
 export function timeToSql(time: Temporal.PlainTime | null): string | null {
   return time === null ? null : time.toString({ smallestUnit: "minute" });
 }
+
+// A `timestamptz` column. pg reads it as a Date, and Kysely's types also allow the text Postgres
+// sends.
+export function instantFromSql(value: Date | string): Temporal.Instant;
+export function instantFromSql(value: Date | string | null): Temporal.Instant | null;
+export function instantFromSql(value: Date | string | null): Temporal.Instant | null {
+  if (value === null) return null;
+  const date = typeof value === "string" ? new Date(value) : value;
+  return Temporal.Instant.fromEpochMilliseconds(date.getTime());
+}
+
+// pg writes a Date to a timestamptz column. Postgres keeps microseconds, a Date milliseconds.
+export function instantToSql(instant: Temporal.Instant): Date;
+export function instantToSql(instant: Temporal.Instant | null): Date | null;
+export function instantToSql(instant: Temporal.Instant | null): Date | null {
+  return instant === null ? null : new Date(instant.epochMilliseconds);
+}

@@ -9,8 +9,14 @@ import { renderSurveyFinishedEmail } from "./survey-finished-email.ts";
 const terminUrl = "http://localhost:3000/verhandlungstermin-finder/overview/a1";
 
 // 09:00 to 10:30 and 14:00 to 15:00 Berlin time in summer.
-const s1 = { start: new Date("2026-09-17T07:00:00Z"), end: new Date("2026-09-17T08:30:00Z") };
-const s2 = { start: new Date("2026-09-18T12:00:00Z"), end: new Date("2026-09-18T13:00:00Z") };
+const s1 = {
+  start: Temporal.Instant.from("2026-09-17T07:00:00Z"),
+  end: Temporal.Instant.from("2026-09-17T08:30:00Z"),
+};
+const s2 = {
+  start: Temporal.Instant.from("2026-09-18T12:00:00Z"),
+  end: Temporal.Instant.from("2026-09-18T13:00:00Z"),
+};
 
 // Guest A and Guest B can both attend s1; Guest B ruled out s2.
 const overview = (): ResponseOverview => ({

@@ -120,7 +120,12 @@ export async function action({ request, params }: { request: Request } & Params)
   }
 
   const others = appointment.slots.filter((slot) => slot.id !== params.slotId).map(rangeToSlot);
-  const result = validateSlot(values, others, new Date(), appointment.minDurationMinutes ?? null);
+  const result = validateSlot(
+    values,
+    others,
+    Temporal.Now.instant(),
+    appointment.minDurationMinutes ?? null,
+  );
   if (!result.success) return reject(result.errors);
 
   // Warnings do not stop the slot, but the judge sees them once before it is saved. The second

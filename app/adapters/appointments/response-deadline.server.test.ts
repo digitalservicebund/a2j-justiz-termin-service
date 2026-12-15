@@ -248,15 +248,17 @@ describe("listGuestsToRemind", () => {
         token: "tok-p1",
         answered: false,
         invitations: [
-          { channel: "email", status: "sent", at },
-          { channel: "erv", status: "pending", at },
+          { channel: "email", status: "sent", at: Temporal.Instant.from("2026-11-25T10:00:00Z") },
+          { channel: "erv", status: "pending", at: Temporal.Instant.from("2026-11-25T10:00:00Z") },
         ],
       },
       expect.objectContaining({
         id: "p2",
         name: null,
         answered: true,
-        invitations: [{ channel: "email", status: "failed", at }],
+        invitations: [
+          { channel: "email", status: "failed", at: Temporal.Instant.from("2026-11-25T10:00:00Z") },
+        ],
       }),
     ]);
     expect(queries[1]!.parameters).toEqual(["p1", "p2"]);

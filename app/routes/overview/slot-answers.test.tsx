@@ -33,12 +33,12 @@ const url = "http://localhost:3000/overview/a1/zeitfenster/s1/rueckmeldungen";
 // 10:00 to 14:00 Berlin time on Thursday 14 January 2027 is 09:00 to 13:00 UTC.
 const slot = {
   id: "s1",
-  start: new Date("2027-01-14T09:00:00Z"),
-  end: new Date("2027-01-14T13:00:00Z"),
+  start: Temporal.Instant.from("2027-01-14T09:00:00Z"),
+  end: Temporal.Instant.from("2027-01-14T13:00:00Z"),
 };
 
 // "Termin auswählen" opens the Startzeit of the whole Zeitfenster, on any weekday.
-const START_TIME_PATH = `/overview/a1/select/startzeit?fenster=s1_${slot.start.getTime()}_${slot.end.getTime()}&wochentag=alle`;
+const START_TIME_PATH = `/overview/a1/select/startzeit?fenster=s1_${slot.start.epochMilliseconds}_${slot.end.epochMilliseconds}&wochentag=alle`;
 
 const open = {
   id: "a1",

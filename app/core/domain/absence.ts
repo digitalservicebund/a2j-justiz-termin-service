@@ -75,7 +75,7 @@ export type AbsenceResult =
 
 type ValidateOptions = {
   kind: AbsenceKind;
-  now: Date;
+  now: Temporal.Instant;
   // How many Abwesenheiten the guest has besides the one being saved.
   others: number;
 };

@@ -50,7 +50,7 @@ export async function loader({ request, params }: { request: Request } & Params)
   // The app invited the guests when the Terminanfrage was published.
   const { email, erv, notSent } = invitationSummary(
     await listGuests(getDb(), user.id, id),
-    new Date(),
+    Temporal.Now.instant(),
   );
   return {
     user,

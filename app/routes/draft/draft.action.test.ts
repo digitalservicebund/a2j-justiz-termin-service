@@ -50,8 +50,8 @@ const judge: AuthUser = {
 // past dates" rule never trips these tests.
 const stored = (day: string) => ({
   id: `s${day}`,
-  start: new Date(`2099-01-${day.padStart(2, "0")}T08:00:00Z`),
-  end: new Date(`2099-01-${day.padStart(2, "0")}T09:00:00Z`),
+  start: Temporal.Instant.from(`2099-01-${day.padStart(2, "0")}T08:00:00Z`),
+  end: Temporal.Instant.from(`2099-01-${day.padStart(2, "0")}T09:00:00Z`),
 });
 
 // The Rückmeldedatum is far in the future, so the "no past dates" rule never trips these tests.
@@ -435,8 +435,8 @@ describe("create-termin route", () => {
         slots: [
           {
             id: "old",
-            start: new Date("2020-01-05T08:00:00Z"),
-            end: new Date("2020-01-05T09:00:00Z"),
+            start: Temporal.Instant.from("2020-01-05T08:00:00Z"),
+            end: Temporal.Instant.from("2020-01-05T09:00:00Z"),
           },
           stored("6"),
         ],
@@ -655,7 +655,7 @@ describe("create-termin route", () => {
 
     describe("proposal", () => {
       beforeEach(() => {
-        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.useFakeTimers({ toFake: ["Date", "Temporal"] });
         // Monday.
         vi.setSystemTime(new Date("2026-12-07T10:00:00+01:00"));
       });
@@ -884,7 +884,7 @@ describe("create-termin route", () => {
 
     describe("continuing to the review", () => {
       beforeEach(() => {
-        vi.useFakeTimers({ toFake: ["Date"] });
+        vi.useFakeTimers({ toFake: ["Date", "Temporal"] });
         vi.setSystemTime(new Date("2026-12-07T10:00:00+01:00"));
       });
 

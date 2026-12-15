@@ -15,7 +15,7 @@ export const calendarFeedPath = (token: string) =>
 export function createCalendarFeed(
   appointments: FeedAppointment[],
   baseUrl: string,
-  now: Date = new Date(),
+  now: Temporal.Instant = Temporal.Now.instant(),
 ): string {
   const events = appointments.flatMap((appointment) =>
     appointmentEvents(appointment, baseUrl, now, now),
@@ -32,8 +32,8 @@ export function createCalendarFeed(
 function appointmentEvents(
   { id, aktenzeichen, courtCode, calendarSequence, confirmed, slots }: FeedAppointment,
   baseUrl: string,
-  now: Date,
-  synchronizedAt?: Date,
+  now: Temporal.Instant,
+  synchronizedAt?: Temporal.Instant,
 ): string[] {
   return createTerminEvents({
     aktenzeichen,
@@ -57,7 +57,7 @@ function appointmentEvents(
 export function createAppointmentCalendar(
   appointment: FeedAppointment,
   baseUrl: string,
-  now: Date = new Date(),
+  now: Temporal.Instant = Temporal.Now.instant(),
 ): string {
   return wrapCalendar(appointmentEvents(appointment, baseUrl, now));
 }

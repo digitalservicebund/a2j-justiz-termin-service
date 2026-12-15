@@ -14,7 +14,7 @@ import {
 } from "./absence.ts";
 
 // 23:30 UTC on 7 December is already 8 December in Berlin.
-const now = new Date("2026-12-07T23:30:00Z");
+const now = Temporal.Instant.from("2026-12-07T23:30:00Z");
 const plain = (value: string) => Temporal.PlainDate.from(value);
 const day = (value: string) => toDayInput(plain(value));
 

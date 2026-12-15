@@ -10,8 +10,16 @@ const invitation: InvitationEmail = {
   court: previewCourt,
   responseDeadline: dayFromWire(responseDeadline),
   slots: [
-    { id: "s1", start: new Date("2099-01-14T09:00:00Z"), end: new Date("2099-01-14T11:00:00Z") },
-    { id: "s2", start: new Date("2099-01-19T13:00:00Z"), end: new Date("2099-01-19T15:00:00Z") },
+    {
+      id: "s1",
+      start: Temporal.Instant.from("2099-01-14T09:00:00Z"),
+      end: Temporal.Instant.from("2099-01-14T11:00:00Z"),
+    },
+    {
+      id: "s2",
+      start: Temporal.Instant.from("2099-01-19T13:00:00Z"),
+      end: Temporal.Instant.from("2099-01-19T15:00:00Z"),
+    },
   ],
   surveyUrl: "https://example.com/verhandlungstermin-finder/anfrage/kitchen-sink",
 };

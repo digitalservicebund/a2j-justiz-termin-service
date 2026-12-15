@@ -7,8 +7,8 @@ import {
   invitationSummary,
 } from "./invitation.ts";
 
-const at = new Date("2026-11-25T10:00:00Z");
-const after = (ms: number) => new Date(at.getTime() + ms);
+const at = Temporal.Instant.from("2026-11-25T10:00:00Z");
+const after = (ms: number) => at.add({ milliseconds: ms });
 
 describe("invitationState", () => {
   it("keeps a sent or failed invitation as it is", () => {

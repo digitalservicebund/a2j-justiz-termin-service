@@ -20,9 +20,21 @@ import {
 // 10:00 to 14:00, 09:00 to 11:00 and 15:30 to 17:00 Berlin time in September are 08:00 to 12:00,
 // 07:00 to 09:00 and 13:30 to 15:00 UTC.
 const [s1, s2, s3] = [
-  { slotId: "s1", start: new Date("2026-09-17T08:00:00Z"), end: new Date("2026-09-17T12:00:00Z") },
-  { slotId: "s2", start: new Date("2026-09-21T07:00:00Z"), end: new Date("2026-09-21T09:00:00Z") },
-  { slotId: "s3", start: new Date("2026-09-21T13:30:00Z"), end: new Date("2026-09-21T15:00:00Z") },
+  {
+    slotId: "s1",
+    start: Temporal.Instant.from("2026-09-17T08:00:00Z"),
+    end: Temporal.Instant.from("2026-09-17T12:00:00Z"),
+  },
+  {
+    slotId: "s2",
+    start: Temporal.Instant.from("2026-09-21T07:00:00Z"),
+    end: Temporal.Instant.from("2026-09-21T09:00:00Z"),
+  },
+  {
+    slotId: "s3",
+    start: Temporal.Instant.from("2026-09-21T13:30:00Z"),
+    end: Temporal.Instant.from("2026-09-21T15:00:00Z"),
+  },
 ] as const;
 const offered = [s1, s2, s3];
 const slots = offered.map((window) => ({ id: window.slotId, ...window }));
@@ -31,13 +43,13 @@ const [k1, k2, k3] = [windowKey(s1), windowKey(s2), windowKey(s3)];
 // Smaller windows within s1: 11:00 to 13:00 and 12:30 to 14:00 Berlin time.
 const noon = {
   slotId: "s1",
-  start: new Date("2026-09-17T09:00:00Z"),
-  end: new Date("2026-09-17T11:00:00Z"),
+  start: Temporal.Instant.from("2026-09-17T09:00:00Z"),
+  end: Temporal.Instant.from("2026-09-17T11:00:00Z"),
 };
 const afternoon = {
   slotId: "s1",
-  start: new Date("2026-09-17T10:30:00Z"),
-  end: new Date("2026-09-17T12:00:00Z"),
+  start: Temporal.Instant.from("2026-09-17T10:30:00Z"),
+  end: Temporal.Instant.from("2026-09-17T12:00:00Z"),
 };
 
 const universal = { needsName: true, offered, minDurationMinutes: null };
@@ -158,7 +170,7 @@ describe("validateSurvey", () => {
 
     it("rejects a window that reaches beyond what is offered instead of clipping it", () => {
       // Another answer has left only 12:00 to 14:00 of s1 since the guest saw it.
-      const narrowed = [{ ...s1, start: new Date("2026-09-17T10:00:00Z") }, s2, s3];
+      const narrowed = [{ ...s1, start: Temporal.Instant.from("2026-09-17T10:00:00Z") }, s2, s3];
       for (const key of [k1, windowKey(noon)]) {
         expect(
           validateSurvey(
@@ -287,7 +299,11 @@ describe("groupWindows", () => {
   it("puts a window shortly after midnight on the Berlin day, not the UTC day", () => {
     // 00:30 Berlin time on 18 September is 22:30 UTC on 17 September.
     const [day] = groupWindows([
-      { id: "s4", start: new Date("2026-09-17T22:30:00Z"), end: new Date("2026-09-18T00:30:00Z") },
+      {
+        id: "s4",
+        start: Temporal.Instant.from("2026-09-17T22:30:00Z"),
+        end: Temporal.Instant.from("2026-09-18T00:30:00Z"),
+      },
     ]);
     expect(day).toMatchObject({
       key: "2026-09-18",
@@ -308,7 +324,11 @@ describe("windowRows", () => {
 
   it("dates a window shortly after midnight with the Berlin day, not the UTC day", () => {
     const [row] = windowRows([
-      { id: "s4", start: new Date("2026-09-17T22:30:00Z"), end: new Date("2026-09-18T00:30:00Z") },
+      {
+        id: "s4",
+        start: Temporal.Instant.from("2026-09-17T22:30:00Z"),
+        end: Temporal.Instant.from("2026-09-18T00:30:00Z"),
+      },
     ]);
     expect(row).toMatchObject({ date: "Freitag, 18. September 2026", time: "00:30 bis 02:30" });
   });
@@ -331,7 +351,11 @@ describe("describeAnswers", () => {
   });
 
   it("lists the smaller windows of a window the guest is partly available in", () => {
-    const morning = { slotId: "s1", start: s1.start, end: new Date("2026-09-17T08:45:00Z") };
+    const morning = {
+      slotId: "s1",
+      start: s1.start,
+      end: Temporal.Instant.from("2026-09-17T08:45:00Z"),
+    };
     const [day] = describeAnswers(offered, [noon, morning]);
     expect(day!.lines).toEqual([
       "10:00 bis 14:00 – teilweise verfügbar",

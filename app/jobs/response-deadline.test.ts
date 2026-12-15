@@ -32,7 +32,7 @@ vi.mock("../lib/infra/logging.ts", async () => (await import("~tests/logging")).
 
 const SAFE_ID = "DE.Example.00000000-0000-4000-8000-000000000001.0001";
 // 06:00 on 2026-11-30 in Berlin.
-const now = new Date("2026-11-30T05:00:00Z");
+const now = Temporal.Instant.from("2026-11-30T05:00:00Z");
 const TODAY = Temporal.PlainDate.from("2026-11-30");
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 
@@ -50,7 +50,7 @@ const appointment: ClaimedAppointment = {
 };
 
 // Invited the week before, on both channels.
-const invitedAt = new Date("2026-11-25T10:00:00Z");
+const invitedAt = Temporal.Instant.from("2026-11-25T10:00:00Z");
 const guest: ReminderGuest = {
   id: "p1",
   name: "Guest C",
@@ -123,7 +123,10 @@ describe("responseDeadlineTask", () => {
   });
 
   it("uses the Berlin day, not the UTC day, shortly after midnight", async () => {
-    await responseDeadlineTask.run({ ...context, now: new Date("2026-11-29T23:30:00Z") });
+    await responseDeadlineTask.run({
+      ...context,
+      now: Temporal.Instant.from("2026-11-29T23:30:00Z"),
+    });
 
     expect(listRemindersDue).toHaveBeenCalledWith(db, TODAY);
   });

@@ -28,7 +28,11 @@ const appointment = {
   aktenzeichen: "574 C 65412/26",
   responseDeadline: Temporal.PlainDate.from("2026-11-30"),
   slots: [
-    { id: "s1", start: new Date("2026-09-17T08:00:00Z"), end: new Date("2026-09-17T09:00:00Z") },
+    {
+      id: "s1",
+      start: Temporal.Instant.from("2026-09-17T08:00:00Z"),
+      end: Temporal.Instant.from("2026-09-17T09:00:00Z"),
+    },
   ],
 };
 
@@ -143,7 +147,7 @@ describe("CreateTerminCreated", () => {
   });
 
   it("says how many guests were invited by e-mail and through the ERV", async () => {
-    const at = new Date();
+    const at = Temporal.Now.instant();
     vi.mocked(listGuests).mockResolvedValue([
       {
         id: "p1",
@@ -179,7 +183,7 @@ describe("CreateTerminCreated", () => {
   });
 
   it("names the guests whose invitation failed and leads to where to send it again", async () => {
-    const at = new Date();
+    const at = Temporal.Now.instant();
     vi.mocked(listGuests).mockResolvedValue([
       {
         id: "p1",
@@ -205,7 +209,7 @@ describe("CreateTerminCreated", () => {
   });
 
   it("names several guests whose invitations failed in one alert", async () => {
-    const at = new Date();
+    const at = Temporal.Now.instant();
     vi.mocked(listGuests).mockResolvedValue(
       ["Person A", "Person B"].map((name, index) => ({
         id: `p${index}`,

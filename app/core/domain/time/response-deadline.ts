@@ -31,7 +31,10 @@ export function nthWorkingDay(
 }
 
 // Whether the deadline is over at `now`: from 00:00 Berlin time on the day after it.
-export function isResponseDeadlineReached(deadline: Temporal.PlainDate, now: Date): boolean {
+export function isResponseDeadlineReached(
+  deadline: Temporal.PlainDate,
+  now: Temporal.Instant,
+): boolean {
   return Temporal.PlainDate.compare(berlinDay(now), deadline) > 0;
 }
 
@@ -43,5 +46,7 @@ export const dayBeforeDeadlineEnds = (
 ): boolean => Temporal.PlainDate.compare(day, deadline) <= 0;
 
 // Whether a time slot starts before the deadline ends.
-export const startsBeforeDeadlineEnds = (start: Date, deadline: Temporal.PlainDate): boolean =>
-  dayBeforeDeadlineEnds(berlinDay(start), deadline);
+export const startsBeforeDeadlineEnds = (
+  start: Temporal.Instant,
+  deadline: Temporal.PlainDate,
+): boolean => dayBeforeDeadlineEnds(berlinDay(start), deadline);

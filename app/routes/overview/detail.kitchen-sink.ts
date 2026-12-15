@@ -38,12 +38,12 @@ const open = {
 };
 
 const upcomingSlot = {
-  start: new Date("2099-11-13T14:30:00Z"),
-  end: new Date("2099-11-13T16:00:00Z"),
+  start: Temporal.Instant.from("2099-11-13T14:30:00Z"),
+  end: Temporal.Instant.from("2099-11-13T16:00:00Z"),
 };
 const pastSlot = {
-  start: new Date("2001-11-12T12:30:00Z"),
-  end: new Date("2001-11-12T14:00:00Z"),
+  start: Temporal.Instant.from("2001-11-12T12:30:00Z"),
+  end: Temporal.Instant.from("2001-11-12T14:00:00Z"),
 };
 
 // What every state of the page has in common that differs from Figma.

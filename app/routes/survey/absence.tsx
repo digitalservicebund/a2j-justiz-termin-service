@@ -80,7 +80,7 @@ export async function action(args: Args) {
     start: readDateField(form, names.start),
     end: kind === "zeitraum" ? readDateField(form, names.end) : emptyDayInput,
   };
-  const result = validateAbsence(values, { kind, now: new Date(), others });
+  const result = validateAbsence(values, { kind, now: Temporal.Now.instant(), others });
   if (!result.success) {
     return data({ values, errors: result.errors } satisfies ActionResult, { status: 400 });
   }

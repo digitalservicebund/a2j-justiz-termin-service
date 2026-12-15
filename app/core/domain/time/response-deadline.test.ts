@@ -95,34 +95,52 @@ describe("isResponseDeadlineReached", () => {
   const deadline = day("2026-11-30");
 
   it("is not reached before the deadline day", () => {
-    expect(isResponseDeadlineReached(deadline, new Date("2026-11-25T10:00:00+01:00"))).toBe(false);
+    expect(
+      isResponseDeadlineReached(deadline, Temporal.Instant.from("2026-11-25T10:00:00+01:00")),
+    ).toBe(false);
   });
 
   it("is not reached on the deadline day itself, also at its first moment", () => {
-    expect(isResponseDeadlineReached(deadline, new Date("2026-11-30T00:00:00+01:00"))).toBe(false);
+    expect(
+      isResponseDeadlineReached(deadline, Temporal.Instant.from("2026-11-30T00:00:00+01:00")),
+    ).toBe(false);
   });
 
   it("is not reached at 23:59 Berlin time on the deadline day", () => {
-    expect(isResponseDeadlineReached(deadline, new Date("2026-11-30T23:59:59+01:00"))).toBe(false);
+    expect(
+      isResponseDeadlineReached(deadline, Temporal.Instant.from("2026-11-30T23:59:59+01:00")),
+    ).toBe(false);
   });
 
   it("is reached from 00:00 Berlin time on the next day", () => {
-    expect(isResponseDeadlineReached(deadline, new Date("2026-12-01T00:00:00+01:00"))).toBe(true);
-    expect(isResponseDeadlineReached(deadline, new Date("2026-12-15T12:00:00+01:00"))).toBe(true);
+    expect(
+      isResponseDeadlineReached(deadline, Temporal.Instant.from("2026-12-01T00:00:00+01:00")),
+    ).toBe(true);
+    expect(
+      isResponseDeadlineReached(deadline, Temporal.Instant.from("2026-12-15T12:00:00+01:00")),
+    ).toBe(true);
   });
 
   it("uses the Berlin day, not the UTC day, in winter", () => {
     // 23:30 UTC on 30 November is 00:30 on 1 December in Berlin.
-    expect(isResponseDeadlineReached(deadline, new Date("2026-11-30T23:30:00Z"))).toBe(true);
+    expect(isResponseDeadlineReached(deadline, Temporal.Instant.from("2026-11-30T23:30:00Z"))).toBe(
+      true,
+    );
     // 22:59 UTC is 23:59 in Berlin.
-    expect(isResponseDeadlineReached(deadline, new Date("2026-11-30T22:59:59Z"))).toBe(false);
+    expect(isResponseDeadlineReached(deadline, Temporal.Instant.from("2026-11-30T22:59:59Z"))).toBe(
+      false,
+    );
   });
 
   it("uses the Berlin day, not the UTC day, in summer", () => {
     const summer = day("2026-07-15");
     // 22:00 UTC is 00:00 on 16 July in Berlin (UTC+2).
-    expect(isResponseDeadlineReached(summer, new Date("2026-07-15T21:59:59Z"))).toBe(false);
-    expect(isResponseDeadlineReached(summer, new Date("2026-07-15T22:00:00Z"))).toBe(true);
+    expect(isResponseDeadlineReached(summer, Temporal.Instant.from("2026-07-15T21:59:59Z"))).toBe(
+      false,
+    );
+    expect(isResponseDeadlineReached(summer, Temporal.Instant.from("2026-07-15T22:00:00Z"))).toBe(
+      true,
+    );
   });
 });
 
@@ -138,19 +156,27 @@ describe("startsBeforeDeadlineEnds", () => {
   const deadline = day("2026-11-30");
 
   it("is true for a slot on the deadline day, also in its last minute", () => {
-    expect(startsBeforeDeadlineEnds(new Date("2026-11-30T23:30:00+01:00"), deadline)).toBe(true);
+    expect(
+      startsBeforeDeadlineEnds(Temporal.Instant.from("2026-11-30T23:30:00+01:00"), deadline),
+    ).toBe(true);
   });
 
   it("is false for a slot on the next day, also in its first minute", () => {
-    expect(startsBeforeDeadlineEnds(new Date("2026-12-01T00:00:00+01:00"), deadline)).toBe(false);
+    expect(
+      startsBeforeDeadlineEnds(Temporal.Instant.from("2026-12-01T00:00:00+01:00"), deadline),
+    ).toBe(false);
   });
 
   it("is true for a slot before the deadline", () => {
-    expect(startsBeforeDeadlineEnds(new Date("2026-11-10T09:00:00+01:00"), deadline)).toBe(true);
+    expect(
+      startsBeforeDeadlineEnds(Temporal.Instant.from("2026-11-10T09:00:00+01:00"), deadline),
+    ).toBe(true);
   });
 
   it("goes by the Berlin day of the slot, not the UTC day", () => {
     // 23:30 UTC on 30 November is 00:30 on 1 December in Berlin.
-    expect(startsBeforeDeadlineEnds(new Date("2026-11-30T23:30:00Z"), deadline)).toBe(false);
+    expect(startsBeforeDeadlineEnds(Temporal.Instant.from("2026-11-30T23:30:00Z"), deadline)).toBe(
+      false,
+    );
   });
 });

@@ -4,6 +4,7 @@ import type { Page } from "@playwright/test";
 import type { Kysely } from "kysely";
 
 import { windowKey } from "../app/core/domain/availability.ts";
+import { instantFromSql } from "../app/core/domain/time/sql.ts";
 import type { Database } from "../app/database/types.ts";
 import { BASE_PATH, expect, signIn, test } from "./fixtures.ts";
 
@@ -275,8 +276,8 @@ test("made-up choices and filters lead back to the windows", async ({ page, user
   const { id, slots } = await seedOpen(db, user.id);
   const whole = windowKey({
     slotId: slots[0]!.id,
-    start: new Date(slots[0]!.start_time),
-    end: new Date(slots[0]!.end_time!),
+    start: instantFromSql(slots[0]!.start_time),
+    end: instantFromSql(slots[0]!.end_time!),
   });
 
   await signIn(page, user);

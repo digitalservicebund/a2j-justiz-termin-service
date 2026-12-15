@@ -17,12 +17,12 @@ export type GuestToRemind = {
   safeId: string | null;
   // Whether the guest gave an answer, whatever it was.
   answered: boolean;
-  invitations: ReadonlyArray<{ channel: string; status: InvitationStatus; at: Date }>;
+  invitations: ReadonlyArray<{ channel: string; status: InvitationStatus; at: Temporal.Instant }>;
 };
 
 // Whether the reminders of a Terminanfrage with this deadline are due at `now`: on the deadline day
 // itself, in Berlin.
-export const isReminderDay = (deadline: Temporal.PlainDate, now: Date): boolean =>
+export const isReminderDay = (deadline: Temporal.PlainDate, now: Temporal.Instant): boolean =>
   berlinDay(now).equals(deadline);
 
 // The channels to remind a guest on: each channel on which an invitation reached them before the

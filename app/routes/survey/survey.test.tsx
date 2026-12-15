@@ -17,7 +17,7 @@ const url = "http://localhost:3000/anfrage/t1";
 
 // A window as the survey offers it: its id is the window key, which the form submits.
 const offer = (slotId: string, start: string, end: string) => {
-  const window = { slotId, start: new Date(start), end: new Date(end) };
+  const window = { slotId, start: Temporal.Instant.from(start), end: Temporal.Instant.from(end) };
   return { id: windowKey(window), ...window };
 };
 const w1 = offer("s1", "2026-09-17T08:00:00Z", "2026-09-17T12:00:00Z");
@@ -282,11 +282,11 @@ const submit = async (intent: string, extra: Array<[string, string]> = []) =>
 
 describe("smaller windows on the survey", () => {
   // 11:00 to 12:30 and 13:00 to 14:00 Berlin time within the first offered window.
-  const late = { slotId: "s1", start: new Date("2026-09-17T09:00:00Z"), end: w1.end };
+  const late = { slotId: "s1", start: Temporal.Instant.from("2026-09-17T09:00:00Z"), end: w1.end };
   const early = {
     slotId: "s1",
-    start: new Date("2026-09-17T09:00:00Z"),
-    end: new Date("2026-09-17T10:30:00Z"),
+    start: Temporal.Instant.from("2026-09-17T09:00:00Z"),
+    end: Temporal.Instant.from("2026-09-17T10:30:00Z"),
   };
   const lateKey = windowKey(late);
   const earlyKey = windowKey(early);

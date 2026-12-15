@@ -20,7 +20,7 @@ import "./agenda.css";
 export async function loader({ request }: { request: Request }) {
   const user = await requireUser(request);
   const appointments = await readFeedAppointments(getDb(), user.id);
-  return { user, days: buildAgenda(appointments, new Date()) };
+  return { user, days: buildAgenda(appointments, Temporal.Now.instant()) };
 }
 
 const statusBadge = {

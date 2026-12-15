@@ -22,7 +22,7 @@ type ErvReminder = {
   token: string;
   // Ties the reply of the Basisdienst to the recorded reminder.
   correlationId: string;
-  now: Date;
+  now: Temporal.Instant;
 };
 
 const base64 = (content: string | Buffer) => Buffer.from(content).toString("base64");

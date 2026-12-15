@@ -42,7 +42,11 @@ const published = {
   courtCode: "B2402",
   responseDeadline: Temporal.PlainDate.from("2026-09-10"),
   slots: [
-    { id: "s1", start: new Date("2026-09-17T07:00:00Z"), end: new Date("2026-09-17T08:30:00Z") },
+    {
+      id: "s1",
+      start: Temporal.Instant.from("2026-09-17T07:00:00Z"),
+      end: Temporal.Instant.from("2026-09-17T08:30:00Z"),
+    },
   ],
 };
 
@@ -57,8 +61,16 @@ const completeDraft = {
   // Far in the future as well, but before the slots.
   responseDeadline: Temporal.PlainDate.from("2099-01-02") as Temporal.PlainDate | null,
   slots: [
-    { id: "s1", start: new Date("2099-01-05T08:00:00Z"), end: new Date("2099-01-05T09:30:00Z") },
-    { id: "s2", start: new Date("2099-01-06T08:00:00Z"), end: new Date("2099-01-06T09:30:00Z") },
+    {
+      id: "s1",
+      start: Temporal.Instant.from("2099-01-05T08:00:00Z"),
+      end: Temporal.Instant.from("2099-01-05T09:30:00Z"),
+    },
+    {
+      id: "s2",
+      start: Temporal.Instant.from("2099-01-06T08:00:00Z"),
+      end: Temporal.Instant.from("2099-01-06T09:30:00Z"),
+    },
   ],
 };
 
@@ -154,8 +166,8 @@ describe("create-termin confirm route", () => {
           slots: [
             {
               id: "old",
-              start: new Date("2020-01-05T08:00:00Z"),
-              end: new Date("2020-01-05T09:00:00Z"),
+              start: Temporal.Instant.from("2020-01-05T08:00:00Z"),
+              end: Temporal.Instant.from("2020-01-05T09:00:00Z"),
             },
             ...completeDraft.slots.slice(1),
           ],

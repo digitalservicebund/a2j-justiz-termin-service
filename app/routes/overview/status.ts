@@ -46,7 +46,7 @@ export const overviewStateLabels: Record<OverviewState, string> = {
 
 export function overviewState(
   { status, confirmedSlot, responseDeadline = null, allAnswered = false }: StatusInput,
-  now: Date = new Date(),
+  now: Temporal.Instant = Temporal.Now.instant(),
 ): OverviewState {
   switch (status) {
     case "draft":
@@ -60,7 +60,9 @@ export function overviewState(
         : "open";
     case "confirmed":
       // A confirmed appointment always has its slot; the fallback only guards against bad data.
-      return confirmedSlot && confirmedSlot.end < now ? "past" : "upcoming";
+      return confirmedSlot && Temporal.Instant.compare(confirmedSlot.end, now) < 0
+        ? "past"
+        : "upcoming";
   }
 }
 
@@ -69,7 +71,10 @@ const responsesText = (count: number) =>
 
 const kern = (name: KernIconName): BadgeIcon => ({ set: "kern", name });
 
-export function describeStatus(appointment: StatusInput, now: Date = new Date()): StatusBadge {
+export function describeStatus(
+  appointment: StatusInput,
+  now: Temporal.Instant = Temporal.Now.instant(),
+): StatusBadge {
   const { confirmedSlot } = appointment;
   // "past" only comes with a slot; without one, "upcoming" falls back to a text without a date.
   const when = confirmedSlot ? formatInstant(confirmedSlot.start) : null;

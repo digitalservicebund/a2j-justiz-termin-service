@@ -12,8 +12,16 @@ import {
 const terminUrl = "http://localhost:3000/overview/a1";
 const organizerEmail = "sender@example.com";
 const slots = [
-  { id: "slot-1", start: new Date("2026-09-17T07:00:00Z"), end: new Date("2026-09-17T08:30:00Z") },
-  { id: "slot-2", start: new Date("2026-09-18T09:00:00Z"), end: new Date("2026-09-18T10:00:00Z") },
+  {
+    id: "slot-1",
+    start: Temporal.Instant.from("2026-09-17T07:00:00Z"),
+    end: Temporal.Instant.from("2026-09-17T08:30:00Z"),
+  },
+  {
+    id: "slot-2",
+    start: Temporal.Instant.from("2026-09-18T09:00:00Z"),
+    end: Temporal.Instant.from("2026-09-18T10:00:00Z"),
+  },
 ];
 
 function build(aktenzeichen = "574 C 65412/26") {
@@ -23,7 +31,7 @@ function build(aktenzeichen = "574 C 65412/26") {
     terminUrl,
     sequence: 0,
     organizerEmail,
-    now: new Date("2026-09-01T12:00:00Z"),
+    now: Temporal.Instant.from("2026-09-01T12:00:00Z"),
   });
 }
 
@@ -56,9 +64,9 @@ describe("createTerminCalendar", () => {
     expect(events).toHaveLength(2);
 
     const [first, second] = events.map((event) => new ICAL.Event(event));
-    expect(first!.startDate.toJSDate()).toEqual(slots[0]!.start);
-    expect(first!.endDate.toJSDate()).toEqual(slots[0]!.end);
-    expect(second!.startDate.toJSDate()).toEqual(slots[1]!.start);
+    expect(first!.startDate.toJSDate().getTime()).toEqual(slots[0]!.start.epochMilliseconds);
+    expect(first!.endDate.toJSDate().getTime()).toEqual(slots[0]!.end.epochMilliseconds);
+    expect(second!.startDate.toJSDate().getTime()).toEqual(slots[1]!.start.epochMilliseconds);
     expect(second!.uid).not.toBe(first!.uid);
     for (const event of events) {
       expect(event.getFirstPropertyValue("status")).toBe("TENTATIVE");
@@ -98,8 +106,8 @@ describe("createTerminCalendar", () => {
       slots: [
         {
           ...slots[0]!,
-          start: new Date("2026-09-19T07:00:00Z"),
-          end: new Date("2026-09-19T08:00:00Z"),
+          start: Temporal.Instant.from("2026-09-19T07:00:00Z"),
+          end: Temporal.Instant.from("2026-09-19T08:00:00Z"),
         },
         slots[1]!,
       ],
@@ -203,7 +211,7 @@ describe("createTerminEvents", () => {
           slots: [{ ...slots[0]!, confirmed: true }],
           terminUrl,
           sequence: 0,
-          synchronizedAt: new Date("2026-01-15T11:00:00Z"),
+          synchronizedAt: Temporal.Instant.from("2026-01-15T11:00:00Z"),
         }),
       ),
     ).getAllSubcomponents("vevent");
@@ -228,7 +236,7 @@ describe("createGuestCalendar", () => {
       court: "Court X",
       kind: "blocker",
       events,
-      now: new Date("2026-09-01T12:00:00Z"),
+      now: Temporal.Instant.from("2026-09-01T12:00:00Z"),
     });
 
     expect(uids(body)).toEqual(["guest-p1-w1", "guest-p1-w2"]);

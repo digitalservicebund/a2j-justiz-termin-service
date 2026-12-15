@@ -42,19 +42,20 @@ export const formatIsoWeekday = (isoWeekday: number) =>
 export const formatTimeOfDay = (time: Temporal.PlainTime) => toHoursAndMinutes(time);
 
 // "17. September 2026". Only where the weekday is shown separately, right next to the date.
-export const formatDayWithoutWeekday = (instant: Date) => dayLong.format(instant);
+export const formatDayWithoutWeekday = (instant: Temporal.Instant) => dayLong.format(instant);
 
 // "Donnerstag, 17. September 2026"
-export const formatDayWithWeekday = (instant: Date) => dayWithWeekdayLong.format(instant);
+export const formatDayWithWeekday = (instant: Temporal.Instant) =>
+  dayWithWeekdayLong.format(instant);
 
 // "Donnerstag"
-export const formatWeekday = (instant: Date) => weekday.format(instant);
+export const formatWeekday = (instant: Temporal.Instant) => weekday.format(instant);
 
 // "09:00"
-export const formatTime = (instant: Date) => time.format(instant);
+export const formatTime = (instant: Temporal.Instant) => time.format(instant);
 
 // "Donnerstag, 17. September 2026 um 09:00"
-export const formatInstant = (instant: Date) =>
+export const formatInstant = (instant: Temporal.Instant) =>
   `${dayWithWeekdayLong.format(instant)} um ${time.format(instant)}`;
 
 // "Donnerstag, 17. September 2026" for a calendar day, such as one typed into a form or a
@@ -93,7 +94,7 @@ export function formatDaySpan(start: Temporal.PlainDate, end: Temporal.PlainDate
 export const formatIsoWeekdays = (isoWeekday: number) => `${formatIsoWeekday(isoWeekday)}s`;
 
 // "17. September 2026 um 09:00:00 MESZ"
-export const formatSynchronizedAt = (instant: Date) => synchronizedAt.format(instant);
+export const formatSynchronizedAt = (instant: Temporal.Instant) => synchronizedAt.format(instant);
 
 const endsOnAnotherDay = ({ start, end }: TimeRange) => !berlinDay(start).equals(berlinDay(end));
 

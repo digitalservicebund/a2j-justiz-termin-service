@@ -12,13 +12,13 @@ import { BASE_PATH, expect, signIn, test, saveSlot } from "./fixtures.ts";
 
 // The Berlin day `days` days from today, "YYYY-MM-DD", as a native date input takes it.
 const inDays = (days: number) =>
-  berlinDay(new Date(Date.now() + days * 24 * 60 * 60 * 1000)).toString();
+  berlinDay(Temporal.Now.instant().add({ hours: days * 24 })).toString();
 
 // The `count`th working day at the court from today on, today included if it is one. Without a
 // court only the nationwide holidays count.
 const workingDay = (count: number, courtCode: string | null = null) =>
   nthWorkingDay(
-    berlinDay(new Date()),
+    berlinDay(Temporal.Now.instant()),
     count,
     (day) => holidayAt(courtCode, day) !== undefined,
   ).toString();
