@@ -27,7 +27,12 @@ export const courtGroups = [
   { label: "Bundesland Z", courts: [{ code: "Z1001", name: "Court Z" }] },
 ];
 
-const defaults: ListOptions = { userSort: "admin-zuerst", role: "alle", domainSort: "a-z" };
+const defaults: ListOptions = {
+  userSort: "admin-zuerst",
+  role: "alle",
+  court: "alle",
+  domainSort: "a-z",
+};
 
 const team = [
   {
@@ -96,7 +101,12 @@ export const adminEntry = kitchenSinkEntry<typeof route>({
       status: { kind: "differs", reason: columns },
       loaderData: {
         user: admin,
-        options: { userSort: "e-mail-z-a", role: "gericht", domainSort: "z-a" },
+        options: {
+          userSort: "e-mail-z-a",
+          role: "gericht",
+          court: "ohne-testgericht",
+          domainSort: "z-a",
+        },
         users: [team[3]!, team[2]!],
         domains: [...domains].reverse(),
       },

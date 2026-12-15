@@ -215,7 +215,7 @@ test("an administrator can allow domains with a court and remove them", async ({
 
   await page.getByRole("link", { name: "Abbrechen" }).click();
   await expect(page).toHaveURL(`${baseURL}/admin`);
-  await page.getByRole("combobox", { name: "Filter" }).selectOption("admin");
+  await page.getByRole("combobox", { name: "Rolle" }).selectOption("admin");
   await page.getByRole("button", { name: "Anwenden" }).first().click();
   await row.getByRole("button", { name: `${domain} entfernen` }).click();
   // The page comes back with the same sorting and filter.

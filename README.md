@@ -586,7 +586,8 @@ node scripts/create-admin.ts --email admin@example.com --name "Administrator"
 Request a link on the welcome page (`/`), then open the email in
 [Mailpit](http://localhost:8025) locally. Administrators find "Administration" in the sidebar,
 which leads to `/admin`: one page with the people (name, address, role, court) and the allowed
-domains, each list with its own sorting (and, for people, a filter by role). Judges are added at
+domains, each list with its own sorting; people sort by role, name, address or the address's
+domain, and filter by role and by leaving out Testgericht. Judges are added at
 `/admin/users/neu/richter` with a court, administrators at `/admin/users/neu/admin`; the name is
 optional. Administrators always get Testgericht. The trash icon deletes a person or a domain at
 once. Deleting a person removes their sessions, their outstanding magic links and their

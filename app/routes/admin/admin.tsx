@@ -27,13 +27,16 @@ import {
 } from "~/components/shared/kern/KernTable";
 import { SidebarPage } from "~/components/shared/SidebarPage";
 import { AllowedDomainSchema } from "~/core/domain/allowed-domain";
-import { courtName } from "~/core/domain/court/court";
+import { courtName, TESTGERICHT } from "~/core/domain/court/court";
 import { getDb } from "~/database/database";
 import { ADMIN_PATH, NEW_DOMAIN_PATH, newUserPath } from "~/lib/web/paths";
 import { badRequest } from "~/lib/web/responses";
 
 import {
+  COURT_FILTER,
+  courtFilterOptions,
   domainSortOptions,
+  filterUsers,
   DOMAIN_SORT,
   parseListOptions,
   ROLE_FILTER,
@@ -62,15 +65,13 @@ export async function loader({ request }: { request: Request }) {
     user,
     options,
     users: sortUsers(
-      users
-        .map(({ courtCode, roles, ...entry }) => ({
-          ...entry,
-          role: roleOf(roles),
-          court: courtName(courtCode) ?? null,
-        }))
-        .filter(({ role }) => options.role === "alle" || role === options.role),
+      filterUsers(
+        users.map(({ roles, ...entry }) => ({ ...entry, role: roleOf(roles) })),
+        options,
+        TESTGERICHT.code,
+      ),
       options.userSort,
-    ),
+    ).map(({ courtCode, ...entry }) => ({ ...entry, court: courtName(courtCode) ?? null })),
     domains: sortDomains(
       domains.map(({ domain, courtCode }) => ({ domain, court: courtName(courtCode) ?? null })),
       options.domainSort,
@@ -151,12 +152,24 @@ export default function AdminRoute() {
                   ))}
                 </KernFormSelect>
                 <KernFormSelect
-                  id="personen-filter"
-                  label="Filter"
+                  id="personen-rolle"
+                  label="Rolle"
                   name={ROLE_FILTER}
                   defaultValue={options.role}
                 >
                   {roleFilterOptions.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </KernFormSelect>
+                <KernFormSelect
+                  id="personen-gericht"
+                  label="Gericht"
+                  name={COURT_FILTER}
+                  defaultValue={options.court}
+                >
+                  {courtFilterOptions.map(({ value, label }) => (
                     <option key={value} value={value}>
                       {label}
                     </option>
@@ -231,7 +244,7 @@ export default function AdminRoute() {
               <ListOptionsForm
                 label="Domains sortieren"
                 options={options}
-                keep={[USER_SORT, ROLE_FILTER]}
+                keep={[USER_SORT, ROLE_FILTER, COURT_FILTER]}
               >
                 <KernFormSelect
                   id="domains-sortieren"
@@ -319,6 +332,7 @@ function ListOptionsForm({
 const listParams = {
   [USER_SORT]: (options: ListOptions) => options.userSort,
   [ROLE_FILTER]: (options: ListOptions) => options.role,
+  [COURT_FILTER]: (options: ListOptions) => options.court,
   [DOMAIN_SORT]: (options: ListOptions) => options.domainSort,
 };
 
