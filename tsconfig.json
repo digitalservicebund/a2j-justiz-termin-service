@@ -1,7 +1,7 @@
 {
   "include": ["**/*", "**/.server/**/*", "**/.client/**/*", ".react-router/types/**/*"],
   "compilerOptions": {
-    "lib": ["DOM", "DOM.Iterable", "ES2022", "ESNext.Temporal"],
+    "lib": ["DOM", "DOM.Iterable", "ES2022", "ESNext.Temporal", "ESNext.Intl", "ESNext.Date"],
     "types": ["node", "vite/client"],
     "target": "ES2022",
     "module": "ESNext",
