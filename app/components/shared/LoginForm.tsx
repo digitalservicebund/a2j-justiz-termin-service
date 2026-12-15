@@ -40,9 +40,12 @@ export function LoginForm({
   }, [sent, pending]);
 
   return (
+    // The name makes the form a landmark, so screen readers announce the field and the button as
+    // one group and users can jump to it.
     <Form
       method="post"
       action="/?index"
+      aria-label="Beim Verhandlungstermin-Finder anmelden"
       noValidate
       className={classNames("login-form", Boolean(error) && "login-form--error", formLayout)}
     >

@@ -11,15 +11,17 @@ import { OVERVIEW_PATH } from "~/lib/web/paths";
 import "./NextSteps.css";
 
 // level is the heading level of the step's title: 3 below a section heading, deeper when nested.
+// null makes the title a plain paragraph with the same look, for steps that are a single sentence
+// and would only clutter the heading outline.
 export function Step({
   title,
   level = 3,
   children,
-}: Readonly<{ title: string; level?: 3 | 4; children?: React.ReactNode }>) {
+}: Readonly<{ title: string; level?: 3 | 4 | null; children?: React.ReactNode }>) {
   return (
     <KernCluster as="li" wrap={false} gap="md" align="start" className="next-steps__step">
       <KernStack gap="sm" align="start" className="next-steps__step-body kern-flex-1 kern-pt-xs">
-        <KernHeading className="kern-m-none" size="title" level={level}>
+        <KernHeading className="kern-m-none" size="title" level={level ?? undefined}>
           {title}
         </KernHeading>
         {children}

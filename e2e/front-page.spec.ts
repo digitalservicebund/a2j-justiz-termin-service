@@ -9,6 +9,10 @@ test("front page shows the login, the language links and the process steps", asy
     page.getByRole("heading", { level: 1, name: "Verhandlungstermin-Finder" }),
   ).toBeVisible();
   await expect(page.getByLabel("E‑Mail-Adresse")).toBeVisible();
+  // The named form groups the field and the button for screen readers.
+  const login = page.getByRole("form", { name: "Beim Verhandlungstermin-Finder anmelden" });
+  await expect(login.getByRole("textbox", { name: "E‑Mail-Adresse" })).toBeVisible();
+  await expect(login.getByRole("button", { name: "Anmelden", exact: true })).toBeVisible();
 
   const languages = page.getByRole("navigation", { name: "Sprachangebote" });
   await expect(languages.getByRole("link", { name: "Leichte Sprache" })).toHaveAttribute(
@@ -43,7 +47,7 @@ test("the pilot notice is collapsed until opened", async ({ page }) => {
 
   const notice = page.getByText("Verfahrensbeteiligte können den Onlinedienst aktuell nur");
   await expect(notice).toBeHidden();
-  await page.getByText("Der Onlinedienst befindet sich in der Testphase (Pilotprojekt)").click();
+  await page.getByText("Der Onlinedienst befindet sich in der Erprobung (Pilotprojekt)").click();
   await expect(notice).toBeVisible();
 });
 

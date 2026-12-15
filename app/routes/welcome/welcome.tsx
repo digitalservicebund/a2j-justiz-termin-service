@@ -97,7 +97,7 @@ export default function Welcome() {
               </KernHeading>
               <KernBody className="kern-m-none" size="large" bold>
                 Der Verhandlungstermin-Finder vereinfacht die Terminkoordination zwischen Gericht
-                und Verfahrensbeteiligten.
+                und Verfahrensbeteiligten
               </KernBody>
             </KernStack>
             {user ? (
@@ -147,7 +147,7 @@ export default function Welcome() {
         <PageSection>
           <details className="kern-details">
             <summary className="kern-details__header welcome__pilot-summary">
-              Der Onlinedienst befindet sich in der Testphase (Pilotprojekt)
+              Der Onlinedienst befindet sich in der Erprobung (Pilotprojekt)
             </summary>
             <div className="welcome__pilot-content kern-pt-sm">
               <KernBody>
@@ -168,7 +168,7 @@ export default function Welcome() {
           </KernHeading>
           <KernStack as="ol" className="next-steps__list welcome__steps">
             {steps.map((label) => (
-              <Step key={label} title={label} />
+              <Step key={label} title={label} level={null} />
             ))}
           </KernStack>
         </PageSection>
@@ -179,6 +179,7 @@ export default function Welcome() {
           <A2JInlineNotice
             type="information"
             title="Gestalten Sie die digitalen Angebote der Justiz mit"
+            headingLevel={2}
             link={{
               href: "https://service.justiz.de/feedback",
               label: "Jetzt für die Teilnahme anmelden",
