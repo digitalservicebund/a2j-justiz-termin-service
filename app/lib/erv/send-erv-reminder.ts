@@ -17,7 +17,7 @@ type ErvReminder = {
   aktenzeichen: string;
   court: string | null;
   // The Rückmeldedatum: today.
-  responseDeadline: string;
+  responseDeadline: Temporal.PlainDate;
   // The guest's personal survey token.
   token: string;
   // Ties the reply of the Basisdienst to the recorded reminder.

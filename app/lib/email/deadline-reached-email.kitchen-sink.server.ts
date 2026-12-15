@@ -1,3 +1,4 @@
+import { dayFromWire } from "../../core/domain/time/wire.ts";
 import type { KitchenSinkEmailEntry } from "../../routes/kitchen-sink/email-entry.ts";
 import { figma, responseDeadline } from "../../routes/kitchen-sink/fixtures.ts";
 import { renderDeadlineReachedEmail, type DeadlineReachedEmail } from "./deadline-reached-email.ts";
@@ -6,7 +7,7 @@ import { previewCourt } from "./email-fixtures.server.ts";
 const notice: DeadlineReachedEmail = {
   aktenzeichen: "574 C 65412/26",
   court: previewCourt,
-  responseDeadline,
+  responseDeadline: dayFromWire(responseDeadline),
   selectUrl: "https://example.com/verhandlungstermin-finder/overview/kitchen-sink/select",
 };
 

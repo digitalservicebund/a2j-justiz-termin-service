@@ -31,7 +31,7 @@ const invitation = {
   name: "Person A",
   aktenzeichen: "574 C 7/26",
   court: null,
-  responseDeadline: "2026-09-10",
+  responseDeadline: Temporal.PlainDate.from("2026-09-10"),
   slots,
   token: "tok-p1",
   correlationId: "c1",
@@ -127,7 +127,7 @@ describe("sendErvInvitation", () => {
       aktenzeichen: "574 C 7/26",
       court: null,
       name: "Person A",
-      responseDeadline: "2026-09-10",
+      responseDeadline: Temporal.PlainDate.from("2026-09-10"),
       slots,
       surveyUrl: "http://localhost:3000/verhandlungstermin-finder/anfrage/tok-p1",
     });

@@ -31,7 +31,7 @@ const survey: Survey = {
   appointmentId: "a1",
   aktenzeichen: "574 C 2/99",
   courtCode: null,
-  responseDeadline: "2099-01-12",
+  responseDeadline: Temporal.PlainDate.from("2099-01-12"),
   minDurationMinutes: null,
   answered: false,
   slots: [slot],
@@ -60,8 +60,16 @@ const dayFields = (prefix: "start" | "end", day: string, month: string, year: st
 });
 
 const stored = [
-  { id: "x1", start: "2099-02-19", end: "2099-02-19" },
-  { id: "x2", start: "2099-12-22", end: "2100-01-10" },
+  {
+    id: "x1",
+    start: Temporal.PlainDate.from("2099-02-19"),
+    end: Temporal.PlainDate.from("2099-02-19"),
+  },
+  {
+    id: "x2",
+    start: Temporal.PlainDate.from("2099-12-22"),
+    end: Temporal.PlainDate.from("2100-01-10"),
+  },
 ];
 
 beforeEach(() => {
@@ -71,7 +79,11 @@ beforeEach(() => {
   vi.mocked(findSurvey).mockResolvedValue(survey);
   vi.mocked(getSavedAnswer).mockResolvedValue({ name: "Guest C", available: [slot] });
   vi.mocked(listAbsences).mockResolvedValue(stored);
-  vi.mocked(addAbsence).mockResolvedValue({ id: "n", start: "2099-03-01", end: "2099-03-01" });
+  vi.mocked(addAbsence).mockResolvedValue({
+    id: "n",
+    start: Temporal.PlainDate.from("2099-03-01"),
+    end: Temporal.PlainDate.from("2099-03-01"),
+  });
   vi.mocked(updateAbsence).mockResolvedValue(true);
 });
 
@@ -147,8 +159,8 @@ describe("survey absence route", () => {
     );
 
     expect(addAbsence).toHaveBeenCalledWith({ db: true }, "p1", {
-      start: "2099-03-01",
-      end: "2099-03-01",
+      start: Temporal.PlainDate.from("2099-03-01"),
+      end: Temporal.PlainDate.from("2099-03-01"),
     });
     expect(result).toMatchObject({ status: 302, location: list });
   });
@@ -165,8 +177,8 @@ describe("survey absence route", () => {
     );
 
     expect(addAbsence).toHaveBeenCalledWith({ db: true }, "p1", {
-      start: "2099-12-22",
-      end: "2100-01-10",
+      start: Temporal.PlainDate.from("2099-12-22"),
+      end: Temporal.PlainDate.from("2100-01-10"),
     });
   });
 
@@ -180,8 +192,8 @@ describe("survey absence route", () => {
     );
 
     expect(updateAbsence).toHaveBeenCalledWith({ db: true }, "p1", "x2", {
-      start: "2099-12-20",
-      end: "2100-01-02",
+      start: Temporal.PlainDate.from("2099-12-20"),
+      end: Temporal.PlainDate.from("2100-01-02"),
     });
     expect(addAbsence).not.toHaveBeenCalled();
     expect(result).toMatchObject({ location: list });
@@ -229,8 +241,8 @@ describe("survey absence route", () => {
   it(`refuses a new Abwesenheit beyond ${MAX_ABSENCES}, but still lets the guest change one`, async () => {
     const many = Array.from({ length: MAX_ABSENCES }, (_, index) => ({
       id: `m${index}`,
-      start: "2099-02-19",
-      end: "2099-02-19",
+      start: Temporal.PlainDate.from("2099-02-19"),
+      end: Temporal.PlainDate.from("2099-02-19"),
     }));
     vi.mocked(listAbsences).mockResolvedValue(many);
 
@@ -301,8 +313,8 @@ describe("survey absence page", () => {
     vi.mocked(listAbsences).mockResolvedValue(
       Array.from({ length: MAX_ABSENCES }, (_, index) => ({
         id: `m${index}`,
-        start: "2099-02-19",
-        end: "2099-02-19",
+        start: Temporal.PlainDate.from("2099-02-19"),
+        end: Temporal.PlainDate.from("2099-02-19"),
       })),
     );
     renderPage("/anfrage/t1/abwesenheiten/neu?teilnehmer=p1&art=tag");

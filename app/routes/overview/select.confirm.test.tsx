@@ -46,7 +46,7 @@ const open = {
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
   // A Monday.
-  responseDeadline: "2026-11-02" as string | null,
+  responseDeadline: Temporal.PlainDate.from("2026-11-02") as Temporal.PlainDate | null,
   slots: [
     { id: "s1", start: new Date("2026-11-09T14:30:00Z"), end: new Date("2026-11-09T17:00:00Z") },
   ],

@@ -41,7 +41,7 @@ const open = {
   id: "a1",
   status: "open" as const,
   aktenzeichen: "574 C 65412/26",
-  responseDeadline: "2026-09-10" as string | null,
+  responseDeadline: Temporal.PlainDate.from("2026-09-10") as Temporal.PlainDate | null,
   slots: [slot],
 };
 

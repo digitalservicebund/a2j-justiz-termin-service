@@ -10,7 +10,7 @@ const email = {
   aktenzeichen: "574 C 65412/26",
   court: "Court X",
   // A Thursday.
-  responseDeadline: "2026-09-10",
+  responseDeadline: Temporal.PlainDate.from("2026-09-10"),
   surveyUrl,
   // 09:00 bis 10:30 Berlin time in summer.
   slots: [

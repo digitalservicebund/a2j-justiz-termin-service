@@ -1,5 +1,6 @@
 import type { TimeWindowRow } from "~/components/shared/TimeWindowTable";
 import { formatCalendarDate } from "~/core/domain/time/format";
+import { dayFromWire } from "~/core/domain/time/wire";
 
 import { isEmptySlot, type SlotInput } from "./schema";
 
@@ -19,7 +20,7 @@ function sortedWindows(slots: SlotInput[]) {
       const key = dayKey(slot);
       const start = `${pad(slot.startHour)}:${pad(slot.startMinute)}`;
       const end = `${pad(slot.endHour)}:${pad(slot.endMinute)}`;
-      const label = formatCalendarDate(Number(slot.year), Number(slot.month), Number(slot.day));
+      const label = formatCalendarDate(dayFromWire(key));
       return { key, label, start, time: `${start} bis ${end}` };
     })
     .sort((a, b) => a.key.localeCompare(b.key) || a.start.localeCompare(b.start));

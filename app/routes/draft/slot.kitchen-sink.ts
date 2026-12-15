@@ -17,18 +17,18 @@ const add = { ...page, isNew: true, values: emptySlot };
 
 // The sample of the design: 25 December 2026, a Friday and a nationwide holiday, 08:00 to 17:00,
 // for a judge whose Sitzungstage are Tuesday and Thursday.
-const christmas = "2026-12-25";
+const christmas = Temporal.PlainDate.from("2026-12-25");
 const weihnachtstag: SlotHoliday = { name: "1. Weihnachtstag", certain: true, nationwide: true };
 const tuesdayAndThursday = [
   { weekday: 2, hours: null },
   { weekday: 4, hours: null },
 ] as const;
 // What the page shows after the first "Speichern" of a slot from 08:00 to 17:00 on the day.
-const warned = (day: string, warnings: string[]) => ({
-  values: slotInput(day, "08:00", "17:00"),
+const warned = (day: Temporal.PlainDate, warnings: string[]) => ({
+  values: slotInput(day.toString(), "08:00", "17:00"),
   errors: {},
   warnings,
-  acknowledgement: `${day}T08:00/17:00`,
+  acknowledgement: `${day.toString()}T08:00/17:00`,
 });
 
 // The heading and the inputs differ in every state.
@@ -76,8 +76,11 @@ export const slotEntry = kitchenSinkEntry<typeof route>({
       status: { kind: "differs", reason: warningDiffers },
       loaderData: add,
       actionData: warned(
-        "2026-12-28",
-        slotWarnings("2026-12-28", { holiday: undefined, sitzungstage: tuesdayAndThursday }),
+        Temporal.PlainDate.from("2026-12-28"),
+        slotWarnings(Temporal.PlainDate.from("2026-12-28"), {
+          holiday: undefined,
+          sitzungstage: tuesdayAndThursday,
+        }),
       ),
     },
     "warnung-beide": {

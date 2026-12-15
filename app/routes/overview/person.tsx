@@ -18,6 +18,7 @@ import {
 } from "~/components/shared/kern/KernTable";
 import { courtName } from "~/core/domain/court/court";
 import { formatDaySpan } from "~/core/domain/time/format";
+import { dayToWire } from "~/core/domain/time/wire";
 import { getDb } from "~/database/database";
 import { PUBLISHED, requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import { confirmDraftPath, personAnswersPath } from "~/lib/web/paths";
@@ -57,7 +58,7 @@ export async function loader({ request, params }: { request: Request } & Params)
       id,
       aktenzeichen: appointment.aktenzeichen,
       court: courtName(appointment.courtCode) ?? null,
-      responseDeadline: appointment.responseDeadline ?? null,
+      responseDeadline: dayToWire(appointment.responseDeadline ?? null),
     },
     person: {
       id: person.id,

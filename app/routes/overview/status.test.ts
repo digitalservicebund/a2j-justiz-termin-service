@@ -9,10 +9,10 @@ const slot = {
 };
 const before = new Date("2026-11-01T12:00:00Z");
 
-const openWith = (responseDeadline: string | null) => ({
+const openWith = (deadline: string | null) => ({
   status: "open" as const,
   confirmedSlot: null,
-  responseDeadline,
+  responseDeadline: deadline ? Temporal.PlainDate.from(deadline) : null,
 });
 
 describe("describeStatus", () => {
@@ -48,7 +48,7 @@ describe("describeStatus", () => {
     expect(describeStatus({ ...allAnswered, responses: 2 })).toEqual(expected);
     expect(
       describeStatus(
-        { ...allAnswered, responseDeadline: "2026-11-30" },
+        { ...allAnswered, responseDeadline: Temporal.PlainDate.from("2026-11-30") },
         new Date("2026-12-24T12:00:00+01:00"),
       ),
     ).toEqual(expected);
@@ -141,13 +141,21 @@ describe("describeStatus", () => {
       const late = new Date("2099-01-01T12:00:00Z");
       expect(
         describeStatus(
-          { status: "draft", confirmedSlot: null, responseDeadline: "2026-11-30" },
+          {
+            status: "draft",
+            confirmedSlot: null,
+            responseDeadline: Temporal.PlainDate.from("2026-11-30"),
+          },
           late,
         ).text,
       ).toBe("Entwurf");
       expect(
         describeStatus(
-          { status: "confirmed", confirmedSlot: slot, responseDeadline: "2026-11-30" },
+          {
+            status: "confirmed",
+            confirmedSlot: slot,
+            responseDeadline: Temporal.PlainDate.from("2026-11-30"),
+          },
           before,
         ),
       ).toEqual({

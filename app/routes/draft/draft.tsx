@@ -77,7 +77,7 @@ import "./draft.css";
 async function responseDeadlineOf(
   userId: string,
   courtCode: string | null | undefined,
-  stored: string | null | undefined,
+  stored: Temporal.PlainDate | null | undefined,
 ) {
   const day =
     stored ??

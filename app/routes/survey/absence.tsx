@@ -22,6 +22,7 @@ import {
   type AbsenceKind,
 } from "~/core/domain/absence";
 import { courtName } from "~/core/domain/court/court";
+import { dayToWire } from "~/core/domain/time/wire";
 import { getDb } from "~/database/database";
 import { NEW_ITEM, surveyAbsencesPath } from "~/lib/web/paths";
 import { notFound } from "~/lib/web/responses";
@@ -62,7 +63,7 @@ export async function loader(args: Args) {
   return {
     aktenzeichen: survey.aktenzeichen,
     court: courtName(survey.courtCode) ?? null,
-    responseDeadline: survey.responseDeadline,
+    responseDeadline: dayToWire(survey.responseDeadline),
     kind,
     editing: Boolean(current),
     values,

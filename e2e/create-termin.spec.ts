@@ -31,7 +31,7 @@ function inDays(days: number) {
   for (;;) {
     const month = String(date.getMonth() + 1).padStart(2, "0");
     const day = `${date.getFullYear()}-${month}-${String(date.getDate()).padStart(2, "0")}`;
-    if (!holidayAt(COURT_CODE, day)) return day;
+    if (!holidayAt(COURT_CODE, Temporal.PlainDate.from(day))) return day;
     date.setDate(date.getDate() + 1);
   }
 }

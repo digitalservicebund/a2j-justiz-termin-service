@@ -21,6 +21,7 @@ import { courtName } from "~/core/domain/court/court";
 import { openProgress, type OpenProgress } from "~/core/domain/shared-answers";
 import { formatInstant } from "~/core/domain/time/format";
 import { isResponseDeadlineReached } from "~/core/domain/time/response-deadline";
+import { dayToWire } from "~/core/domain/time/wire";
 import { PUBLISHED, requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import {
   appointmentCalendarPath,
@@ -37,9 +38,9 @@ import { loadAnswers } from "./answers.server";
 import { GUESTS_ANCHOR } from "./guests";
 import { resendInvitation } from "./invite.server";
 import { People } from "./people";
-import { describeStatus } from "./status";
 
 import "./detail.css";
+import { describeStatus } from "./status";
 
 type Params = { params: { appointmentId?: string } };
 
@@ -67,7 +68,7 @@ export async function loader({ request, params }: { request: Request } & Params)
       user,
       aktenzeichen,
       court,
-      responseDeadline,
+      responseDeadline: dayToWire(responseDeadline),
       state: "confirmed" as const,
       // Once the Termin is over, the page looks back at it.
       past: confirmedSlot.end < now,
@@ -86,7 +87,7 @@ export async function loader({ request, params }: { request: Request } & Params)
     user,
     aktenzeichen,
     court,
-    responseDeadline,
+    responseDeadline: dayToWire(responseDeadline),
     state: "open" as const,
     progress: openProgress({
       slots,

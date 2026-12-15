@@ -4,6 +4,7 @@ import { readAvailability } from "~/adapters/appointments/availability.server";
 import { listGuests } from "~/adapters/appointments/invitations.server";
 import { getHearingSchedule } from "~/adapters/users/sitzungstage.server";
 import { courtName } from "~/core/domain/court/court";
+import { dayToWire } from "~/core/domain/time/wire";
 import { reviewWindows, type WindowFilters } from "~/core/domain/window-review.server";
 import { getDb } from "~/database/database";
 import { requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
@@ -35,7 +36,7 @@ export async function loadChoice(request: Request, params: Params) {
       id,
       aktenzeichen: appointment.aktenzeichen,
       court: courtName(appointment.courtCode) ?? null,
-      responseDeadline: appointment.responseDeadline ?? null,
+      responseDeadline: dayToWire(appointment.responseDeadline ?? null),
     } satisfies AppointmentFacts,
     availability,
     people: peopleOf(guests, availability.slots),

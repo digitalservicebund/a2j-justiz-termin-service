@@ -1,3 +1,4 @@
+import { dayFromWire } from "../../core/domain/time/wire.ts";
 import type { KitchenSinkEmailEntry } from "../../routes/kitchen-sink/email-entry.ts";
 import { figma, responseDeadline } from "../../routes/kitchen-sink/fixtures.ts";
 import { previewCourt } from "./email-fixtures.server.ts";
@@ -7,7 +8,7 @@ import { renderInvitationEmail, type InvitationEmail } from "./invitation-email.
 const invitation: InvitationEmail = {
   aktenzeichen: "574 C 65412/26",
   court: previewCourt,
-  responseDeadline,
+  responseDeadline: dayFromWire(responseDeadline),
   slots: [
     { id: "s1", start: new Date("2099-01-14T09:00:00Z"), end: new Date("2099-01-14T11:00:00Z") },
     { id: "s2", start: new Date("2099-01-19T13:00:00Z"), end: new Date("2099-01-19T15:00:00Z") },

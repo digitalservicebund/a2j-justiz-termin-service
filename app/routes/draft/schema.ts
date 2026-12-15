@@ -6,6 +6,7 @@ import {
   type DateFieldNames,
   type TimeFieldNames,
 } from "~/components/shared/date-time-field";
+import { calendarDateFrom } from "~/core/domain/time/calendar-date";
 import { formatCalendarDate, formatTimeOfDay } from "~/core/domain/time/format";
 import { parseTimeOfDay, type TimeOfDay } from "~/core/domain/time/time-of-day";
 import { berlinDay } from "~/core/domain/time/time-zone";
@@ -94,20 +95,12 @@ function toNumber(value: string, pattern: RegExp): number | null {
   return pattern.test(value) ? Number(value) : null;
 }
 
-function parseDate(slot: Pick<SlotInput, "day" | "month" | "year">): string | null {
-  const year = toNumber(slot.year, /^\d{4}$/);
-  const month = toNumber(slot.month, /^\d{1,2}$/);
-  const day = toNumber(slot.day, /^\d{1,2}$/);
-  if (year === null || month === null || day === null) return null;
-  const date = new Date(Date.UTC(year, month - 1, day));
-  if (
-    date.getUTCFullYear() !== year ||
-    date.getUTCMonth() !== month - 1 ||
-    date.getUTCDate() !== day
-  ) {
-    return null;
-  }
-  return [year, month, day].map((part, i) => String(part).padStart(i === 0 ? 4 : 2, "0")).join("-");
+function parseDate(slot: Pick<SlotInput, "day" | "month" | "year">): Temporal.PlainDate | null {
+  return calendarDateFrom({
+    year: toNumber(slot.year, /^\d{4}$/),
+    month: toNumber(slot.month, /^\d{1,2}$/),
+    day: toNumber(slot.day, /^\d{1,2}$/),
+  });
 }
 
 const timeMessage: Record<Exclude<WallClockKind, "ok">, string> = {
@@ -117,8 +110,8 @@ const timeMessage: Record<Exclude<WallClockKind, "ok">, string> = {
 
 // The switch between summer and winter time skips or repeats an hour at night, and a wall-clock
 // time in it does not name one instant.
-function timeProblem(date: string, minutes: number): string | null {
-  const [year, month, day] = date.split("-").map(Number) as [number, number, number];
+function timeProblem(date: Temporal.PlainDate, minutes: number): string | null {
+  const { year, month, day } = date;
   const kind = checkWallClock({
     year,
     month,
@@ -129,7 +122,7 @@ function timeProblem(date: string, minutes: number): string | null {
   return kind === "ok" ? null : timeMessage[kind];
 }
 
-type CompleteSlot = { index: number; date: string; start: number; end: number };
+type CompleteSlot = { index: number; date: Temporal.PlainDate; start: number; end: number };
 
 type SlotIssue = { group: SlotErrorGroup; message: string };
 
@@ -139,7 +132,7 @@ function checkSlot(
   slot: SlotInput,
   now: Date,
   minDurationMinutes: number | null = null,
-): { issues: SlotIssue[]; parsed?: { date: string; start: number; end: number } } {
+): { issues: SlotIssue[]; parsed?: { date: Temporal.PlainDate; start: number; end: number } } {
   const issues: SlotIssue[] = [];
   const add = (group: SlotErrorGroup, message: string) => issues.push({ group, message });
 
@@ -148,7 +141,7 @@ function checkSlot(
   const end = parseTimeOfDay(slot.endHour, slot.endMinute);
 
   if (date === null) add("date", messages.date);
-  else if (date < berlinDay(now)) add("date", messages.pastDate);
+  else if (Temporal.PlainDate.compare(date, berlinDay(now)) < 0) add("date", messages.pastDate);
   if (start === null) add("start", messages.start);
   else if (date !== null) {
     const problem = timeProblem(date, start);
@@ -173,7 +166,7 @@ function checkSlot(
 }
 
 const overlaps = (a: Omit<CompleteSlot, "index">, b: Omit<CompleteSlot, "index">) =>
-  a.date === b.date && a.start < b.end && b.start < a.end;
+  a.date.equals(b.date) && a.start < b.end && b.start < a.end;
 
 function createTerminSchema(now: Date, minDurationRequired: boolean) {
   return z
@@ -187,7 +180,7 @@ function createTerminSchema(now: Date, minDurationRequired: boolean) {
       // Which codes may be picked is checked where the code is entered.
       courtCode: z.string().min(1, messages.courtRequired).nullable(),
       slots: z.array(SlotInputSchema),
-      responseDeadline: z.string().nullable(),
+      responseDeadline: z.instanceof(Temporal.PlainDate).nullable(),
     })
     .superRefine(({ minDurationMinutes, courtCode, slots, responseDeadline }, ctx) => {
       if (courtCode === null) {
@@ -198,7 +191,7 @@ function createTerminSchema(now: Date, minDurationRequired: boolean) {
       const deadlineProblem =
         responseDeadline === null
           ? messages.responseDeadlineRequired
-          : responseDeadline < berlinDay(now)
+          : Temporal.PlainDate.compare(responseDeadline, berlinDay(now)) < 0
             ? messages.responseDeadlinePast
             : undefined;
       if (deadlineProblem) {
@@ -268,11 +261,11 @@ export const responseDeadlineFieldNames = {
   year: "responseDeadlineYear",
 } as const satisfies DateFieldNames;
 
-// Reads the Rückmeldedatum as typed into the form: a day "YYYY-MM-DD", or null when the field is
-// empty. Whether it is required and not in the past is checked with the rest of the draft.
+// Reads the Rückmeldedatum as typed into the form: a day, or null when the field is empty. Whether
+// it is required and not in the past is checked with the rest of the draft.
 export function parseResponseDeadline(
   input: DateInput,
-): { day: string | null; problem?: undefined } | { problem: string } {
+): { day: Temporal.PlainDate | null; problem?: undefined } | { problem: string } {
   const trimmed = {
     day: input.day.trim(),
     month: input.month.trim(),
@@ -283,9 +276,9 @@ export function parseResponseDeadline(
   return day === null ? { problem: messages.date } : { day };
 }
 
-// A stored Rückmeldedatum "YYYY-MM-DD" as the form shows it.
-export function toDateInput(day: string): DateInput {
-  const [year = "", month = "", date = ""] = day.split("-");
+// A stored Rückmeldedatum as the form shows it.
+export function toDateInput(day: Temporal.PlainDate): DateInput {
+  const [year = "", month = "", date = ""] = day.toString().split("-");
   return { day: date, month, year };
 }
 
@@ -313,8 +306,8 @@ export type CreateTerminValues = {
   // The code of the court in GDS.Gerichte.
   courtCode: string | null;
   slots: SlotInput[];
-  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD".
-  responseDeadline: string | null;
+  // The Rückmeldedatum, a Berlin day.
+  responseDeadline: Temporal.PlainDate | null;
 };
 
 export type CreateTerminErrors = {
@@ -379,11 +372,11 @@ export function validateCreateTermin(
 
 export type SlotErrors = Partial<Record<SlotErrorGroup, string>>;
 
-// The day "YYYY-MM-DD" and the times of a slot as typed, or null unless all three are readable.
-// Says nothing else about whether the slot is valid; validateSlot() does.
+// The day and the times of a slot as typed, or null unless all three are readable. Says nothing
+// else about whether the slot is valid; validateSlot() does.
 export function readSlot(
   slot: SlotInput,
-): { day: string; start: TimeOfDay; end: TimeOfDay } | null {
+): { day: Temporal.PlainDate; start: TimeOfDay; end: TimeOfDay } | null {
   const day = parseDate(slot);
   const start = parseTimeOfDay(slot.startHour, slot.startMinute);
   const end = parseTimeOfDay(slot.endHour, slot.endMinute);
@@ -392,8 +385,7 @@ export function readSlot(
 
 // "am 17. September 2026, 10:00 bis 14:00"
 function describeComplete({ date, start, end }: Omit<CompleteSlot, "index">): string {
-  const [year, month, day] = date.split("-").map(Number) as [number, number, number];
-  return `am ${formatCalendarDate(year, month, day)}, ${formatTimeOfDay(start)} bis ${formatTimeOfDay(end)}`;
+  return `am ${formatCalendarDate(date)}, ${formatTimeOfDay(start)} bis ${formatTimeOfDay(end)}`;
 }
 
 // Checks the one slot that is being added or changed, against the other slots of the draft and

@@ -47,7 +47,7 @@ const survey: Survey = {
   appointmentId: "a1",
   aktenzeichen: "574 C 2/99",
   courtCode: null,
-  responseDeadline: "2099-01-12",
+  responseDeadline: Temporal.PlainDate.from("2099-01-12"),
   minDurationMinutes: null,
   answered: false,
   slots: [slot],
@@ -118,8 +118,16 @@ describe("survey absences route", () => {
 
   it("lists the guest's Abwesenheiten with the pages to add, change and go on", async () => {
     vi.mocked(listAbsences).mockResolvedValue([
-      { id: "x1", start: "2099-12-22", end: "2100-01-10" },
-      { id: "x2", start: "2100-02-19", end: "2100-02-19" },
+      {
+        id: "x1",
+        start: Temporal.PlainDate.from("2099-12-22"),
+        end: Temporal.PlainDate.from("2100-01-10"),
+      },
+      {
+        id: "x2",
+        start: Temporal.PlainDate.from("2100-02-19"),
+        end: Temporal.PlainDate.from("2100-02-19"),
+      },
     ]);
 
     const result = await loader({ request: get(), params });
@@ -271,7 +279,11 @@ describe("survey absences page", () => {
 
   it("lists every Abwesenheit with buttons to change and delete it", async () => {
     vi.mocked(listAbsences).mockResolvedValue([
-      { id: "x1", start: "2100-02-01", end: "2100-02-07" },
+      {
+        id: "x1",
+        start: Temporal.PlainDate.from("2100-02-01"),
+        end: Temporal.PlainDate.from("2100-02-07"),
+      },
     ]);
     renderPage();
 

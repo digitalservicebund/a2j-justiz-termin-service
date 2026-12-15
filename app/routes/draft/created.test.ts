@@ -45,7 +45,7 @@ describe("create-termin created route", () => {
       status: "open",
       universalToken: "tok1",
       aktenzeichen: "574 C 65412/26",
-      responseDeadline: "2026-09-10",
+      responseDeadline: Temporal.PlainDate.from("2026-09-10"),
       // 10:00 and 14:00 Berlin time in summer are 08:00 and 12:00 UTC.
       slots: [
         {

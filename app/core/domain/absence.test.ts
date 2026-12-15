@@ -15,13 +15,14 @@ import {
 
 // 23:30 UTC on 7 December is already 8 December in Berlin.
 const now = new Date("2026-12-07T23:30:00Z");
-const day = (value: string) => toDayInput(value);
+const plain = (value: string) => Temporal.PlainDate.from(value);
+const day = (value: string) => toDayInput(plain(value));
 
 describe("parseDay", () => {
   it("reads a date that exists, with or without leading zeros", () => {
-    expect(parseDay({ day: "9", month: "2", year: "2027" })).toBe("2027-02-09");
-    expect(parseDay({ day: " 09 ", month: "02", year: "2027" })).toBe("2027-02-09");
-    expect(parseDay({ day: "29", month: "02", year: "2028" })).toBe("2028-02-29");
+    expect(parseDay({ day: "9", month: "2", year: "2027" })).toEqual(plain("2027-02-09"));
+    expect(parseDay({ day: " 09 ", month: "02", year: "2027" })).toEqual(plain("2027-02-09"));
+    expect(parseDay({ day: "29", month: "02", year: "2028" })).toEqual(plain("2028-02-29"));
   });
 
   it("refuses dates that do not exist, and anything that is no date", () => {
@@ -33,7 +34,7 @@ describe("parseDay", () => {
   });
 
   it("turns back into the parts the form shows", () => {
-    expect(toDayInput("2027-02-09")).toEqual({ day: "09", month: "02", year: "2027" });
+    expect(toDayInput(plain("2027-02-09"))).toEqual({ day: "09", month: "02", year: "2027" });
   });
 });
 
@@ -46,8 +47,8 @@ describe("kinds", () => {
   });
 
   it("follow the stored days", () => {
-    expect(kindOf({ start: "2027-02-19", end: "2027-02-19" })).toBe("tag");
-    expect(kindOf({ start: "2027-02-01", end: "2027-02-07" })).toBe("zeitraum");
+    expect(kindOf({ start: plain("2027-02-19"), end: plain("2027-02-19") })).toBe("tag");
+    expect(kindOf({ start: plain("2027-02-01"), end: plain("2027-02-07") })).toBe("zeitraum");
   });
 });
 
@@ -60,7 +61,7 @@ describe("validateAbsence", () => {
         { start: day("2026-12-08"), end: emptyDayInput },
         { ...options, kind: "tag" },
       ),
-    ).toEqual({ success: true, days: { start: "2026-12-08", end: "2026-12-08" } });
+    ).toEqual({ success: true, days: { start: plain("2026-12-08"), end: plain("2026-12-08") } });
   });
 
   it("ignores the end of a single day", () => {
@@ -69,7 +70,7 @@ describe("validateAbsence", () => {
         { start: day("2027-02-19"), end: day("2027-01-01") },
         { ...options, kind: "tag" },
       ),
-    ).toEqual({ success: true, days: { start: "2027-02-19", end: "2027-02-19" } });
+    ).toEqual({ success: true, days: { start: plain("2027-02-19"), end: plain("2027-02-19") } });
   });
 
   it("takes a range, also one that ends on its start day", () => {
@@ -78,13 +79,13 @@ describe("validateAbsence", () => {
         { start: day("2026-12-22"), end: day("2027-01-10") },
         { ...options, kind: "zeitraum" },
       ),
-    ).toEqual({ success: true, days: { start: "2026-12-22", end: "2027-01-10" } });
+    ).toEqual({ success: true, days: { start: plain("2026-12-22"), end: plain("2027-01-10") } });
     expect(
       validateAbsence(
         { start: day("2027-02-19"), end: day("2027-02-19") },
         { ...options, kind: "zeitraum" },
       ),
-    ).toEqual({ success: true, days: { start: "2027-02-19", end: "2027-02-19" } });
+    ).toEqual({ success: true, days: { start: plain("2027-02-19"), end: plain("2027-02-19") } });
   });
 
   it("refuses a missing or invalid date", () => {
@@ -141,14 +142,14 @@ describe("validateAbsence", () => {
 describe("compareAbsences", () => {
   it("sorts by start, then by end", () => {
     const sorted = [
-      { start: "2027-02-19", end: "2027-02-19" },
-      { start: "2026-12-22", end: "2027-01-10" },
-      { start: "2026-12-22", end: "2026-12-23" },
+      { start: plain("2027-02-19"), end: plain("2027-02-19") },
+      { start: plain("2026-12-22"), end: plain("2027-01-10") },
+      { start: plain("2026-12-22"), end: plain("2026-12-23") },
     ].sort(compareAbsences);
     expect(sorted).toEqual([
-      { start: "2026-12-22", end: "2026-12-23" },
-      { start: "2026-12-22", end: "2027-01-10" },
-      { start: "2027-02-19", end: "2027-02-19" },
+      { start: plain("2026-12-22"), end: plain("2026-12-23") },
+      { start: plain("2026-12-22"), end: plain("2027-01-10") },
+      { start: plain("2027-02-19"), end: plain("2027-02-19") },
     ]);
   });
 });

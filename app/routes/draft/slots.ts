@@ -1,6 +1,7 @@
 import { toWallClock, wallClockToInstant } from "~/core/domain/time/berlin.server";
 import { formatCalendarDate } from "~/core/domain/time/format";
 import type { TimeRange } from "~/core/domain/time/time-range";
+import { berlinDay } from "~/core/domain/time/time-zone";
 
 import type { SlotInput } from "./schema";
 
@@ -51,7 +52,7 @@ export type SlotDescription = { date: string; time: string };
 export function describeSlot(range: TimeRange): SlotDescription {
   const slot = rangeToSlot(range);
   return {
-    date: formatCalendarDate(Number(slot.year), Number(slot.month), Number(slot.day)),
+    date: formatCalendarDate(berlinDay(range.start)),
     time: `${slot.startHour}:${slot.startMinute} bis ${slot.endHour}:${slot.endMinute}`,
   };
 }

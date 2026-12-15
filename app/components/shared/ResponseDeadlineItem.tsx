@@ -1,4 +1,5 @@
 import { formatResponseDeadline } from "~/core/domain/time/format";
+import { dayFromWire } from "~/core/domain/time/wire";
 
 import { KernDescriptionListItem } from "./kern/KernDescriptionList";
 
@@ -10,7 +11,7 @@ export function ResponseDeadlineItem({ day }: Readonly<{ day: string | null }>) 
   if (!day) return null;
   return (
     <KernDescriptionListItem label={RESPONSE_DEADLINE_LABEL}>
-      {formatResponseDeadline(day)}
+      {formatResponseDeadline(dayFromWire(day))}
     </KernDescriptionListItem>
   );
 }

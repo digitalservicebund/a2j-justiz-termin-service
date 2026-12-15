@@ -8,7 +8,7 @@ const email = {
   aktenzeichen: "574 C 65412/26",
   court: "Court X",
   // A Monday.
-  responseDeadline: "2026-11-30",
+  responseDeadline: Temporal.PlainDate.from("2026-11-30"),
   surveyUrl,
 };
 

@@ -26,14 +26,15 @@ export type InvitationEmail = {
   aktenzeichen: string;
   // The name of the court. Older Terminanfragen have none.
   court: string | null;
-  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminanfragen have none.
-  responseDeadline: string | null;
+  // The Rückmeldedatum, a Berlin day. Older Terminanfragen have none.
+  responseDeadline: Temporal.PlainDate | null;
   slots: Slot[];
   surveyUrl: string;
 };
 
 // "Rückmeldung spätestens am Montag, 30. November 2026, 23:59 Uhr"
-const deadlineLine = (day: string) => `Rückmeldung spätestens am ${formatResponseDeadline(day)}`;
+const deadlineLine = (day: Temporal.PlainDate) =>
+  `Rückmeldung spätestens am ${formatResponseDeadline(day)}`;
 
 function Content(
   { aktenzeichen, court, responseDeadline, surveyUrl }: InvitationEmail,

@@ -100,7 +100,7 @@ const respond = (result: ActionResult, status: number) => data(result, { status 
 async function holidayOn(
   userId: string,
   draftCourt: string | null | undefined,
-  day: string,
+  day: Temporal.PlainDate,
 ): Promise<SlotHoliday | undefined> {
   const courtCode = (await getCourt(getDb(), userId)) ?? draftCourt;
   const holiday = holidayAt(courtCode, day);

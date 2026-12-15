@@ -1,6 +1,7 @@
 import type { Kysely } from "kysely";
 
 import { compareAbsences, type Absence, type AbsenceDays } from "../../core/domain/absence.ts";
+import { dayFromSql, dayToSql } from "../../core/domain/time/sql.ts";
 import type { Database } from "../../database/types.ts";
 import { logAudit } from "../../lib/infra/logging.ts";
 import { participantName } from "./participants.server.ts";
@@ -14,8 +15,8 @@ type Row = { id: string; start_day: string; end_day: string };
 
 const toAbsence = ({ id, start_day, end_day }: Row): Absence => ({
   id,
-  start: start_day,
-  end: end_day,
+  start: dayFromSql(start_day),
+  end: dayFromSql(end_day),
 });
 
 const columns = ["absence.id", "absence.start_day", "absence.end_day"] as const;
@@ -37,7 +38,7 @@ export async function addAbsence(
 ): Promise<Absence> {
   const row = await db
     .insertInto("absence")
-    .values({ participant_id: participantId, start_day: start, end_day: end })
+    .values({ participant_id: participantId, start_day: dayToSql(start), end_day: dayToSql(end) })
     .returning(columns)
     .executeTakeFirstOrThrow();
   logAudit("absence.added", { actorId: participantId, participantId, absenceId: row.id });
@@ -53,7 +54,7 @@ export async function updateAbsence(
 ): Promise<boolean> {
   const result = await db
     .updateTable("absence")
-    .set({ start_day: start, end_day: end, updated_at: new Date() })
+    .set({ start_day: dayToSql(start), end_day: dayToSql(end), updated_at: new Date() })
     .where("id", "=", id)
     .where("participant_id", "=", participantId)
     .executeTakeFirst();

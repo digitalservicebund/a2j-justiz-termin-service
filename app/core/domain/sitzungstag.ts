@@ -1,4 +1,3 @@
-import { isoWeekdayOf } from "./time/response-deadline.ts";
 import type { TimeOfDay } from "./time/time-of-day.ts";
 
 // When a judge holds hearings:
@@ -45,20 +44,23 @@ export function findSameWeekday<T extends SitzungstagEntry>(
   return others.find((other) => other.weekday === candidate.weekday);
 }
 
-// The Sitzungstag on the weekday of a Berlin calendar day "YYYY-MM-DD", if the judge has one.
-const sitzungstagOn = (day: string, sitzungstage: readonly SitzungstagEntry[]) => {
-  const weekday = isoWeekdayOf(day);
-  return sitzungstage.find((entry) => entry.weekday === weekday);
-};
+// The Sitzungstag on the weekday of a Berlin calendar day, if the judge has one.
+const sitzungstagOn = (day: Temporal.PlainDate, sitzungstage: readonly SitzungstagEntry[]) =>
+  sitzungstage.find((entry) => entry.weekday === day.dayOfWeek);
 
-// Whether a Berlin calendar day "YYYY-MM-DD" falls on one of the judge's Sitzungstage. Without
-// any Sitzungstage no day is one.
-export const isSitzungstag = (day: string, sitzungstage: readonly SitzungstagEntry[]): boolean =>
-  sitzungstagOn(day, sitzungstage) !== undefined;
+// Whether a Berlin calendar day falls on one of the judge's Sitzungstage. Without any Sitzungstage
+// no day is one.
+export const isSitzungstag = (
+  day: Temporal.PlainDate,
+  sitzungstage: readonly SitzungstagEntry[],
+): boolean => sitzungstagOn(day, sitzungstage) !== undefined;
 
-// The judge's hearing hours on a Berlin calendar day "YYYY-MM-DD": the Abweichende
+// The judge's hearing hours on a Berlin calendar day: the Abweichende
 // Verhandlungszeiten of the Sitzungstag on that weekday, else the general Verhandlungszeiten, else
 // none. The general ones count on every day, also on days that are not a Sitzungstag.
-export function hearingHoursOn(day: string, schedule: HearingSchedule): HearingHours | null {
+export function hearingHoursOn(
+  day: Temporal.PlainDate,
+  schedule: HearingSchedule,
+): HearingHours | null {
   return sitzungstagOn(day, schedule.sitzungstage)?.hours ?? schedule.hours;
 }

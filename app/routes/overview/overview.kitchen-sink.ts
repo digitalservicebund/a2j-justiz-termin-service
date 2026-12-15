@@ -1,3 +1,4 @@
+import { dayFromWire } from "~/core/domain/time/wire";
 import { appointmentPath, draftPath } from "~/lib/web/paths";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
 import { figma, judge, responseDeadline } from "~/routes/kitchen-sink/fixtures";
@@ -41,7 +42,7 @@ const deadlineReached = {
   court: "Court X",
   href: appointmentPath("f"),
   badge: describeStatus(
-    { status: "open", confirmedSlot: null, responseDeadline },
+    { status: "open", confirmedSlot: null, responseDeadline: dayFromWire(responseDeadline) },
     new Date("2099-01-12T23:00:00Z"),
   ),
 };

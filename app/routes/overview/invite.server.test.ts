@@ -32,7 +32,7 @@ const termin = {
   token: "tok",
   aktenzeichen: "574 C 65412/26",
   courtCode: null,
-  responseDeadline: "2099-01-02",
+  responseDeadline: Temporal.PlainDate.from("2099-01-02"),
   slots: [],
 };
 

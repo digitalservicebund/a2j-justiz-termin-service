@@ -7,7 +7,7 @@ import {
   type GuestToRemind,
 } from "./deadline-reminder.ts";
 
-const deadline = "2026-11-30";
+const deadline = Temporal.PlainDate.from("2026-11-30");
 // 23:00 UTC on the 29th is already the 30th in Berlin (UTC+1 in November).
 const deadlineDayEarly = new Date("2026-11-29T23:30:00Z");
 const dayBefore = new Date("2026-11-27T09:00:00Z");

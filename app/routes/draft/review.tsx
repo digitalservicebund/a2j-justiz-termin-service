@@ -7,6 +7,7 @@ import { ResponseDeadlineItem } from "~/components/shared/ResponseDeadlineItem";
 import { ReviewPage } from "~/components/shared/ReviewPage";
 import type { Holiday } from "~/core/domain/court/holidays.server";
 import { dayBeforeDeadlineEnds } from "~/core/domain/time/response-deadline";
+import { dayFromWire } from "~/core/domain/time/wire";
 
 import { BeforeDeadlineAlert, BeforeDeadlineNote } from "./deadline-note";
 import { HolidayAlert, HolidayNote } from "./holiday-note";
@@ -32,7 +33,8 @@ export function CreateTerminReview({
   participants,
   holidays,
 }: Readonly<{
-  values: CreateTerminValues;
+  // The Rückmeldedatum as "YYYY-MM-DD", as the loader sends it.
+  values: Omit<CreateTerminValues, "responseDeadline"> & { responseDeadline: string | null };
   // The name of the court.
   court: string | null;
   participants: ReviewPerson[];
@@ -43,7 +45,8 @@ export function CreateTerminReview({
   // Every slot on a day up to the Rückmeldedatum starts before the deadline ends.
   const { responseDeadline } = values;
   const beforeDeadline = (day: string) =>
-    responseDeadline !== null && dayBeforeDeadlineEnds(day, responseDeadline);
+    responseDeadline !== null &&
+    dayBeforeDeadlineEnds(dayFromWire(day), dayFromWire(responseDeadline));
   return (
     <ReviewPage
       sections={[

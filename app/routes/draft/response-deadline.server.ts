@@ -1,7 +1,6 @@
 import { holidayAt } from "~/core/domain/court/holidays.server";
-import { formatIsoWeekday } from "~/core/domain/time/format";
+import { formatWeekdayOfCalendarDay } from "~/core/domain/time/format";
 import {
-  isoWeekdayOf,
   isWeekend,
   nthWorkingDay,
   startsBeforeDeadlineEnds,
@@ -13,7 +12,7 @@ import type { DeadlineDay } from "./deadline-note";
 // Working days skip weekends and the public holidays at the court. Without a court only the
 // nationwide holidays count. A holiday that only possibly holds at the court counts as one: a
 // deadline a day later is better than one on a day the court may be closed.
-const isHolidayAt = (courtCode: string | null | undefined) => (day: string) =>
+const isHolidayAt = (courtCode: string | null | undefined) => (day: Temporal.PlainDate) =>
   holidayAt(courtCode, day) !== undefined;
 
 // The Rückmeldedatum the draft page proposes: the `workingDays`th working day at the court from
@@ -22,7 +21,7 @@ export function proposeResponseDeadline(
   courtCode: string | null | undefined,
   workingDays: number,
   now: Date,
-): string {
+): Temporal.PlainDate {
   return nthWorkingDay(berlinDay(now), workingDays, isHolidayAt(courtCode));
 }
 
@@ -30,15 +29,15 @@ export function proposeResponseDeadline(
 // the page only points it out.
 export function deadlineDayOf(
   courtCode: string | null | undefined,
-  day: string,
+  day: Temporal.PlainDate,
 ): DeadlineDay | null {
   const holiday = holidayAt(courtCode, day);
   if (holiday) return { holiday };
-  if (isWeekend(day)) return { weekend: formatIsoWeekday(isoWeekdayOf(day)) };
+  if (isWeekend(day)) return { weekend: formatWeekdayOfCalendarDay(day) };
   return null;
 }
 
 // Whether the slot starts before the Rückmeldedatum ends, so it may come before every guest
 // answered.
-export const beforeDeadline = (start: Date, deadline: string | null) =>
+export const beforeDeadline = (start: Date, deadline: Temporal.PlainDate | null) =>
   deadline !== null && startsBeforeDeadlineEnds(start, deadline);

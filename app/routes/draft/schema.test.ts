@@ -38,7 +38,13 @@ const validate = (
   minDurationMinutes: number | null = 1,
 ) =>
   validateCreateTermin(
-    { aktenzeichen, minDurationMinutes, courtCode: "B2402", responseDeadline: "2026-10-30", slots },
+    {
+      aktenzeichen,
+      minDurationMinutes,
+      courtCode: "B2402",
+      responseDeadline: Temporal.PlainDate.from("2026-10-30"),
+      slots,
+    },
     { now },
   );
 
@@ -47,7 +53,7 @@ function errorsOf(result: ReturnType<typeof validate>) {
   return result.errors;
 }
 
-const withDeadline = (responseDeadline: string | null, at = now) =>
+const withDeadline = (responseDeadline: Temporal.PlainDate | null, at = now) =>
   validateCreateTermin(
     {
       aktenzeichen: "A",
@@ -73,7 +79,7 @@ describe("validateCreateTermin", () => {
           aktenzeichen: "A",
           minDurationMinutes: 1,
           courtCode: null,
-          responseDeadline: "2026-10-30",
+          responseDeadline: Temporal.PlainDate.from("2026-10-30"),
           slots: validSlots(),
         },
         { now },
@@ -94,23 +100,26 @@ describe("validateCreateTermin", () => {
     });
 
     it("rejects a day in the past", () => {
-      expect(errorsOf(withDeadline("2026-10-20")).responseDeadline).toBe(
+      expect(errorsOf(withDeadline(Temporal.PlainDate.from("2026-10-20"))).responseDeadline).toBe(
         "Das Rückmeldedatum darf nicht in der Vergangenheit liegen.",
       );
     });
 
     it("accepts today and later days", () => {
-      expect(withDeadline("2026-10-21")).toEqual({ success: true });
-      expect(withDeadline("2026-12-24")).toEqual({ success: true });
+      expect(withDeadline(Temporal.PlainDate.from("2026-10-21"))).toEqual({ success: true });
+      expect(withDeadline(Temporal.PlainDate.from("2026-12-24"))).toEqual({ success: true });
     });
 
     it("counts today in Berlin time, which is yesterday in UTC shortly after midnight", () => {
       // 00:30 on 22 October in Berlin is still 21 October in UTC.
       const afterMidnight = new Date("2026-10-21T22:30:00Z");
-      expect(withDeadline("2026-10-22", afterMidnight)).toEqual({ success: true });
-      expect(errorsOf(withDeadline("2026-10-21", afterMidnight)).responseDeadline).toBe(
-        messages.responseDeadlinePast,
-      );
+      expect(withDeadline(Temporal.PlainDate.from("2026-10-22"), afterMidnight)).toEqual({
+        success: true,
+      });
+      expect(
+        errorsOf(withDeadline(Temporal.PlainDate.from("2026-10-21"), afterMidnight))
+          .responseDeadline,
+      ).toBe(messages.responseDeadlinePast);
     });
   });
 
@@ -126,7 +135,7 @@ describe("validateCreateTermin", () => {
         aktenzeichen: "A",
         minDurationMinutes: null,
         courtCode: "B2402",
-        responseDeadline: "2026-10-30",
+        responseDeadline: Temporal.PlainDate.from("2026-10-30"),
       };
       expect(
         validateCreateTermin(
@@ -141,7 +150,7 @@ describe("validateCreateTermin", () => {
         aktenzeichen: "A",
         minDurationMinutes: 31,
         courtCode: "B2402",
-        responseDeadline: "2026-10-30",
+        responseDeadline: Temporal.PlainDate.from("2026-10-30"),
       };
       expect(
         errorsOf(
@@ -321,7 +330,7 @@ describe("validateCreateTermin", () => {
             aktenzeichen: "A",
             minDurationMinutes: 30,
             courtCode: "B2402",
-            responseDeadline: "2026-10-30",
+            responseDeadline: Temporal.PlainDate.from("2026-10-30"),
             slots: [yesterdayInBerlin, slotOn()],
           },
           { now: lateNow },
@@ -400,7 +409,7 @@ describe("validateCreateTermin", () => {
             aktenzeichen: "A",
             minDurationMinutes: 30,
             courtCode: "B2402",
-            responseDeadline: "2026-10-30",
+            responseDeadline: Temporal.PlainDate.from("2026-10-30"),
             slots,
           },
           { now: afterMidnight },
@@ -415,7 +424,7 @@ describe("validateCreateTermin", () => {
               aktenzeichen: "A",
               minDurationMinutes: 30,
               courtCode: "B2402",
-              responseDeadline: "2026-10-30",
+              responseDeadline: Temporal.PlainDate.from("2026-10-30"),
               slots: [slotOn({ day: "21", month: "10" }), ...slots],
             },
             { now: afterMidnight },
@@ -668,7 +677,7 @@ describe("validateSlot", () => {
 describe("parseResponseDeadline", () => {
   it("reads a valid date as a day", () => {
     expect(parseResponseDeadline({ day: "5", month: "11", year: "2026" })).toEqual({
-      day: "2026-11-05",
+      day: Temporal.PlainDate.from("2026-11-05"),
     });
   });
 
@@ -687,6 +696,10 @@ describe("parseResponseDeadline", () => {
 
 describe("toDateInput", () => {
   it("splits a day into its parts", () => {
-    expect(toDateInput("2026-11-05")).toEqual({ day: "05", month: "11", year: "2026" });
+    expect(toDateInput(Temporal.PlainDate.from("2026-11-05"))).toEqual({
+      day: "05",
+      month: "11",
+      year: "2026",
+    });
   });
 });

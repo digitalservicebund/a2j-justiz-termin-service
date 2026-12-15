@@ -12,6 +12,8 @@ import {
   updateAbsence,
 } from "./absences.server.ts";
 
+const day = (value: string) => Temporal.PlainDate.from(value);
+
 vi.mock("../../lib/infra/logging.ts", async () => (await import("~tests/logging")).loggingMock());
 
 beforeEach(() => {
@@ -28,8 +30,8 @@ describe("listAbsences", () => {
     }));
 
     expect(await listAbsences(db, "p1")).toEqual([
-      { id: "a", start: "2026-12-22", end: "2027-01-10" },
-      { id: "b", start: "2027-02-19", end: "2027-02-19" },
+      { id: "a", start: day("2026-12-22"), end: day("2027-01-10") },
+      { id: "b", start: day("2027-02-19"), end: day("2027-02-19") },
     ]);
     expect(queries[0]!.sql).toMatch(/where "participant_id" = \$1$/);
     expect(queries[0]!.parameters).toEqual(["p1"]);
@@ -42,10 +44,12 @@ describe("addAbsence", () => {
       rows: [{ id: "n", start_day: "2026-12-22", end_day: "2027-01-10" }],
     }));
 
-    expect(await addAbsence(db, "p1", { start: "2026-12-22", end: "2027-01-10" })).toEqual({
+    expect(
+      await addAbsence(db, "p1", { start: day("2026-12-22"), end: day("2027-01-10") }),
+    ).toEqual({
       id: "n",
-      start: "2026-12-22",
-      end: "2027-01-10",
+      start: day("2026-12-22"),
+      end: day("2027-01-10"),
     });
     expect(queries[0]!.sql).toMatch(/^insert into "absence"/);
     expect(queries[0]!.parameters).toEqual(["p1", "2026-12-22", "2027-01-10"]);
@@ -61,9 +65,9 @@ describe("updateAbsence", () => {
   it("changes only an Abwesenheit of the guest", async () => {
     const { db, queries } = fakeDb(() => ({ numAffectedRows: 1n }));
 
-    expect(await updateAbsence(db, "p1", "a", { start: "2027-02-01", end: "2027-02-07" })).toBe(
-      true,
-    );
+    expect(
+      await updateAbsence(db, "p1", "a", { start: day("2027-02-01"), end: day("2027-02-07") }),
+    ).toBe(true);
     expect(queries[0]!.sql).toMatch(/where "id" = \$\d and "participant_id" = \$\d$/);
     expect(queries[0]!.parameters).toEqual(
       expect.arrayContaining(["2027-02-01", "2027-02-07", "a", "p1"]),
@@ -78,9 +82,9 @@ describe("updateAbsence", () => {
   it("is false and records nothing when the guest has no such Abwesenheit", async () => {
     const { db } = fakeDb(() => ({ numAffectedRows: 0n }));
 
-    expect(await updateAbsence(db, "p1", "x", { start: "2027-02-01", end: "2027-02-07" })).toBe(
-      false,
-    );
+    expect(
+      await updateAbsence(db, "p1", "x", { start: day("2027-02-01"), end: day("2027-02-07") }),
+    ).toBe(false);
     expect(logAudit).not.toHaveBeenCalled();
   });
 });
@@ -140,14 +144,14 @@ describe("listAppointmentAbsences", () => {
         participantId: "p1",
         name: "Person A",
         absences: [
-          { id: "x1", start: "2026-12-22", end: "2027-01-10" },
-          { id: "x2", start: "2027-02-19", end: "2027-02-19" },
+          { id: "x1", start: day("2026-12-22"), end: day("2027-01-10") },
+          { id: "x2", start: day("2027-02-19"), end: day("2027-02-19") },
         ],
       },
       {
         participantId: "p2",
         name: "Person B",
-        absences: [{ id: "x3", start: "2027-03-01", end: "2027-03-01" }],
+        absences: [{ id: "x3", start: day("2027-03-01"), end: day("2027-03-01") }],
       },
     ]);
     expect(queries[0]!.sql).toMatch(/where "participant"\."appointment_id" = \$1$/);

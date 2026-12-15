@@ -6,6 +6,7 @@ import {
 import { formatDayWithWeekday, formatTime } from "~/core/domain/time/format";
 import type { TimeRange } from "~/core/domain/time/time-range";
 import { berlinDay } from "~/core/domain/time/time-zone";
+import { dayToWire } from "~/core/domain/time/wire";
 
 type Status = "confirmed" | "tentative" | "cancelled";
 
@@ -86,7 +87,9 @@ export function buildAgenda(appointments: readonly FeedAppointment[], now: Date)
       }));
     });
   });
-  const upcoming = events.filter(({ start, end }) => berlinDay(start) >= today || end > now);
+  const upcoming = events.filter(
+    ({ start, end }) => Temporal.PlainDate.compare(berlinDay(start), today) >= 0 || end > now,
+  );
   upcoming.sort(
     (a, b) =>
       a.start.getTime() - b.start.getTime() ||
@@ -96,7 +99,7 @@ export function buildAgenda(appointments: readonly FeedAppointment[], now: Date)
 
   const days: AgendaDay[] = [];
   for (const { start, end, ...event } of upcoming) {
-    const key = berlinDay(start);
+    const key = dayToWire(berlinDay(start));
     const entry: AgendaEntry = { ...event, time: times({ start, end }) };
     const last = days.at(-1);
     if (last?.key === key) last.entries.push(entry);

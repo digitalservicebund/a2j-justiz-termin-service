@@ -2,6 +2,7 @@ import type { Kysely } from "kysely";
 
 import type { Slot } from "../../core/domain/availability.ts";
 import type { ErvSettlement, InvitationStatus } from "../../core/domain/invitation.ts";
+import { dayFromSql } from "../../core/domain/time/sql.ts";
 import { rowToRange } from "../../core/domain/time/time-range.ts";
 import type { Database, InvitationChannel } from "../../database/types.ts";
 import { logAudit } from "../../lib/infra/logging.ts";
@@ -31,8 +32,8 @@ export type Invitee = {
   aktenzeichen: string;
   // The code of the court in GDS.Gerichte. Older Terminanfragen have none.
   courtCode: string | null;
-  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminanfragen have none.
-  responseDeadline: string | null;
+  // The Rückmeldedatum, a Berlin day. Older Terminanfragen have none.
+  responseDeadline: Temporal.PlainDate | null;
   slots: Slot[];
 };
 
@@ -140,7 +141,9 @@ async function invitees(
   const ranges = slots.map((slot) => ({ id: slot.id, ...rowToRange(slot) }));
 
   // Only guests with a personal link can be invited.
-  return rows.flatMap(({ token, ...row }) => (token ? [{ ...row, token, slots: ranges }] : []));
+  return rows.flatMap(({ token, responseDeadline, ...row }) =>
+    token ? [{ ...row, token, responseDeadline: dayFromSql(responseDeadline), slots: ranges }] : [],
+  );
 }
 
 // Records an invitation to a guest of the user's own open appointment. An ERV invitation is

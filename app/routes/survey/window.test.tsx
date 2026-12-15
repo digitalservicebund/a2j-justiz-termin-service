@@ -39,7 +39,7 @@ const survey: Survey = {
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
   // A Monday.
-  responseDeadline: "2026-11-30",
+  responseDeadline: Temporal.PlainDate.from("2026-11-30"),
   minDurationMinutes: 60,
   answered: false,
   slots: [offer],

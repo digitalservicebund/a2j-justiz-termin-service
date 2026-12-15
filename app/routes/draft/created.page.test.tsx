@@ -26,7 +26,7 @@ const appointment = {
   status: "open" as const,
   universalToken: "tok1",
   aktenzeichen: "574 C 65412/26",
-  responseDeadline: "2026-11-30",
+  responseDeadline: Temporal.PlainDate.from("2026-11-30"),
   slots: [
     { id: "s1", start: new Date("2026-09-17T08:00:00Z"), end: new Date("2026-09-17T09:00:00Z") },
   ],

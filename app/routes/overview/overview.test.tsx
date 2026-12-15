@@ -41,7 +41,7 @@ const summary = (
   id,
   aktenzeichen: `574 C ${id}/26`,
   courtCode: null,
-  responseDeadline,
+  responseDeadline: responseDeadline ? Temporal.PlainDate.from(responseDeadline) : null,
   status,
   confirmedSlot: status === "confirmed" ? slot : null,
   responses: 0,

@@ -22,20 +22,24 @@ export type GuestToRemind = {
 
 // Whether the reminders of a Terminanfrage with this deadline are due at `now`: on the deadline day
 // itself, in Berlin.
-export const isReminderDay = (deadline: string, now: Date): boolean => berlinDay(now) === deadline;
+export const isReminderDay = (deadline: Temporal.PlainDate, now: Date): boolean =>
+  berlinDay(now).equals(deadline);
 
 // The channels to remind a guest on: each channel on which an invitation reached them before the
 // deadline day, for a guest who has not answered. An e-mail counts once it went out, an ERV message
 // once the Basisdienst confirmed it. A guest invited only on the deadline day itself is not
 // reminded: the reminder would come hours after the invitation.
-export function reminderChannels(guest: GuestToRemind, deadline: string): ReminderChannel[] {
+export function reminderChannels(
+  guest: GuestToRemind,
+  deadline: Temporal.PlainDate,
+): ReminderChannel[] {
   if (guest.answered) return [];
   const reachedBefore = (channel: ReminderChannel) =>
     guest.invitations.some(
       (invitation) =>
         invitation.channel === channel &&
         invitation.status === "sent" &&
-        berlinDay(invitation.at) < deadline,
+        Temporal.PlainDate.compare(berlinDay(invitation.at), deadline) < 0,
     );
   return [
     ...(guest.email && reachedBefore("email") ? (["email"] as const) : []),

@@ -19,7 +19,7 @@ const reminder = {
   participantId: "p1",
   aktenzeichen: "574 C 65412/26",
   court: null,
-  responseDeadline: "2026-11-30",
+  responseDeadline: Temporal.PlainDate.from("2026-11-30"),
 };
 
 describe("sendDeadlineReminderEmail", () => {

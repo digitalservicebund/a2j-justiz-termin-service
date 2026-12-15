@@ -12,15 +12,13 @@ describe("berlinDay", () => {
     ["2026-12-31T22:59:00Z", "2026-12-31"],
     ["2026-12-31T23:00:00Z", "2027-01-01"],
   ])("puts %s on %s", (instant, day) => {
-    expect(berlinDay(new Date(instant))).toBe(day);
+    expect(berlinDay(new Date(instant))).toEqual(Temporal.PlainDate.from(day));
   });
 
   it("is not the UTC day shortly after midnight in Berlin", () => {
     // 00:30 in Berlin is 22:30 UTC the day before.
-    expect(berlinDay(new Date("2026-09-17T22:30:00Z"))).toBe("2026-09-18");
-  });
-
-  it("pads month and day so that days sort as strings", () => {
-    expect(berlinDay(new Date("2026-01-05T12:00:00Z"))).toBe("2026-01-05");
+    expect(berlinDay(new Date("2026-09-17T22:30:00Z"))).toEqual(
+      Temporal.PlainDate.from("2026-09-18"),
+    );
   });
 });

@@ -23,19 +23,20 @@ import { contains, parseWindowKey, type SlotWindow } from "~/core/domain/availab
 import { courtName } from "~/core/domain/court/court";
 import { formatRangeLong, formatTime } from "~/core/domain/time/format";
 import type { TimeRange } from "~/core/domain/time/time-range";
+import { dayToWire } from "~/core/domain/time/wire";
 import { requireSurvey } from "~/lib/auth/survey-guard.server";
 import { surveyPath } from "~/lib/web/paths";
 
 import { readValues, setSmallerWindow, surveyBreadcrumbs } from "./schema";
 import { draftPath } from "./window.paths";
+
+import "~/routes/draft/slot.css";
+import "./survey.css";
 import {
   validateSmallerWindow,
   type WindowErrors,
   type WindowValues,
 } from "./window.validate.server";
-
-import "~/routes/draft/slot.css";
-import "./survey.css";
 
 type Params = { params: { token?: string } };
 
@@ -82,7 +83,7 @@ export async function loader({ request, params }: { request: Request } & Params)
   return {
     aktenzeichen: survey.aktenzeichen,
     court: courtName(survey.courtCode) ?? null,
-    responseDeadline: survey.responseDeadline,
+    responseDeadline: dayToWire(survey.responseDeadline),
     offer: formatRangeLong(offer),
     // A new window starts as the whole offered one, which the guest narrows down.
     fields: toFields(changing ?? offer),

@@ -79,8 +79,8 @@ export type ErvInvitationPdf = {
   court: string | null;
   // The guest's name, if the judge gave one. Never the SAFE-ID or e-mail address.
   name: string | null;
-  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminanfragen have none.
-  responseDeadline: string | null;
+  // The Rückmeldedatum, a Berlin day. Older Terminanfragen have none.
+  responseDeadline: Temporal.PlainDate | null;
   // The proposed windows. The reminder does not list them.
   slots: Slot[];
   surveyUrl: string;

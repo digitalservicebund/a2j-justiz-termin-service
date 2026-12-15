@@ -19,7 +19,7 @@ type ErvInvitation = {
   // The name of the court, for the PDF. The XJustiz message names no court.
   court: string | null;
   // The Rückmeldedatum, for the PDF. The XJustiz message has no field for it.
-  responseDeadline: string | null;
+  responseDeadline: Temporal.PlainDate | null;
   slots: Slot[];
   // The guest's personal survey token.
   token: string;

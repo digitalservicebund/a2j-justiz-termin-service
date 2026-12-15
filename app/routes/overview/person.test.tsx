@@ -62,7 +62,7 @@ const open = {
   universalToken: "tok1",
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
-  responseDeadline: "2099-01-05",
+  responseDeadline: Temporal.PlainDate.from("2099-01-05"),
   slots,
 };
 
@@ -90,8 +90,16 @@ beforeEach(() => {
   vi.mocked(listGuests).mockResolvedValue([guestA]);
   vi.mocked(listAppointmentAbsences).mockResolvedValue([]);
   vi.mocked(listAbsences).mockResolvedValue([
-    { id: "x1", start: "2098-12-22", end: "2099-01-10" },
-    { id: "x2", start: "2099-02-19", end: "2099-02-19" },
+    {
+      id: "x1",
+      start: Temporal.PlainDate.from("2098-12-22"),
+      end: Temporal.PlainDate.from("2099-01-10"),
+    },
+    {
+      id: "x2",
+      start: Temporal.PlainDate.from("2099-02-19"),
+      end: Temporal.PlainDate.from("2099-02-19"),
+    },
   ]);
   vi.mocked(readAvailability).mockResolvedValue({
     minDurationMinutes: null,

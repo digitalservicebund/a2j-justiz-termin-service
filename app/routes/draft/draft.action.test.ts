@@ -70,7 +70,7 @@ function post(fields: Record<string, string>) {
 
 const loadPage = (url = "http://localhost/overview/new") => loader({ request: new Request(url) });
 const loadDraft = () => loadPage("http://localhost/overview/new?entwurf=d1");
-const draftWith = (responseDeadline: string | null, courtCode = "B2402") =>
+const draftWith = (responseDeadline: Temporal.PlainDate | null, courtCode = "B2402") =>
   vi.mocked(getAppointment).mockResolvedValue({
     id: "d1",
     status: "draft",
@@ -198,7 +198,7 @@ describe("create-termin route", () => {
         aktenzeichen: "A 1",
         minDurationMinutes: null,
         courtCode: "B2402",
-        responseDeadline: "2099-01-01",
+        responseDeadline: Temporal.PlainDate.from("2099-01-01"),
       });
       expect(response.location).toBe("/overview/new-id/zeitfenster/neu");
     });
@@ -212,7 +212,7 @@ describe("create-termin route", () => {
         aktenzeichen: "",
         minDurationMinutes: null,
         courtCode: "B2402",
-        responseDeadline: "2099-01-01",
+        responseDeadline: Temporal.PlainDate.from("2099-01-01"),
       });
       expect(response.location).toBe("/overview/new-id/zeitfenster/neu");
     });
@@ -226,7 +226,7 @@ describe("create-termin route", () => {
         aktenzeichen: "A 2",
         minDurationMinutes: null,
         courtCode: "B2402",
-        responseDeadline: "2099-01-01",
+        responseDeadline: Temporal.PlainDate.from("2099-01-01"),
       });
       expect(createDraftAppointment).not.toHaveBeenCalled();
       expect(response.location).toBe("/overview/d1/zeitfenster/neu");
@@ -279,7 +279,7 @@ describe("create-termin route", () => {
         aktenzeichen: "A 2",
         minDurationMinutes: null,
         courtCode: "B2402",
-        responseDeadline: "2099-01-01",
+        responseDeadline: Temporal.PlainDate.from("2099-01-01"),
       });
       expect(response.location).toBe(expected);
     });
@@ -293,7 +293,7 @@ describe("create-termin route", () => {
         aktenzeichen: "A 1",
         minDurationMinutes: null,
         courtCode: "B2402",
-        responseDeadline: "2099-01-01",
+        responseDeadline: Temporal.PlainDate.from("2099-01-01"),
       });
       expect(response.location).toBe("/overview/new-id/verfahrensbeteiligte/neu?mit=safe-id");
     });
@@ -369,7 +369,7 @@ describe("create-termin route", () => {
         aktenzeichen: "A 1",
         minDurationMinutes: 60,
         courtCode: "B2402",
-        responseDeadline: "2099-01-01",
+        responseDeadline: Temporal.PlainDate.from("2099-01-01"),
       });
       expect(response.location).toBe("/overview/d1/confirm");
     });
@@ -478,13 +478,13 @@ describe("create-termin route", () => {
         aktenzeichen: "A 1",
         minDurationMinutes: 90,
         courtCode: "B2402",
-        responseDeadline: "2099-01-01",
+        responseDeadline: Temporal.PlainDate.from("2099-01-01"),
       });
       expect(updateDraftDetails).toHaveBeenCalledWith({ db: true }, "1", "d1", {
         aktenzeichen: "A 1",
         minDurationMinutes: 45,
         courtCode: "B2402",
-        responseDeadline: "2099-01-01",
+        responseDeadline: Temporal.PlainDate.from("2099-01-01"),
       });
     });
 
@@ -607,14 +607,14 @@ describe("create-termin route", () => {
           aktenzeichen: "A 1",
           minDurationMinutes: undefined,
           courtCode: "B2402",
-          responseDeadline: "2099-01-01",
+          responseDeadline: Temporal.PlainDate.from("2099-01-01"),
         });
         const details = vi.mocked(updateDraftDetails).mock.calls[0]?.[3];
         expect(details).toEqual({
           aktenzeichen: "A 1",
           minDurationMinutes: undefined,
           courtCode: "B2402",
-          responseDeadline: "2099-01-01",
+          responseDeadline: Temporal.PlainDate.from("2099-01-01"),
         });
       });
 
@@ -719,7 +719,7 @@ describe("create-termin route", () => {
       });
 
       it("prefers the stored Rückmeldedatum of a draft and does not ask for the number", async () => {
-        draftWith("2026-12-30");
+        draftWith(Temporal.PlainDate.from("2026-12-30"));
 
         expect((await loadDraft()).responseDeadline).toEqual({
           day: "30",
@@ -730,13 +730,13 @@ describe("create-termin route", () => {
       });
 
       it("points out a stored Rückmeldedatum that is a weekend", async () => {
-        draftWith("2026-12-19");
+        draftWith(Temporal.PlainDate.from("2026-12-19"));
 
         expect((await loadDraft()).note).toEqual({ weekend: "Samstag" });
       });
 
       it("points out a stored Rückmeldedatum that is a holiday at the court of the draft", async () => {
-        draftWith("2027-01-06", "D2000");
+        draftWith(Temporal.PlainDate.from("2027-01-06"), "D2000");
 
         expect((await loadDraft()).note).toEqual({
           holiday: { name: "Heilige Drei Könige", certain: true },
@@ -747,7 +747,7 @@ describe("create-termin route", () => {
         ["2099-01-05", true],
         ["2099-01-04", false],
       ])("marks slots before the deadline ends (deadline %s: %s)", async (deadline, before) => {
-        draftWith(deadline);
+        draftWith(Temporal.PlainDate.from(deadline));
 
         const result = await loadDraft();
 
@@ -772,7 +772,7 @@ describe("create-termin route", () => {
           aktenzeichen: "A 1",
           minDurationMinutes: null,
           courtCode: "B2402",
-          responseDeadline: "2099-12-24",
+          responseDeadline: Temporal.PlainDate.from("2099-12-24"),
         });
       });
 
@@ -922,7 +922,7 @@ describe("create-termin route", () => {
           { db: true },
           "1",
           "d1",
-          expect.objectContaining({ responseDeadline: "2026-12-07" }),
+          expect.objectContaining({ responseDeadline: Temporal.PlainDate.from("2026-12-07") }),
         );
       });
 

@@ -11,12 +11,17 @@ import type { Database } from "../app/database/types.ts";
 import { BASE_PATH, expect, signIn, test, saveSlot } from "./fixtures.ts";
 
 // The Berlin day `days` days from today, "YYYY-MM-DD", as a native date input takes it.
-const inDays = (days: number) => berlinDay(new Date(Date.now() + days * 24 * 60 * 60 * 1000));
+const inDays = (days: number) =>
+  berlinDay(new Date(Date.now() + days * 24 * 60 * 60 * 1000)).toString();
 
 // The `count`th working day at the court from today on, today included if it is one. Without a
 // court only the nationwide holidays count.
 const workingDay = (count: number, courtCode: string | null = null) =>
-  nthWorkingDay(inDays(0), count, (day) => holidayAt(courtCode, day) !== undefined);
+  nthWorkingDay(
+    berlinDay(new Date()),
+    count,
+    (day) => holidayAt(courtCode, day) !== undefined,
+  ).toString();
 
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 // The native date input, not the section it sits in, which has the same name.
@@ -83,7 +88,7 @@ test("a judge creates a Terminanfrage with a Rückmeldedatum, which the guests s
   const proposed = await deadlineField(page).inputValue();
   expect(proposed).toBe(workingDay(3, "B2402"));
   expect(proposed >= inDays(2)).toBe(true);
-  expect(isWeekend(proposed)).toBe(false);
+  expect(isWeekend(Temporal.PlainDate.from(proposed))).toBe(false);
 
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 8/99");
   await addSlot(page, inDays(30));

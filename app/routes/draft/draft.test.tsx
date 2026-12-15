@@ -22,7 +22,7 @@ type Draft = {
   aktenzeichen: string;
   minDurationMinutes: number | null;
   courtCode: string | null;
-  responseDeadline: string | null;
+  responseDeadline: Temporal.PlainDate | null;
   slots: Slot[];
   participants: Person[];
 };
@@ -30,7 +30,7 @@ type Details = {
   aktenzeichen: string;
   minDurationMinutes?: number | null;
   courtCode?: string | null;
-  responseDeadline?: string | null;
+  responseDeadline?: Temporal.PlainDate | null;
 };
 
 const drafts = vi.hoisted(() => new Map<string, Draft>());
@@ -177,7 +177,7 @@ function seedDraft(
   minDurationMinutes: number | null = 60,
   courtCode: string | null = "B2402",
   // Before the seeded slots, so that none of them comes before the Rückmeldedatum ends.
-  responseDeadline: string | null = "2098-12-30",
+  deadline: string | null = "2098-12-30",
 ) {
   // Copies, so that a test that edits a person cannot change the fixture for the next one.
   const copies = participants.map((person) => ({ ...person }));
@@ -187,7 +187,7 @@ function seedDraft(
     aktenzeichen,
     minDurationMinutes,
     courtCode,
-    responseDeadline,
+    responseDeadline: deadline === null ? null : Temporal.PlainDate.from(deadline),
     slots: [],
     participants: copies,
   });
@@ -830,7 +830,7 @@ describe("CreateTermin Rückmeldedatum", () => {
     );
     await screen.findByRole("heading", { name: "Wie lautet die E-Mail-Adresse der Person?" });
 
-    expect(drafts.get("abc")?.responseDeadline).toBe("2099-12-24");
+    expect(drafts.get("abc")?.responseDeadline).toEqual(Temporal.PlainDate.from("2099-12-24"));
   });
 
   it("asks for a Rückmeldedatum before going on, and keeps the empty field", async () => {
@@ -876,7 +876,7 @@ describe("CreateTermin Rückmeldedatum", () => {
     expect(await screen.findByText("Geben Sie ein gültiges Datum an.")).toBeVisible();
     expect(part("Tag")).toHaveValue("31");
     // Nothing was saved, and the page of the slot was not opened.
-    expect(drafts.get("abc")?.responseDeadline).toBe("2098-12-30");
+    expect(drafts.get("abc")?.responseDeadline).toEqual(Temporal.PlainDate.from("2098-12-30"));
   });
 
   it("warns about time slots that start before the Rückmeldedatum ends", async () => {

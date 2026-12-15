@@ -91,7 +91,9 @@ const openAppointment = (responseDeadline?: string | null) => ({
   status: "open" as const,
   universalToken: "tok1",
   aktenzeichen: "574 C 65412/26",
-  responseDeadline,
+  responseDeadline: responseDeadline
+    ? Temporal.PlainDate.from(responseDeadline)
+    : (responseDeadline as null | undefined),
   slots,
 });
 
@@ -583,7 +585,10 @@ describe("OverviewDetail", () => {
     });
 
     it("shows when the guests are asked to answer by", async () => {
-      vi.mocked(getAppointment).mockResolvedValue({ ...open, responseDeadline: "2026-11-30" });
+      vi.mocked(getAppointment).mockResolvedValue({
+        ...open,
+        responseDeadline: Temporal.PlainDate.from("2026-11-30"),
+      });
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-11-20T12:00:00+01:00"));
 
@@ -598,7 +603,10 @@ describe("OverviewDetail", () => {
     });
 
     it("warns once the Rückmeldedatum is reached and links to the check of the time slots", async () => {
-      vi.mocked(getAppointment).mockResolvedValue({ ...open, responseDeadline: "2026-11-30" });
+      vi.mocked(getAppointment).mockResolvedValue({
+        ...open,
+        responseDeadline: Temporal.PlainDate.from("2026-11-30"),
+      });
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-12-01T09:00:00+01:00"));
 
@@ -619,7 +627,10 @@ describe("OverviewDetail", () => {
     });
 
     it("shows the usual banner until the Rückmeldedatum is over", async () => {
-      vi.mocked(getAppointment).mockResolvedValue({ ...open, responseDeadline: "2026-11-30" });
+      vi.mocked(getAppointment).mockResolvedValue({
+        ...open,
+        responseDeadline: Temporal.PlainDate.from("2026-11-30"),
+      });
       answering({ s1: [yes("u1", "Person D")] });
       vi.useFakeTimers({ toFake: ["Date"] });
       vi.setSystemTime(new Date("2026-11-30T23:59:00+01:00"));
@@ -646,7 +657,7 @@ describe("OverviewDetail", () => {
       for (const appointment of [confirmed]) {
         vi.mocked(getAppointment).mockResolvedValue({
           ...appointment,
-          responseDeadline: "2026-11-30",
+          responseDeadline: Temporal.PlainDate.from("2026-11-30"),
         });
         const { unmount } = renderDetailWithUnmount();
 
@@ -692,7 +703,7 @@ const invitee: Invitee = {
   token: "tok-p1",
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
-  responseDeadline: "2026-09-10",
+  responseDeadline: Temporal.PlainDate.from("2026-09-10"),
   slots,
 };
 
@@ -860,7 +871,7 @@ describe("guest invitations", () => {
       participantId: "p1",
       aktenzeichen: "574 C 65412/26",
       court: "Amtsgericht Biberach an der Riß",
-      responseDeadline: "2026-09-10",
+      responseDeadline: Temporal.PlainDate.from("2026-09-10"),
       slots,
     });
     expect(recordInvitation).toHaveBeenCalledWith({ db: true }, "1", "a1", "p1", {
@@ -909,7 +920,7 @@ describe("guest invitations", () => {
       name: "Person A",
       aktenzeichen: "574 C 65412/26",
       court: "Amtsgericht Biberach an der Riß",
-      responseDeadline: "2026-09-10",
+      responseDeadline: Temporal.PlainDate.from("2026-09-10"),
       slots,
       token: "tok-p1",
       correlationId: (recorded as { correlationId: string }).correlationId,

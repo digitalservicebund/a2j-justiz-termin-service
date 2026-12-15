@@ -12,13 +12,14 @@ import {
   formatTimeOfDay,
   formatRange,
   formatResponseDeadline,
-  formatResponseDeadlineDay,
   formatRangeLong,
   formatSynchronizedAt,
   formatTime,
   formatWeekday,
   formatWeekdayOfCalendarDay,
 } from "./format.ts";
+
+const day = (value: string) => Temporal.PlainDate.from(value);
 
 // 15:30 to 18:00 Berlin time in September.
 const range = {
@@ -72,14 +73,14 @@ describe("formatters", () => {
   });
 
   it("keep a calendar date on its day", () => {
-    expect(formatCalendarDate(2026, 9, 17)).toBe("Donnerstag, 17. September 2026");
-    expect(formatCalendarDate(2027, 1, 1)).toBe("Freitag, 1. Januar 2027");
+    expect(formatCalendarDate(day("2026-09-17"))).toBe("Donnerstag, 17. September 2026");
+    expect(formatCalendarDate(day("2027-01-01"))).toBe("Freitag, 1. Januar 2027");
   });
 
   it("name a Berlin day and its weekday without moving it to another day", () => {
-    expect(formatCalendarDay("2026-12-25")).toBe("25. Dezember 2026");
-    expect(formatWeekdayOfCalendarDay("2026-12-25")).toBe("Freitag");
-    expect(formatCalendarDay("2027-01-01")).toBe("1. Januar 2027");
+    expect(formatCalendarDay(day("2026-12-25"))).toBe("25. Dezember 2026");
+    expect(formatWeekdayOfCalendarDay(day("2026-12-25"))).toBe("Freitag");
+    expect(formatCalendarDay(day("2027-01-01"))).toBe("1. Januar 2027");
   });
 });
 
@@ -112,38 +113,37 @@ describe("formatRangeLong and formatRange", () => {
   });
 });
 
-describe("formatResponseDeadlineDay", () => {
-  it("names the weekday and the day without a time", () => {
-    expect(formatResponseDeadlineDay("2026-11-30")).toBe("Montag, 30. November 2026");
-    expect(formatResponseDeadlineDay("2027-01-01")).toBe("Freitag, 1. Januar 2027");
-  });
-});
-
 describe("formatResponseDeadline", () => {
   it("names the weekday and ends the day at 23:59", () => {
-    expect(formatResponseDeadline("2026-11-30")).toBe("Montag, 30. November 2026, 23:59 Uhr");
-    expect(formatResponseDeadline("2027-01-01")).toBe("Freitag, 1. Januar 2027, 23:59 Uhr");
+    expect(formatResponseDeadline(day("2026-11-30"))).toBe("Montag, 30. November 2026, 23:59 Uhr");
+    expect(formatResponseDeadline(day("2027-01-01"))).toBe("Freitag, 1. Januar 2027, 23:59 Uhr");
   });
 
   it("does not move the day across the clock change", () => {
-    expect(formatResponseDeadline("2026-03-29")).toBe("Sonntag, 29. März 2026, 23:59 Uhr");
-    expect(formatResponseDeadline("2026-10-25")).toBe("Sonntag, 25. Oktober 2026, 23:59 Uhr");
+    expect(formatResponseDeadline(day("2026-03-29"))).toBe("Sonntag, 29. März 2026, 23:59 Uhr");
+    expect(formatResponseDeadline(day("2026-10-25"))).toBe("Sonntag, 25. Oktober 2026, 23:59 Uhr");
   });
 });
 
 describe("formatDaySpan", () => {
   it("names a single day once", () => {
-    expect(formatDaySpan("2027-02-19", "2027-02-19")).toBe("19. Februar 2027");
+    expect(formatDaySpan(day("2027-02-19"), day("2027-02-19"))).toBe("19. Februar 2027");
   });
 
   it("names the month and year only once where the days share them", () => {
-    expect(formatDaySpan("2027-02-01", "2027-02-07")).toBe("1. bis 7. Februar 2027");
-    expect(formatDaySpan("2027-01-27", "2027-02-03")).toBe("27. Januar bis 3. Februar 2027");
-    expect(formatDaySpan("2026-12-22", "2027-01-10")).toBe("22. Dezember 2026 bis 10. Januar 2027");
+    expect(formatDaySpan(day("2027-02-01"), day("2027-02-07"))).toBe("1. bis 7. Februar 2027");
+    expect(formatDaySpan(day("2027-01-27"), day("2027-02-03"))).toBe(
+      "27. Januar bis 3. Februar 2027",
+    );
+    expect(formatDaySpan(day("2026-12-22"), day("2027-01-10"))).toBe(
+      "22. Dezember 2026 bis 10. Januar 2027",
+    );
   });
 
   it("does not move a day across the clock change", () => {
-    expect(formatDaySpan("2026-03-29", "2026-10-25")).toBe("29. März bis 25. Oktober 2026");
+    expect(formatDaySpan(day("2026-03-29"), day("2026-10-25"))).toBe(
+      "29. März bis 25. Oktober 2026",
+    );
   });
 });
 
