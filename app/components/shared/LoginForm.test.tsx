@@ -48,9 +48,11 @@ describe("LoginForm", () => {
       "Ihr Anmelde-Link wurde versendet, ist 5 Minuten gültig und kann nur einmal verwendet werden. Sie haben keine E‑Mail erhalten?",
     );
     expect(status.querySelector("br")).toBeNull();
+    // As in the design, nothing follows the link, not even a full stop.
+    expect(status).toHaveTextContent(/erhalten\? Anmelde-Link erneut senden$/);
     expect(status).toHaveFocus();
     expect(screen.getByRole("textbox", { name: "E‑Mail-Adresse" })).not.toBeInvalid();
-    expect(screen.getByRole("button", { name: "Anmelde-Link erneut senden." })).toHaveAttribute(
+    expect(screen.getByRole("button", { name: "Anmelde-Link erneut senden" })).toHaveAttribute(
       "type",
       "submit",
     );

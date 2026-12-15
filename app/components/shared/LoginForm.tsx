@@ -80,7 +80,7 @@ export function LoginForm({
             Ihr Anmelde-Link wurde versendet, ist 5 Minuten gültig und kann nur einmal verwendet
             werden. Sie haben keine E‑Mail erhalten?{" "}
             <button type="submit" className="kern-link login-form__resend" disabled={pending}>
-              Anmelde-Link erneut senden.
+              Anmelde-Link erneut senden
             </button>
           </p>
         </output>

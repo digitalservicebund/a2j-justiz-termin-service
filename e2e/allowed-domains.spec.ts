@@ -38,7 +38,7 @@ test("an address on an allowed domain signs up with a verified magic link", asyn
   // The account only exists once the link was opened.
   expect(await db.selectFrom("user").select("id").where("email", "=", email).execute()).toEqual([]);
 
-  await page.getByRole("button", { name: "Anmelde-Link erneut senden." }).click();
+  await page.getByRole("button", { name: "Anmelde-Link erneut senden" }).click();
   await expect.poll(async () => (await messages(request, email)).length).toBe(2);
 
   await page.goto(await readMagicLink(request, email));

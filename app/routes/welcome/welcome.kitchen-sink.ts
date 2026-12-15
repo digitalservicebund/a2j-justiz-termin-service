@@ -6,7 +6,7 @@ import Welcome from "./welcome";
 
 const signedOut = { user: null, invalidLink: false };
 
-// The pilot notice says „Erprobung“, the Figma nodes still say „Testphase“.
+// The pilot notice says „Erprobung“; most Figma nodes still say „Testphase“.
 const PILOT_TEXT = "Pilot-Hinweis „Erprobung“ statt „Testphase“";
 const differsInPilotText = { kind: "differs", reason: PILOT_TEXT } as const;
 
@@ -25,7 +25,7 @@ export const welcomeEntry = kitchenSinkEntry<typeof route>({
     "link-gesendet": {
       title: "Anmelde-Link gesendet",
       figma: figma("2632-74731"),
-      status: differsInPilotText,
+      status: { kind: "designed" },
       loaderData: signedOut,
       actionData: { sent: true, email: guestEmail },
     },
