@@ -880,6 +880,7 @@ describe("guest invitations", () => {
 
     expect(sendInvitationEmail).toHaveBeenCalledWith({
       to: "person.a@example.com",
+      messageId: expect.stringMatching(UUID),
       token: "tok-p1",
       actorId: "1",
       appointmentId: "a1",
@@ -889,9 +890,11 @@ describe("guest invitations", () => {
       responseDeadline: Temporal.PlainDate.from("2026-09-10"),
       slots,
     });
+    const { messageId } = vi.mocked(sendInvitationEmail).mock.calls[0]![0];
     expect(recordInvitation).toHaveBeenCalledWith({ db: true }, "1", "a1", "p1", {
       channel: "email",
       sent: true,
+      messageId,
     });
     expect(response).toMatchObject({
       thrown: false,
@@ -909,6 +912,7 @@ describe("guest invitations", () => {
     expect(recordInvitation).toHaveBeenCalledWith({ db: true }, "1", "a1", "p1", {
       channel: "email",
       sent: false,
+      messageId: expect.stringMatching(UUID),
     });
   });
 

@@ -43,6 +43,8 @@ describe("sendTerminCreatedEmail", () => {
       from: { name: "Verhandlungstermin-Finder", address: "sender@example.com" },
       to: "judge.a@example.com",
     });
+    // No bounce is tracked for it, so nodemailer makes up the Message-ID.
+    expect(message).not.toHaveProperty("messageId");
     expect(message.text).toContain(
       "http://localhost:3000/verhandlungstermin-finder/overview/a%201",
     );

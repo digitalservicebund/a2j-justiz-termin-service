@@ -95,14 +95,25 @@ describe("inviteAllGuests", () => {
     ]);
     expect(recorded()).toEqual(
       expect.arrayContaining([
-        { participantId: "p1", channel: "email", sent: true },
-        { participantId: "p3", channel: "email", sent: true },
+        { participantId: "p1", channel: "email", sent: true, messageId: expect.any(String) },
+        { participantId: "p3", channel: "email", sent: true, messageId: expect.any(String) },
         { participantId: "p2", channel: "erv", correlationId: expect.any(String) },
         { participantId: "p3", channel: "erv", correlationId: expect.any(String) },
       ]),
     );
     expect(recorded()).toHaveLength(4);
     expect(settleErvInvitation).not.toHaveBeenCalled();
+  });
+
+  it("records each e-mail with the id it was sent with, a new one per mail", async () => {
+    await inviteAllGuests("1", "a1");
+
+    const sentWith = vi.mocked(sendInvitationEmail).mock.calls.map(([mail]) => mail.messageId);
+    const recordedWith = recorded().flatMap((invitation) =>
+      invitation.channel === "email" ? [invitation.messageId] : [],
+    );
+    expect(recordedWith).toEqual(sentWith);
+    expect(new Set(sentWith).size).toBe(2);
   });
 
   it("records an e-mail that fails as failed, logs it by id and still sends the others", async () => {
@@ -112,8 +123,8 @@ describe("inviteAllGuests", () => {
 
     expect(recorded()).toEqual(
       expect.arrayContaining([
-        { participantId: "p1", channel: "email", sent: false },
-        { participantId: "p3", channel: "email", sent: true },
+        { participantId: "p1", channel: "email", sent: false, messageId: expect.any(String) },
+        { participantId: "p3", channel: "email", sent: true, messageId: expect.any(String) },
       ]),
     );
     expect(sendErvInvitation).toHaveBeenCalledTimes(2);

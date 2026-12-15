@@ -128,12 +128,15 @@ export async function listGuestsToRemind(
   );
 }
 
-// Records a reminder: an e-mail once it went out or failed, an ERV reminder as pending until the
-// reply with its correlation ID settles it (see settleErvReminder).
+// Records a reminder: an e-mail once it went out or failed, with the id of its Message-ID, which a
+// later bounce quotes (see markEmailBounced); an ERV reminder as pending until the reply with its
+// correlation ID settles it (see settleErvReminder).
 export async function recordReminder(
   db: Kysely<Database>,
   participantId: string,
-  reminder: { channel: "email"; sent: boolean } | { channel: "erv"; correlationId: string },
+  reminder:
+    | { channel: "email"; sent: boolean; messageId: string }
+    | { channel: "erv"; correlationId: string },
 ): Promise<void> {
   const status: InvitationStatus =
     reminder.channel === "erv" ? "pending" : reminder.sent ? "sent" : "failed";
@@ -143,7 +146,7 @@ export async function recordReminder(
       participant_id: participantId,
       channel: reminder.channel,
       status,
-      correlation_id: reminder.channel === "erv" ? reminder.correlationId : null,
+      correlation_id: reminder.channel === "erv" ? reminder.correlationId : reminder.messageId,
       failure: status === "failed" ? "not sent" : null,
     })
     .execute();

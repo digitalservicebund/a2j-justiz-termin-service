@@ -159,6 +159,7 @@ describe("responseDeadlineTask", () => {
 
       expect(sendDeadlineReminderEmail).toHaveBeenCalledExactlyOnceWith({
         to: "guest.c@example.com",
+        messageId: expect.any(String),
         token: "tok-p1",
         aktenzeichen: "574 C 7/26",
         court: "Court X",
@@ -166,9 +167,12 @@ describe("responseDeadlineTask", () => {
         appointmentId: "a1",
         participantId: "p1",
       });
+      // Recorded with the id the mail was sent with, so a bounce finds the reminder.
+      const { messageId } = vi.mocked(sendDeadlineReminderEmail).mock.calls[0]![0];
       expect(recordReminder).toHaveBeenCalledExactlyOnceWith(db, "p1", {
         channel: "email",
         sent: true,
+        messageId,
       });
       expect(sendErvReminder).not.toHaveBeenCalled();
     });
@@ -250,6 +254,7 @@ describe("responseDeadlineTask", () => {
       expect(recordReminder).toHaveBeenCalledExactlyOnceWith(db, "p1", {
         channel: "email",
         sent: false,
+        messageId: expect.any(String),
       });
     });
 

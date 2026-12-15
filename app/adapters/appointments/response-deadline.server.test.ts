@@ -291,22 +291,22 @@ describe("listGuestsToRemind", () => {
 });
 
 describe("recordReminder", () => {
-  it("records an e-mail that went out as sent", async () => {
+  it("records an e-mail that went out as sent, with the id of its Message-ID", async () => {
     const { db, queries } = fakeDb();
 
-    await recordReminder(db, "p1", { channel: "email", sent: true });
+    await recordReminder(db, "p1", { channel: "email", sent: true, messageId: "m1" });
 
     const { sql, parameters } = queries[0]!;
     expect(sql).toMatch(/^insert into "participant_reminder"/);
-    expect(parameters).toEqual(["p1", "email", "sent", null, null]);
+    expect(parameters).toEqual(["p1", "email", "sent", "m1", null]);
   });
 
   it("records an e-mail that did not go out as failed", async () => {
     const { db, queries } = fakeDb();
 
-    await recordReminder(db, "p1", { channel: "email", sent: false });
+    await recordReminder(db, "p1", { channel: "email", sent: false, messageId: "m1" });
 
-    expect(queries[0]!.parameters).toEqual(["p1", "email", "failed", null, "not sent"]);
+    expect(queries[0]!.parameters).toEqual(["p1", "email", "failed", "m1", "not sent"]);
   });
 
   it("records an ERV reminder as pending with its correlation ID", async () => {

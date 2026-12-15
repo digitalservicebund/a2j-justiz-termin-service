@@ -80,15 +80,17 @@ async function remind(
   const ids = { appointmentId: appointment.id, participantId: guest.id };
 
   if (channel === "email") {
+    const messageId = randomUUID();
     const sent = await sendDeadlineReminderEmail({
       to: guest.email ?? "",
+      messageId,
       token: guest.token,
       aktenzeichen: appointment.aktenzeichen,
       court,
       responseDeadline: appointment.responseDeadline,
       ...ids,
     });
-    await recordReminder(db, guest.id, { channel, sent });
+    await recordReminder(db, guest.id, { channel, sent, messageId });
     return sent;
   }
 

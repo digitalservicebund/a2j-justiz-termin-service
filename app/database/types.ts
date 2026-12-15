@@ -97,9 +97,11 @@ type ParticipantInvitationsTable = {
   channel: InvitationChannel;
   // Only an ERV invitation is pending until the reply of the Basisdienst: ERV Versand arrives.
   status: Generated<InvitationStatus>;
-  // Ties an ERV invitation to the reply. Null for the other channels.
+  // Ties an ERV invitation to the reply, and an e-mail to a bounce: the id in its Message-ID.
+  // Null for manual invitations and for e-mails sent before bounces were handled.
   correlation_id: string | null;
-  // The problem type of the reply of an ERV invitation that was not delivered.
+  // Why it was not delivered: the problem type of the ERV reply, "not sent", or "bounced" for an
+  // e-mail that bounced later.
   failure: string | null;
   created_at: Generated<Date>;
 };
@@ -111,9 +113,10 @@ type ParticipantReminderTable = {
   channel: ReminderChannel;
   // Only an ERV reminder is pending until the reply of the Basisdienst: ERV Versand arrives.
   status: InvitationStatus;
-  // Ties an ERV reminder to the reply. Null for e-mail.
+  // Ties an ERV reminder to the reply, and an e-mail to a bounce: the id in its Message-ID. Null
+  // for e-mails sent before bounces were handled.
   correlation_id: string | null;
-  // Why it was not delivered: the problem type of the ERV reply, or "not sent".
+  // Why it was not delivered: the problem type of the ERV reply, "not sent", or "bounced".
   failure: string | null;
   created_at: Generated<Date>;
 };

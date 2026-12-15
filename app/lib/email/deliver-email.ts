@@ -10,6 +10,9 @@ type Rendered = { subject: string; text: string; html: string; attachments: Atta
 
 type Message = {
   to: string;
+  // A UUID that names the mail: it becomes the local part of its Message-ID, which a bounce quotes
+  // (see bounce-report.ts). Without it, nodemailer makes up a Message-ID.
+  messageId?: string;
   render: (context: { from: string }) => Rendered;
 };
 
@@ -44,6 +47,8 @@ export function auditEmail({ participantId, ...audit }: EmailAudit, sent: boolea
 
 type Delivery = {
   to: string;
+  // See Message.
+  messageId?: string;
   audit: EmailAudit;
   // The full URL of the page the mail links to, built from BASE_URL.
   link: (baseUrl: string) => string;
@@ -55,12 +60,13 @@ type Delivery = {
 
 // Sends one mail from the SMTP account, under the product name so mail clients do not show the
 // local part of the address ("info") as the sender. Throws when it does not go out.
-export async function sendEmail({ to, render }: Message): Promise<void> {
+export async function sendEmail({ to, messageId, render }: Message): Promise<void> {
   const from = requireSecret("smtp", "SMTP_USER");
   const { subject, text, html, attachments } = render({ from });
   const transport = createSmtpTransport();
   try {
     await transport.sendMail({
+      ...(messageId ? { messageId: `<${messageId}@${domainOf(from)}>` } : {}),
       from: { name: PRODUCT_NAME, address: from },
       to: to.trim().toLowerCase(),
       subject,
@@ -73,10 +79,13 @@ export async function sendEmail({ to, render }: Message): Promise<void> {
   }
 }
 
+const domainOf = (address: string) => address.slice(address.lastIndexOf("@") + 1);
+
 // Mails someone about an appointment, with a link into the app, and records it in the audit log.
 // A mail problem never undoes what triggered it, so failures are logged, not thrown.
 export async function deliverEmail({
   to,
+  messageId,
   audit,
   link,
   failure,
@@ -86,7 +95,7 @@ export async function deliverEmail({
   try {
     const baseUrl = requireEnv("BASE_URL");
     const url = link(baseUrl);
-    await sendEmail({ to, render: ({ from }) => render({ url, from, baseUrl }) });
+    await sendEmail({ to, messageId, render: ({ from }) => render({ url, from, baseUrl }) });
     sent = true;
   } catch (error) {
     const { appointmentId, participantId } = audit;

@@ -14,6 +14,7 @@ vi.mock("../infra/logging.ts", async () => (await import("~tests/logging")).logg
 
 const reminder = {
   to: " Guest.A@Example.com ",
+  messageId: "0f8c4b8e-1111-4222-8333-444455556666",
   token: "tok/1",
   appointmentId: "a1",
   participantId: "p1",
@@ -34,6 +35,8 @@ describe("sendDeadlineReminderEmail", () => {
     expect(sendMail).toHaveBeenCalledOnce();
     const message = sendMail.mock.calls[0]![0];
     expect(message).toMatchObject({
+      // A bounce quotes it, which ties the bounce to the reminder.
+      messageId: "<0f8c4b8e-1111-4222-8333-444455556666@example.com>",
       from: { name: "Verhandlungstermin-Finder", address: "sender@example.com" },
       to: "guest.a@example.com",
       subject: "Teilen Sie spätestens noch heute Ihre Verfügbarkeiten.",
