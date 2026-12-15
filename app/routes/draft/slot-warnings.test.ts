@@ -115,8 +115,8 @@ describe("slotFingerprint", () => {
     expect(
       slotFingerprint({
         day: Temporal.PlainDate.from("2026-12-25"),
-        start: 8 * 60,
-        end: 17 * 60 + 30,
+        start: Temporal.PlainTime.from("08:00"),
+        end: Temporal.PlainTime.from("17:30"),
       }),
     ).toBe("2026-12-25T08:00/17:30");
   });

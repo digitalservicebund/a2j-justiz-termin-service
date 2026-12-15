@@ -14,3 +14,19 @@ export function dayToSql(day: Temporal.PlainDate | null): string | null;
 export function dayToSql(day: Temporal.PlainDate | null): string | null {
   return day === null ? null : day.toString();
 }
+
+// A `time` column. Postgres returns it as "09:30:00". Seconds are never stored, so they are
+// dropped.
+export function timeFromSql(value: string): Temporal.PlainTime;
+export function timeFromSql(value: string | null): Temporal.PlainTime | null;
+export function timeFromSql(value: string | null): Temporal.PlainTime | null {
+  if (value === null) return null;
+  return Temporal.PlainTime.from(value).round({ smallestUnit: "minute", roundingMode: "trunc" });
+}
+
+// "09:30", as Postgres takes a time column.
+export function timeToSql(time: Temporal.PlainTime): string;
+export function timeToSql(time: Temporal.PlainTime | null): string | null;
+export function timeToSql(time: Temporal.PlainTime | null): string | null {
+  return time === null ? null : time.toString({ smallestUnit: "minute" });
+}

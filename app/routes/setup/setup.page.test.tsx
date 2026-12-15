@@ -74,7 +74,11 @@ describe("SetupSchedule", () => {
 
   it("lists the Sitzungstage with links to the setup's own form", async () => {
     vi.mocked(listSitzungstage).mockResolvedValue([
-      { id: "s1", weekday: 2, hours: { start: 8 * 60 + 30, end: 16 * 60 } },
+      {
+        id: "s1",
+        weekday: 2,
+        hours: { start: Temporal.PlainTime.from("08:30"), end: Temporal.PlainTime.from("16:00") },
+      },
     ]);
     renderPage();
 

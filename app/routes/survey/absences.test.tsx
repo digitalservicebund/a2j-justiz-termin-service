@@ -28,7 +28,7 @@ vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
 const params = { token: "t1" };
 const url = "http://localhost:3000/anfrage/t1/abwesenheiten";
-const at = (hour: number, minute = 0) => hour * 60 + minute;
+const at = (hour: number, minute = 0) => new Temporal.PlainTime(hour, minute);
 const sitzungstag = (id: string, weekday: Weekday, hours: HearingHours | null): Sitzungstag => ({
   id,
   weekday,

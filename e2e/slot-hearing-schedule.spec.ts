@@ -13,9 +13,15 @@ test("a new time slot starts with the judge's Verhandlungszeiten and warns outsi
   db,
 }) => {
   const judge = await users.create({ roles: ["richter"] });
-  await setHearingHours(db, judge.id, { start: 8 * 60 + 30, end: 16 * 60 });
+  await setHearingHours(db, judge.id, {
+    start: Temporal.PlainTime.from("08:30"),
+    end: Temporal.PlainTime.from("16:00"),
+  });
   await addSitzungstag(db, judge.id, { weekday: 2, hours: null });
-  await addSitzungstag(db, judge.id, { weekday: 4, hours: { start: 13 * 60, end: 17 * 60 } });
+  await addSitzungstag(db, judge.id, {
+    weekday: 4,
+    hours: { start: Temporal.PlainTime.from("13:00"), end: Temporal.PlainTime.from("17:00") },
+  });
   await signIn(page, judge);
   await page.goto(`${BASE_PATH}/overview/new`);
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 3/99");

@@ -41,7 +41,11 @@ describe("setup: Verhandlungszeiten und Sitzungstage", () => {
     vi.clearAllMocks();
     vi.mocked(requireRole).mockResolvedValue(judge);
     vi.mocked(listSitzungstage).mockResolvedValue([
-      { id: "s1", weekday: 4, hours: { start: 10 * 60, end: 15 * 60 + 30 } },
+      {
+        id: "s1",
+        weekday: 4,
+        hours: { start: Temporal.PlainTime.from("10:00"), end: Temporal.PlainTime.from("15:30") },
+      },
     ]);
     vi.mocked(getHearingHours).mockResolvedValue(null);
     vi.mocked(deleteSitzungstag).mockResolvedValue(true);
@@ -63,7 +67,10 @@ describe("setup: Verhandlungszeiten und Sitzungstage", () => {
   });
 
   it("loads the saved hours and the Sitzungstage", async () => {
-    vi.mocked(getHearingHours).mockResolvedValue({ start: 8 * 60 + 30, end: 17 * 60 });
+    vi.mocked(getHearingHours).mockResolvedValue({
+      start: Temporal.PlainTime.from("08:30"),
+      end: Temporal.PlainTime.from("17:00"),
+    });
 
     expect(await callLoader(loader, { request: new Request(URL) })).toMatchObject({
       data: {
@@ -90,8 +97,8 @@ describe("setup: Verhandlungszeiten und Sitzungstage", () => {
 
     expect(outcome).toMatchObject({ status: 302, location: "/einrichtung/rueckmeldedatum" });
     expect(setHearingHours).toHaveBeenCalledWith({ db: true }, "j1", {
-      start: 8 * 60 + 30,
-      end: 17 * 60,
+      start: Temporal.PlainTime.from("08:30"),
+      end: Temporal.PlainTime.from("17:00"),
     });
   });
 

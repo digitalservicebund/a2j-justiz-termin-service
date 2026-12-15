@@ -1,4 +1,4 @@
-import { toSqlTime, type TimeOfDay } from "./time-of-day.ts";
+import { toHoursAndMinutes } from "./time-of-day.ts";
 import type { TimeRange } from "./time-range.ts";
 import { berlinDay, TIME_ZONE } from "./time-zone.ts";
 
@@ -39,7 +39,7 @@ export const formatIsoWeekday = (isoWeekday: number) =>
   weekday.format(Temporal.PlainDate.from({ year: 2024, month: 1, day: isoWeekday }));
 
 // "09:00" for a time without a date.
-export const formatTimeOfDay = (time: TimeOfDay) => toSqlTime(time);
+export const formatTimeOfDay = (time: Temporal.PlainTime) => toHoursAndMinutes(time);
 
 // "17. September 2026". Only where the weekday is shown separately, right next to the date.
 export const formatDayWithoutWeekday = (instant: Date) => dayLong.format(instant);

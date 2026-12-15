@@ -131,7 +131,7 @@ type AbsenceTable = {
 
 // A regular court day of a judge, at most one per weekday. The times are the "Abweichende
 // Verhandlungszeiten" of that weekday, both or neither: Berlin wall-clock times without a date,
-// which Postgres returns as "HH:MM:SS". Read them with fromSqlTime().
+// which Postgres returns as "HH:MM:SS". Read them with timeFromSql() of time/sql.ts.
 type SitzungstagTable = {
   id: Generated<string>;
   user_id: string;

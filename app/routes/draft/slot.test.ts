@@ -129,7 +129,10 @@ describe("create-termin slot route", () => {
     });
 
     it("starts a new slot with the judge's general Verhandlungszeiten, but no date", async () => {
-      vi.mocked(getHearingHours).mockResolvedValue({ start: 8 * 60 + 30, end: 16 * 60 });
+      vi.mocked(getHearingHours).mockResolvedValue({
+        start: Temporal.PlainTime.from("08:30"),
+        end: Temporal.PlainTime.from("16:00"),
+      });
 
       const result = await loader(get("neu"));
 
@@ -146,7 +149,10 @@ describe("create-termin slot route", () => {
     });
 
     it("keeps the values of a copied or an edited slot over the Verhandlungszeiten", async () => {
-      vi.mocked(getHearingHours).mockResolvedValue({ start: 8 * 60 + 30, end: 16 * 60 });
+      vi.mocked(getHearingHours).mockResolvedValue({
+        start: Temporal.PlainTime.from("08:30"),
+        end: Temporal.PlainTime.from("16:00"),
+      });
 
       expect((await loader(get("neu", "?kopie=s6"))).values.startHour).toBe("09");
       expect((await loader(get("s5"))).values.startHour).toBe("09");

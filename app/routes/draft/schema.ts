@@ -8,7 +8,7 @@ import {
 } from "~/components/shared/date-time-field";
 import { calendarDateFrom } from "~/core/domain/time/calendar-date";
 import { formatCalendarDate, formatTimeOfDay } from "~/core/domain/time/format";
-import { parseTimeOfDay, type TimeOfDay } from "~/core/domain/time/time-of-day";
+import { minutesBetween, parseTimeOfDay } from "~/core/domain/time/time-of-day";
 import { berlinDay } from "~/core/domain/time/time-zone";
 import { checkWallClock, type WallClockKind } from "~/core/domain/time/wall-clock";
 import { courtMessages } from "~/lib/web/court-form";
@@ -110,19 +110,19 @@ const timeMessage: Record<Exclude<WallClockKind, "ok">, string> = {
 
 // The switch between summer and winter time skips or repeats an hour at night, and a wall-clock
 // time in it does not name one instant.
-function timeProblem(date: Temporal.PlainDate, minutes: number): string | null {
+function timeProblem(date: Temporal.PlainDate, time: Temporal.PlainTime): string | null {
   const { year, month, day } = date;
-  const kind = checkWallClock({
-    year,
-    month,
-    day,
-    hour: Math.floor(minutes / 60),
-    minute: minutes % 60,
-  });
+  const { hour, minute } = time;
+  const kind = checkWallClock({ year, month, day, hour, minute });
   return kind === "ok" ? null : timeMessage[kind];
 }
 
-type CompleteSlot = { index: number; date: Temporal.PlainDate; start: number; end: number };
+type CompleteSlot = {
+  index: number;
+  date: Temporal.PlainDate;
+  start: Temporal.PlainTime;
+  end: Temporal.PlainTime;
+};
 
 type SlotIssue = { group: SlotErrorGroup; message: string };
 
@@ -132,7 +132,7 @@ function checkSlot(
   slot: SlotInput,
   now: Date,
   minDurationMinutes: number | null = null,
-): { issues: SlotIssue[]; parsed?: { date: Temporal.PlainDate; start: number; end: number } } {
+): { issues: SlotIssue[]; parsed?: Omit<CompleteSlot, "index"> } {
   const issues: SlotIssue[] = [];
   const add = (group: SlotErrorGroup, message: string) => issues.push({ group, message });
 
@@ -153,8 +153,9 @@ function checkSlot(
     if (problem) add("end", problem);
   }
   if (start !== null && end !== null) {
-    if (end <= start) add("range", messages.range);
-    else if (minDurationMinutes !== null && end - start < minDurationMinutes) {
+    const minutes = minutesBetween(start, end);
+    if (minutes <= 0) add("range", messages.range);
+    else if (minDurationMinutes !== null && minutes < minDurationMinutes) {
       add("range", messages.tooShort(minDurationMinutes));
     }
   }
@@ -166,7 +167,9 @@ function checkSlot(
 }
 
 const overlaps = (a: Omit<CompleteSlot, "index">, b: Omit<CompleteSlot, "index">) =>
-  a.date.equals(b.date) && a.start < b.end && b.start < a.end;
+  a.date.equals(b.date) &&
+  Temporal.PlainTime.compare(a.start, b.end) < 0 &&
+  Temporal.PlainTime.compare(b.start, a.end) < 0;
 
 function createTerminSchema(now: Date, minDurationRequired: boolean) {
   return z
@@ -376,7 +379,7 @@ export type SlotErrors = Partial<Record<SlotErrorGroup, string>>;
 // else about whether the slot is valid; validateSlot() does.
 export function readSlot(
   slot: SlotInput,
-): { day: Temporal.PlainDate; start: TimeOfDay; end: TimeOfDay } | null {
+): { day: Temporal.PlainDate; start: Temporal.PlainTime; end: Temporal.PlainTime } | null {
   const day = parseDate(slot);
   const start = parseTimeOfDay(slot.startHour, slot.startMinute);
   const end = parseTimeOfDay(slot.endHour, slot.endMinute);

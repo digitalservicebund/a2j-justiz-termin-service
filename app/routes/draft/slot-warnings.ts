@@ -8,7 +8,7 @@ import {
   formatIsoWeekday,
   formatWeekdayOfCalendarDay,
 } from "~/core/domain/time/format";
-import { toSqlTime, type TimeOfDay } from "~/core/domain/time/time-of-day";
+import { toHoursAndMinutes } from "~/core/domain/time/time-of-day";
 
 // A public holiday on the day of a time slot. Nationwide when it holds in every Bundesland, so the
 // court does not matter; uncertain when it only holds in some places and the sources do not say
@@ -71,6 +71,6 @@ export const slotFingerprint = ({
   end,
 }: {
   day: Temporal.PlainDate;
-  start: TimeOfDay;
-  end: TimeOfDay;
-}) => `${day.toString()}T${toSqlTime(start)}/${toSqlTime(end)}`;
+  start: Temporal.PlainTime;
+  end: Temporal.PlainTime;
+}) => `${day.toString()}T${toHoursAndMinutes(start)}/${toHoursAndMinutes(end)}`;

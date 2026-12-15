@@ -18,7 +18,6 @@ import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { holidayAt, isNationwideHoliday } from "~/core/domain/court/holidays.server";
 import type { HearingHours } from "~/core/domain/sitzungstag";
-import { hourOf, minuteOf } from "~/core/domain/time/time-of-day";
 import { getDb } from "~/database/database";
 import { requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import { draftPath, NEW_ITEM, OVERVIEW_PATH } from "~/lib/web/paths";
@@ -58,10 +57,10 @@ const newSlot = (hours: HearingHours | null): SlotInput =>
   hours
     ? {
         ...emptySlot,
-        startHour: pad(hourOf(hours.start)),
-        startMinute: pad(minuteOf(hours.start)),
-        endHour: pad(hourOf(hours.end)),
-        endMinute: pad(minuteOf(hours.end)),
+        startHour: pad(hours.start.hour),
+        startMinute: pad(hours.start.minute),
+        endHour: pad(hours.end.hour),
+        endMinute: pad(hours.end.minute),
       }
     : emptySlot;
 

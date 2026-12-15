@@ -74,7 +74,11 @@ describe("SitzungstagPage", () => {
       roles: ["richter"],
     });
     vi.mocked(listSitzungstage).mockResolvedValue([
-      { id: "s1", weekday: 4, hours: { start: 8 * 60, end: 17 * 60 } },
+      {
+        id: "s1",
+        weekday: 4,
+        hours: { start: Temporal.PlainTime.from("08:00"), end: Temporal.PlainTime.from("17:00") },
+      },
     ]);
     vi.mocked(addSitzungstag).mockResolvedValue({ id: "s2", weekday: 2, hours: null });
     vi.mocked(updateSitzungstag).mockResolvedValue(true);
@@ -134,7 +138,7 @@ describe("SitzungstagPage", () => {
     expect(await screen.findByRole("heading", { name: "Einstellungen" })).toBeVisible();
     expect(addSitzungstag).toHaveBeenCalledWith({ db: true }, "j1", {
       weekday: 2,
-      hours: { start: 9 * 60 + 30, end: 12 * 60 },
+      hours: { start: Temporal.PlainTime.from("09:30"), end: Temporal.PlainTime.from("12:00") },
     });
   });
 

@@ -97,7 +97,11 @@ describe("settings route", () => {
   it("lists the judge's Sitzungstage with weekday and Abweichende Verhandlungszeiten", async () => {
     vi.mocked(listSitzungstage).mockResolvedValue([
       { id: "s1", weekday: 2, hours: null },
-      { id: "s2", weekday: 4, hours: { start: 9 * 60, end: 16 * 60 } },
+      {
+        id: "s2",
+        weekday: 4,
+        hours: { start: Temporal.PlainTime.from("09:00"), end: Temporal.PlainTime.from("16:00") },
+      },
     ]);
 
     const outcome = await callLoader(loader, get());
@@ -117,7 +121,10 @@ describe("settings route", () => {
 
   describe("Verhandlungszeiten", () => {
     it("loads the judge's general Verhandlungszeiten into the fields", async () => {
-      vi.mocked(getHearingHours).mockResolvedValue({ start: 8 * 60 + 30, end: 16 * 60 });
+      vi.mocked(getHearingHours).mockResolvedValue({
+        start: Temporal.PlainTime.from("08:30"),
+        end: Temporal.PlainTime.from("16:00"),
+      });
 
       expect(await callLoader(loader, get())).toMatchObject({
         data: {
@@ -147,8 +154,8 @@ describe("settings route", () => {
         location: "/einstellungen?verhandlungszeiten-gespeichert",
       });
       expect(setHearingHours).toHaveBeenCalledWith({ db: true }, "j1", {
-        start: 8 * 60 + 30,
-        end: 16 * 60,
+        start: Temporal.PlainTime.from("08:30"),
+        end: Temporal.PlainTime.from("16:00"),
       });
       const after = await callLoader(loader, {
         request: new Request("http://localhost/einstellungen?verhandlungszeiten-gespeichert"),

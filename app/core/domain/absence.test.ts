@@ -154,7 +154,7 @@ describe("compareAbsences", () => {
   });
 });
 
-const at = (hour: number, minute = 0) => hour * 60 + minute;
+const at = (hour: number, minute = 0) => new Temporal.PlainTime(hour, minute);
 
 describe("sitzungstageWithHours", () => {
   it("gives every Sitzungstag its own hours, else the general ones, by weekday", () => {

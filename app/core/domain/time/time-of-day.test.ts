@@ -1,13 +1,15 @@
 import { describe, expect, it } from "vitest";
 
-import { fromSqlTime, hourOf, minuteOf, parseTimeOfDay, toSqlTime } from "./time-of-day.ts";
+import { minutesBetween, parseTimeOfDay, toHoursAndMinutes } from "./time-of-day.ts";
+
+const time = (value: string) => Temporal.PlainTime.from(value);
 
 describe("parseTimeOfDay", () => {
-  it("reads an hour and a minute as minutes since midnight", () => {
-    expect(parseTimeOfDay("09", "30")).toBe(570);
-    expect(parseTimeOfDay("9", "5")).toBe(545);
-    expect(parseTimeOfDay("0", "0")).toBe(0);
-    expect(parseTimeOfDay("23", "59")).toBe(23 * 60 + 59);
+  it("reads an hour and a minute as a time of day", () => {
+    expect(parseTimeOfDay("09", "30")).toEqual(time("09:30"));
+    expect(parseTimeOfDay("9", "5")).toEqual(time("09:05"));
+    expect(parseTimeOfDay("0", "0")).toEqual(time("00:00"));
+    expect(parseTimeOfDay("23", "59")).toEqual(time("23:59"));
   });
 
   it.each([
@@ -24,28 +26,20 @@ describe("parseTimeOfDay", () => {
   });
 });
 
-describe("SQL time", () => {
-  it("writes a time of day as Postgres takes it", () => {
-    expect(toSqlTime(570)).toBe("09:30");
-    expect(toSqlTime(0)).toBe("00:00");
+describe("toHoursAndMinutes", () => {
+  it("writes two-digit hours and minutes", () => {
+    expect(toHoursAndMinutes(time("09:30"))).toBe("09:30");
+    expect(toHoursAndMinutes(time("00:00"))).toBe("00:00");
+  });
+});
+
+describe("minutesBetween", () => {
+  it("counts the minutes from start to end", () => {
+    expect(minutesBetween(time("09:30"), time("11:00"))).toBe(90);
+    expect(minutesBetween(time("09:30"), time("09:30"))).toBe(0);
   });
 
-  it("reads a time column as Postgres returns it", () => {
-    expect(fromSqlTime("09:30:00")).toBe(570);
-    expect(fromSqlTime("17:05")).toBe(17 * 60 + 5);
-  });
-
-  it("reads back what it writes", () => {
-    for (const time of [0, 1, 570, 23 * 60 + 59]) expect(fromSqlTime(toSqlTime(time))).toBe(time);
-  });
-
-  it("refuses anything that is not a time", () => {
-    expect(() => fromSqlTime("9:30")).toThrow("Not a time of day: 9:30");
-    expect(() => fromSqlTime("09:30+01")).toThrow("Not a time of day: 09:30+01");
-  });
-
-  it("splits a time of day into hour and minute", () => {
-    expect(hourOf(570)).toBe(9);
-    expect(minuteOf(570)).toBe(30);
+  it("is negative when the end comes first", () => {
+    expect(minutesBetween(time("11:00"), time("09:30"))).toBe(-90);
   });
 });

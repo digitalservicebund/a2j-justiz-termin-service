@@ -10,7 +10,7 @@ import {
   type SitzungstagEntry,
 } from "./sitzungstag.ts";
 
-const at = (hour: number, minute = 0) => hour * 60 + minute;
+const at = (hour: number, minute = 0) => new Temporal.PlainTime(hour, minute);
 const general = { start: at(8, 30), end: at(16) };
 const thursdayHours = { start: at(10), end: at(15, 30) };
 // Tuesday with the general hours, Thursday with hours of its own.

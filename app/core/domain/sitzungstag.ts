@@ -1,5 +1,3 @@
-import type { TimeOfDay } from "./time/time-of-day.ts";
-
 // When a judge holds hearings:
 //
 // - Verhandlungszeiten: the judge's general hearing hours, from start to end, in Berlin wall-clock
@@ -19,7 +17,7 @@ export const isWeekday = (value: number): value is Weekday =>
   (WEEKDAYS as readonly number[]).includes(value);
 
 // Hearing hours on a day, from start to end. The end is after the start.
-export type HearingHours = { start: TimeOfDay; end: TimeOfDay };
+export type HearingHours = { start: Temporal.PlainTime; end: Temporal.PlainTime };
 
 // A Sitzungstag as the judge enters it: the weekday and, if they differ from the general ones,
 // its own hearing hours.

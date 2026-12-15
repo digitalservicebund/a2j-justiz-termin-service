@@ -49,8 +49,8 @@ describe("formatters", () => {
   });
 
   it("show a time without a date with two-digit hours and minutes", () => {
-    expect(formatTimeOfDay(9 * 60)).toBe("09:00");
-    expect(formatTimeOfDay(17 * 60 + 5)).toBe("17:05");
+    expect(formatTimeOfDay(Temporal.PlainTime.from("09:00"))).toBe("09:00");
+    expect(formatTimeOfDay(Temporal.PlainTime.from("17:05"))).toBe("17:05");
   });
 
   it("move an instant just before midnight UTC to the next Berlin day", () => {
