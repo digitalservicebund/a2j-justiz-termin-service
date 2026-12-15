@@ -75,7 +75,7 @@ describe("createCalendarFeed", () => {
     expect(first!.getFirstPropertyValue("uid")).toBe("timeslot-s1");
     expect(first!.getFirstPropertyValue("status")).toBe("TENTATIVE");
     expect(first!.getFirstPropertyValue("summary")).toBe("Vorläufig: Verhandlung 574 C 1/26");
-    expect(first!.getFirstPropertyValue("description")).toContain("Verfügbar: Guest A");
+    expect(first!.getFirstPropertyValue("description")).not.toContain("Guest A");
     expect(second!.getFirstPropertyValue("uid")).toBe("timeslot-s2");
     expect(second!.getFirstPropertyValue("status")).toBe("CANCELLED");
   });
@@ -103,7 +103,8 @@ describe("createCalendarFeed", () => {
     expect(ical.endDate.toJSDate()).toEqual(day.end);
     expect(event!.getFirstPropertyValue("status")).toBe("TENTATIVE");
     const description = String(event!.getFirstPropertyValue("description"));
-    expect(description).toContain("Verfügbar: Guest A, Guest B");
+    expect(description).not.toContain("Guest A");
+    expect(description).not.toContain("Guest B");
     expect(description).toContain("Mögliche Zeiträume: 10:00 bis 12:00, 15:00 bis 17:00");
   });
 

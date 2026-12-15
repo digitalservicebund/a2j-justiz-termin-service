@@ -148,34 +148,18 @@ describe("createTerminCalendar", () => {
     ).toEqual([3, 3]);
   });
 
-  it("cancels a slot and lists who is available in the others", () => {
+  it("cancels a slot and keeps the others tentative", () => {
     const body = createTerminCalendar({
       aktenzeichen: "A 1",
       terminUrl,
       sequence: 1,
       organizerEmail,
-      slots: [
-        { ...slots[0]!, availableNames: ["Guest A", "Guest B"] },
-        { ...slots[1]!, cancelled: true, availableNames: ["Guest A"] },
-      ],
+      slots: [slots[0]!, { ...slots[1]!, cancelled: true }],
     });
     const [open, cancelled] = parse(body).getAllSubcomponents("vevent");
     expect(open!.getFirstPropertyValue("status")).toBe("TENTATIVE");
-    expect(open!.getFirstPropertyValue("description")).toContain("Verfügbar: Guest A, Guest B");
     expect(cancelled!.getFirstPropertyValue("status")).toBe("CANCELLED");
     expect(cancelled!.getFirstPropertyValue("description")).toMatch(/^Abgesagt: /);
-  });
-
-  it("shows a dash while nobody is available", () => {
-    const body = createTerminCalendar({
-      aktenzeichen: "A 1",
-      terminUrl,
-      sequence: 1,
-      organizerEmail,
-      slots: [{ ...slots[0]!, availableNames: [] }],
-    });
-    const [event] = parse(body).getAllSubcomponents("vevent");
-    expect(event!.getFirstPropertyValue("description")).toContain("Verfügbar: –");
   });
 
   it("names the service as organizer, with the sending address, on every event", () => {

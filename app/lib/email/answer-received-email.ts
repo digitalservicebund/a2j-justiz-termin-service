@@ -1,10 +1,9 @@
 import html from "html-template-tag";
 
-import type { ResponseOverview } from "../../core/domain/availability.ts";
+import { availableNames, type ResponseOverview } from "../../core/domain/availability.ts";
 import { formatRange, formatTime } from "../../core/domain/time/format.ts";
 import type { TimeRange } from "../../core/domain/time/time-range.ts";
 import {
-  availableNames,
   createTerminCalendar,
   isCancelled,
   TERMIN_CALENDAR_CONTENT_TYPE,
@@ -27,7 +26,7 @@ import {
 const SUBJECT = "Neue Antwort auf Ihre Terminanfrage";
 const BUTTON = "Termin öffnen";
 const CALENDAR_HINT =
-  "Der Kalenderanhang aktualisiert Ihre Einträge: Abgesagte Zeitfenster sind als abgesagt markiert, die übrigen zeigen den noch möglichen Zeitraum und wer verfügbar ist.";
+  "Der Kalenderanhang aktualisiert Ihre Einträge: Abgesagte Zeitfenster sind als abgesagt markiert, die übrigen zeigen den noch möglichen Zeitraum.";
 const CALENDAR_FILENAME = "terminanfrage.ics";
 
 export type AnswerReceivedEmail = {
