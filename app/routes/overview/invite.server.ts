@@ -81,8 +81,10 @@ async function send(
 
   if (channel === "email") {
     if (!invitee.email) return "gone";
+    const messageId = randomUUID();
     const sent = await sendInvitationEmail({
       to: invitee.email,
+      messageId,
       token: invitee.token,
       actorId: userId,
       appointmentId,
@@ -93,7 +95,9 @@ async function send(
       slots: invitee.slots,
     });
     if (!sent) log.warn(ids, "Invitation not sent");
-    if (!(await recordInvitation(db, userId, appointmentId, invitee.id, { channel, sent }))) {
+    if (
+      !(await recordInvitation(db, userId, appointmentId, invitee.id, { channel, sent, messageId }))
+    ) {
       return "gone";
     }
     return sent ? "sent" : "failed";

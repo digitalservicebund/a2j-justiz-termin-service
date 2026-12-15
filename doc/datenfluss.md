@@ -40,7 +40,7 @@ flowchart TB
     end
 
     subgraph Extern["Externe Empfänger"]
-        SMTP["Mailserver (SMTP)"]
+        SMTP["Mailserver (SMTP, IMAP)"]
         ERV["Basisdienst ERV Versand<br>→ beA"]
         CAL["Kalender-Apps"]
         TRACK["Tracking (PostHog)<br>geplant"]:::planned
@@ -54,6 +54,7 @@ flowchart TB
     APP --> DB
     APP --> LOKI
     APP -- "Magic Links, Einladungen,<br>Benachrichtigungen" --> SMTP
+    SMTP -- "Unzustellbarkeitsmeldungen<br>(IMAP, täglicher Job)" --> APP
     APP <-- "Einladung als PDF,<br>Zustellstatus zurück<br>(über RabbitMQ)" --> ERV
     APP -- "Kalender-Feed" --> CAL
     APP -.-> TRACK
@@ -180,7 +181,7 @@ flowchart TB
     R11BD["An RabbitMQ → Basisdienst<br>ERV Versand → beA:<br>• SAFE-ID (Empfangsadresse)<br><br>In der XJustiz-Nachricht:<br>• Aktenzeichen<br>• Name, ohne Name die SAFE-ID<br><br>Im PDF:<br>• Name (wenn angegeben)<br>• Aktenzeichen, Gericht,<br>Rückmeldedatum, Zeitfenster<br>• Persönlicher Link"]:::sent
     R11C["Außerhalb der App:<br>Link kopiert oder ERV-PDF<br>heruntergeladen und selbst<br>verschickt (als manuell vermerkt)"]
     R11CS["Download des ERV-PDFs<br>(nur bei SAFE-ID):<br>• Name (wenn angegeben)<br>• Aktenzeichen, Gericht,<br>Rückmeldedatum, Zeitfenster<br>• Persönlicher Link<br>Dateiname: Aktenzeichen und Name"]:::sent
-    R11D[("• Kanal (E-Mail, ERV, manuell)<br>• Status der Zustellung<br>• Korrelations-ID (ERV)<br>• Fehler der ERV-Zustellung")]:::data
+    R11D[("• Kanal (E-Mail, ERV, manuell)<br>• Status der Zustellung<br>• Korrelations-ID (ERV) bzw.<br>ID der Message-ID (E-Mail)<br>• Fehler der Zustellung (ERV;<br>bei E-Mail nur „bounced“)")]:::data
 
     R10 --> R11
     R11 -- E-Mail --> R11A
@@ -309,7 +310,7 @@ flowchart TB
     J3AS["An den Mailserver:<br>• E-Mail-Adresse der VB<br>• Aktenzeichen, Gericht, Rückmeldedatum<br>• Persönlicher Link<br>Kein Name"]:::sent
     J3B["ERV-Nachricht mit PDF<br>an die SAFE-ID"]
     J3BS["An RabbitMQ → Basisdienst<br>ERV Versand → beA:<br>• SAFE-ID (Empfangsadresse)<br><br>In der XJustiz-Nachricht:<br>• Aktenzeichen<br>• Name, ohne Name die SAFE-ID<br><br>Im PDF:<br>• Name (wenn angegeben)<br>• Aktenzeichen, Gericht, Rückmeldedatum<br>• Persönlicher Link"]:::sent
-    J3D[("Je Erinnerung:<br>• Kanal (E-Mail, ERV)<br>• Status der Zustellung<br>• Korrelations-ID (ERV)<br>• Fehler der Zustellung<br>Je Terminanfrage:<br>• Zeitpunkt der Erinnerung")]:::data
+    J3D[("Je Erinnerung:<br>• Kanal (E-Mail, ERV)<br>• Status der Zustellung<br>• Korrelations-ID (ERV) bzw.<br>ID der Message-ID (E-Mail)<br>• Fehler der Zustellung<br>Je Terminanfrage:<br>• Zeitpunkt der Erinnerung")]:::data
     J4["Vorbei: Richter:in wird informiert<br>(abschaltbar, standardmäßig an;<br>nicht, wenn schon alle geantwortet haben)"]
     J4S["📧 An den Mailserver:<br>• E-Mail-Adresse der Richter:in<br>• Aktenzeichen, Gericht, Rückmeldedatum<br>• Link zur Auswahl des Termins<br>Keine Namen der VB"]:::sent
     J4D[("Je Terminanfrage:<br>• Zeitpunkt der Benachrichtigung")]:::data
@@ -334,6 +335,41 @@ Die Erinnerungen stehen in der Tabelle `participant_reminder`. Sie werden mit de
 Jede versendete E-Mail und jede übergebene ERV-Erinnerung steht mit IDs, Art und Status im
 Audit-Log (siehe Logs), ohne Adresse und ohne SAFE-ID.
 
+## Täglicher Job (unzustellbare E-Mails)
+
+Ein Mailserver kann eine Einladung oder Erinnerung per E-Mail annehmen und erst später feststellen,
+dass er sie nicht zustellen kann. Dann schickt er eine Unzustellbarkeitsmeldung (Bounce) an das
+Postfach, von dem die App sendet. Jede Einladung und Erinnerung per E-Mail bekommt dafür eine eigene
+Message-ID; ihre ID steht in `correlation_id`. Als erste Aufgabe liest der tägliche Job dieses
+Postfach beim Mailanbieter (IONOS) über IMAP, mit denselben Zugangsdaten wie für SMTP.
+
+```mermaid
+flowchart TB
+    classDef data fill:#eeeeee,stroke:#777777,color:#000
+    classDef deletion fill:#fff8d6,stroke:#b8a000,color:#000
+    classDef sent fill:#e3eefc,stroke:#3a6ea5,color:#000
+
+    B1(["Täglich 06:00 Uhr, vor den Erinnerungen:<br>Postfach der App über IMAP lesen"])
+    B1S["Vom Mailserver gelesen,<br>nur im Arbeitsspeicher:<br>• Unzustellbarkeitsmeldungen mit<br>E-Mail-Adresse der VB, Message-ID<br>und Kopfzeilen der Einladung<br>bzw. Erinnerung"]:::sent
+    B2{"Dauerhaft unzustellbar<br>(Status 5.x.x)?"}
+    B3["Einladung bzw. Erinnerung mit<br>dieser Message-ID wird als<br>nicht zugestellt markiert"]
+    B3D[("In participant_invitation bzw.<br>participant_reminder:<br>• Status failed<br>• Fehler „bounced“<br>Keine Adresse, kein Inhalt<br>der Meldung")]:::data
+    B4["Meldung wird im Postfach gelöscht,<br>auch ohne passende Einladung<br>oder Erinnerung"]:::deletion
+    B5["Vorübergehende Fehler und<br>alle anderen E-Mails bleiben<br>unverändert im Postfach"]
+
+    B1 -.- B1S
+    B1 --> B2
+    B2 -- ja --> B3
+    B3 -.- B3D
+    B3 --> B4
+    B2 -- nein --> B5
+```
+
+Die Seite der Person zeigt die Einladung danach als „nicht gesendet“. Die VB bekommt über diese
+Einladung keine Erinnerung und keine weitere E-Mail. Der Fehler wird mit der Einladung bzw.
+Erinnerung gelöscht (siehe oben). Das Audit-Log vermerkt jede markierte Meldung als
+`email.bounced`, nur mit IDs.
+
 ## Logs
 
 Logs entstehen bei allen Nutzergruppen.
@@ -347,7 +383,7 @@ flowchart TB
     L1["Jede Anfrage"]
     L1D[("Access-Log:<br>• Request-ID<br>• Methode<br>• Routen-Muster (ohne Token und Query)<br>• Status, Antwortzeit, Größe")]:::data
     L2["Jede Aktion von Administrator:in,<br>Richter:in, VB oder System"]
-    L2D[("Audit-Log:<br>• Ereignis (z. B. appointment.confirmed)<br>• Actor-ID (Nutzer-ID, Teilnehmenden-ID,<br>system oder cli)<br>• Betroffene IDs: Nutzer-ID,<br>Terminanfrage-ID, Teilnehmenden-ID<br>• Domain, Gerichtscode (neu und vorher)<br>• Einladungskanal, Grund der Absage<br>• Art und Status jeder versendeten<br>E-Mail (ohne Adresse, außer Magic Links)<br>und jeder übergebenen ERV-Erinnerung<br>• Geänderte Einstellung mit<br>altem und neuem Wert<br>• Selbstregistrierung ja/nein,<br>Anzahl verschobener Entwürfe")]:::data
+    L2D[("Audit-Log:<br>• Ereignis (z. B. appointment.confirmed)<br>• Actor-ID (Nutzer-ID, Teilnehmenden-ID,<br>system oder cli)<br>• Betroffene IDs: Nutzer-ID,<br>Terminanfrage-ID, Teilnehmenden-ID<br>• Domain, Gerichtscode (neu und vorher)<br>• Einladungskanal, Grund der Absage<br>• Art und Status jeder versendeten<br>E-Mail (ohne Adresse, außer Magic Links)<br>und jeder übergebenen ERV-Erinnerung<br>• Unzustellbare E-Mails (nur IDs)<br>• Geänderte Einstellung mit<br>altem und neuem Wert<br>• Selbstregistrierung ja/nein,<br>Anzahl verschobener Entwürfe")]:::data
     L3["Jeder Fehler"]
     L3D[("Fehler-Log:<br>• Fehlertyp, Meldung, Code, Stacktrace<br>(E-Mail-Adressen ersetzt)<br>• IDs")]:::data
     L4["stdout → Loki"]

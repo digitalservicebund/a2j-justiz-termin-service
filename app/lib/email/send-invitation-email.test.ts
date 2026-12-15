@@ -13,6 +13,7 @@ vi.mock("../infra/logging.ts", async () => (await import("~tests/logging")).logg
 
 const invitation = {
   to: " Guest.A@Example.com ",
+  messageId: "0f8c4b8e-1111-4222-8333-444455556666",
   token: "tok/1",
   actorId: "judge-1",
   appointmentId: "a1",
@@ -41,6 +42,8 @@ describe("sendInvitationEmail", () => {
     expect(sendMail).toHaveBeenCalledOnce();
     const message = sendMail.mock.calls[0]![0];
     expect(message).toMatchObject({
+      // A bounce quotes it, which ties the bounce to the invitation.
+      messageId: "<0f8c4b8e-1111-4222-8333-444455556666@example.com>",
       from: { name: "Verhandlungstermin-Finder", address: "sender@example.com" },
       to: "guest.a@example.com",
       subject: "Einladung zur Terminanfrage",

@@ -11,12 +11,15 @@ type Reminder = Omit<DeadlineReminderEmail, "surveyUrl"> & {
   token: string;
   appointmentId: string;
   participantId: string;
+  // Names the mail, so that a bounce finds the reminder (see deliver-email.ts).
+  messageId: string;
 };
 
 // Reminds a guest by e-mail, on the day of the Rückmeldedatum, with their personal survey link. The
 // daily job sends it, so the system is the actor. Returns whether the mail went out.
 export function sendDeadlineReminderEmail({
   to,
+  messageId,
   token,
   appointmentId,
   participantId,
@@ -24,6 +27,7 @@ export function sendDeadlineReminderEmail({
 }: Reminder) {
   return deliverEmail({
     to,
+    messageId,
     audit: { kind: "deadline-reminder", actorId: SYSTEM_ACTOR, appointmentId, participantId },
     link: (baseUrl) => surveyUrl(baseUrl, token),
     failure: "Failed to send deadline-reminder email",

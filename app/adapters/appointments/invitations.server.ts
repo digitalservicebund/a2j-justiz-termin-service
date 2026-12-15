@@ -156,16 +156,20 @@ async function invitees(
 
 // Records an invitation to a guest of the user's own open appointment. An ERV invitation is
 // pending until the reply with its correlation ID settles it (see settleErvInvitation); an e-mail
-// is recorded once it went out or failed. Returns false when there is no such guest.
+// is recorded once it went out or failed, with the id of its Message-ID, which a later bounce
+// quotes (see markEmailBounced). Returns false when there is no such guest.
 export async function recordInvitation(
   db: Kysely<Database>,
   userId: string,
   appointmentId: string,
   participantId: string,
-  invitation: { channel: "email"; sent: boolean } | { channel: "erv"; correlationId: string },
+  invitation:
+    | { channel: "email"; sent: boolean; messageId: string }
+    | { channel: "erv"; correlationId: string },
 ): Promise<boolean> {
   const { channel } = invitation;
-  const correlationId = invitation.channel === "erv" ? invitation.correlationId : null;
+  const correlationId =
+    invitation.channel === "erv" ? invitation.correlationId : invitation.messageId;
   const status: InvitationStatus =
     invitation.channel === "erv" ? "pending" : sentOrFailed(invitation.sent);
   // Why it failed. An ERV invitation gets its reason when it is settled.

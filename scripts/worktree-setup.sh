@@ -72,10 +72,13 @@ MAILPIT_HOST_PORT=$((8125 + slot))
 RABBITMQ_HOST_PORT=$((5673 + slot))
 RABBITMQ_MANAGEMENT_HOST_PORT=$((15673 + slot))
 ERV_VERSAND_HOST_PORT=$((8145 + slot))
+IMAP_HOST_PORT=$((1243 + slot))
+IMAP_API_HOST_PORT=$((8185 + slot))
 PORT=$app_port
 BASE_URL=http://localhost:$app_port
 DATABASE_PORT=$((5433 + slot))
 SMTP_PORT=$((2525 + slot))
+IMAP_PORT=$((1243 + slot))
 RABBITMQ_URI=amqp://localhost:$((5673 + slot))
 EOF
 
@@ -90,7 +93,7 @@ if [ "$services" = yes ]; then
   if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
     docker compose up --detach --wait
   else
-    printf '%s\n' "Docker is not available, so Postgres, Mailpit, RabbitMQ and the fake ERV Versand were not started."
+    printf '%s\n' "Docker is not available, so Postgres, Mailpit, RabbitMQ, the fake ERV Versand and the fake IMAP were not started."
   fi
 fi
 
@@ -102,5 +105,6 @@ Worktree slot $slot is ready:
   postgres localhost:$((5433 + slot))
   rabbitmq localhost:$((5673 + slot)), management UI http://localhost:$((15673 + slot))
   erv      http://localhost:$((8145 + slot))/messages   (fake ERV Versand)
+  imap     localhost:$((1243 + slot)), mails http://localhost:$((8185 + slot))/messages   (fake IMAP)
   e2e      pnpm test:e2e runs in its own Compose project (jts-e2e-$slot)
 EOF

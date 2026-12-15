@@ -106,5 +106,31 @@ services:
       start_period: 60s
       start_interval: 1s
 
+  imap:
+    image: node:26.14.0-alpine3.23
+    container_name: ${COMPOSE_PROJECT_NAME:-a2j-justiz-termin-service}-imap
+    restart: unless-stopped
+    # As for erv-versand: the init process passes SIGTERM on, so Node stops right away.
+    init: true
+    working_dir: /app
+    command: ["node", "tests/mock-services/fake-imap.ts"]
+    ports:
+      # The mailbox the daily job reads the bounces from (IMAP without TLS, any login)
+      - "${COMPOSE_BIND_ADDRESS:-127.0.0.1}:${IMAP_HOST_PORT:-1143}:1143"
+      # HTTP API to put mails in and see what is left: http://localhost:8065/messages
+      - "${COMPOSE_BIND_ADDRESS:-127.0.0.1}:${IMAP_API_HOST_PORT:-8065}:8080"
+    volumes:
+      - .:/app:ro
+    environment:
+      IMAP_PORT: "1143"
+      HTTP_PORT: "8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/health"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+      start_period: 60s
+      start_interval: 1s
+
 volumes:
   postgres_data:
