@@ -24,8 +24,9 @@ export async function readCalendarFeed(
 }
 
 // The user's appointments for the calendar: open ones with all their slots and confirmed ones with
-// the chosen window. Drafts have nothing to show. The feed and the
-// calendar page both read them here, so they always agree.
+// the chosen window. Drafts have nothing to show. The feed and the calendar page both read them
+// here, so they show the same events. Only the calendar page names who is available: the feed
+// leaves the participants' names out.
 export async function readFeedAppointments(
   db: Kysely<Database>,
   userId: string,
