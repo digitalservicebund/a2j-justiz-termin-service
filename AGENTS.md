@@ -89,11 +89,16 @@ Never use data that looks real in tests, seed data, fixtures, stories or placeho
 
 All date and time logic lives in `app/core/domain/time/`. Everything is Berlin time (`Europe/Berlin`).
 
-- Show dates and times with the functions in `format.ts`. Do not create `Intl.DateTimeFormat` instances or write `"Europe/Berlin"` anywhere else.
-- Ask "which day is this?" with `berlinDay()`, never with the UTC day. Shortly after midnight in Berlin the UTC day is still the day before.
-- Convert between form input and instants with `berlin.server.ts` (Temporal, server only). It rejects times that the clock change skips or repeats; do not pick one silently.
-- Read database rows with `rowToRange()` and `confirmedWindow()` instead of calling `new Date(...)` on columns.
-- Pure functions take `now` as an argument. Only loaders, actions and adapters call `new Date()`.
+- Prefer the Temporal API over `Date` whenever possible. A moment is a `Temporal.Instant`, a calendar day a `Temporal.PlainDate`, a time of day a `Temporal.PlainTime`. Use `Date` only where a library requires it, such as Kysely rows and better-auth.
+- Compare Temporal values with `Temporal.Instant.compare()`, `Temporal.PlainDate.compare()` or `.equals()`. `<`, `>` and `===` do not work on them: the relational operators throw at runtime, `===` compares identity, and TypeScript flags neither.
+- Convert at the edges, with one module per edge:
+  - Database: `sql.ts` (`instantFromSql`, `dayToSql`, …) in the adapters, and `rowToRange()` and `confirmedWindow()` for time slot rows. The pg client and `app/database/types.ts` keep `Date` and strings.
+  - Loaders: React Router cannot send Temporal values to the browser. Return formatted text, or strings from `wire.ts` that the component turns back.
+  - Forms: `calendarDateFrom()` and `parseTimeOfDay()` for input. `berlinInstant()` turns a Berlin date and time into an instant. Check it first with `checkBerlinTime()`, and reject a time that the clock change skips or repeats instead of picking one.
+- Ask "which day is this?" with `berlinDay()`, and work in Berlin time with `inBerlin()`. Shortly after midnight in Berlin the UTC day is still the day before.
+- Show dates and times with the functions in `format.ts`. Keep `Intl.DateTimeFormat` and `"Europe/Berlin"` inside `app/core/domain/time/`.
+- Pure functions take `now` as an argument. Only loaders, actions, adapters and jobs call `Temporal.Now.instant()`.
+- Browsers without Temporal (Safari) get `temporal-polyfill` from a blocking `<script>` in the `<head>` of `app/root.tsx`. Keep it blocking: React Router starts the route modules from an async module script, so a deferred script or an import would run too late. `e2e/temporal-polyfill.spec.ts` checks this.
 
 ## Logging
 
