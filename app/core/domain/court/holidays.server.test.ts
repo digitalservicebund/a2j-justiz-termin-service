@@ -38,6 +38,10 @@ describe("holidayStateOf", () => {
     expect(holidayStateOf("B2402")).toBe("BW");
   });
 
+  it("places Testgericht in Berlin", () => {
+    expect(holidayStateOf("F-TEST")).toBe("BE");
+  });
+
   it("has no Bundesland for a court of the Bund or without a court", () => {
     expect(holidayStateOf(BUND)).toBeUndefined();
     expect(holidayStateOf("C1001")).toBeUndefined();

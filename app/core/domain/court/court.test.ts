@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { courtGroups, courtName, isPickableCourt } from "./court.ts";
+import { TESTGERICHT, courtGroups, courtName, isPickableCourt } from "./court.ts";
 
 const allCodes = () => courtGroups.flatMap(({ courts }) => courts.map(({ code }) => code));
 
@@ -52,12 +52,12 @@ describe("courtGroups", () => {
     expect(codes).not.toContain("A1000S");
   });
 
-  it("groups by Bundesland, with the Bund first and the Länder by name", () => {
+  it("groups by Bundesland, with Testgericht first, then the Bund and the Länder by name", () => {
     const labels = courtGroups.map(({ label }) => label);
-    expect(labels[0]).toBe("Bund");
+    expect(labels.slice(0, 2)).toEqual(["Test", "Bund"]);
     expect(labels).toContain("Nordrhein-Westfalen");
     expect(labels).not.toContain("Sonstige");
-    const states = labels.slice(1);
+    const states = labels.slice(2);
     expect(states).toEqual([...states].sort((a, b) => a.localeCompare(b, "de")));
   });
 
@@ -66,5 +66,15 @@ describe("courtGroups", () => {
     expect(bayern?.courts.map(({ code }) => code)).toContain("D2000");
     const names = bayern?.courts.map(({ name }) => name) ?? [];
     expect(names).toEqual([...names].sort((a, b) => a.localeCompare(b, "de")));
+  });
+});
+
+describe("Testgericht", () => {
+  it("is a court of its own next to the code list, in its own group", () => {
+    expect(TESTGERICHT).toEqual({ code: "F-TEST", name: "Testgericht" });
+    expect(courtName("F-TEST")).toBe("Testgericht");
+    expect(isPickableCourt("F-TEST")).toBe(true);
+    expect(courtGroups[0]).toEqual({ label: "Test", courts: [TESTGERICHT] });
+    expect(courtGroups.slice(1).flatMap(({ courts }) => courts)).not.toContainEqual(TESTGERICHT);
   });
 });

@@ -1,0 +1,51 @@
+/* The administration: the lists of users and domains. */
+
+/* The selects of a table and the button that applies them, side by side, bottoms aligned. */
+.admin__list-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--kern-metric-space-default);
+}
+
+.admin__list-options .kern-form-input {
+  margin: 0;
+}
+
+/* The columns take the width their content needs. An address wraps after its "@" or a dot (see
+   breakable-address.tsx), never inside a word, while there is room. */
+.admin-table {
+  table-layout: auto;
+  overflow-wrap: break-word;
+}
+
+/* When the columns do not fit, on a narrow screen, the table scrolls sideways in its own area,
+   so words stay whole and the page itself does not scroll. Tabbing to the trash icons scrolls
+   them into view, and browsers let the keyboard scroll such an area. */
+.admin-table-scroll {
+  overflow-x: auto;
+}
+
+/* The action column is only as wide as its buttons, which sit at its right edge with its title. */
+.admin-table .kern-table__header--action,
+.admin-table .kern-table__cell--action {
+  width: 1%;
+  white-space: nowrap;
+  text-align: right;
+}
+
+.admin-table .kern-table__cell--action form {
+  display: inline-flex;
+}
+
+/* An empty table says so in the middle of its one row. */
+.admin-table .admin-table__empty {
+  padding-block: var(--kern-metric-space-large);
+  text-align: center;
+}
+
+/* "- Optional" after the label of the name on the pages that add a person. */
+.admin__optional {
+  color: var(--kern-color-layout-text-muted);
+  font-weight: var(--kern-typography-font-weight-regular);
+}

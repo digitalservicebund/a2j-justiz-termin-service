@@ -1,12 +1,11 @@
 import { data, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 
 import { requireAdmin } from "~/adapters/session/session";
-import { AllowedDomainError, insertAllowedDomain } from "~/adapters/users/allowed-domains.server";
+import { DuplicateDomainError, insertAllowedDomain } from "~/adapters/users/allowed-domains.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { CourtSelect } from "~/components/shared/CourtSelect";
 import { FlowPage } from "~/components/shared/FlowPage";
 import { FieldColumn, FormActions, FormStack } from "~/components/shared/FormLayout";
-import { KernAlert } from "~/components/shared/kern/KernAlert";
 import { KernButton } from "~/components/shared/kern/KernButton";
 import { KernFormInput } from "~/components/shared/kern/KernFormInput";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
@@ -17,12 +16,13 @@ import { courtGroups } from "~/core/domain/court/court";
 import { getDb } from "~/database/database";
 import { parseCourtField } from "~/lib/web/court-field";
 import { COURT_FIELD } from "~/lib/web/court-form";
-import { ADMIN_DOMAINS_PATH } from "~/lib/web/paths";
+import { ADMIN_PATH } from "~/lib/web/paths";
 
-import { SAVED } from "./saved";
+import "./admin.css";
 
 const domainMessages = {
-  invalid: "Geben Sie eine gültige Domain ein, zum Beispiel example.com.",
+  required: "Geben Sie eine Domain an",
+  invalid: "Geben Sie eine gültige Domain an",
 };
 
 export async function loader({ request }: { request: Request }) {
@@ -34,8 +34,6 @@ type ActionResult = {
   domain: string;
   courtCode: string;
   errors: { domain?: string; court?: string };
-  // A problem that belongs to no field, such as a domain that is already there.
-  error?: string;
 };
 
 export async function action({ request }: { request: Request }) {
@@ -50,7 +48,11 @@ export async function action({ request }: { request: Request }) {
   if (!parsedDomain.success || court.problem !== undefined || court.code === null) {
     return rejected({
       errors: {
-        domain: parsedDomain.success ? undefined : domainMessages.invalid,
+        domain: parsedDomain.success
+          ? undefined
+          : domain.trim() === ""
+            ? domainMessages.required
+            : domainMessages.invalid,
         court: court.problem,
       },
     });
@@ -61,10 +63,12 @@ export async function action({ request }: { request: Request }) {
       courtCode: court.code,
     });
   } catch (error) {
-    if (error instanceof AllowedDomainError) return rejected({ errors: {}, error: error.message });
+    if (error instanceof DuplicateDomainError) {
+      return rejected({ errors: { domain: error.message } });
+    }
     throw error;
   }
-  return redirect(`${ADMIN_DOMAINS_PATH}?${SAVED}`);
+  return redirect(ADMIN_PATH);
 }
 
 export default function NewDomain() {
@@ -74,25 +78,19 @@ export default function NewDomain() {
   return (
     <AppShell
       user={user}
-      breadcrumbs={[
-        { label: "Freigegebene Domains", href: ADMIN_DOMAINS_PATH },
-        { label: "Domain hinzufügen" },
-      ]}
+      breadcrumbs={[{ label: "Administration", href: ADMIN_PATH }, { label: "Domain hinzufügen" }]}
     >
       <FlowPage width="content" spacing="form">
         <FormStack method="post" noValidate>
           <KernHeading size="large" level={1}>
             Wie lautet die Domain?
           </KernHeading>
-          {result?.error && (
-            <KernAlert type="error" title="Domain nicht hinzugefügt" message={result.error} />
-          )}
           <FieldColumn size="medium">
             <KernFormInput
               key={`domain-${result?.domain ?? ""}`}
               id="domain"
               label="Domain"
-              hint="Beispiel: court-x.example.com"
+              hint="Beispiel: digitalservice.bund.de"
               name="domain"
               defaultValue={result?.domain ?? ""}
               error={result?.errors.domain}
@@ -104,7 +102,6 @@ export default function NewDomain() {
               id="court"
               name={COURT_FIELD}
               label="Gericht"
-              hint="Personen, die sich über diese Domain neu anmelden, erhalten dieses Gericht."
               groups={groups}
               defaultValue={result?.courtCode || null}
               emptyLabel="Bitte auswählen"
@@ -112,7 +109,7 @@ export default function NewDomain() {
             />
           </FieldColumn>
           <FormActions>
-            <KernLinkButton style="secondary" to={ADMIN_DOMAINS_PATH}>
+            <KernLinkButton style="secondary" to={ADMIN_PATH}>
               <KernLabel>Abbrechen</KernLabel>
             </KernLinkButton>
             <KernButton type="submit" disabled={pending}>

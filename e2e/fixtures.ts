@@ -46,9 +46,10 @@ class Users {
     return domain;
   }
 
-  // A judge gets DEFAULT_COURT unless the test passes another court, or null for a judge without
-  // one, as judges from before courts can be. The app refuses to create those, so the role is
-  // given afterwards. A judge has finished the setup (Einrichtung) unless the test passes
+  // A judge, unless the test passes other roles. A judge gets DEFAULT_COURT unless the test passes
+  // another court, or null for a judge without one, as judges from before courts can be. The app
+  // refuses to create those, so such a user is written to the database directly. An administrator
+  // always gets Testgericht. A judge has finished the setup (Einrichtung) unless the test passes
   // `setupCompleted: false`, so that signing in leads to the overview.
   async create(
     input: Partial<NewUser> & { courtCode?: string | null; setupCompleted?: boolean } = {},
@@ -56,21 +57,19 @@ class Users {
     const { setupCompleted = true, ...userInput } = input;
     const email = userInput.email ?? this.email();
     this.emails.add(email);
-    const roles = userInput.roles ?? ["klaeger"];
-    const courtCode =
-      userInput.courtCode === undefined && roles.includes("richter")
-        ? DEFAULT_COURT
-        : userInput.courtCode;
-    const withoutCourt = !courtCode && roles.includes("richter");
-    const { id, name } = await insertUser(getDb(), SYSTEM_ACTOR, {
-      email,
-      name: "E2E user",
-      ...userInput,
-      roles: withoutCourt ? ["klaeger"] : roles,
-      courtCode: courtCode ?? null,
-    });
-    if (withoutCourt)
-      await getDb().updateTable("user").set({ roles }).where("id", "=", id).execute();
+    const roles = userInput.roles ?? ["richter"];
+    const courtCode = userInput.courtCode === undefined ? DEFAULT_COURT : userInput.courtCode;
+    const name = userInput.name ?? "E2E user";
+    let id: string;
+    if (courtCode === null && !roles.includes("admin")) {
+      id = randomUUID();
+      await getDb()
+        .insertInto("user")
+        .values({ id, email, name, roles, emailVerified: false })
+        .execute();
+    } else {
+      ({ id } = await insertUser(getDb(), SYSTEM_ACTOR, { email, name, roles, courtCode }));
+    }
     if (roles.includes("richter") && setupCompleted) {
       await getDb()
         .insertInto("richter")

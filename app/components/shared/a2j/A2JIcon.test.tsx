@@ -19,6 +19,7 @@ describe("A2JIcon", () => {
       "calendar-add",
       "history",
       "link",
+      "person",
       "remove",
       "remove-circle",
       "settings",

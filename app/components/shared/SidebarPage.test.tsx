@@ -50,13 +50,18 @@ describe("SidebarPage", () => {
     }
   });
 
-  it("leaves the settings out for parties of a proceeding", async () => {
-    for (const roles of [["klaeger"], ["beklagter"]] satisfies UserRole[][]) {
-      const { unmount } = renderPage({ user: userWith(roles) });
-      await screen.findByRole("navigation", { name: "Bereiche" });
-      expect(screen.queryByText("Einstellungen")).not.toBeInTheDocument();
-      unmount();
-    }
+  it("links the administration last for an admin, and marks it as the current page", async () => {
+    renderPage({ current: "admin", user: userWith(["admin"]) });
+    const link = await screen.findByRole("link", { name: "Administration" });
+    expect(link).toHaveAttribute("href", "/admin");
+    expect(link).toHaveAttribute("aria-current", "page");
+    expect(screen.getAllByRole("link").at(-1)).toBe(link);
+  });
+
+  it("leaves the administration out for a judge", async () => {
+    renderPage();
+    await screen.findByRole("navigation", { name: "Bereiche" });
+    expect(screen.queryByText("Administration")).not.toBeInTheDocument();
   });
 
   it("puts the navigation in 3 of 12 columns and the content next to it in 9", async () => {

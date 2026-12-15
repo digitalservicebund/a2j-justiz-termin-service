@@ -7,6 +7,13 @@ import { logAudit } from "../../lib/infra/logging.ts";
 
 export class AllowedDomainError extends Error {}
 
+// The domain is allowed already. The page shows it under the domain field.
+export class DuplicateDomainError extends AllowedDomainError {
+  constructor() {
+    super("Diese Domain existiert bereits");
+  }
+}
+
 // The pages check the court first, so this message is for the CLI and requests that bypass the form.
 function checkCourt(courtCode: string) {
   if (!isPickableCourt(courtCode)) throw new AllowedDomainError("Dieses Gericht gibt es nicht.");
@@ -18,15 +25,6 @@ export function listAllowedDomains(db: Kysely<Database>) {
     .select(["domain", "court_code as courtCode"])
     .orderBy("domain")
     .execute();
-}
-
-export function getAllowedDomain(db: Kysely<Database>, input: string) {
-  const domain = AllowedDomainSchema.parse(input);
-  return db
-    .selectFrom("allowed_domain")
-    .select(["domain", "court_code as courtCode"])
-    .where("domain", "=", domain)
-    .executeTakeFirst();
 }
 
 export async function insertAllowedDomain(
@@ -42,41 +40,9 @@ export async function insertAllowedDomain(
     .onConflict((conflict) => conflict.column("domain").doNothing())
     .returning(["domain", "court_code as courtCode"])
     .executeTakeFirst();
-  if (!result) throw new AllowedDomainError("Diese Domain ist bereits freigegeben.");
+  if (!result) throw new DuplicateDomainError();
   logAudit("allowed-domain.added", { actorId, domain: result.domain, courtCode: input.courtCode });
   return result;
-}
-
-// Changes the court that new users of the domain get. Users who already signed up keep theirs.
-export async function setAllowedDomainCourt(
-  db: Kysely<Database>,
-  actorId: string,
-  input: { domain: string; courtCode: string },
-) {
-  const domain = AllowedDomainSchema.parse(input.domain);
-  checkCourt(input.courtCode);
-  const previous = await db.transaction().execute(async (trx) => {
-    const row = await trx
-      .selectFrom("allowed_domain")
-      .select("court_code")
-      .where("domain", "=", domain)
-      .forUpdate()
-      .executeTakeFirst();
-    if (!row) throw new AllowedDomainError("Domain nicht gefunden.");
-    await trx
-      .updateTable("allowed_domain")
-      .set({ court_code: input.courtCode })
-      .where("domain", "=", domain)
-      .execute();
-    return row.court_code;
-  });
-  if (previous === input.courtCode) return;
-  logAudit("allowed-domain.court-changed", {
-    actorId,
-    domain,
-    ...(previous === null ? {} : { previousCourtCode: previous }),
-    courtCode: input.courtCode,
-  });
 }
 
 export async function deleteAllowedDomain(db: Kysely<Database>, actorId: string, input: string) {

@@ -55,7 +55,7 @@ test("an address on an allowed domain signs up with a verified magic link", asyn
     emailVerified: true,
     roles: ["richter"],
   });
-  expect((await page.request.get(`${BASE_PATH}/admin/users`)).status()).toBe(403);
+  expect((await page.request.get(`${BASE_PATH}/admin`)).status()).toBe(403);
 });
 
 test("a new user gets the court of the domain, also after the domain's court changed", async ({
@@ -164,14 +164,14 @@ test("a provisioned user outside the allowed domains keeps signing in", async ({
   expect((await messages(request, user.email)).length).toBe(1);
 });
 
-test("an administrator can allow domains with a court, change it and remove them", async ({
+test("an administrator can allow domains with a court and remove them", async ({
   page,
   users,
   db,
 }) => {
   const admin = await users.createAdmin();
   await signIn(page, admin);
-  await page.goto(`${BASE_PATH}/admin/domains`);
+  await page.goto(`${BASE_PATH}/admin`);
   const domain = `e2e-${randomUUID()}.example.com`;
   users.domains.add(domain);
   const stored = () =>
@@ -182,15 +182,23 @@ test("an administrator can allow domains with a court, change it and remove them
       .execute();
 
   await page.getByRole("link", { name: "Domain hinzufügen" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wie lautet die Domain?");
+  // No court is picked beforehand.
+  await expect(page.getByRole("combobox", { name: "Gericht" })).toHaveValue("");
+  await page.getByRole("button", { name: "Speichern" }).click();
+  await expect(page.getByText("Geben Sie eine Domain an", { exact: true })).toBeVisible();
+  await expect(page.getByText("Wählen Sie ein Gericht aus", { exact: true })).toBeVisible();
+
   await page.getByRole("textbox", { name: "Domain" }).fill(` ${domain.toUpperCase()} `);
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Wählen Sie ein Gericht aus.")).toBeVisible();
+  await expect(page.getByText("Wählen Sie ein Gericht aus", { exact: true })).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Domain" })).toHaveValue(
     ` ${domain.toUpperCase()} `,
   );
   await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByRole("alert")).toContainText("Gespeichert");
+  await expect(page).toHaveURL(`${baseURL}/admin`);
+  await expect(page.getByRole("alert")).toHaveCount(0);
   expect(await stored()).toEqual([{ domain, court_code: "B2402" }]);
   const row = page.getByRole("row").filter({ hasText: domain });
   await expect(row).toContainText("Amtsgericht Biberach an der Riß");
@@ -199,32 +207,22 @@ test("an administrator can allow domains with a court, change it and remove them
   await page.getByRole("textbox", { name: "Domain" }).fill(domain);
   await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByRole("alert")).toContainText("Diese Domain ist bereits freigegeben.");
+  await expect(page.getByText("Diese Domain existiert bereits", { exact: true })).toBeVisible();
 
   await page.getByRole("textbox", { name: "Domain" }).fill("person@example.com");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Geben Sie eine gültige Domain ein")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine gültige Domain an", { exact: true })).toBeVisible();
 
-  // Changing the court.
-  await page.goto(`${BASE_PATH}/admin/domains`);
-  await row.getByRole("link", { name: `Gericht von ${domain} ändern` }).click();
-  await expect(page.getByRole("combobox", { name: "Gericht" })).toHaveValue("B2402");
-  await page.getByRole("combobox", { name: "Gericht" }).selectOption("D2000");
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByRole("alert")).toContainText("Gespeichert");
-  expect(await stored()).toEqual([{ domain, court_code: "D2000" }]);
-
-  // A domain from before courts is flagged.
-  await db
-    .updateTable("allowed_domain")
-    .set({ court_code: null })
-    .where("domain", "=", domain)
-    .execute();
-  await page.reload();
-  await expect(row).toContainText("Gericht fehlt");
-
+  await page.getByRole("link", { name: "Abbrechen" }).click();
+  await expect(page).toHaveURL(`${baseURL}/admin`);
+  await page.getByRole("combobox", { name: "Filter" }).selectOption("admin");
+  await page.getByRole("button", { name: "Anwenden" }).first().click();
   await row.getByRole("button", { name: `${domain} entfernen` }).click();
+  // The page comes back with the same sorting and filter.
+  await expect(page).toHaveURL(new RegExp(`^${baseURL}/admin\\?.*rolle=admin`));
+  await expect(page.getByRole("heading", { level: 2, name: "Domains" })).toBeVisible();
   await expect(row).toHaveCount(0);
+  await expect(page.getByRole("alert")).toHaveCount(0);
   expect(await stored()).toEqual([]);
 
   const crossOrigin = await page.request.post(`${BASE_PATH}/admin/domains/neu`, {
@@ -235,11 +233,33 @@ test("an administrator can allow domains with a court, change it and remove them
   expect(await stored()).toEqual([]);
 });
 
+test("the domains are sorted from A to Z unless the administrator picks Z to A", async ({
+  page,
+  users,
+}) => {
+  const first = await users.allowedDomain();
+  const second = await users.allowedDomain();
+  const [low, high] = [first, second].sort((a, b) => a.localeCompare(b, "de"));
+  await signIn(page, await users.createAdmin());
+  await page.goto(`${BASE_PATH}/admin`);
+  const domains = page.getByRole("region", { name: "Domains" });
+  const order = async () =>
+    (await domains.getByRole("row").allTextContents()).filter(
+      (text) => text.includes(low!) || text.includes(high!),
+    );
+  expect((await order())[0]).toContain(low);
+
+  await domains.getByRole("combobox", { name: "Sortieren" }).selectOption("z-a");
+  await domains.getByRole("button", { name: "Anwenden" }).click();
+  await expect(page).toHaveURL(/domain-sortierung=z-a/);
+  expect((await order())[0]).toContain(high);
+});
+
 test("only administrators can manage domains", async ({ page, request, users }) => {
-  const anonymous = await request.get(`${BASE_PATH}/admin/domains`, { maxRedirects: 0 });
+  const anonymous = await request.get(`${BASE_PATH}/admin/domains/neu`, { maxRedirects: 0 });
   expect(anonymous.status()).toBe(302);
   await signIn(page, await users.create());
-  expect((await page.request.get(`${BASE_PATH}/admin/domains`)).status()).toBe(403);
+  expect((await page.request.get(`${BASE_PATH}/admin/domains/neu`)).status()).toBe(403);
   const create = await page.request.post(`${BASE_PATH}/admin/domains/neu`, {
     form: { domain: "example.org", courtCode: "B2402" },
   });

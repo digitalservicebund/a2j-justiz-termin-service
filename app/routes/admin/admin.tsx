@@ -1,0 +1,362 @@
+import { Form, redirect, useLoaderData, useNavigation } from "react-router";
+
+import { requireAdmin } from "~/adapters/session/session";
+import {
+  AllowedDomainError,
+  deleteAllowedDomain,
+  listAllowedDomains,
+} from "~/adapters/users/allowed-domains.server";
+import { deleteUser, listUsers, UserManagementError } from "~/adapters/users/users.server";
+import { AppShell } from "~/components/shared/AppShell";
+import { KernBody } from "~/components/shared/kern/KernBody";
+import { KernButton } from "~/components/shared/kern/KernButton";
+import { KernCluster } from "~/components/shared/kern/KernCluster";
+import { KernFormSelect } from "~/components/shared/kern/KernFormSelect";
+import { KernHeading } from "~/components/shared/kern/KernHeading";
+import { KernIcon } from "~/components/shared/kern/KernIcon";
+import { KernLabel } from "~/components/shared/kern/KernLabel";
+import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
+import { KernStack } from "~/components/shared/kern/KernStack";
+import {
+  KernCell,
+  KernColumn,
+  KernRow,
+  KernTable,
+  KernTableBody,
+  KernTableHead,
+} from "~/components/shared/kern/KernTable";
+import { SidebarPage } from "~/components/shared/SidebarPage";
+import { AllowedDomainSchema } from "~/core/domain/allowed-domain";
+import { courtName } from "~/core/domain/court/court";
+import { getDb } from "~/database/database";
+import { ADMIN_PATH, NEW_DOMAIN_PATH, newUserPath } from "~/lib/web/paths";
+import { badRequest } from "~/lib/web/responses";
+
+import {
+  domainSortOptions,
+  DOMAIN_SORT,
+  parseListOptions,
+  ROLE_FILTER,
+  roleFilterOptions,
+  roleOf,
+  roleLabels,
+  sortDomains,
+  sortUsers,
+  USER_SORT,
+  userSortOptions,
+  type ListOptions,
+} from "./admin-lists";
+import { breakableAddress } from "./breakable-address";
+
+import "./admin.css";
+
+const INTENT = "intent";
+const DELETE_USER = "delete-user";
+const DELETE_DOMAIN = "delete-domain";
+
+export async function loader({ request }: { request: Request }) {
+  const user = await requireAdmin(request);
+  const options = parseListOptions(new URL(request.url).searchParams);
+  const [users, domains] = await Promise.all([listUsers(), listAllowedDomains(getDb())]);
+  return {
+    user,
+    options,
+    users: sortUsers(
+      users
+        .map(({ courtCode, roles, ...entry }) => ({
+          ...entry,
+          role: roleOf(roles),
+          court: courtName(courtCode) ?? null,
+        }))
+        .filter(({ role }) => options.role === "alle" || role === options.role),
+      options.userSort,
+    ),
+    domains: sortDomains(
+      domains.map(({ domain, courtCode }) => ({ domain, court: courtName(courtCode) ?? null })),
+      options.domainSort,
+    ),
+  };
+}
+
+// Deletes a user or a domain at once, as the trash icons say, and shows the page again with the
+// same sorting and filter. Something already deleted by someone else is simply gone.
+export async function action({ request }: { request: Request }) {
+  const actor = await requireAdmin(request);
+  const form = await request.formData();
+  const intent = form.get(INTENT);
+  try {
+    if (intent === DELETE_USER) {
+      const id = form.get("userId");
+      if (typeof id !== "string" || id === "" || id === actor.id) throw badRequest();
+      await deleteUser(getDb(), actor.id, id);
+    } else if (intent === DELETE_DOMAIN) {
+      const domain = AllowedDomainSchema.safeParse(form.get("domain"));
+      if (!domain.success) throw badRequest();
+      await deleteAllowedDomain(getDb(), actor.id, domain.data);
+    } else {
+      throw badRequest();
+    }
+  } catch (error) {
+    if (!(error instanceof UserManagementError) && !(error instanceof AllowedDomainError)) {
+      throw error;
+    }
+  }
+  // The router adds the base path itself, so the redirect names the route's own path.
+  return redirect(`${ADMIN_PATH}${new URL(request.url).search}`);
+}
+
+export default function AdminRoute() {
+  const { user, options, users, domains } = useLoaderData<typeof loader>();
+  const pending = useNavigation().state !== "idle";
+  return (
+    <AppShell breadcrumbs={[{ label: "Administration" }]} user={user}>
+      <SidebarPage current="admin" user={user} spacing="roomy">
+        <h1 className="kern-sr-only">Administration</h1>
+        <KernStack gap="xl" align="stretch" className="admin">
+          <section aria-labelledby="personen" className="admin__section">
+            <KernStack gap="md" align="stretch">
+              <KernStack gap="xs" align="start">
+                <KernHeading size="large" level={2} id="personen" className="kern-m-none">
+                  Personen
+                </KernHeading>
+                <KernBody className="kern-m-none">
+                  Die individuelle Rolle überschreibt die Domain-Rolle.
+                </KernBody>
+              </KernStack>
+              <KernCluster gap="md">
+                <KernLinkButton to={newUserPath("richter")}>
+                  <KernIcon name="add" />
+                  <KernLabel>Richter:in hinzufügen</KernLabel>
+                </KernLinkButton>
+                <KernLinkButton style="secondary" to={newUserPath("admin")}>
+                  <KernIcon name="add" />
+                  <KernLabel>Admin hinzufügen</KernLabel>
+                </KernLinkButton>
+              </KernCluster>
+              <ListOptionsForm
+                label="Personen sortieren und filtern"
+                options={options}
+                keep={[DOMAIN_SORT]}
+              >
+                <KernFormSelect
+                  id="personen-sortieren"
+                  label="Sortieren"
+                  name={USER_SORT}
+                  defaultValue={options.userSort}
+                >
+                  {userSortOptions.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </KernFormSelect>
+                <KernFormSelect
+                  id="personen-filter"
+                  label="Filter"
+                  name={ROLE_FILTER}
+                  defaultValue={options.role}
+                >
+                  {roleFilterOptions.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </KernFormSelect>
+              </ListOptionsForm>
+              <div className="admin-table-scroll">
+                <KernTable
+                  caption="Personen"
+                  hideCaption
+                  striped
+                  className="admin-table kern-w-full"
+                >
+                  <KernTableHead>
+                    <KernRow>
+                      <KernColumn>Name</KernColumn>
+                      <KernColumn>E‑Mail-Adresse</KernColumn>
+                      <KernColumn>Rolle</KernColumn>
+                      <KernColumn>Gericht</KernColumn>
+                      <KernColumn variant="action">Aktionen</KernColumn>
+                    </KernRow>
+                  </KernTableHead>
+                  <KernTableBody>
+                    {users.length === 0 ? (
+                      <EmptyRow columns={5}>Keine Person mit dieser Rolle gefunden.</EmptyRow>
+                    ) : (
+                      users.map((entry) => (
+                        <KernRow key={entry.id}>
+                          <KernCell>{entry.name || "–"}</KernCell>
+                          <KernCell>
+                            {breakableAddress(entry.email)}
+                            {entry.id === user.id && " (Sie)"}
+                          </KernCell>
+                          <KernCell>{roleLabels[entry.role]}</KernCell>
+                          <KernCell>{entry.court ?? "–"}</KernCell>
+                          <KernCell variant="action">
+                            {entry.id !== user.id && (
+                              <DeleteButton
+                                intent={DELETE_USER}
+                                field={{ name: "userId", value: entry.id }}
+                                label={`${entry.email} entfernen`}
+                                disabled={pending}
+                              />
+                            )}
+                          </KernCell>
+                        </KernRow>
+                      ))
+                    )}
+                  </KernTableBody>
+                </KernTable>
+              </div>
+            </KernStack>
+          </section>
+
+          <section aria-labelledby="domains" className="admin__section">
+            <KernStack gap="md" align="stretch">
+              <KernStack gap="xs" align="start">
+                <KernHeading size="large" level={2} id="domains" className="kern-m-none">
+                  Domains
+                </KernHeading>
+                <KernBody className="kern-m-none">
+                  Alle Personen mit einer bestimmten E‑Mail-Domain erhalten Zugang mit der Rolle
+                  „Gericht“.
+                </KernBody>
+              </KernStack>
+              <KernCluster gap="md">
+                <KernLinkButton to={NEW_DOMAIN_PATH}>
+                  <KernIcon name="add" />
+                  <KernLabel>Domain hinzufügen</KernLabel>
+                </KernLinkButton>
+              </KernCluster>
+              <ListOptionsForm
+                label="Domains sortieren"
+                options={options}
+                keep={[USER_SORT, ROLE_FILTER]}
+              >
+                <KernFormSelect
+                  id="domains-sortieren"
+                  label="Sortieren"
+                  name={DOMAIN_SORT}
+                  defaultValue={options.domainSort}
+                >
+                  {domainSortOptions.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </KernFormSelect>
+              </ListOptionsForm>
+              <div className="admin-table-scroll">
+                <KernTable
+                  caption="Domains"
+                  hideCaption
+                  striped
+                  className="admin-table kern-w-full"
+                >
+                  <KernTableHead>
+                    <KernRow>
+                      <KernColumn>Domain</KernColumn>
+                      <KernColumn>Gericht</KernColumn>
+                      <KernColumn variant="action">Aktionen</KernColumn>
+                    </KernRow>
+                  </KernTableHead>
+                  <KernTableBody>
+                    {domains.length === 0 ? (
+                      <EmptyRow columns={3}>Sie haben keine Domains hinzugefügt.</EmptyRow>
+                    ) : (
+                      domains.map(({ domain, court }) => (
+                        <KernRow key={domain}>
+                          <KernCell>{breakableAddress(domain)}</KernCell>
+                          <KernCell>{court ?? "–"}</KernCell>
+                          <KernCell variant="action">
+                            <DeleteButton
+                              intent={DELETE_DOMAIN}
+                              field={{ name: "domain", value: domain }}
+                              label={`${domain} entfernen`}
+                              disabled={pending}
+                            />
+                          </KernCell>
+                        </KernRow>
+                      ))
+                    )}
+                  </KernTableBody>
+                </KernTable>
+              </div>
+            </KernStack>
+          </section>
+        </KernStack>
+      </SidebarPage>
+    </AppShell>
+  );
+}
+
+// The selects of one table and the button that applies them. A plain GET form, so it works without
+// JavaScript and the choice stays in the address. It carries the choice of the other table along.
+function ListOptionsForm({
+  label,
+  options,
+  keep,
+  children,
+}: Readonly<{
+  label: string;
+  options: ListOptions;
+  keep: ReadonlyArray<keyof typeof listParams>;
+  children: React.ReactNode;
+}>) {
+  return (
+    <Form method="get" aria-label={label} className="admin__list-options" preventScrollReset>
+      {keep.map((param) => (
+        <input key={param} type="hidden" name={param} value={listParams[param](options)} />
+      ))}
+      {children}
+      <KernButton type="submit" style="secondary">
+        Anwenden
+      </KernButton>
+    </Form>
+  );
+}
+
+const listParams = {
+  [USER_SORT]: (options: ListOptions) => options.userSort,
+  [ROLE_FILTER]: (options: ListOptions) => options.role,
+  [DOMAIN_SORT]: (options: ListOptions) => options.domainSort,
+};
+
+function EmptyRow({ columns, children }: Readonly<{ columns: number; children: string }>) {
+  return (
+    <KernRow>
+      <KernCell colSpan={columns} className="admin-table__empty">
+        {children}
+      </KernCell>
+    </KernRow>
+  );
+}
+
+function DeleteButton({
+  intent,
+  field,
+  label,
+  disabled,
+}: Readonly<{
+  intent: string;
+  field: { name: string; value: string };
+  label: string;
+  disabled: boolean;
+}>) {
+  return (
+    <Form method="post" preventScrollReset>
+      <input type="hidden" name={field.name} value={field.value} />
+      <KernButton
+        type="submit"
+        name={INTENT}
+        value={intent}
+        style="secondary"
+        className="kern-btn--x-small"
+        disabled={disabled}
+        aria-label={label}
+      >
+        <KernIcon name="delete" />
+      </KernButton>
+    </Form>
+  );
+}

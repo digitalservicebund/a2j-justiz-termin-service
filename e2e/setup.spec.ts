@@ -136,11 +136,3 @@ test("the setup shows what is wrong and does not finish", async ({ page, users, 
       .executeTakeFirstOrThrow(),
   ).toEqual({ setup_completed_at: null });
 });
-
-for (const role of ["klaeger", "beklagter"] as const) {
-  test(`a ${role} has no setup`, async ({ page, users }) => {
-    await signIn(page, await users.create({ roles: [role] }));
-    expect((await page.goto(SETUP))?.status()).toBe(403);
-    expect((await page.goto(`${SETUP}/rueckmeldedatum`))?.status()).toBe(403);
-  });
-}

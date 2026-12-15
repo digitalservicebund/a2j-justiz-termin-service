@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { BASE_PATH, expect, signIn, test, saveSlot } from "./fixtures.ts";
+import { BASE_PATH, baseURL, expect, signIn, test, saveSlot } from "./fixtures.ts";
 
 // Dates relative to today so the "no past dates" rule never makes this test age badly, in the
 // form of a native date input.
@@ -25,7 +25,7 @@ async function addSlot(page: Page, daysFromToday: number) {
   ).toBeVisible();
 }
 
-test("an administrator assigns a judge's court, which the judge's Terminanfragen take", async ({
+test("an administrator adds a judge with a court, which the judge's Terminanfragen take", async ({
   page,
   browser,
   extraHTTPHeaders,
@@ -35,13 +35,14 @@ test("an administrator assigns a judge's court, which the judge's Terminanfragen
   // The administrator adds the judge with a court.
   const admin = await users.createAdmin();
   await signIn(page, admin);
-  await page.goto(`${BASE_PATH}/admin/users/neu`);
+  await page.goto(`${BASE_PATH}/admin`);
+  await page.getByRole("link", { name: "Richter:in hinzufügen" }).click();
   const email = users.email();
-  await page.getByRole("textbox", { name: "Name", exact: true }).fill("Judge A");
+  await page.getByRole("textbox", { name: /^Name/ }).fill("Judge A");
   await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(email);
   await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByRole("alert")).toContainText("Gespeichert");
+  await expect(page).toHaveURL(`${baseURL}/admin`);
   const judge = await db
     .selectFrom("user")
     .select(["id", "name", "email", "roles"])
@@ -81,60 +82,13 @@ test("an administrator assigns a judge's court, which the judge's Terminanfragen
     await expect(judgePage).toHaveURL(/\/overview\/[^/]+\/created$/);
     const sentId = new URL(judgePage.url()).pathname.split("/").at(-2)!;
 
-    // A second Terminanfrage stays a draft.
-    await judgePage.goto(`${BASE_PATH}/overview/new`);
-    await judgePage.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 2/26");
-    await judgePage.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
-    const draftId = judgePage.url().split("/overview/")[1]!.split("/")[0]!;
-
-    // The administrator moves the judge to another court.
-    await page.goto(`${BASE_PATH}/admin/users`);
-    await page.getByRole("link", { name: `${email} bearbeiten` }).click();
-    await expect(page.getByRole("combobox", { name: "Gericht" })).toHaveValue("B2402");
-    await page.getByRole("combobox", { name: "Gericht" }).selectOption("D2000");
-    await page.getByRole("button", { name: "Speichern" }).click();
-    await expect(page.getByRole("alert")).toContainText("Gespeichert");
-    await expect(page.getByRole("row").filter({ hasText: email })).toContainText(
-      "Oberlandesgericht München",
-    );
-
-    // The draft moved with the judge; the sent Terminanfrage keeps its court.
-    const courts = await db
-      .selectFrom("appointment")
-      .select(["id", "court_code"])
-      .where("id", "in", [sentId, draftId])
-      .execute();
-    expect(Object.fromEntries(courts.map(({ id, court_code }) => [id, court_code]))).toEqual({
-      [sentId]: "B2402",
-      [draftId]: "D2000",
-    });
     expect(
       await db
-        .selectFrom("richter")
+        .selectFrom("appointment")
         .select("court_code")
-        .where("user_id", "=", judge.id)
+        .where("id", "=", sentId)
         .executeTakeFirstOrThrow(),
-    ).toEqual({ court_code: "D2000" });
-
-    // Taking the role richter away keeps the court for when it comes back.
-    await page.getByRole("link", { name: `${email} bearbeiten` }).click();
-    await page.getByRole("checkbox", { name: "Richter", exact: true }).uncheck();
-    await page.getByRole("checkbox", { name: "Kläger", exact: true }).check();
-    // An assigned court can be changed but not cleared.
-    await expect(
-      page
-        .getByRole("combobox", { name: "Gericht" })
-        .getByRole("option", { name: "Bitte auswählen" }),
-    ).toHaveCount(0);
-    await page.getByRole("button", { name: "Speichern" }).click();
-    await expect(page.getByRole("alert")).toContainText("Gespeichert");
-    expect(
-      await db
-        .selectFrom("richter")
-        .select("court_code")
-        .where("user_id", "=", judge.id)
-        .executeTakeFirstOrThrow(),
-    ).toEqual({ court_code: "D2000" });
+    ).toEqual({ court_code: "B2402" });
   } finally {
     await judgeContext.close();
   }

@@ -43,9 +43,16 @@ const OTHER_REGION = "Sonstige";
 
 const compareGerman = (a: string, b: string) => a.localeCompare(b, "de");
 
-const names = new Map<string, string>(
-  codeList.daten.map(([code = "", name = ""]) => [code, name] as const),
-);
+// A court of our own next to the code list, for administrators and anyone trying the service out.
+// Its code has a hyphen, which no code of GDS.Gerichte has, so the two cannot clash. The first
+// letter F places it in Berlin, for its group and its public holidays (see holidays.server.ts).
+export const TESTGERICHT = { code: "F-TEST", name: "Testgericht" } as const;
+const TEST_GROUP = "Test";
+
+const names = new Map<string, string>([
+  ...codeList.daten.map(([code = "", name = ""]) => [code, name] as const),
+  [TESTGERICHT.code, TESTGERICHT.name],
+]);
 
 const isPickable = (code: string, name: string) =>
   !name.startsWith(DISSOLVED_PREFIX) &&
@@ -68,13 +75,15 @@ export function courtName(code: string | null | undefined): string | undefined {
   return name.startsWith(DISSOLVED_PREFIX) ? name.slice(DISSOLVED_PREFIX.length) : name;
 }
 
-// The Bund comes first, then the Länder by name, and anything unknown last.
-const rank = (label: string) => (label === "Bund" ? 0 : label === OTHER_REGION ? 2 : 1);
+// Testgericht comes first, then the Bund, then the Länder by name, and anything unknown last.
+const rank = (label: string) =>
+  label === TEST_GROUP ? 0 : label === "Bund" ? 1 : label === OTHER_REGION ? 3 : 2;
 
 function groupCourts(): CourtGroup[] {
   const groups = new Map<string, Court[]>();
   for (const [code, name] of pickable) {
-    const label = REGIONS[code.charAt(0)] ?? OTHER_REGION;
+    const label =
+      code === TESTGERICHT.code ? TEST_GROUP : (REGIONS[code.charAt(0)] ?? OTHER_REGION);
     const courts = groups.get(label) ?? [];
     courts.push({ code, name });
     groups.set(label, courts);
