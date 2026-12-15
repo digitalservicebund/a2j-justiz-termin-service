@@ -73,6 +73,14 @@ describe("renderSurveyFinishedEmail", () => {
       expect(second!.getFirstPropertyValue("status")).toBe("CANCELLED");
       expect(first!.getFirstPropertyValue("sequence")).toBe(4);
     });
+
+    it("does not name the participants in the calendar", () => {
+      const mail = render("all-answered");
+      const calendar = mail.attachments.find(({ filename }) => filename === "terminanfrage.ics")!;
+      const content = String(calendar.content).replace(/\r\n /g, "");
+      expect(content).not.toContain("Guest A");
+      expect(content).not.toContain("Guest B");
+    });
   });
 
   it("names the court and the Aktenzeichen", () => {
