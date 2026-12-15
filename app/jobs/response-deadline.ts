@@ -43,7 +43,7 @@ export const responseDeadlineTask: DailyTask = {
 };
 
 // Returns how many reminders failed.
-async function sendReminders(context: DailyContext, today: string): Promise<number> {
+async function sendReminders(context: DailyContext, today: Temporal.PlainDate): Promise<number> {
   let failures = 0;
   for (const appointmentId of await listRemindersDue(context.db, today)) {
     try {
@@ -119,7 +119,10 @@ async function remind(
 }
 
 // Returns how many notices failed.
-async function sendDeadlineNotices({ db }: DailyContext, today: string): Promise<number> {
+async function sendDeadlineNotices(
+  { db }: DailyContext,
+  today: Temporal.PlainDate,
+): Promise<number> {
   let failures = 0;
   for (const appointmentId of await listDeadlineNoticesDue(db, today)) {
     try {

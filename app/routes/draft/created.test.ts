@@ -45,18 +45,18 @@ describe("create-termin created route", () => {
       status: "open",
       universalToken: "tok1",
       aktenzeichen: "574 C 65412/26",
-      responseDeadline: "2026-09-10",
+      responseDeadline: Temporal.PlainDate.from("2026-09-10"),
       // 10:00 and 14:00 Berlin time in summer are 08:00 and 12:00 UTC.
       slots: [
         {
           id: "s1",
-          start: new Date("2026-09-24T12:00:00Z"),
-          end: new Date("2026-09-24T13:00:00Z"),
+          start: Temporal.Instant.from("2026-09-24T12:00:00Z"),
+          end: Temporal.Instant.from("2026-09-24T13:00:00Z"),
         },
         {
           id: "s2",
-          start: new Date("2026-09-17T08:00:00Z"),
-          end: new Date("2026-09-17T09:00:00Z"),
+          start: Temporal.Instant.from("2026-09-17T08:00:00Z"),
+          end: Temporal.Instant.from("2026-09-17T09:00:00Z"),
         },
       ],
     });
@@ -110,7 +110,7 @@ describe("create-termin created route", () => {
   });
 
   it("counts the guests the app invited and names those whose invitation failed", async () => {
-    const at = new Date();
+    const at = Temporal.Now.instant();
     vi.mocked(listGuests).mockResolvedValue([
       {
         id: "p1",

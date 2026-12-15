@@ -1,8 +1,7 @@
 import { isLongEnough, windowKey, type SlotWindow } from "~/core/domain/availability";
-import { toWallClock, wallClockToInstant } from "~/core/domain/time/berlin.server";
 import { formatTime } from "~/core/domain/time/format";
 import type { TimeRange } from "~/core/domain/time/time-range";
-import { checkWallClock } from "~/core/domain/time/wall-clock";
+import { berlinInstant, checkBerlinTime, inBerlin } from "~/core/domain/time/time-zone";
 import { formatMinutes } from "~/routes/draft/schema";
 
 import { messages, type SelectErrors, type SelectValues } from "./select.schema";
@@ -29,13 +28,13 @@ export function validateSelection(
     return { success: false, errors: { start: messages.start } };
 
   // The start is on the day the window starts, which is the day it ends on as well.
-  const { year, month, day } = toWallClock(chosen.start);
-  const wallClock = { year, month, day, hour, minute };
-  if (checkWallClock(wallClock) !== "ok") {
+  const dateTime = inBerlin(chosen.start).toPlainDate().toPlainDateTime({ hour, minute });
+  if (checkBerlinTime(dateTime) !== "ok") {
     return { success: false, errors: { start: messages.notExactlyOnce } };
   }
-  const start = wallClockToInstant(wallClock);
-  if (start < chosen.start || start >= chosen.end) {
+  const start = berlinInstant(dateTime);
+  const { compare } = Temporal.Instant;
+  if (compare(start, chosen.start) < 0 || compare(start, chosen.end) >= 0) {
     return {
       success: false,
       errors: { start: messages.outside(formatTime(chosen.start), formatTime(chosen.end)) },
@@ -43,7 +42,7 @@ export function validateSelection(
   }
   const window = { start, end: chosen.end };
   if (minDurationMinutes !== null && !isLongEnough(window, minDurationMinutes)) {
-    const latest = new Date(chosen.end.getTime() - minDurationMinutes * 60_000);
+    const latest = chosen.end.subtract({ minutes: minDurationMinutes });
     return {
       success: false,
       errors: { start: messages.tooShort(formatTime(latest), formatMinutes(minDurationMinutes)) },

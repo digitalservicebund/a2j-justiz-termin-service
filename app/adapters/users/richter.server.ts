@@ -5,6 +5,7 @@ import {
   type NotificationSettings,
 } from "../../core/domain/notification-settings.ts";
 import { responseWorkingDays } from "../../core/domain/response-deadline.ts";
+import { instantToSql } from "../../core/domain/time/sql.ts";
 import type { Database } from "../../database/types.ts";
 
 // The court of the user, as a code of GDS.Gerichte. Null when no administrator has assigned one.
@@ -148,15 +149,16 @@ export async function hasCompletedSetup(db: Kysely<Database>, userId: string): P
 export async function completeSetup(
   db: Kysely<Database>,
   userId: string,
-  now: Date,
+  now: Temporal.Instant,
 ): Promise<void> {
+  const at = instantToSql(now);
   await db
     .insertInto("richter")
-    .values({ user_id: userId, setup_completed_at: now })
+    .values({ user_id: userId, setup_completed_at: at })
     .onConflict((oc) =>
       oc.column("user_id").doUpdateSet((eb) => ({
-        setup_completed_at: eb.fn.coalesce("richter.setup_completed_at", eb.val(now)),
-        updated_at: now,
+        setup_completed_at: eb.fn.coalesce("richter.setup_completed_at", eb.val(at)),
+        updated_at: at,
       })),
     )
     .execute();

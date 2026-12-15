@@ -38,7 +38,7 @@ export const draftSlotInputs: SlotInput[] = [
 ];
 
 // The Rückmeldedatum of the sample draft: a Monday before the first slot.
-export const draftResponseDeadline = "2099-01-12";
+export const draftResponseDeadline = Temporal.PlainDate.from("2099-01-12");
 
 // A row of the table of time slots, as the loader describes it.
 const slotRow = (
@@ -48,7 +48,13 @@ const slotRow = (
   beforeDeadline = false,
 ) => ({
   id: `s${index + 1}`,
-  date: formatCalendarDate(Number(input.year), Number(input.month), Number(input.day)),
+  date: formatCalendarDate(
+    Temporal.PlainDate.from({
+      year: Number(input.year),
+      month: Number(input.month),
+      day: Number(input.day),
+    }),
+  ),
   time: `${input.startHour}:${input.startMinute} bis ${input.endHour}:${input.endMinute}`,
   holiday,
   beforeDeadline,
@@ -136,7 +142,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       },
       loaderData: {
         ...filled,
-        responseDeadline: toDateInput("2099-01-19"),
+        responseDeadline: toDateInput(Temporal.PlainDate.from("2099-01-19")),
         draft: {
           ...draft,
           slots: draftSlotInputs.map((input, index) =>
@@ -153,7 +159,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       },
       loaderData: {
         ...filled,
-        responseDeadline: toDateInput("2099-01-10"),
+        responseDeadline: toDateInput(Temporal.PlainDate.from("2099-01-10")),
         note: { weekend: "Samstag" },
       },
     },
@@ -165,7 +171,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       },
       loaderData: {
         ...filled,
-        responseDeadline: toDateInput("2099-01-01"),
+        responseDeadline: toDateInput(Temporal.PlainDate.from("2099-01-01")),
         note: { holiday: { name: "Neujahr", certain: true } },
       },
     },
@@ -181,7 +187,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       actionData: {
         aktenzeichen: "574 C 2/99",
         minDuration: "30",
-        responseDeadline: toDateInput("2020-01-13"),
+        responseDeadline: toDateInput(Temporal.PlainDate.from("2020-01-13")),
         errors: { responseDeadline: messages.responseDeadlinePast, rows: {} },
       },
     },

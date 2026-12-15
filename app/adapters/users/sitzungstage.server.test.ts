@@ -21,7 +21,11 @@ describe("listSitzungstage", () => {
 
     expect(await listSitzungstage(db, "j1")).toEqual([
       { id: "a", weekday: 2, hours: null },
-      { id: "b", weekday: 4, hours: { start: 10 * 60, end: 15 * 60 + 30 } },
+      {
+        id: "b",
+        weekday: 4,
+        hours: { start: Temporal.PlainTime.from("10:00"), end: Temporal.PlainTime.from("15:30") },
+      },
     ]);
   });
 
@@ -41,7 +45,10 @@ describe("addSitzungstag", () => {
     }));
 
     await addSitzungstag(db, "j1", { weekday: 1, hours: null });
-    await addSitzungstag(db, "j1", { weekday: 3, hours: { start: 9 * 60, end: 12 * 60 + 30 } });
+    await addSitzungstag(db, "j1", {
+      weekday: 3,
+      hours: { start: Temporal.PlainTime.from("09:00"), end: Temporal.PlainTime.from("12:30") },
+    });
 
     expect(queries[0]!.parameters).toEqual(["j1", 1, null, null]);
     expect(queries[1]!.parameters).toEqual(["j1", 3, "09:00", "12:30"]);
@@ -64,7 +71,10 @@ describe("getHearingHours", () => {
       rows: [{ hearing_start_time: "08:30:00", hearing_end_time: "16:00:00" }],
     }));
 
-    expect(await getHearingHours(db, "j1")).toEqual({ start: 8 * 60 + 30, end: 16 * 60 });
+    expect(await getHearingHours(db, "j1")).toEqual({
+      start: Temporal.PlainTime.from("08:30"),
+      end: Temporal.PlainTime.from("16:00"),
+    });
   });
 });
 
@@ -72,7 +82,10 @@ describe("setHearingHours", () => {
   it("creates the row or updates the hours, and leaves the rest alone", async () => {
     const { db, queries } = fakeDb();
 
-    await setHearingHours(db, "j1", { start: 8 * 60 + 30, end: 16 * 60 });
+    await setHearingHours(db, "j1", {
+      start: Temporal.PlainTime.from("08:30"),
+      end: Temporal.PlainTime.from("16:00"),
+    });
     await setHearingHours(db, "j1", null);
 
     const [{ sql, parameters }] = queries as [(typeof queries)[0]];
@@ -94,7 +107,7 @@ describe("getHearingSchedule", () => {
     );
 
     expect(await getHearingSchedule(db, "j1")).toEqual({
-      hours: { start: 8 * 60 + 30, end: 16 * 60 },
+      hours: { start: Temporal.PlainTime.from("08:30"), end: Temporal.PlainTime.from("16:00") },
       sitzungstage: [{ id: "a", weekday: 2, hours: null }],
     });
   });

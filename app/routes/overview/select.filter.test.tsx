@@ -33,15 +33,15 @@ const url = "http://localhost:3000/overview/a1/select/filter";
 
 const slot = {
   id: "s1",
-  start: new Date("2026-09-17T13:30:00Z"),
-  end: new Date("2026-09-17T16:00:00Z"),
+  start: Temporal.Instant.from("2026-09-17T13:30:00Z"),
+  end: Temporal.Instant.from("2026-09-17T16:00:00Z"),
 };
 
 const open = {
   id: "a1",
   status: "open" as const,
   aktenzeichen: "574 C 65412/26",
-  responseDeadline: "2026-09-10" as string | null,
+  responseDeadline: Temporal.PlainDate.from("2026-09-10") as Temporal.PlainDate | null,
   slots: [slot],
 };
 

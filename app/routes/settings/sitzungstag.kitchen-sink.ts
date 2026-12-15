@@ -8,7 +8,7 @@ import type { SitzungstagContext } from "./sitzungstag-page";
 
 const thursday = toSitzungstagInput({
   weekday: 4,
-  hours: { start: 10 * 60, end: 15 * 60 + 30 },
+  hours: { start: Temporal.PlainTime.from("10:00"), end: Temporal.PlainTime.from("15:30") },
 });
 
 const invalidTimes: SitzungstagInput = {

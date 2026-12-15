@@ -30,7 +30,11 @@ const judge: AuthUser = {
 };
 
 const tuesday = { id: "s1", weekday: 2 as const, hours: null };
-const thursday = { id: "s2", weekday: 4 as const, hours: { start: 9 * 60, end: 16 * 60 } };
+const thursday = {
+  id: "s2",
+  weekday: 4 as const,
+  hours: { start: Temporal.PlainTime.from("09:00"), end: Temporal.PlainTime.from("16:00") },
+};
 
 const url = (id: string) => `http://localhost/einstellungen/sitzungstage/${id}`;
 const get = (id: string) => ({ request: new Request(url(id)), params: { sitzungstagId: id } });
@@ -107,7 +111,7 @@ describe("sitzungstag route", () => {
       expect(outcome).toMatchObject({ status: 302, location: "/einstellungen" });
       expect(addSitzungstag).toHaveBeenCalledWith({ db: true }, "j1", {
         weekday: 3,
-        hours: { start: 13 * 60, end: 17 * 60 },
+        hours: { start: Temporal.PlainTime.from("13:00"), end: Temporal.PlainTime.from("17:00") },
       });
       expect(updateSitzungstag).not.toHaveBeenCalled();
     });
@@ -128,7 +132,7 @@ describe("sitzungstag route", () => {
       expect(outcome).toMatchObject({ status: 302, location: "/einstellungen" });
       expect(updateSitzungstag).toHaveBeenCalledWith({ db: true }, "j1", "s1", {
         weekday: 2,
-        hours: { start: 10 * 60, end: 11 * 60 },
+        hours: { start: Temporal.PlainTime.from("10:00"), end: Temporal.PlainTime.from("11:00") },
       });
       expect(addSitzungstag).not.toHaveBeenCalled();
     });

@@ -6,6 +6,7 @@ import {
 import { formatDayWithWeekday, formatTime } from "~/core/domain/time/format";
 import type { TimeRange } from "~/core/domain/time/time-range";
 import { berlinDay } from "~/core/domain/time/time-zone";
+import { dayToWire } from "~/core/domain/time/wire";
 
 type Status = "confirmed" | "tentative" | "cancelled";
 
@@ -38,17 +39,20 @@ type Part = TimeRange & { status: Status };
 // before and after: 10:00 to 14:00 with 10:00 to 11:00 and 13:00 to 14:00 left becomes three parts,
 // the middle one cancelled. A slot without anything left is one cancelled part.
 function partsOf({ start, end, remaining }: AnsweredSlot): Part[] {
+  const { compare } = Temporal.Instant;
   const parts: Part[] = [];
   let from = start;
   for (const window of remaining) {
-    const windowStart = window.start > from ? window.start : from;
-    const windowEnd = window.end < end ? window.end : end;
-    if (windowEnd <= windowStart) continue;
-    if (windowStart > from) parts.push({ start: from, end: windowStart, status: "cancelled" });
+    const windowStart = compare(window.start, from) > 0 ? window.start : from;
+    const windowEnd = compare(window.end, end) < 0 ? window.end : end;
+    if (compare(windowEnd, windowStart) <= 0) continue;
+    if (compare(windowStart, from) > 0) {
+      parts.push({ start: from, end: windowStart, status: "cancelled" });
+    }
     parts.push({ start: windowStart, end: windowEnd, status: "tentative" });
     from = windowEnd;
   }
-  if (end > from) parts.push({ start: from, end, status: "cancelled" });
+  if (compare(end, from) > 0) parts.push({ start: from, end, status: "cancelled" });
   return parts;
 }
 
@@ -58,7 +62,10 @@ const times = ({ start, end }: TimeRange) => `${formatTime(start)} bis ${formatT
 // Terminanfrage shows the chosen window. An open one shows each slot, split into what the answers
 // left of it and, marked as cancelled, what they ruled out. An event that started on an earlier day
 // and has not ended yet is still shown, on the day it started.
-export function buildAgenda(appointments: readonly FeedAppointment[], now: Date): AgendaDay[] {
+export function buildAgenda(
+  appointments: readonly FeedAppointment[],
+  now: Temporal.Instant,
+): AgendaDay[] {
   const today = berlinDay(now);
   const events = appointments.flatMap((appointment) => {
     const { id, aktenzeichen, confirmed, slots } = appointment;
@@ -86,17 +93,21 @@ export function buildAgenda(appointments: readonly FeedAppointment[], now: Date)
       }));
     });
   });
-  const upcoming = events.filter(({ start, end }) => berlinDay(start) >= today || end > now);
+  const upcoming = events.filter(
+    ({ start, end }) =>
+      Temporal.PlainDate.compare(berlinDay(start), today) >= 0 ||
+      Temporal.Instant.compare(end, now) > 0,
+  );
   upcoming.sort(
     (a, b) =>
-      a.start.getTime() - b.start.getTime() ||
-      a.end.getTime() - b.end.getTime() ||
+      Temporal.Instant.compare(a.start, b.start) ||
+      Temporal.Instant.compare(a.end, b.end) ||
       a.aktenzeichen.localeCompare(b.aktenzeichen, "de"),
   );
 
   const days: AgendaDay[] = [];
   for (const { start, end, ...event } of upcoming) {
-    const key = berlinDay(start);
+    const key = dayToWire(berlinDay(start));
     const entry: AgendaEntry = { ...event, time: times({ start, end }) };
     const last = days.at(-1);
     if (last?.key === key) last.entries.push(entry);

@@ -29,10 +29,10 @@ const download = () =>
 
 const slot = (id: string, start: string, end: string) => ({
   id,
-  start: new Date(start),
-  end: new Date(end),
+  start: Temporal.Instant.from(start),
+  end: Temporal.Instant.from(end),
   responses: [],
-  remaining: [{ start: new Date(start), end: new Date(end) }],
+  remaining: [{ start: Temporal.Instant.from(start), end: Temporal.Instant.from(end) }],
 });
 
 const open: FeedAppointment = {
@@ -51,8 +51,8 @@ const confirmed: FeedAppointment = {
   ...open,
   confirmed: {
     slotId: "s1",
-    start: new Date("2026-09-17T09:00:00Z"),
-    end: new Date("2026-09-17T10:30:00Z"),
+    start: Temporal.Instant.from("2026-09-17T09:00:00Z"),
+    end: Temporal.Instant.from("2026-09-17T10:30:00Z"),
   },
   slots: [open.slots[0]!],
 };
@@ -61,8 +61,10 @@ const events = (body: string) =>
   new ICAL.Component(ICAL.parse(body)).getAllSubcomponents("vevent").map((event) => ({
     status: event.getFirstPropertyValue("status"),
     summary: event.getFirstPropertyValue("summary"),
-    start: new ICAL.Event(event).startDate.toJSDate(),
-    end: new ICAL.Event(event).endDate.toJSDate(),
+    start: Temporal.Instant.fromEpochMilliseconds(
+      new ICAL.Event(event).startDate.toJSDate().getTime(),
+    ),
+    end: Temporal.Instant.fromEpochMilliseconds(new ICAL.Event(event).endDate.toJSDate().getTime()),
   }));
 
 describe("judge's calendar file route", () => {
@@ -108,14 +110,14 @@ describe("judge's calendar file route", () => {
       {
         status: "TENTATIVE",
         summary: "Vorläufig: Verhandlung 574 C 65412/26",
-        start: new Date("2026-09-17T08:00:00Z"),
-        end: new Date("2026-09-17T12:00:00Z"),
+        start: Temporal.Instant.from("2026-09-17T08:00:00Z"),
+        end: Temporal.Instant.from("2026-09-17T12:00:00Z"),
       },
       {
         status: "TENTATIVE",
         summary: "Vorläufig: Verhandlung 574 C 65412/26",
-        start: new Date("2026-09-21T07:00:00Z"),
-        end: new Date("2026-09-21T09:00:00Z"),
+        start: Temporal.Instant.from("2026-09-21T07:00:00Z"),
+        end: Temporal.Instant.from("2026-09-21T09:00:00Z"),
       },
     ]);
   });
@@ -129,8 +131,8 @@ describe("judge's calendar file route", () => {
       {
         status: "CONFIRMED",
         summary: "Bestätigt: Verhandlung 574 C 65412/26",
-        start: new Date("2026-09-17T09:00:00Z"),
-        end: new Date("2026-09-17T10:30:00Z"),
+        start: Temporal.Instant.from("2026-09-17T09:00:00Z"),
+        end: Temporal.Instant.from("2026-09-17T10:30:00Z"),
       },
     ]);
     // A file is not synchronized, unlike the feed.

@@ -2,7 +2,7 @@ import { easterSunday } from "../time/easter.server.ts";
 import courtSeats from "./court-seats.json" with { type: "json" };
 import localHolidays from "./local-holidays.json" with { type: "json" };
 
-// The public holidays at a court. Uses Temporal, so it must only run on the server.
+// The public holidays at a court. It holds the rules of every Land, so it only runs on the server.
 //
 // The Bundesland decides most of them, by its Feiertagsgesetz. Some only hold in some municipalities
 // of Bayern, Sachsen and Thüringen; court-seats.json says where each court sits and
@@ -210,23 +210,27 @@ export function holidaysOf(state: State | undefined, year: number): Map<string, 
   return days;
 }
 
-// The public holiday on a Berlin day "YYYY-MM-DD" at the court, or undefined on a working day.
-export function holidayAt(courtCode: string | null | undefined, day: string): Holiday | undefined {
+// The public holiday on a Berlin day at the court, or undefined on a working day.
+export function holidayAt(
+  courtCode: string | null | undefined,
+  date: Temporal.PlainDate,
+): Holiday | undefined {
   const state = holidayStateOf(courtCode);
-  const year = Number(day.slice(0, 4));
+  const { year } = date;
+  const day = date.toString();
   const name = holidaysOf(state, year).get(day);
   if (name) return { name, certain: true };
   if (!courtCode || !state) return undefined;
 
   for (const holiday of local) {
     if (holiday.state !== state) continue;
-    if (holiday.dateOf(year)?.toString() !== day) continue;
+    if (!holiday.dateOf(year)?.equals(date)) continue;
     const holds = localHolidayAt(holiday, courtCode);
     if (holds !== undefined) return { name: holiday.name, certain: holds };
   }
   return undefined;
 }
 
-// Whether a Berlin day "YYYY-MM-DD" is a public holiday in every Bundesland.
-export const isNationwideHoliday = (day: string): boolean =>
-  holidaysOf(undefined, Number(day.slice(0, 4))).has(day);
+// Whether a Berlin day is a public holiday in every Bundesland.
+export const isNationwideHoliday = (day: Temporal.PlainDate): boolean =>
+  holidaysOf(undefined, day.year).has(day.toString());

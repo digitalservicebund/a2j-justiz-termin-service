@@ -1,9 +1,6 @@
 import html from "html-template-tag";
 
-import {
-  formatResponseDeadline,
-  formatResponseDeadlineDay,
-} from "../../core/domain/time/format.ts";
+import { formatResponseDeadline, formatCalendarDate } from "../../core/domain/time/format.ts";
 import {
   Divider,
   Facts,
@@ -24,8 +21,8 @@ export type DeadlineReminderEmail = {
   aktenzeichen: string;
   // The name of the court. Older Terminanfragen have none.
   court: string | null;
-  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD": today.
-  responseDeadline: string;
+  // The Rückmeldedatum, a Berlin day: today.
+  responseDeadline: Temporal.PlainDate;
   // The guest's personal survey link.
   surveyUrl: string;
 };
@@ -62,7 +59,7 @@ function renderText(email: DeadlineReminderEmail) {
 // Reminds a guest who has not answered yet, on the day of the Rückmeldedatum, with their personal
 // survey link.
 export function renderDeadlineReminderEmail(email: DeadlineReminderEmail) {
-  const preheader = `Rückmeldung spätestens am ${formatResponseDeadlineDay(email.responseDeadline)}.`;
+  const preheader = `Rückmeldung spätestens am ${formatCalendarDate(email.responseDeadline)}.`;
   return {
     subject: SUBJECT,
     text: renderText(email),

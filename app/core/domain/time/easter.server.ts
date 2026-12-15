@@ -1,5 +1,4 @@
-// The date of Easter, which the moving public holidays count from. Uses Temporal, so it must only
-// run on the server.
+// The date of Easter, which the moving public holidays count from.
 
 // Easter Sunday of the Gregorian calendar, by the anonymous Gregorian algorithm (Meeus/Jones/Butcher).
 export function easterSunday(year: number): Temporal.PlainDate {

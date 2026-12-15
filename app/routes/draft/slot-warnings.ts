@@ -8,7 +8,7 @@ import {
   formatIsoWeekday,
   formatWeekdayOfCalendarDay,
 } from "~/core/domain/time/format";
-import { toSqlTime, type TimeOfDay } from "~/core/domain/time/time-of-day";
+import { toHoursAndMinutes } from "~/core/domain/time/time-of-day";
 
 // A public holiday on the day of a time slot. Nationwide when it holds in every Bundesland, so the
 // court does not matter; uncertain when it only holds in some places and the sources do not say
@@ -33,7 +33,11 @@ function holidayWarning(date: string, { name, certain, nationwide }: SlotHoliday
     : `Am ${date} ist Feiertag am Gericht (${name}).`;
 }
 
-function sitzungstagWarning(day: string, date: string, sitzungstage: readonly SitzungstagEntry[]) {
+function sitzungstagWarning(
+  day: Temporal.PlainDate,
+  date: string,
+  sitzungstage: readonly SitzungstagEntry[],
+) {
   const weekdays = [...sitzungstage].sort(compareSitzungstage).map((entry) => entry.weekday);
   const names = joinGerman(weekdays.map(formatIsoWeekday));
   const yours =
@@ -43,10 +47,13 @@ function sitzungstagWarning(day: string, date: string, sitzungstage: readonly Si
   return `Der ${date} ist ein ${formatWeekdayOfCalendarDay(day)}. ${yours}`;
 }
 
-// Why the judge may not want to offer a time slot on a Berlin day "YYYY-MM-DD": a public holiday at
-// the court, or a day that is not one of the judge's Sitzungstage. These are warnings, not errors:
-// the judge may still offer the day. A judge without Sitzungstage is not warned about them.
-export function slotWarnings(day: string, { holiday, sitzungstage }: SlotWarningContext): string[] {
+// Why the judge may not want to offer a time slot on a Berlin day: a public holiday at the court, or
+// a day that is not one of the judge's Sitzungstage. These are warnings, not errors: the judge may
+// still offer the day. A judge without Sitzungstage is not warned about them.
+export function slotWarnings(
+  day: Temporal.PlainDate,
+  { holiday, sitzungstage }: SlotWarningContext,
+): string[] {
   const date = formatCalendarDay(day);
   const warnings: string[] = [];
   if (holiday) warnings.push(holidayWarning(date, holiday));
@@ -63,7 +70,7 @@ export const slotFingerprint = ({
   start,
   end,
 }: {
-  day: string;
-  start: TimeOfDay;
-  end: TimeOfDay;
-}) => `${day}T${toSqlTime(start)}/${toSqlTime(end)}`;
+  day: Temporal.PlainDate;
+  start: Temporal.PlainTime;
+  end: Temporal.PlainTime;
+}) => `${day.toString()}T${toHoursAndMinutes(start)}/${toHoursAndMinutes(end)}`;

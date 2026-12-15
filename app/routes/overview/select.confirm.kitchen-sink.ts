@@ -8,10 +8,10 @@ import OverviewSelectConfirm from "./select.confirm";
 
 const window = {
   slotId: "s1",
-  start: new Date("2099-11-09T09:00:00Z"),
-  end: new Date("2099-11-09T13:00:00Z"),
+  start: Temporal.Instant.from("2099-11-09T09:00:00Z"),
+  end: Temporal.Instant.from("2099-11-09T13:00:00Z"),
 };
-const start = new Date("2099-11-09T10:30:00Z");
+const start = Temporal.Instant.from("2099-11-09T10:30:00Z");
 
 export const overviewSelectConfirmEntry = kitchenSinkEntry<typeof route>({
   id: "termin-bestaetigen",

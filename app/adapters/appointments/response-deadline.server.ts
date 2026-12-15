@@ -3,6 +3,7 @@ import { sql, type Kysely } from "kysely";
 import type { GuestToRemind } from "../../core/domain/deadline-reminder.ts";
 import type { ErvSettlement, InvitationStatus } from "../../core/domain/invitation.ts";
 import { notificationSettings } from "../../core/domain/notification-settings.ts";
+import { dayFromSql, dayToSql, instantFromSql } from "../../core/domain/time/sql.ts";
 import type { Database } from "../../database/types.ts";
 
 // What the daily job reads and claims around the Rückmeldedatum. Each step claims its Terminanfrage
@@ -10,7 +11,7 @@ import type { Database } from "../../database/types.ts";
 // started again, send every reminder and every notice at most once. The update also checks that the
 // Terminanfrage is still open, right before sending.
 //
-// `today` is the Berlin day "YYYY-MM-DD" of the run.
+// `today` is the Berlin day of the run.
 
 // A Terminanfrage the job claimed, with what its messages say about it.
 export type ClaimedAppointment = {
@@ -19,7 +20,7 @@ export type ClaimedAppointment = {
   aktenzeichen: string;
   // The code of the court in GDS.Gerichte. Older Terminanfragen have none.
   courtCode: string | null;
-  responseDeadline: string;
+  responseDeadline: Temporal.PlainDate;
 };
 
 // A guest of a claimed Terminanfrage, with what reminding them needs.
@@ -31,12 +32,15 @@ export type ReminderGuest = GuestToRemind & {
 
 // The open Terminanfragen whose guests are to be reminded today: the deadline is today and their
 // reminders were not sent yet.
-export async function listRemindersDue(db: Kysely<Database>, today: string): Promise<string[]> {
+export async function listRemindersDue(
+  db: Kysely<Database>,
+  today: Temporal.PlainDate,
+): Promise<string[]> {
   const rows = await db
     .selectFrom("appointment")
     .select("id")
     .where("status", "=", "open")
-    .where("response_deadline", "=", today)
+    .where("response_deadline", "=", dayToSql(today))
     .where("reminder_sent_at", "is", null)
     .orderBy("id")
     .execute();
@@ -48,14 +52,14 @@ export async function listRemindersDue(db: Kysely<Database>, today: string): Pro
 export async function claimReminders(
   db: Kysely<Database>,
   appointmentId: string,
-  today: string,
+  today: Temporal.PlainDate,
 ): Promise<ClaimedAppointment | undefined> {
   const row = await db
     .updateTable("appointment")
     .set({ reminder_sent_at: sql`NOW()` })
     .where("id", "=", appointmentId)
     .where("status", "=", "open")
-    .where("response_deadline", "=", today)
+    .where("response_deadline", "=", dayToSql(today))
     .where("reminder_sent_at", "is", null)
     .returning(["id", "user_id", "aktenzeichen", "court_code", "response_deadline"])
     .executeTakeFirst();
@@ -113,7 +117,11 @@ export async function listGuestsToRemind(
             answered: Boolean(guest.answered),
             invitations: invitations
               .filter(({ participant_id }) => participant_id === guest.id)
-              .map(({ channel, status, created_at }) => ({ channel, status, at: created_at })),
+              .map(({ channel, status, created_at }) => ({
+                channel,
+                status,
+                at: instantFromSql(created_at),
+              })),
           },
         ]
       : [],
@@ -166,13 +174,13 @@ export async function settleErvReminder(
 // told yet. A notice the job missed is still due later.
 export async function listDeadlineNoticesDue(
   db: Kysely<Database>,
-  today: string,
+  today: Temporal.PlainDate,
 ): Promise<string[]> {
   const rows = await db
     .selectFrom("appointment")
     .select("id")
     .where("status", "=", "open")
-    .where("response_deadline", "<", today)
+    .where("response_deadline", "<", dayToSql(today))
     .where("deadline_notified_at", "is", null)
     .orderBy("id")
     .execute();
@@ -195,7 +203,7 @@ export type ClaimedDeadlineNotice = ClaimedAppointment & {
 export async function claimDeadlineNotice(
   db: Kysely<Database>,
   appointmentId: string,
-  today: string,
+  today: Temporal.PlainDate,
 ): Promise<ClaimedDeadlineNotice | undefined> {
   return db.transaction().execute(async (trx) => {
     const row = await trx
@@ -203,7 +211,7 @@ export async function claimDeadlineNotice(
       .set({ deadline_notified_at: sql`NOW()` })
       .where("id", "=", appointmentId)
       .where("status", "=", "open")
-      .where("response_deadline", "<", today)
+      .where("response_deadline", "<", dayToSql(today))
       .where("deadline_notified_at", "is", null)
       .returning(["id", "user_id", "aktenzeichen", "court_code", "response_deadline"])
       .executeTakeFirst();
@@ -266,12 +274,13 @@ function claimed(row: {
   court_code: string | null;
   response_deadline: string | null;
 }): ClaimedAppointment {
+  // The claim only matches rows with a deadline.
+  if (row.response_deadline === null) throw new Error("A claimed Terminanfrage has no deadline");
   return {
     id: row.id,
     userId: row.user_id,
     aktenzeichen: row.aktenzeichen,
     courtCode: row.court_code,
-    // The claim only matches rows with a deadline.
-    responseDeadline: row.response_deadline ?? "",
+    responseDeadline: dayFromSql(row.response_deadline),
   };
 }

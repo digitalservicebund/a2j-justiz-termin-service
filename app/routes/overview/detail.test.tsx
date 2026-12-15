@@ -52,9 +52,21 @@ const request = () => new Request("http://localhost:3000/overview/a1");
 
 // 10:00 and 14:00 Berlin time in summer are 08:00 and 12:00 UTC.
 const slots = [
-  { id: "s1", start: new Date("2026-09-24T12:00:00Z"), end: new Date("2026-09-24T15:00:00Z") },
-  { id: "s2", start: new Date("2026-09-17T08:00:00Z"), end: new Date("2026-09-17T12:00:00Z") },
-  { id: "s3", start: new Date("2026-09-24T07:00:00Z"), end: new Date("2026-09-24T09:00:00Z") },
+  {
+    id: "s1",
+    start: Temporal.Instant.from("2026-09-24T12:00:00Z"),
+    end: Temporal.Instant.from("2026-09-24T15:00:00Z"),
+  },
+  {
+    id: "s2",
+    start: Temporal.Instant.from("2026-09-17T08:00:00Z"),
+    end: Temporal.Instant.from("2026-09-17T12:00:00Z"),
+  },
+  {
+    id: "s3",
+    start: Temporal.Instant.from("2026-09-24T07:00:00Z"),
+    end: Temporal.Instant.from("2026-09-24T09:00:00Z"),
+  },
 ];
 
 // The answers per slot, by slot id. Without any, nobody has answered.
@@ -91,7 +103,9 @@ const openAppointment = (responseDeadline?: string | null) => ({
   status: "open" as const,
   universalToken: "tok1",
   aktenzeichen: "574 C 65412/26",
-  responseDeadline,
+  responseDeadline: responseDeadline
+    ? Temporal.PlainDate.from(responseDeadline)
+    : (responseDeadline as null | undefined),
   slots,
 });
 
@@ -163,7 +177,7 @@ describe("overview detail route", () => {
         true,
       ],
     ])("says whether it is reached at %s", async (_name, at, reached) => {
-      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.useFakeTimers({ toFake: ["Date", "Temporal"] });
       vi.setSystemTime(new Date(at));
       vi.mocked(getAppointment).mockResolvedValue(openAppointment("2026-11-30"));
 
@@ -192,8 +206,8 @@ describe("overview detail route", () => {
       slots,
       // 13:30 Berlin time in August is 11:30 UTC; Monday 3 August 2020.
       confirmedSlot: {
-        start: new Date("2020-08-03T11:30:00Z"),
-        end: new Date("2020-08-03T12:30:00Z"),
+        start: Temporal.Instant.from("2020-08-03T11:30:00Z"),
+        end: Temporal.Instant.from("2020-08-03T12:30:00Z"),
       },
     });
 
@@ -230,8 +244,8 @@ describe("overview detail route", () => {
       slots,
       // 15:30 Berlin time in November is 14:30 UTC; Monday 9 November 2099.
       confirmedSlot: {
-        start: new Date("2099-11-09T14:30:00Z"),
-        end: new Date("2099-11-09T15:30:00Z"),
+        start: Temporal.Instant.from("2099-11-09T14:30:00Z"),
+        end: Temporal.Instant.from("2099-11-09T15:30:00Z"),
       },
     });
 
@@ -403,15 +417,15 @@ describe("OverviewDetail", () => {
     aktenzeichen: "574 C 65412/26",
     slots,
     confirmedSlot: {
-      start: new Date("2020-08-03T11:30:00Z"),
-      end: new Date("2020-08-03T12:30:00Z"),
+      start: Temporal.Instant.from("2020-08-03T11:30:00Z"),
+      end: Temporal.Instant.from("2020-08-03T12:30:00Z"),
     },
   };
   const confirmed = {
     ...past,
     confirmedSlot: {
-      start: new Date("2099-11-09T14:30:00Z"),
-      end: new Date("2099-11-09T15:30:00Z"),
+      start: Temporal.Instant.from("2099-11-09T14:30:00Z"),
+      end: Temporal.Instant.from("2099-11-09T15:30:00Z"),
     },
   };
   const open = {
@@ -583,8 +597,11 @@ describe("OverviewDetail", () => {
     });
 
     it("shows when the guests are asked to answer by", async () => {
-      vi.mocked(getAppointment).mockResolvedValue({ ...open, responseDeadline: "2026-11-30" });
-      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.mocked(getAppointment).mockResolvedValue({
+        ...open,
+        responseDeadline: Temporal.PlainDate.from("2026-11-30"),
+      });
+      vi.useFakeTimers({ toFake: ["Date", "Temporal"] });
       vi.setSystemTime(new Date("2026-11-20T12:00:00+01:00"));
 
       renderDetail();
@@ -598,8 +615,11 @@ describe("OverviewDetail", () => {
     });
 
     it("warns once the Rückmeldedatum is reached and links to the check of the time slots", async () => {
-      vi.mocked(getAppointment).mockResolvedValue({ ...open, responseDeadline: "2026-11-30" });
-      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.mocked(getAppointment).mockResolvedValue({
+        ...open,
+        responseDeadline: Temporal.PlainDate.from("2026-11-30"),
+      });
+      vi.useFakeTimers({ toFake: ["Date", "Temporal"] });
       vi.setSystemTime(new Date("2026-12-01T09:00:00+01:00"));
 
       renderDetail();
@@ -619,9 +639,12 @@ describe("OverviewDetail", () => {
     });
 
     it("shows the usual banner until the Rückmeldedatum is over", async () => {
-      vi.mocked(getAppointment).mockResolvedValue({ ...open, responseDeadline: "2026-11-30" });
+      vi.mocked(getAppointment).mockResolvedValue({
+        ...open,
+        responseDeadline: Temporal.PlainDate.from("2026-11-30"),
+      });
       answering({ s1: [yes("u1", "Person D")] });
-      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.useFakeTimers({ toFake: ["Date", "Temporal"] });
       vi.setSystemTime(new Date("2026-11-30T23:59:00+01:00"));
 
       renderDetail();
@@ -646,7 +669,7 @@ describe("OverviewDetail", () => {
       for (const appointment of [confirmed]) {
         vi.mocked(getAppointment).mockResolvedValue({
           ...appointment,
-          responseDeadline: "2026-11-30",
+          responseDeadline: Temporal.PlainDate.from("2026-11-30"),
         });
         const { unmount } = renderDetailWithUnmount();
 
@@ -667,8 +690,8 @@ const guests: Guest[] = [
     safeId: null,
     name: "Person A",
     invitations: [
-      { channel: "manual", at: new Date("2026-11-20T09:15:00Z"), status: "sent" },
-      { channel: "email", at: new Date("2026-11-19T07:00:00Z"), status: "sent" },
+      { channel: "manual", at: Temporal.Instant.from("2026-11-20T09:15:00Z"), status: "sent" },
+      { channel: "email", at: Temporal.Instant.from("2026-11-19T07:00:00Z"), status: "sent" },
     ],
   },
   { id: "p2", email: null, safeId: SAFE_ID, name: null, invitations: [] },
@@ -676,7 +699,7 @@ const guests: Guest[] = [
 
 // The SAFE-ID of an ERV invitation that was just handed over, one the ERV did not deliver and one
 // that got no reply in time.
-const ervGuest = (status: "pending" | "sent" | "failed", at: Date): Guest => ({
+const ervGuest = (status: "pending" | "sent" | "failed", at: Temporal.Instant): Guest => ({
   id: "p3",
   email: null,
   safeId: SAFE_ID,
@@ -692,7 +715,7 @@ const invitee: Invitee = {
   token: "tok-p1",
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
-  responseDeadline: "2026-09-10",
+  responseDeadline: Temporal.PlainDate.from("2026-09-10"),
   slots,
 };
 
@@ -725,7 +748,7 @@ describe("guest invitations", () => {
   it("words every invitation of the guests with its time", async () => {
     vi.mocked(listGuests).mockResolvedValue(guests);
 
-    const result = await loadGuestRows("1", "a1", new Date());
+    const result = await loadGuestRows("1", "a1", Temporal.Now.instant());
 
     expect(listGuests).toHaveBeenCalledWith({ db: true }, "1", "a1");
     expect(result).toEqual([
@@ -762,7 +785,7 @@ describe("guest invitations", () => {
   });
 
   it("offers to send again only the newest failed invitation of a channel of an open survey", async () => {
-    const at = new Date();
+    const at = Temporal.Now.instant();
     vi.mocked(listGuests).mockResolvedValue([
       {
         id: "p1",
@@ -788,7 +811,7 @@ describe("guest invitations", () => {
       },
     ]);
 
-    const result = await loadGuestRows("1", "a1", new Date(), { canResend: true });
+    const result = await loadGuestRows("1", "a1", Temporal.Now.instant(), { canResend: true });
 
     expect(result.map(({ invitations }) => invitations.map((i) => i.resend))).toEqual([
       ["email", "erv", undefined],
@@ -798,7 +821,10 @@ describe("guest invitations", () => {
   });
 
   it("marks a guest whose invitation did not go out in the table and offers to send it again", async () => {
-    vi.mocked(listGuests).mockResolvedValue([ervGuest("failed", new Date()), guests[1]!]);
+    vi.mocked(listGuests).mockResolvedValue([
+      ervGuest("failed", Temporal.Now.instant()),
+      guests[1]!,
+    ]);
     openWith();
 
     const result = await loader({ request: request(), params });
@@ -810,7 +836,7 @@ describe("guest invitations", () => {
   });
 
   it("does not offer to send again once the survey is closed", async () => {
-    vi.mocked(listGuests).mockResolvedValue([ervGuest("failed", new Date())]);
+    vi.mocked(listGuests).mockResolvedValue([ervGuest("failed", Temporal.Now.instant())]);
     vi.mocked(getAppointment).mockResolvedValue({
       id: "a1",
       status: "confirmed",
@@ -860,7 +886,7 @@ describe("guest invitations", () => {
       participantId: "p1",
       aktenzeichen: "574 C 65412/26",
       court: "Amtsgericht Biberach an der Riß",
-      responseDeadline: "2026-09-10",
+      responseDeadline: Temporal.PlainDate.from("2026-09-10"),
       slots,
     });
     expect(recordInvitation).toHaveBeenCalledWith({ db: true }, "1", "a1", "p1", {
@@ -909,11 +935,11 @@ describe("guest invitations", () => {
       name: "Person A",
       aktenzeichen: "574 C 65412/26",
       court: "Amtsgericht Biberach an der Riß",
-      responseDeadline: "2026-09-10",
+      responseDeadline: Temporal.PlainDate.from("2026-09-10"),
       slots,
       token: "tok-p1",
       correlationId: (recorded as { correlationId: string }).correlationId,
-      now: expect.any(Date),
+      now: expect.any(Temporal.Instant),
     });
     // Recorded first, so a fast reply finds the invitation.
     expect(vi.mocked(recordInvitation).mock.invocationCallOrder[0]).toBeLessThan(
@@ -968,9 +994,11 @@ describe("guest invitations", () => {
   ] as const)(
     "shows an ERV invitation that is %s after %d ms as %s",
     async (status, age, label, state) => {
-      vi.mocked(listGuests).mockResolvedValue([ervGuest(status, new Date(Date.now() - age))]);
+      vi.mocked(listGuests).mockResolvedValue([
+        ervGuest(status, Temporal.Now.instant().subtract({ milliseconds: age })),
+      ]);
 
-      const [result] = await loadGuestRows("1", "a1", new Date(), { canResend: true });
+      const [result] = await loadGuestRows("1", "a1", Temporal.Now.instant(), { canResend: true });
 
       expect(result!.invitations).toEqual([
         { label, state, at: expect.any(String), ...(state === "failed" && { resend: "erv" }) },
@@ -1011,7 +1039,7 @@ describe("guest invitations", () => {
         email: "person.a@example.com",
         safeId: null,
         name: "Person A",
-        invitations: [{ channel: "email", at: new Date(), status: "failed" }],
+        invitations: [{ channel: "email", at: Temporal.Now.instant(), status: "failed" }],
       },
     ]);
     vi.mocked(sendInvitationEmail).mockResolvedValue(false);

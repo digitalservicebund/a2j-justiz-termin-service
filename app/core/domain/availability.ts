@@ -16,26 +16,31 @@ export type SlotAnswer = { slotId: string; windows: TimeRange[] };
 
 const MINUTE = 60_000;
 
-const length = ({ start, end }: TimeRange) => end.getTime() - start.getTime();
+const length = ({ start, end }: TimeRange) => end.epochMilliseconds - start.epochMilliseconds;
 
-const byStart = (a: TimeRange, b: TimeRange) => a.start.getTime() - b.start.getTime();
+const { compare } = Temporal.Instant;
+
+const byStart = (a: TimeRange, b: TimeRange) => compare(a.start, b.start);
+
+const later = (a: Temporal.Instant, b: Temporal.Instant) => (compare(a, b) >= 0 ? a : b);
+const earlier = (a: Temporal.Instant, b: Temporal.Instant) => (compare(a, b) <= 0 ? a : b);
 
 // A missing minimum duration only asks for a window that has a length at all.
 export const isLongEnough = (range: TimeRange, minDurationMinutes?: number | null) =>
   length(range) > 0 && length(range) >= (minDurationMinutes ?? 0) * MINUTE;
 
 export const contains = (outer: TimeRange, inner: TimeRange) =>
-  outer.start.getTime() <= inner.start.getTime() && inner.end.getTime() <= outer.end.getTime();
+  compare(outer.start, inner.start) <= 0 && compare(inner.end, outer.end) <= 0;
 
 // Sorted and disjoint: ranges that overlap or touch become one. Empty ranges are dropped.
 export function mergeRanges(ranges: TimeRange[]): TimeRange[] {
   const merged: TimeRange[] = [];
   for (const range of ranges.filter((r) => length(r) > 0).sort(byStart)) {
     const last = merged.at(-1);
-    if (last && range.start.getTime() <= last.end.getTime()) {
-      if (range.end.getTime() > last.end.getTime()) last.end = new Date(range.end);
+    if (last && compare(range.start, last.end) <= 0) {
+      last.end = later(last.end, range.end);
     } else {
-      merged.push({ start: new Date(range.start), end: new Date(range.end) });
+      merged.push({ start: range.start, end: range.end });
     }
   }
   return merged;
@@ -46,9 +51,9 @@ export function intersectRanges(a: TimeRange[], b: TimeRange[]): TimeRange[] {
   const result: TimeRange[] = [];
   for (const x of mergeRanges(a)) {
     for (const y of mergeRanges(b)) {
-      const start = Math.max(x.start.getTime(), y.start.getTime());
-      const end = Math.min(x.end.getTime(), y.end.getTime());
-      if (start < end) result.push({ start: new Date(start), end: new Date(end) });
+      const start = later(x.start, y.start);
+      const end = earlier(x.end, y.end);
+      if (compare(start, end) < 0) result.push({ start, end });
     }
   }
   return result;
@@ -110,14 +115,14 @@ export function checkAvailability(
 // Names a window in forms and URLs. It carries the times, not only the slot, so a window that
 // changed between two requests is no longer found instead of standing for something else.
 export const windowKey = ({ slotId, start, end }: SlotWindow) =>
-  `${slotId}_${start.getTime()}_${end.getTime()}`;
+  `${slotId}_${start.epochMilliseconds}_${end.epochMilliseconds}`;
 
 export function parseWindowKey(key: string): SlotWindow | undefined {
   const match = /^(.+)_(\d{1,15})_(\d{1,15})$/.exec(key);
   if (!match) return undefined;
-  const start = new Date(Number(match[2]));
-  const end = new Date(Number(match[3]));
-  if (end.getTime() <= start.getTime()) return undefined;
+  const start = Temporal.Instant.fromEpochMilliseconds(Number(match[2]));
+  const end = Temporal.Instant.fromEpochMilliseconds(Number(match[3]));
+  if (compare(end, start) <= 0) return undefined;
   return { slotId: match[1]!, start, end };
 }
 

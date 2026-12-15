@@ -25,7 +25,11 @@ const judge: AuthUser = {
 };
 
 const slots = [
-  { id: "s1", start: new Date("2026-09-17T07:00:00Z"), end: new Date("2026-09-17T08:30:00Z") },
+  {
+    id: "s1",
+    start: Temporal.Instant.from("2026-09-17T07:00:00Z"),
+    end: Temporal.Instant.from("2026-09-17T08:30:00Z"),
+  },
 ];
 
 const invitee: Invitee = {
@@ -36,7 +40,7 @@ const invitee: Invitee = {
   token: "tok-p1",
   aktenzeichen: "574 C 7/26",
   courtCode: null,
-  responseDeadline: "2026-09-10",
+  responseDeadline: Temporal.PlainDate.from("2026-09-10"),
   slots,
 };
 
@@ -64,7 +68,7 @@ describe("ERV PDF route", () => {
       aktenzeichen: "574 C 7/26",
       court: null,
       name: "Person A",
-      responseDeadline: "2026-09-10",
+      responseDeadline: Temporal.PlainDate.from("2026-09-10"),
       slots,
       surveyUrl: "http://localhost:3000/verhandlungstermin-finder/anfrage/tok-p1",
     });

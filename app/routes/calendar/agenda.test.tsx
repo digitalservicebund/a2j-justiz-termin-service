@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { readFeedAppointments } from "~/adapters/appointments/calendar-feed.server";
 import { requireUser } from "~/adapters/session/session";
 import type { AnsweredSlot, FeedAppointment } from "~/core/domain/availability";
+import type { TimeRange } from "~/core/domain/time/time-range";
 
 import Agenda, { loader } from "./agenda";
 
@@ -18,15 +19,11 @@ const judge = { id: "j1", name: "Judge A", email: "judge.a@example.com", roles: 
 
 // Berlin is UTC+1 in winter. Far in the future, so every event lies after today.
 const range = (date: string, from: string, to: string) => ({
-  start: new Date(`${date}T${from}:00+01:00`),
-  end: new Date(`${date}T${to}:00+01:00`),
+  start: Temporal.Instant.from(`${date}T${from}:00+01:00`),
+  end: Temporal.Instant.from(`${date}T${to}:00+01:00`),
 });
 
-const slot = (
-  id: string,
-  times: { start: Date; end: Date },
-  names: string[] = [],
-): AnsweredSlot => ({
+const slot = (id: string, times: TimeRange, names: string[] = []): AnsweredSlot => ({
   id,
   ...times,
   responses: names.map((name, index) => ({

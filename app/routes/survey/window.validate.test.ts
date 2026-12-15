@@ -5,8 +5,8 @@ import { messages, validateSmallerWindow } from "./window.validate.server";
 // 14:00 to 17:00 Berlin time on 24 September 2026 is 12:00 to 15:00 UTC.
 const offer = {
   slotId: "s1",
-  start: new Date("2026-09-24T12:00:00Z"),
-  end: new Date("2026-09-24T15:00:00Z"),
+  start: Temporal.Instant.from("2026-09-24T12:00:00Z"),
+  end: Temporal.Instant.from("2026-09-24T15:00:00Z"),
 };
 
 const enter = (start: string, end: string, minDurationMinutes: number | null = 90) => {
@@ -25,8 +25,8 @@ describe("validateSmallerWindow", () => {
       success: true,
       window: {
         slotId: "s1",
-        start: new Date("2026-09-24T13:30:00Z"),
-        end: new Date("2026-09-24T15:00:00Z"),
+        start: Temporal.Instant.from("2026-09-24T13:30:00Z"),
+        end: Temporal.Instant.from("2026-09-24T15:00:00Z"),
       },
     });
   });
@@ -81,8 +81,8 @@ describe("validateSmallerWindow", () => {
     // 15:00 to 15:45 alone is too short, but becomes 15:00 to 16:45 with 15:45 to 16:45.
     const other = {
       slotId: "s1",
-      start: new Date("2026-09-24T13:45:00Z"),
-      end: new Date("2026-09-24T14:45:00Z"),
+      start: Temporal.Instant.from("2026-09-24T13:45:00Z"),
+      end: Temporal.Instant.from("2026-09-24T14:45:00Z"),
     };
     const values = { startHour: "15", startMinute: "00", endHour: "15", endMinute: "45" };
     expect(validateSmallerWindow(values, offer, 90, [other]).success).toBe(true);
@@ -91,7 +91,7 @@ describe("validateSmallerWindow", () => {
       errors: { range: messages.tooShort(120) },
     });
     // A window that only lies next to it, with a gap, does not count.
-    const apart = { ...other, start: new Date("2026-09-24T14:00:00Z") };
+    const apart = { ...other, start: Temporal.Instant.from("2026-09-24T14:00:00Z") };
     expect(validateSmallerWindow(values, offer, 90, [apart]).success).toBe(false);
   });
 
@@ -103,8 +103,8 @@ describe("validateSmallerWindow", () => {
     // 01:00 to 04:00 Berlin time on 25 October 2026, when 02:00 to 03:00 comes twice.
     const clockChange = {
       slotId: "s1",
-      start: new Date("2026-10-24T23:00:00Z"),
-      end: new Date("2026-10-25T03:00:00Z"),
+      start: Temporal.Instant.from("2026-10-24T23:00:00Z"),
+      end: Temporal.Instant.from("2026-10-25T03:00:00Z"),
     };
     const values = { startHour: "2", startMinute: "30", endHour: "4", endMinute: "0" };
     expect(validateSmallerWindow(values, clockChange, null)).toEqual({

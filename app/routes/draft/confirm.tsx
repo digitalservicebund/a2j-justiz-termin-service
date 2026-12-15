@@ -12,6 +12,7 @@ import { isPilotFeatureEnabled } from "~/adapters/users/pilot-features.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { courtName } from "~/core/domain/court/court";
 import { holidayAt, type Holiday } from "~/core/domain/court/holidays.server";
+import { dayFromWire, dayToWire } from "~/core/domain/time/wire";
 import { getDb } from "~/database/database";
 import {
   appointmentIdOf,
@@ -58,7 +59,7 @@ export async function loader({ request, params }: { request: Request } & Params)
   if (!(await isComplete(user.id, values))) throw redirect(draftPath(appointment.id));
   return {
     user,
-    values,
+    values: { ...values, responseDeadline: dayToWire(values.responseDeadline) },
     court: courtName(values.courtCode) ?? null,
     participants: await listParticipants(getDb(), user.id, appointment.id),
     holidays: holidaysOf(values),
@@ -69,7 +70,7 @@ export async function loader({ request, params }: { request: Request } & Params)
 function holidaysOf({ courtCode, slots }: CreateTerminValues): Record<string, Holiday> {
   return Object.fromEntries(
     groupSlotsByDay(slots).flatMap(({ key }) => {
-      const holiday = holidayAt(courtCode, key);
+      const holiday = holidayAt(courtCode, dayFromWire(key));
       return holiday ? [[key, holiday]] : [];
     }),
   );

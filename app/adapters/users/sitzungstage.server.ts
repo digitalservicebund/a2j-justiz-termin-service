@@ -8,7 +8,7 @@ import {
   type Sitzungstag,
   type SitzungstagEntry,
 } from "../../core/domain/sitzungstag.ts";
-import { fromSqlTime, toSqlTime } from "../../core/domain/time/time-of-day.ts";
+import { timeFromSql, timeToSql } from "../../core/domain/time/sql.ts";
 import type { Database } from "../../database/types.ts";
 
 type Times = { start_time: string | null; end_time: string | null };
@@ -16,11 +16,11 @@ type Row = Times & { id: string; weekday: number };
 
 // Both times or neither: the database allows nothing else.
 const toHours = (start: string | null, end: string | null): HearingHours | null =>
-  start === null || end === null ? null : { start: fromSqlTime(start), end: fromSqlTime(end) };
+  start === null || end === null ? null : { start: timeFromSql(start), end: timeFromSql(end) };
 
 const fromHours = (hours: HearingHours | null): Times => ({
-  start_time: hours ? toSqlTime(hours.start) : null,
-  end_time: hours ? toSqlTime(hours.end) : null,
+  start_time: hours ? timeToSql(hours.start) : null,
+  end_time: hours ? timeToSql(hours.end) : null,
 });
 
 function toSitzungstag({ id, weekday, start_time, end_time }: Row): Sitzungstag {

@@ -11,6 +11,7 @@ import { ResponseDeadlineItem } from "~/components/shared/ResponseDeadlineItem";
 import { ReviewPage } from "~/components/shared/ReviewPage";
 import { courtName } from "~/core/domain/court/court";
 import { judgeEmailFor, type FinishedReason } from "~/core/domain/notification-settings";
+import { dayToWire } from "~/core/domain/time/wire";
 import { getDb } from "~/database/database";
 import { requireSurvey } from "~/lib/auth/survey-guard.server";
 import { sendAnswerReceivedEmail } from "~/lib/email/send-answer-received-email";
@@ -18,6 +19,7 @@ import { sendSurveyFinishedEmail } from "~/lib/email/send-survey-finished-email"
 import { surveyAbsencesPath, surveyPath } from "~/lib/web/paths";
 import { badRequest } from "~/lib/web/responses";
 
+import "./survey.css";
 import {
   describeAnswers,
   readValues,
@@ -25,8 +27,6 @@ import {
   surveySearch,
   validateSurvey,
 } from "./schema";
-
-import "./survey.css";
 
 type Params = { params: { token?: string } };
 
@@ -50,7 +50,7 @@ export async function loader({ request, params }: { request: Request } & Params)
     needsName,
     aktenzeichen: survey.aktenzeichen,
     court: courtName(survey.courtCode) ?? null,
-    responseDeadline: survey.responseDeadline,
+    responseDeadline: dayToWire(survey.responseDeadline),
     name: survey.participant?.name ?? result.name,
     answers: describeAnswers(survey.slots, result.availability),
     // Which design the review follows: without any window the guest is not available at all.

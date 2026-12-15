@@ -18,13 +18,13 @@ import { ResultBanner } from "~/components/shared/ResultBanner";
 import { SidebarPage } from "~/components/shared/SidebarPage";
 import { TimeWindowTable, type TimeWindowRow } from "~/components/shared/TimeWindowTable";
 import { courtName } from "~/core/domain/court/court";
+import { dayToWire } from "~/core/domain/time/wire";
 import { getDb } from "~/database/database";
 import { requireSurvey } from "~/lib/auth/survey-guard.server";
 import { surveyCalendarPath, surveyPath } from "~/lib/web/paths";
 
-import { noMatchBreadcrumbs, surveyBreadcrumbs, windowRows } from "./schema";
-
 import "./survey.css";
+import { noMatchBreadcrumbs, surveyBreadcrumbs, windowRows } from "./schema";
 
 type Params = { params: { token?: string } };
 
@@ -48,7 +48,7 @@ export async function loader({ request, params }: { request: Request } & Params)
     // Only the sorry page shows these: what was proposed, once nothing is left to choose from.
     aktenzeichen: survey.aktenzeichen,
     court: courtName(survey.courtCode) ?? null,
-    responseDeadline: survey.responseDeadline,
+    responseDeadline: dayToWire(survey.responseDeadline),
     proposedWindows: windows.length === 0 ? windowRows(survey.proposedSlots) : [],
   };
 }

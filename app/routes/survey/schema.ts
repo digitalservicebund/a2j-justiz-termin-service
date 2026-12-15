@@ -16,6 +16,7 @@ import {
 } from "~/core/domain/time/format";
 import type { TimeRange } from "~/core/domain/time/time-range";
 import { berlinDay } from "~/core/domain/time/time-zone";
+import { dayToWire } from "~/core/domain/time/wire";
 
 // "10:00 bis 14:00"
 const formatTimes = ({ start, end }: TimeRange) => `${formatTime(start)} bis ${formatTime(end)}`;
@@ -160,7 +161,7 @@ export type SurveyDay = { key: string; label: string; weekday: string; windows: 
 export function groupWindows(slots: Array<TimeRange & { id: string }>): SurveyDay[] {
   const days: SurveyDay[] = [];
   for (const slot of slots) {
-    const key = berlinDay(slot.start);
+    const key = dayToWire(berlinDay(slot.start));
     const start = formatTime(slot.start);
     const window = { id: slot.id, start, time: `${start} bis ${formatTime(slot.end)}` };
     const last = days.at(-1);
@@ -195,7 +196,7 @@ export type DayAnswer = { key: string; label: string; lines: string[] };
 export function describeAnswers(offered: SlotWindow[], availability: SlotWindow[]): DayAnswer[] {
   const days: DayAnswer[] = [];
   for (const { offer, state, windows } of answersByOffer(offered, availability)) {
-    const key = berlinDay(offer.start);
+    const key = dayToWire(berlinDay(offer.start));
     const lines =
       state === "partial"
         ? [

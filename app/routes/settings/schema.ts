@@ -7,7 +7,7 @@ import {
   type Weekday,
 } from "~/core/domain/sitzungstag";
 import { formatIsoWeekday, formatTimeOfDay } from "~/core/domain/time/format";
-import { hourOf, minuteOf, parseTimeOfDay } from "~/core/domain/time/time-of-day";
+import { parseTimeOfDay } from "~/core/domain/time/time-of-day";
 
 export const messages = {
   weekday: "Wählen Sie einen Sitzungstag aus.",
@@ -60,10 +60,10 @@ const twoDigits = (value: number) => String(value).padStart(2, "0");
 export const toHoursInput = (hours: HearingHours | null): HoursInput =>
   hours
     ? {
-        startHour: twoDigits(hourOf(hours.start)),
-        startMinute: twoDigits(minuteOf(hours.start)),
-        endHour: twoDigits(hourOf(hours.end)),
-        endMinute: twoDigits(minuteOf(hours.end)),
+        startHour: twoDigits(hours.start.hour),
+        startMinute: twoDigits(hours.start.minute),
+        endHour: twoDigits(hours.end.hour),
+        endMinute: twoDigits(hours.end.minute),
       }
     : emptyHours;
 
@@ -84,7 +84,9 @@ export function validateHours(
   const end = parseTimeOfDay(input.endHour, input.endMinute);
   if (start === null) errors.start = messages.start;
   if (end === null) errors.end = messages.end;
-  if (start !== null && end !== null && end <= start) errors.range = messages.range;
+  if (start !== null && end !== null && Temporal.PlainTime.compare(end, start) <= 0) {
+    errors.range = messages.range;
+  }
   if (start === null || end === null || errors.range) return { success: false, errors };
   return { success: true, hours: { start, end } };
 }

@@ -31,7 +31,10 @@ function renderPage(url = "/overview") {
   return render(<Stub initialEntries={[url]} />);
 }
 
-const slot = { start: new Date("2099-11-09T14:30:00Z"), end: new Date("2099-11-09T15:30:00Z") };
+const slot = {
+  start: Temporal.Instant.from("2099-11-09T14:30:00Z"),
+  end: Temporal.Instant.from("2099-11-09T15:30:00Z"),
+};
 
 const summary = (
   id: string,
@@ -41,7 +44,7 @@ const summary = (
   id,
   aktenzeichen: `574 C ${id}/26`,
   courtCode: null,
-  responseDeadline,
+  responseDeadline: responseDeadline ? Temporal.PlainDate.from(responseDeadline) : null,
   status,
   confirmedSlot: status === "confirmed" ? slot : null,
   responses: 0,
@@ -362,8 +365,8 @@ describe("Overview", () => {
         responseDeadline: null,
         status: "confirmed",
         confirmedSlot: {
-          start: new Date("2001-11-12T12:30:00Z"),
-          end: new Date("2001-11-12T14:00:00Z"),
+          start: Temporal.Instant.from("2001-11-12T12:30:00Z"),
+          end: Temporal.Instant.from("2001-11-12T14:00:00Z"),
         },
         responses: 0,
         allAnswered: false,
@@ -538,7 +541,7 @@ describe("Overview", () => {
     });
 
     it("marks an open Terminanfrage whose Rückmeldedatum is over", async () => {
-      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.useFakeTimers({ toFake: ["Date", "Temporal"] });
       // 00:00 on 1 December in Berlin.
       vi.setSystemTime(new Date("2026-11-30T23:00:00Z"));
       vi.mocked(listAppointments).mockResolvedValue([
@@ -555,7 +558,7 @@ describe("Overview", () => {
     });
 
     it("keeps an open Terminanfrage open until 23:59 on the Rückmeldedatum", async () => {
-      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.useFakeTimers({ toFake: ["Date", "Temporal"] });
       vi.setSystemTime(new Date("2026-11-30T22:59:00Z"));
       vi.mocked(listAppointments).mockResolvedValue([summary("1", "open", "2026-11-30")]);
 
@@ -565,7 +568,7 @@ describe("Overview", () => {
     });
 
     it("does not change the status of drafts and confirmed Termine", async () => {
-      vi.useFakeTimers({ toFake: ["Date"] });
+      vi.useFakeTimers({ toFake: ["Date", "Temporal"] });
       vi.setSystemTime(new Date("2099-01-01T12:00:00Z"));
       vi.mocked(listAppointments).mockResolvedValue([
         summary("1", "draft", "2026-11-30"),

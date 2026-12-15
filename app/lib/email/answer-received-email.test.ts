@@ -10,9 +10,18 @@ const terminUrl = "http://localhost:3000/overview/a1";
 
 // 09:00 bis 10:30, 14:00 bis 15:00 and 16:00 bis 17:00 Berlin time in summer.
 const times = {
-  s1: { start: new Date("2026-09-17T07:00:00Z"), end: new Date("2026-09-17T08:30:00Z") },
-  s2: { start: new Date("2026-09-18T12:00:00Z"), end: new Date("2026-09-18T13:00:00Z") },
-  s3: { start: new Date("2026-09-18T14:00:00Z"), end: new Date("2026-09-18T15:00:00Z") },
+  s1: {
+    start: Temporal.Instant.from("2026-09-17T07:00:00Z"),
+    end: Temporal.Instant.from("2026-09-17T08:30:00Z"),
+  },
+  s2: {
+    start: Temporal.Instant.from("2026-09-18T12:00:00Z"),
+    end: Temporal.Instant.from("2026-09-18T13:00:00Z"),
+  },
+  s3: {
+    start: Temporal.Instant.from("2026-09-18T14:00:00Z"),
+    end: Temporal.Instant.from("2026-09-18T15:00:00Z"),
+  },
 };
 const guestA = { participantId: "p1", name: "Guest A" };
 const guestB = { participantId: "p2", name: "Guest B" };
@@ -119,7 +128,7 @@ describe("renderAnswerReceivedEmail", () => {
 
   describe("with a smaller availability window", () => {
     // Guest B can only attend s1 from 09:30 to 10:30.
-    const smaller = { start: new Date("2026-09-17T07:30:00Z"), end: times.s1.end };
+    const smaller = { start: Temporal.Instant.from("2026-09-17T07:30:00Z"), end: times.s1.end };
 
     it("lists the exact window of the responder, not the whole slot", () => {
       const { text } = render({ s1: [smaller], s2: false });
@@ -139,8 +148,8 @@ describe("renderAnswerReceivedEmail", () => {
     it("shrinks the calendar event to what is left", () => {
       const [s1] = events(render({ s1: [smaller], s2: true }));
       const ical = new ICAL.Event(s1!);
-      expect(ical.startDate.toJSDate()).toEqual(smaller.start);
-      expect(ical.endDate.toJSDate()).toEqual(smaller.end);
+      expect(ical.startDate.toJSDate().getTime()).toEqual(smaller.start.epochMilliseconds);
+      expect(ical.endDate.toJSDate().getTime()).toEqual(smaller.end.epochMilliseconds);
       expect(s1!.getFirstPropertyValue("status")).toBe("TENTATIVE");
     });
 

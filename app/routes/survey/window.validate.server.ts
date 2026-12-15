@@ -1,7 +1,6 @@
 import { contains, isLongEnough, mergeWindows, type SlotWindow } from "~/core/domain/availability";
-import { toWallClock, wallClockToInstant } from "~/core/domain/time/berlin.server";
 import { formatTime } from "~/core/domain/time/format";
-import { checkWallClock } from "~/core/domain/time/wall-clock";
+import { berlinInstant, checkBerlinTime, inBerlin } from "~/core/domain/time/time-zone";
 import { messages as slotMessages } from "~/routes/draft/schema";
 
 export const messages = {
@@ -36,10 +35,9 @@ function readTime(offer: SlotWindow, hourValue: string, minuteValue: string, inv
   const hour = part(hourValue, 23);
   const minute = part(minuteValue, 59);
   if (hour === null || minute === null) return { error: invalid };
-  const { year, month, day } = toWallClock(offer.start);
-  const wallClock = { year, month, day, hour, minute };
-  if (checkWallClock(wallClock) !== "ok") return { error: messages.notExactlyOnce };
-  return { instant: wallClockToInstant(wallClock) };
+  const dateTime = inBerlin(offer.start).toPlainDate().toPlainDateTime({ hour, minute });
+  if (checkBerlinTime(dateTime) !== "ok") return { error: messages.notExactlyOnce };
+  return { instant: berlinInstant(dateTime) };
 }
 
 // A smaller availability window within the remaining window a guest was offered. It has to lie
@@ -60,7 +58,7 @@ export function validateSmallerWindow(
   }
 
   const window = { slotId: offer.slotId, start: start.instant, end: end.instant };
-  if (window.end <= window.start) return fail(messages.range);
+  if (Temporal.Instant.compare(window.end, window.start) <= 0) return fail(messages.range);
   if (!contains(offer, window)) {
     return fail(messages.outside(formatTime(offer.start), formatTime(offer.end)));
   }

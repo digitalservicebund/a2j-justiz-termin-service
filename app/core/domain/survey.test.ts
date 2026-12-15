@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { stateAfterAnswer, type SurveyState } from "./survey.ts";
 
 // Times on one day, as UTC hours and minutes: at("11:30").
-const at = (time: string) => new Date(`2026-09-17T${time}:00Z`);
+const at = (time: string) => Temporal.Instant.from(`2026-09-17T${time}:00Z`);
 const range = (start: string, end: string) => ({ start: at(start), end: at(end) });
 const window = (slotId: string, start: string, end: string) => ({ slotId, ...range(start, end) });
 

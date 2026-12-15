@@ -22,7 +22,11 @@ vi.mock("./erv-invitation-pdf.ts", async (importOriginal) => ({
 const SAFE_ID = "DE.Example.00000000-0000-4000-8000-000000000001.0001";
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const slots = [
-  { id: "s1", start: new Date("2026-09-17T07:00:00Z"), end: new Date("2026-09-17T08:30:00Z") },
+  {
+    id: "s1",
+    start: Temporal.Instant.from("2026-09-17T07:00:00Z"),
+    end: Temporal.Instant.from("2026-09-17T08:30:00Z"),
+  },
 ];
 const invitation = {
   appointmentId: "a1",
@@ -31,11 +35,11 @@ const invitation = {
   name: "Person A",
   aktenzeichen: "574 C 7/26",
   court: null,
-  responseDeadline: "2026-09-10",
+  responseDeadline: Temporal.PlainDate.from("2026-09-10"),
   slots,
   token: "tok-p1",
   correlationId: "c1",
-  now: new Date("2026-11-25T10:00:00Z"),
+  now: Temporal.Instant.from("2026-11-25T10:00:00Z"),
 };
 
 const client = {
@@ -127,7 +131,7 @@ describe("sendErvInvitation", () => {
       aktenzeichen: "574 C 7/26",
       court: null,
       name: "Person A",
-      responseDeadline: "2026-09-10",
+      responseDeadline: Temporal.PlainDate.from("2026-09-10"),
       slots,
       surveyUrl: "http://localhost:3000/verhandlungstermin-finder/anfrage/tok-p1",
     });

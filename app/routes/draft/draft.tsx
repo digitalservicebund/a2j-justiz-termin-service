@@ -77,11 +77,15 @@ import "./draft.css";
 async function responseDeadlineOf(
   userId: string,
   courtCode: string | null | undefined,
-  stored: string | null | undefined,
+  stored: Temporal.PlainDate | null | undefined,
 ) {
   const day =
     stored ??
-    proposeResponseDeadline(courtCode, await getResponseWorkingDays(getDb(), userId), new Date());
+    proposeResponseDeadline(
+      courtCode,
+      await getResponseWorkingDays(getDb(), userId),
+      Temporal.Now.instant(),
+    );
   return { day, input: toDateInput(day), note: deadlineDayOf(courtCode, day) };
 }
 

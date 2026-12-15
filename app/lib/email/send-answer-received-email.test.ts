@@ -12,7 +12,10 @@ vi.mock("../infra/env.ts", () => ({ requireEnv: () => "http://localhost:3000" })
 vi.mock("../infra/secrets.ts", () => ({ requireSecret: () => "sender@example.com" }));
 vi.mock("../infra/logging.ts", async () => (await import("~tests/logging")).loggingMock());
 
-const s1 = { start: new Date("2026-09-17T07:00:00Z"), end: new Date("2026-09-17T08:30:00Z") };
+const s1 = {
+  start: Temporal.Instant.from("2026-09-17T07:00:00Z"),
+  end: Temporal.Instant.from("2026-09-17T08:30:00Z"),
+};
 
 const overview: ResponseOverview = {
   appointmentId: "a 1",

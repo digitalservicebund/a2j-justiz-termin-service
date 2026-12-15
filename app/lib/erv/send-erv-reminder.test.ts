@@ -22,10 +22,10 @@ const reminder = {
   name: "Person A",
   aktenzeichen: "574 C 7/26",
   court: "Court X",
-  responseDeadline: "2026-11-30",
+  responseDeadline: Temporal.PlainDate.from("2026-11-30"),
   token: "tok-p1",
   correlationId: "c1",
-  now: new Date("2026-11-30T05:00:00Z"),
+  now: Temporal.Instant.from("2026-11-30T05:00:00Z"),
 };
 
 const client = {

@@ -29,6 +29,7 @@ import { KernStack } from "~/components/shared/kern/KernStack";
 import { classNames, resetClassName, stackClassName } from "~/components/shared/kern/layout";
 import { ResponseDeadlineItem } from "~/components/shared/ResponseDeadlineItem";
 import { courtName } from "~/core/domain/court/court";
+import { dayToWire } from "~/core/domain/time/wire";
 import { requireSurvey } from "~/lib/auth/survey-guard.server";
 import { surveyPath, surveyResultPath, surveySummaryPath } from "~/lib/web/paths";
 
@@ -43,9 +44,9 @@ import {
   validateSurvey,
   type OfferView,
 } from "./schema";
-import { draftPath, offerAnchor, smallerWindowPath } from "./window.paths";
 
 import "./survey.css";
+import { draftPath, offerAnchor, smallerWindowPath } from "./window.paths";
 
 type Params = { params: { token?: string } };
 
@@ -59,7 +60,7 @@ export async function loader({ request, params }: { request: Request } & Params)
   return {
     aktenzeichen: survey.aktenzeichen,
     court: courtName(survey.courtCode) ?? null,
-    responseDeadline: survey.responseDeadline,
+    responseDeadline: dayToWire(survey.responseDeadline),
     needsName: !survey.participant,
     days: groupWindows(survey.slots),
     // Cancelling throws the draft away: the survey starts afresh.

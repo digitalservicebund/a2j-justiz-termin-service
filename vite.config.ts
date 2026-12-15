@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+
 import { reactRouter } from "@react-router/dev/vite";
 import { defineConfig, type Plugin } from "vite";
 import devtoolsJson from "vite-plugin-devtools-json";
@@ -26,6 +28,14 @@ function dailyJobEntry(): Plugin {
   };
 }
 
+// The self-contained build of temporal-polyfill, which root.tsx loads with a blocking script. The
+// package does not export it by name. A regular expression, so that it matches with "?url".
+// vitest.config.ts uses it as well.
+export const temporalPolyfillScript = {
+  find: /^temporal-polyfill-script(?=\?|$)/,
+  replacement: fileURLToPath(new URL("node_modules/temporal-polyfill/global.js", import.meta.url)),
+};
+
 export default defineConfig({
   base: `${BASE_PATH}/`,
   environments: {
@@ -36,5 +46,8 @@ export default defineConfig({
     },
   },
   plugins: [reactRouter(), devtoolsJson(), dailyJobEntry()],
-  resolve: { tsconfigPaths: true },
+  resolve: {
+    tsconfigPaths: true,
+    alias: [temporalPolyfillScript],
+  },
 });

@@ -1,3 +1,4 @@
+import { dayFromWire } from "~/core/domain/time/wire";
 import { appointmentPath, draftPath } from "~/lib/web/paths";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
 import { figma, judge, responseDeadline } from "~/routes/kitchen-sink/fixtures";
@@ -9,12 +10,12 @@ import { describeStatus } from "./status";
 const query = { sort: "status", filter: "none" } as const;
 
 const upcomingSlot = {
-  start: new Date("2099-11-09T14:30:00Z"),
-  end: new Date("2099-11-09T16:00:00Z"),
+  start: Temporal.Instant.from("2099-11-09T14:30:00Z"),
+  end: Temporal.Instant.from("2099-11-09T16:00:00Z"),
 };
 const pastSlot = {
-  start: new Date("2001-11-12T12:30:00Z"),
-  end: new Date("2001-11-12T14:00:00Z"),
+  start: Temporal.Instant.from("2001-11-12T12:30:00Z"),
+  end: Temporal.Instant.from("2001-11-12T14:00:00Z"),
 };
 
 const open = {
@@ -41,8 +42,8 @@ const deadlineReached = {
   court: "Court X",
   href: appointmentPath("f"),
   badge: describeStatus(
-    { status: "open", confirmedSlot: null, responseDeadline },
-    new Date("2099-01-12T23:00:00Z"),
+    { status: "open", confirmedSlot: null, responseDeadline: dayFromWire(responseDeadline) },
+    Temporal.Instant.from("2099-01-12T23:00:00Z"),
   ),
 };
 

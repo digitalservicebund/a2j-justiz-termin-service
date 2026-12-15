@@ -55,7 +55,7 @@ export async function loader({ request }: { request: Request }) {
   }
   const query = parseOverviewQuery(new URL(request.url).searchParams);
   const appointments = await listAppointments(getDb(), user.id);
-  const now = new Date();
+  const now = Temporal.Now.instant();
   return {
     user,
     query,

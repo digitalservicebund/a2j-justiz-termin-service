@@ -31,11 +31,15 @@ const confirmed = {
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402" as string | null,
   slots: [
-    { id: "s1", start: new Date("2026-11-09T14:30:00Z"), end: new Date("2026-11-09T17:00:00Z") },
+    {
+      id: "s1",
+      start: Temporal.Instant.from("2026-11-09T14:30:00Z"),
+      end: Temporal.Instant.from("2026-11-09T17:00:00Z"),
+    },
   ],
   confirmedSlot: {
-    start: new Date("2026-11-09T14:30:00Z"),
-    end: new Date("2026-11-09T17:00:00Z"),
+    start: Temporal.Instant.from("2026-11-09T14:30:00Z"),
+    end: Temporal.Instant.from("2026-11-09T17:00:00Z"),
   },
 };
 

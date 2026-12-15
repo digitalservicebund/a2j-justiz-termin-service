@@ -18,7 +18,6 @@ import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { holidayAt, isNationwideHoliday } from "~/core/domain/court/holidays.server";
 import type { HearingHours } from "~/core/domain/sitzungstag";
-import { hourOf, minuteOf } from "~/core/domain/time/time-of-day";
 import { getDb } from "~/database/database";
 import { requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import { draftPath, NEW_ITEM, OVERVIEW_PATH } from "~/lib/web/paths";
@@ -58,10 +57,10 @@ const newSlot = (hours: HearingHours | null): SlotInput =>
   hours
     ? {
         ...emptySlot,
-        startHour: pad(hourOf(hours.start)),
-        startMinute: pad(minuteOf(hours.start)),
-        endHour: pad(hourOf(hours.end)),
-        endMinute: pad(minuteOf(hours.end)),
+        startHour: pad(hours.start.hour),
+        startMinute: pad(hours.start.minute),
+        endHour: pad(hours.end.hour),
+        endMinute: pad(hours.end.minute),
       }
     : emptySlot;
 
@@ -100,7 +99,7 @@ const respond = (result: ActionResult, status: number) => data(result, { status 
 async function holidayOn(
   userId: string,
   draftCourt: string | null | undefined,
-  day: string,
+  day: Temporal.PlainDate,
 ): Promise<SlotHoliday | undefined> {
   const courtCode = (await getCourt(getDb(), userId)) ?? draftCourt;
   const holiday = holidayAt(courtCode, day);
@@ -121,7 +120,12 @@ export async function action({ request, params }: { request: Request } & Params)
   }
 
   const others = appointment.slots.filter((slot) => slot.id !== params.slotId).map(rangeToSlot);
-  const result = validateSlot(values, others, new Date(), appointment.minDurationMinutes ?? null);
+  const result = validateSlot(
+    values,
+    others,
+    Temporal.Now.instant(),
+    appointment.minDurationMinutes ?? null,
+  );
   if (!result.success) return reject(result.errors);
 
   // Warnings do not stop the slot, but the judge sees them once before it is saved. The second

@@ -8,8 +8,16 @@ import { validateSelection } from "./select.validate.server";
 
 // 15:30 to 18:00 and 09:00 to 13:00 Berlin time in September are 13:30 to 16:00 and 07:00 to 11:00 UTC.
 const slots = [
-  { slotId: "s1", start: new Date("2026-09-17T13:30:00Z"), end: new Date("2026-09-17T16:00:00Z") },
-  { slotId: "s2", start: new Date("2026-09-21T07:00:00Z"), end: new Date("2026-09-21T11:00:00Z") },
+  {
+    slotId: "s1",
+    start: Temporal.Instant.from("2026-09-17T13:30:00Z"),
+    end: Temporal.Instant.from("2026-09-17T16:00:00Z"),
+  },
+  {
+    slotId: "s2",
+    start: Temporal.Instant.from("2026-09-21T07:00:00Z"),
+    end: Temporal.Instant.from("2026-09-21T11:00:00Z"),
+  },
 ];
 const keys = slots.map(windowKey);
 
@@ -26,8 +34,8 @@ describe("validateSelection around midnight and the clock change", () => {
   const afterMidnight = [
     {
       slotId: "s1",
-      start: new Date("2026-09-17T22:30:00Z"),
-      end: new Date("2026-09-18T00:00:00Z"),
+      start: Temporal.Instant.from("2026-09-17T22:30:00Z"),
+      end: Temporal.Instant.from("2026-09-18T00:00:00Z"),
     },
   ];
 
@@ -39,7 +47,7 @@ describe("validateSelection around midnight and the clock change", () => {
       ),
     ).toEqual({
       success: true,
-      window: { start: new Date("2026-09-17T23:15:00Z"), end: afterMidnight[0]!.end },
+      window: { start: Temporal.Instant.from("2026-09-17T23:15:00Z"), end: afterMidnight[0]!.end },
     });
   });
 
@@ -47,8 +55,8 @@ describe("validateSelection around midnight and the clock change", () => {
   const clockChange = [
     {
       slotId: "s1",
-      start: new Date("2026-10-24T23:00:00Z"),
-      end: new Date("2026-10-25T03:00:00Z"),
+      start: Temporal.Instant.from("2026-10-24T23:00:00Z"),
+      end: Temporal.Instant.from("2026-10-25T03:00:00Z"),
     },
   ];
 
@@ -70,7 +78,7 @@ describe("validateSelection around midnight and the clock change", () => {
       validateSelection({ slot: windowKey(clockChange[0]!), hour: "3", minute: "0" }, clockChange),
     ).toEqual({
       success: true,
-      window: { start: new Date("2026-10-25T02:00:00Z"), end: clockChange[0]!.end },
+      window: { start: Temporal.Instant.from("2026-10-25T02:00:00Z"), end: clockChange[0]!.end },
     });
   });
 });
@@ -79,7 +87,7 @@ describe("validateSelection", () => {
   it("runs the window from the start time to the end of the chosen slot", () => {
     expect(pick("0", "16", "45")).toEqual({
       success: true,
-      window: { start: new Date("2026-09-17T14:45:00Z"), end: slots[0]!.end },
+      window: { start: Temporal.Instant.from("2026-09-17T14:45:00Z"), end: slots[0]!.end },
     });
   });
 
@@ -136,7 +144,7 @@ describe("validateSelection", () => {
 
   it("does not find a window that an answer changed in the meantime", () => {
     // The judge saw 15:30 to 18:00; an answer has since left 16:00 to 18:00 of the slot.
-    const narrowed = [{ ...slots[0]!, start: new Date("2026-09-17T14:00:00Z") }];
+    const narrowed = [{ ...slots[0]!, start: Temporal.Instant.from("2026-09-17T14:00:00Z") }];
     expect(validateSelection({ slot: keys[0]!, hour: "16", minute: "30" }, narrowed)).toEqual({
       success: false,
       errors: { slot: messages.slot },
@@ -147,7 +155,7 @@ describe("validateSelection", () => {
     it("accepts a start that leaves exactly the minimum duration", () => {
       expect(pick("0", "16", "30", 90)).toEqual({
         success: true,
-        window: { start: new Date("2026-09-17T14:30:00Z"), end: slots[0]!.end },
+        window: { start: Temporal.Instant.from("2026-09-17T14:30:00Z"), end: slots[0]!.end },
       });
     });
 

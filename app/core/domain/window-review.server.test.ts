@@ -10,11 +10,7 @@ import {
 } from "./window-review.server.ts";
 
 // January is winter time, Berlin is UTC+1: 10:00 Berlin time is 09:00 UTC.
-const at = (day: string, time: string) => {
-  const [hour, minute] = time.split(":").map(Number) as [number, number];
-  const [year, month, date] = day.split("-").map(Number) as [number, number, number];
-  return new Date(Date.UTC(year, month - 1, date, hour - 1, minute));
-};
+const at = (day: string, time: string) => Temporal.Instant.from(`${day}T${time}:00+01:00`);
 
 // Thursday 14 January 2027, 10:00 to 14:00, and Monday 18 January 2027, 09:00 to 11:00.
 const thursday = { id: "s1", start: at("2027-01-14", "10:00"), end: at("2027-01-14", "14:00") };
@@ -123,7 +119,11 @@ describe("reviewWindows", () => {
   it("cuts at 12:00 Berlin time in summer as well", () => {
     // Summer time, Berlin is UTC+2: 10:00 to 14:00 is 08:00 to 12:00 UTC.
     const summer = toAnsweredSlot(
-      { id: "s3", start: new Date("2027-07-15T08:00:00Z"), end: new Date("2027-07-15T12:00:00Z") },
+      {
+        id: "s3",
+        start: Temporal.Instant.from("2027-07-15T08:00:00Z"),
+        end: Temporal.Instant.from("2027-07-15T12:00:00Z"),
+      },
       [],
     );
     const windows = reviewWindows(
@@ -132,7 +132,7 @@ describe("reviewWindows", () => {
       { sitzungstage: [], minDurationMinutes: null },
     );
     expect(windows).toEqual([
-      { slotId: "s3", start: summer.start, end: new Date("2027-07-15T10:00:00Z") },
+      { slotId: "s3", start: summer.start, end: Temporal.Instant.from("2027-07-15T10:00:00Z") },
     ]);
   });
 

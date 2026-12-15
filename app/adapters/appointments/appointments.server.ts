@@ -9,6 +9,7 @@ import {
   type RequiredParticipants,
   type Slot,
 } from "../../core/domain/availability.ts";
+import { dayFromSql, dayToSql, instantToSql } from "../../core/domain/time/sql.ts";
 import { confirmedWindow, rowToRange, type TimeRange } from "../../core/domain/time/time-range.ts";
 import type { AppointmentStatus, Database } from "../../database/types.ts";
 import { logAudit } from "../../lib/infra/logging.ts";
@@ -22,9 +23,9 @@ export type Appointment = {
   minDurationMinutes?: number | null;
   // The code of the court in GDS.Gerichte. Drafts may not have it yet, nor may older Terminanfragen.
   courtCode?: string | null;
-  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Drafts may not have it yet, nor may
-  // Terminanfragen from before it existed.
-  responseDeadline?: string | null;
+  // The Rückmeldedatum, a Berlin day. Drafts may not have it yet, nor may Terminanfragen from
+  // before it existed.
+  responseDeadline?: Temporal.PlainDate | null;
   slots: Slot[];
   status: AppointmentStatus;
   // The secret of the universal survey link. Drafts have none; it is set when they are published.
@@ -40,7 +41,7 @@ export type DraftDetails = {
   aktenzeichen: string;
   minDurationMinutes?: number | null;
   courtCode?: string | null;
-  responseDeadline?: string | null;
+  responseDeadline?: Temporal.PlainDate | null;
 };
 
 // A draft starts with just the details of the proceeding. Its time slots are added one at a time,
@@ -57,7 +58,7 @@ export async function createDraftAppointment(
       aktenzeichen,
       min_duration_minutes: minDurationMinutes ?? null,
       court_code: courtCode ?? null,
-      response_deadline: responseDeadline ?? null,
+      response_deadline: dayToSql(responseDeadline ?? null),
       status: "draft",
     })
     .returning("id")
@@ -79,7 +80,7 @@ export async function updateDraftDetails(
       aktenzeichen,
       ...(minDurationMinutes === undefined ? {} : { min_duration_minutes: minDurationMinutes }),
       ...(courtCode === undefined ? {} : { court_code: courtCode }),
-      ...(responseDeadline === undefined ? {} : { response_deadline: responseDeadline }),
+      ...(responseDeadline === undefined ? {} : { response_deadline: dayToSql(responseDeadline) }),
       updated_at: new Date(),
     })
     .where("id", "=", id)
@@ -101,7 +102,7 @@ export async function addDraftSlot(
     if (!(await ownDraft(trx, userId, id).executeTakeFirst())) return false;
     await trx
       .insertInto("time_slot")
-      .values({ appointment_id: id, start_time: start, end_time: end })
+      .values({ appointment_id: id, start_time: instantToSql(start), end_time: instantToSql(end) })
       .execute();
     await touch(trx, id);
     return true;
@@ -120,7 +121,7 @@ export async function updateDraftSlot(
     if (!(await ownDraft(trx, userId, id).executeTakeFirst())) return false;
     const updated = await trx
       .updateTable("time_slot")
-      .set({ start_time: start, end_time: end })
+      .set({ start_time: instantToSql(start), end_time: instantToSql(end) })
       .where("id", "=", slotId)
       .where("appointment_id", "=", id)
       .returning("id")
@@ -227,7 +228,7 @@ export async function getAppointment(
     status: appointment.status,
     minDurationMinutes: appointment.min_duration_minutes,
     courtCode: appointment.court_code,
-    responseDeadline: appointment.response_deadline,
+    responseDeadline: dayFromSql(appointment.response_deadline),
     universalToken: appointment.universal_token,
     slots: slots.map((slot) => ({ id: slot.id, ...rowToRange(slot) })),
     confirmedSlot: confirmedWindow(appointment),
@@ -270,8 +271,8 @@ export async function confirmAppointment(
       .set({
         status: "confirmed",
         confirmed_slot_id: slot.slotId,
-        confirmed_start_time: start,
-        confirmed_end_time: end,
+        confirmed_start_time: instantToSql(start),
+        confirmed_end_time: instantToSql(end),
         updated_at: new Date(),
       })
       .where("id", "=", id)
@@ -328,8 +329,8 @@ export type AppointmentSummary = {
   id: string;
   aktenzeichen: string;
   courtCode: string | null;
-  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD", if it has one.
-  responseDeadline: string | null;
+  // The Rückmeldedatum, a Berlin day, if it has one.
+  responseDeadline: Temporal.PlainDate | null;
   status: AppointmentStatus;
   // The chosen window, once the appointment is confirmed.
   confirmedSlot: TimeRange | null;
@@ -406,7 +407,7 @@ export async function listAppointments(
     }) => ({
       ...appointment,
       courtCode: court_code,
-      responseDeadline: response_deadline,
+      responseDeadline: dayFromSql(response_deadline),
       confirmedSlot: confirmedWindow({ confirmed_start_time, confirmed_end_time }),
       responses: Number(responses ?? 0),
       allAnswered: Number(invited ?? 0) > 0 && Number(waiting_for ?? 0) === 0,

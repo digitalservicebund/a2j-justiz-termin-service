@@ -24,8 +24,8 @@ export type DeadlineReachedEmail = {
   aktenzeichen: string;
   // The name of the court. Older Terminanfragen have none.
   court: string | null;
-  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD", now over.
-  responseDeadline: string;
+  // The Rückmeldedatum, a Berlin day, now over.
+  responseDeadline: Temporal.PlainDate;
   // Where the judge reviews the windows and chooses a Termin.
   selectUrl: string;
 };

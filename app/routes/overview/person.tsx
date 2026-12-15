@@ -18,6 +18,7 @@ import {
 } from "~/components/shared/kern/KernTable";
 import { courtName } from "~/core/domain/court/court";
 import { formatDaySpan } from "~/core/domain/time/format";
+import { dayToWire } from "~/core/domain/time/wire";
 import { getDb } from "~/database/database";
 import { PUBLISHED, requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import { confirmDraftPath, personAnswersPath } from "~/lib/web/paths";
@@ -46,7 +47,7 @@ export async function loader({ request, params }: { request: Request } & Params)
 
   const open = appointment.status === "open";
   const [{ guests, slots }, absences] = await Promise.all([
-    loadAnswers(user.id, id, new Date(), { canResend: open }),
+    loadAnswers(user.id, id, Temporal.Now.instant(), { canResend: open }),
     listAbsences(db, person.id),
   ]);
   const guest = guests.find((row) => row.id === person.id);
@@ -57,7 +58,7 @@ export async function loader({ request, params }: { request: Request } & Params)
       id,
       aktenzeichen: appointment.aktenzeichen,
       court: courtName(appointment.courtCode) ?? null,
-      responseDeadline: appointment.responseDeadline ?? null,
+      responseDeadline: dayToWire(appointment.responseDeadline ?? null),
     },
     person: {
       id: person.id,

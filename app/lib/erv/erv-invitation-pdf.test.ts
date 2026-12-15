@@ -26,9 +26,13 @@ const invitation: ErvInvitationPdf = {
   court: "Court X",
   name: "Person A",
   // A Thursday.
-  responseDeadline: "2026-09-10",
+  responseDeadline: Temporal.PlainDate.from("2026-09-10"),
   slots: [
-    { id: "s1", start: new Date("2026-09-17T07:00:00Z"), end: new Date("2026-09-17T08:30:00Z") },
+    {
+      id: "s1",
+      start: Temporal.Instant.from("2026-09-17T07:00:00Z"),
+      end: Temporal.Instant.from("2026-09-17T08:30:00Z"),
+    },
   ],
   surveyUrl,
 };

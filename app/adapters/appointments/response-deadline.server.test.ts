@@ -12,6 +12,8 @@ import {
   settleErvReminder,
 } from "./response-deadline.server.ts";
 
+const day = (value: string) => Temporal.PlainDate.from(value);
+
 const claimedRow = {
   id: "a1",
   user_id: "u1",
@@ -24,7 +26,7 @@ describe("listRemindersDue", () => {
   it("lists the open Terminanfragen whose deadline is today and whose reminders are not sent", async () => {
     const { db, queries } = fakeDb(() => ({ rows: [{ id: "a1" }, { id: "a2" }] }));
 
-    expect(await listRemindersDue(db, "2026-11-30")).toEqual(["a1", "a2"]);
+    expect(await listRemindersDue(db, day("2026-11-30"))).toEqual(["a1", "a2"]);
 
     expect(queries).toHaveLength(1);
     const { sql, parameters } = queries[0]!;
@@ -39,7 +41,7 @@ describe("listDeadlineNoticesDue", () => {
   it("lists the open Terminanfragen whose deadline is before today and whose judge was not told", async () => {
     const { db, queries } = fakeDb(() => ({ rows: [{ id: "a1" }] }));
 
-    expect(await listDeadlineNoticesDue(db, "2026-11-30")).toEqual(["a1"]);
+    expect(await listDeadlineNoticesDue(db, day("2026-11-30"))).toEqual(["a1"]);
 
     const { sql, parameters } = queries[0]!;
     expect(sql).toContain('"status" = $1');
@@ -53,12 +55,12 @@ describe("claimReminders", () => {
   it("claims the reminders of an open Terminanfrage with the deadline today, once", async () => {
     const { db, queries } = fakeDb(() => ({ rows: [claimedRow] }));
 
-    expect(await claimReminders(db, "a1", "2026-11-30")).toEqual({
+    expect(await claimReminders(db, "a1", day("2026-11-30"))).toEqual({
       id: "a1",
       userId: "u1",
       aktenzeichen: "574 C 7/26",
       courtCode: "Court X",
-      responseDeadline: "2026-11-30",
+      responseDeadline: day("2026-11-30"),
     });
 
     const { sql, parameters } = queries[0]!;
@@ -73,7 +75,7 @@ describe("claimReminders", () => {
   it("returns undefined when another run claimed it or the conditions no longer hold", async () => {
     const { db } = fakeDb(() => ({ rows: [] }));
 
-    expect(await claimReminders(db, "a1", "2026-11-30")).toBeUndefined();
+    expect(await claimReminders(db, "a1", day("2026-11-30"))).toBeUndefined();
   });
 });
 
@@ -96,7 +98,7 @@ describe("claimDeadlineNotice", () => {
       notify_on_deadline_reached: true,
     });
 
-    await claimDeadlineNotice(db, "a1", "2026-12-01");
+    await claimDeadlineNotice(db, "a1", day("2026-12-01"));
 
     const update = queries.find(({ sql }) => sql.startsWith('update "appointment"'))!;
     expect(update.sql).toContain('set "deadline_notified_at" = NOW()');
@@ -115,12 +117,12 @@ describe("claimDeadlineNotice", () => {
       notify_on_deadline_reached: true,
     });
 
-    expect(await claimDeadlineNotice(db, "a1", "2026-12-01")).toEqual({
+    expect(await claimDeadlineNotice(db, "a1", day("2026-12-01"))).toEqual({
       id: "a1",
       userId: "u1",
       aktenzeichen: "574 C 7/26",
       courtCode: "Court X",
-      responseDeadline: "2026-11-30",
+      responseDeadline: day("2026-11-30"),
       judgeEmail: "judge.b@example.com",
       notifyOnDeadlineReached: true,
       waitingFor: 2,
@@ -135,7 +137,7 @@ describe("claimDeadlineNotice", () => {
       notify_on_deadline_reached: false,
     });
 
-    expect(await claimDeadlineNotice(db, "a1", "2026-12-01")).toMatchObject({
+    expect(await claimDeadlineNotice(db, "a1", day("2026-12-01"))).toMatchObject({
       notifyOnDeadlineReached: false,
     });
   });
@@ -148,7 +150,7 @@ describe("claimDeadlineNotice", () => {
       notify_on_deadline_reached: null,
     });
 
-    const notice = await claimDeadlineNotice(db, "a1", "2026-12-01");
+    const notice = await claimDeadlineNotice(db, "a1", day("2026-12-01"));
 
     expect(notice).toMatchObject({
       judgeEmail: "judge.b@example.com",
@@ -167,7 +169,7 @@ describe("claimDeadlineNotice", () => {
       "0",
     );
 
-    expect(await claimDeadlineNotice(db, "a1", "2026-12-01")).toMatchObject({ waitingFor: 0 });
+    expect(await claimDeadlineNotice(db, "a1", day("2026-12-01"))).toMatchObject({ waitingFor: 0 });
 
     const count = queries.find(({ sql }) => sql.includes('from "participant"'))!;
     expect(count.sql).toContain('"participant"."appointment_id" = $1');
@@ -179,7 +181,7 @@ describe("claimDeadlineNotice", () => {
   it("returns undefined, and reads no judge, when it is not claimed", async () => {
     const { db, queries } = fakeDb(() => ({ rows: [] }));
 
-    expect(await claimDeadlineNotice(db, "a1", "2026-12-01")).toBeUndefined();
+    expect(await claimDeadlineNotice(db, "a1", day("2026-12-01"))).toBeUndefined();
 
     expect(queries.filter(({ sql }) => sql.includes('from "user"'))).toEqual([]);
   });
@@ -246,15 +248,17 @@ describe("listGuestsToRemind", () => {
         token: "tok-p1",
         answered: false,
         invitations: [
-          { channel: "email", status: "sent", at },
-          { channel: "erv", status: "pending", at },
+          { channel: "email", status: "sent", at: Temporal.Instant.from("2026-11-25T10:00:00Z") },
+          { channel: "erv", status: "pending", at: Temporal.Instant.from("2026-11-25T10:00:00Z") },
         ],
       },
       expect.objectContaining({
         id: "p2",
         name: null,
         answered: true,
-        invitations: [{ channel: "email", status: "failed", at }],
+        invitations: [
+          { channel: "email", status: "failed", at: Temporal.Instant.from("2026-11-25T10:00:00Z") },
+        ],
       }),
     ]);
     expect(queries[1]!.parameters).toEqual(["p1", "p2"]);

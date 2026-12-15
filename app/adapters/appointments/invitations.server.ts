@@ -2,13 +2,18 @@ import type { Kysely } from "kysely";
 
 import type { Slot } from "../../core/domain/availability.ts";
 import type { ErvSettlement, InvitationStatus } from "../../core/domain/invitation.ts";
+import { dayFromSql, instantFromSql } from "../../core/domain/time/sql.ts";
 import { rowToRange } from "../../core/domain/time/time-range.ts";
 import type { Database, InvitationChannel } from "../../database/types.ts";
 import { logAudit } from "../../lib/infra/logging.ts";
 import { participantName } from "./participants.server.ts";
 
 // An invitation a guest got: how, when, and whether it went out.
-export type Invitation = { channel: InvitationChannel; at: Date; status: InvitationStatus };
+export type Invitation = {
+  channel: InvitationChannel;
+  at: Temporal.Instant;
+  status: InvitationStatus;
+};
 
 // A person the judge listed for the Terminanfrage. Only they have a personal link to invite them
 // with; guests who answered through the universal link came by themselves.
@@ -31,8 +36,8 @@ export type Invitee = {
   aktenzeichen: string;
   // The code of the court in GDS.Gerichte. Older Terminanfragen have none.
   courtCode: string | null;
-  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminanfragen have none.
-  responseDeadline: string | null;
+  // The Rückmeldedatum, a Berlin day. Older Terminanfragen have none.
+  responseDeadline: Temporal.PlainDate | null;
   slots: Slot[];
 };
 
@@ -77,7 +82,11 @@ export async function listGuests(
     ...guest,
     invitations: invitations
       .filter(({ participant_id }) => participant_id === guest.id)
-      .map(({ channel, created_at, status }) => ({ channel, at: created_at, status })),
+      .map(({ channel, created_at, status }) => ({
+        channel,
+        at: instantFromSql(created_at),
+        status,
+      })),
   }));
 }
 
@@ -140,7 +149,9 @@ async function invitees(
   const ranges = slots.map((slot) => ({ id: slot.id, ...rowToRange(slot) }));
 
   // Only guests with a personal link can be invited.
-  return rows.flatMap(({ token, ...row }) => (token ? [{ ...row, token, slots: ranges }] : []));
+  return rows.flatMap(({ token, responseDeadline, ...row }) =>
+    token ? [{ ...row, token, responseDeadline: dayFromSql(responseDeadline), slots: ranges }] : [],
+  );
 }
 
 // Records an invitation to a guest of the user's own open appointment. An ERV invitation is

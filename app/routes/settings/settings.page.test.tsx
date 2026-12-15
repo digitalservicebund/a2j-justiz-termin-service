@@ -74,7 +74,11 @@ describe("Settings", () => {
     });
     vi.mocked(listSitzungstage).mockResolvedValue([
       { id: "s1", weekday: 2, hours: null },
-      { id: "s2", weekday: 4, hours: { start: 9 * 60, end: 16 * 60 } },
+      {
+        id: "s2",
+        weekday: 4,
+        hours: { start: Temporal.PlainTime.from("09:00"), end: Temporal.PlainTime.from("16:00") },
+      },
     ]);
     vi.mocked(deleteSitzungstag).mockResolvedValue(true);
     vi.mocked(getHearingHours).mockResolvedValue(null);
@@ -120,7 +124,10 @@ describe("Settings", () => {
 
   describe("Verhandlungszeiten", () => {
     it("shows the saved times", async () => {
-      vi.mocked(getHearingHours).mockResolvedValue({ start: 8 * 60 + 30, end: 16 * 60 });
+      vi.mocked(getHearingHours).mockResolvedValue({
+        start: Temporal.PlainTime.from("08:30"),
+        end: Temporal.PlainTime.from("16:00"),
+      });
       renderPage();
 
       await screen.findByRole("group", { name: "Verhandlungszeiten - Optional" });
@@ -145,8 +152,8 @@ describe("Settings", () => {
 
       await vi.waitFor(() =>
         expect(setHearingHours).toHaveBeenCalledWith({ db: true }, "j1", {
-          start: 8 * 60 + 30,
-          end: 16 * 60,
+          start: Temporal.PlainTime.from("08:30"),
+          end: Temporal.PlainTime.from("16:00"),
         }),
       );
       expect(await screen.findByRole("alert")).toHaveTextContent(

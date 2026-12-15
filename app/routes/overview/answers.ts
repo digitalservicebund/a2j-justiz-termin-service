@@ -128,7 +128,7 @@ export function describeWindow(range: TimeRange): { date: string; time: string }
 // The Zeitfenster of the Terminanfrage by start, each linking to how everyone answered for it.
 export function slotRows(appointmentId: string, slots: Slot[]): TimeWindowRow[] {
   return [...slots]
-    .sort((a, b) => a.start.getTime() - b.start.getTime())
+    .sort((a, b) => Temporal.Instant.compare(a.start, b.start))
     .map((slot) => ({
       key: slot.id,
       ...describeWindow(slot),
@@ -141,7 +141,7 @@ export type SlotAnswerRow = { id: string; date: string; time: string; status: st
 
 export function slotAnswerRows(slots: AnsweredSlot[], participantId: string): SlotAnswerRow[] {
   return [...slots]
-    .sort((a, b) => a.start.getTime() - b.start.getTime())
+    .sort((a, b) => Temporal.Instant.compare(a.start, b.start))
     .map((slot) => ({
       id: slot.id,
       ...describeWindow(slot),

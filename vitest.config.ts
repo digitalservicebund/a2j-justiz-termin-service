@@ -1,11 +1,14 @@
 import { defineConfig } from "vitest/config";
 
+import { temporalPolyfillScript } from "./vite.config.ts";
+
 export default defineConfig({
   resolve: {
-    alias: {
-      "~": new URL("./app", import.meta.url).pathname,
-      "~tests": new URL("./tests", import.meta.url).pathname,
-    },
+    alias: [
+      { find: "~", replacement: new URL("./app", import.meta.url).pathname },
+      { find: "~tests", replacement: new URL("./tests", import.meta.url).pathname },
+      temporalPolyfillScript,
+    ],
   },
   test: {
     environment: "jsdom",

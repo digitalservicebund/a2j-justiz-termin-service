@@ -21,6 +21,7 @@ import { courtName } from "~/core/domain/court/court";
 import { openProgress, type OpenProgress } from "~/core/domain/shared-answers";
 import { formatInstant } from "~/core/domain/time/format";
 import { isResponseDeadlineReached } from "~/core/domain/time/response-deadline";
+import { dayToWire } from "~/core/domain/time/wire";
 import { PUBLISHED, requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import {
   appointmentCalendarPath,
@@ -37,9 +38,9 @@ import { loadAnswers } from "./answers.server";
 import { GUESTS_ANCHOR } from "./guests";
 import { resendInvitation } from "./invite.server";
 import { People } from "./people";
-import { describeStatus } from "./status";
 
 import "./detail.css";
+import { describeStatus } from "./status";
 
 type Params = { params: { appointmentId?: string } };
 
@@ -53,7 +54,7 @@ export async function loader({ request, params }: { request: Request } & Params)
   const court = courtName(appointment.courtCode) ?? null;
   const responseDeadline = appointment.responseDeadline ?? null;
   const windows = slotRows(id, appointment.slots);
-  const now = new Date();
+  const now = Temporal.Now.instant();
   // Invitations can only be sent again while the survey is open.
   const { guests, slots, absent } = await loadAnswers(user.id, id, now, {
     canResend: appointment.status === "open",
@@ -67,10 +68,10 @@ export async function loader({ request, params }: { request: Request } & Params)
       user,
       aktenzeichen,
       court,
-      responseDeadline,
+      responseDeadline: dayToWire(responseDeadline),
       state: "confirmed" as const,
       // Once the Termin is over, the page looks back at it.
-      past: confirmedSlot.end < now,
+      past: Temporal.Instant.compare(confirmedSlot.end, now) < 0,
       badge: describeStatus({ status: appointment.status, confirmedSlot }),
       termin: formatInstant(confirmedSlot.start),
       calendarPath: appointmentCalendarPath(id),
@@ -86,7 +87,7 @@ export async function loader({ request, params }: { request: Request } & Params)
     user,
     aktenzeichen,
     court,
-    responseDeadline,
+    responseDeadline: dayToWire(responseDeadline),
     state: "open" as const,
     progress: openProgress({
       slots,

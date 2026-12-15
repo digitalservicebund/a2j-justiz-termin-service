@@ -19,12 +19,12 @@ const invitation = {
   participantId: "p1",
   aktenzeichen: "574 C 65412/26",
   court: null,
-  responseDeadline: "2026-09-10",
+  responseDeadline: Temporal.PlainDate.from("2026-09-10"),
   slots: [
     {
       id: "slot-1",
-      start: new Date("2026-09-17T07:00:00Z"),
-      end: new Date("2026-09-17T08:30:00Z"),
+      start: Temporal.Instant.from("2026-09-17T07:00:00Z"),
+      end: Temporal.Instant.from("2026-09-17T08:30:00Z"),
     },
   ],
 };

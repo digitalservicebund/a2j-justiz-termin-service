@@ -11,6 +11,7 @@ import {
   ScrollRestoration,
   useRouteError,
 } from "react-router";
+import temporalPolyfill from "temporal-polyfill-script?url";
 
 import { getSessionUser } from "~/adapters/session/session";
 import { AppShell } from "~/components/shared/AppShell";
@@ -78,6 +79,13 @@ export function Layout({ children }: Readonly<{ children: ReactNode }>) {
         <Meta />
         <Links />
         <title>{notFound ? NOT_FOUND_TITLE : PAGE_TITLE}</title>
+        {/* Installs Temporal, and an Intl.DateTimeFormat that formats Temporal values, in browsers
+            that do not have them yet (Safari); browsers with a native Temporal keep theirs. It
+            blocks parsing on purpose: React Router starts the route modules from an async module
+            script, which waits for neither deferred scripts nor entry.client, and an import in a
+            module would not do either, because the bundler moves a module's own code behind the
+            chunks it imports. */}
+        <script src={temporalPolyfill} />
       </head>
       <body>
         {children}

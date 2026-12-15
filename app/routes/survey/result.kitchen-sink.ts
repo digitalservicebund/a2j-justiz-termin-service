@@ -6,9 +6,21 @@ import SurveyResult from "./result";
 import { windowRows } from "./schema";
 
 const windows = windowRows([
-  { id: "w1", start: new Date("2099-11-09T09:00:00Z"), end: new Date("2099-11-09T13:00:00Z") },
-  { id: "w2", start: new Date("2099-11-09T14:00:00Z"), end: new Date("2099-11-09T15:30:00Z") },
-  { id: "w3", start: new Date("2099-11-11T08:00:00Z"), end: new Date("2099-11-11T10:00:00Z") },
+  {
+    id: "w1",
+    start: Temporal.Instant.from("2099-11-09T09:00:00Z"),
+    end: Temporal.Instant.from("2099-11-09T13:00:00Z"),
+  },
+  {
+    id: "w2",
+    start: Temporal.Instant.from("2099-11-09T14:00:00Z"),
+    end: Temporal.Instant.from("2099-11-09T15:30:00Z"),
+  },
+  {
+    id: "w3",
+    start: Temporal.Instant.from("2099-11-11T08:00:00Z"),
+    end: Temporal.Instant.from("2099-11-11T10:00:00Z"),
+  },
 ]);
 
 // The sorry page, also shown on the survey form once no window is left.

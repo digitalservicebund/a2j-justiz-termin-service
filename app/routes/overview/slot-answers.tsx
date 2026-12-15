@@ -15,6 +15,7 @@ import { windowKey } from "~/core/domain/availability";
 import { courtName } from "~/core/domain/court/court";
 import { formatRangeLong } from "~/core/domain/time/format";
 import type { TimeRange } from "~/core/domain/time/time-range";
+import { dayToWire } from "~/core/domain/time/wire";
 import { PUBLISHED, requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import { confirmDraftPath, startTimePath } from "~/lib/web/paths";
 import { notFound } from "~/lib/web/responses";
@@ -33,7 +34,7 @@ export async function loader({ request, params }: { request: Request } & Params)
     status: PUBLISHED,
     otherwise: confirmDraftPath,
   });
-  const { guests, slots } = await loadAnswers(user.id, id, new Date());
+  const { guests, slots } = await loadAnswers(user.id, id, Temporal.Now.instant());
   const slot = slots.find((candidate) => candidate.id === params.slotId);
   if (!slot) throw notFound();
 
@@ -44,7 +45,7 @@ export async function loader({ request, params }: { request: Request } & Params)
       id,
       aktenzeichen: appointment.aktenzeichen,
       court: courtName(appointment.courtCode) ?? null,
-      responseDeadline: appointment.responseDeadline ?? null,
+      responseDeadline: dayToWire(appointment.responseDeadline ?? null),
     },
     title: formatRangeLong(slot),
     people: personAnswers(slot, peopleOf(guests, slots)),

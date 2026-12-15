@@ -26,7 +26,7 @@ export type ErvInvitationMessage = {
   documentId: string;
   // The version of the app that sends it: the commit the image was built from.
   version: string;
-  now: Date;
+  now: Temporal.Instant;
   // A reminder on the day of the Rückmeldedatum instead of the invitation.
   reminder?: boolean;
 };
@@ -61,7 +61,7 @@ export function ervInvitationMessage({
   return `<?xml version="1.0" encoding="UTF-8"?>
 <tns:nachricht.gds.uebermittlungSchriftgutobjekte.0005005 xmlns:tns="http://www.xjustiz.de">
   <tns:nachrichtenkopf xjustizVersion="${XJUSTIZ_VERSION}">
-    <tns:erstellungszeitpunkt>${now.toISOString()}</tns:erstellungszeitpunkt>
+    <tns:erstellungszeitpunkt>${now.toString({ fractionalSecondDigits: 3 })}</tns:erstellungszeitpunkt>
     <tns:absender>
       <tns:informationen>
         <tns:auswahl_kommunikationspartner>

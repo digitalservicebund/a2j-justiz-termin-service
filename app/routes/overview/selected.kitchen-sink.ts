@@ -23,7 +23,7 @@ export const overviewSelectedEntry = kitchenSinkEntry<typeof route>({
         user: judge,
         aktenzeichen: "574 C 2/99",
         court: "Court X",
-        termin: formatInstant(new Date("2099-11-09T10:30:00Z")),
+        termin: formatInstant(Temporal.Instant.from("2099-11-09T10:30:00Z")),
         calendarPath: "/overview/kitchen-sink-appointment/terminanfrage.ics",
       },
     },

@@ -46,9 +46,13 @@ const open = {
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
   // A Monday.
-  responseDeadline: "2026-11-02" as string | null,
+  responseDeadline: Temporal.PlainDate.from("2026-11-02") as Temporal.PlainDate | null,
   slots: [
-    { id: "s1", start: new Date("2026-11-09T14:30:00Z"), end: new Date("2026-11-09T17:00:00Z") },
+    {
+      id: "s1",
+      start: Temporal.Instant.from("2026-11-09T14:30:00Z"),
+      end: Temporal.Instant.from("2026-11-09T17:00:00Z"),
+    },
   ],
 };
 
@@ -68,7 +72,7 @@ function postRequest(fields: Record<string, string>) {
 
 const choice = { fenster: K0, stunde: "16", minute: "30" };
 
-const at = new Date("2026-11-01T09:00:00Z");
+const at = Temporal.Instant.from("2026-11-01T09:00:00Z");
 const sent = (channel: "email" | "erv" | "manual") => ({ channel, at, status: "sent" as const });
 
 // Who the judge listed and how each was invited.
@@ -224,7 +228,10 @@ describe("overview select confirm route", () => {
       { db: true },
       "1",
       "a1",
-      { start: new Date("2026-11-09T15:30:00Z"), end: new Date("2026-11-09T17:00:00Z") },
+      {
+        start: Temporal.Instant.from("2026-11-09T15:30:00Z"),
+        end: Temporal.Instant.from("2026-11-09T17:00:00Z"),
+      },
       "all",
     );
     expect(response.location).toBe("/overview/a1/selected");
@@ -233,7 +240,7 @@ describe("overview select confirm route", () => {
   it("confirms in what the ticked people leave, and requires only them", async () => {
     // Person A can make 15:30 to 16:30 only; Person B can make the whole slot.
     const slot = open.slots[0]!;
-    const partOf = { start: slot.start, end: new Date("2026-11-09T15:30:00Z") };
+    const partOf = { start: slot.start, end: Temporal.Instant.from("2026-11-09T15:30:00Z") };
     vi.mocked(readAvailability).mockResolvedValue({
       minDurationMinutes: null,
       slots: [
@@ -268,7 +275,10 @@ describe("overview select confirm route", () => {
       { db: true },
       "1",
       "a1",
-      { start: new Date("2026-11-09T15:30:00Z"), end: new Date("2026-11-09T17:00:00Z") },
+      {
+        start: Temporal.Instant.from("2026-11-09T15:30:00Z"),
+        end: Temporal.Instant.from("2026-11-09T17:00:00Z"),
+      },
       new Set(["p2"]),
     );
   });
@@ -278,8 +288,8 @@ describe("overview select confirm route", () => {
 
     expect(listGuests).toHaveBeenCalledWith({ db: true }, "1", "a1");
     const termin = {
-      start: new Date("2026-11-09T15:30:00Z"),
-      end: new Date("2026-11-09T17:00:00Z"),
+      start: Temporal.Instant.from("2026-11-09T15:30:00Z"),
+      end: Temporal.Instant.from("2026-11-09T17:00:00Z"),
     };
     expect(vi.mocked(sendTerminSelectedEmail).mock.calls.map(([mail]) => mail)).toEqual([
       {

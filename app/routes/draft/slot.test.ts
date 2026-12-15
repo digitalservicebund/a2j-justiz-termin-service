@@ -39,8 +39,8 @@ const judge: AuthUser = {
 // past dates" rule never trips these tests.
 const stored = (day: string) => ({
   id: `s${day}`,
-  start: new Date(`2099-01-${day.padStart(2, "0")}T08:00:00Z`),
-  end: new Date(`2099-01-${day.padStart(2, "0")}T09:00:00Z`),
+  start: Temporal.Instant.from(`2099-01-${day.padStart(2, "0")}T08:00:00Z`),
+  end: Temporal.Instant.from(`2099-01-${day.padStart(2, "0")}T09:00:00Z`),
 });
 
 const draft = (slots = [stored("5"), stored("6")], status: "draft" | "open" = "draft") => ({
@@ -129,7 +129,10 @@ describe("create-termin slot route", () => {
     });
 
     it("starts a new slot with the judge's general Verhandlungszeiten, but no date", async () => {
-      vi.mocked(getHearingHours).mockResolvedValue({ start: 8 * 60 + 30, end: 16 * 60 });
+      vi.mocked(getHearingHours).mockResolvedValue({
+        start: Temporal.PlainTime.from("08:30"),
+        end: Temporal.PlainTime.from("16:00"),
+      });
 
       const result = await loader(get("neu"));
 
@@ -146,7 +149,10 @@ describe("create-termin slot route", () => {
     });
 
     it("keeps the values of a copied or an edited slot over the Verhandlungszeiten", async () => {
-      vi.mocked(getHearingHours).mockResolvedValue({ start: 8 * 60 + 30, end: 16 * 60 });
+      vi.mocked(getHearingHours).mockResolvedValue({
+        start: Temporal.PlainTime.from("08:30"),
+        end: Temporal.PlainTime.from("16:00"),
+      });
 
       expect((await loader(get("neu", "?kopie=s6"))).values.startHour).toBe("09");
       expect((await loader(get("s5"))).values.startHour).toBe("09");
@@ -189,8 +195,8 @@ describe("create-termin slot route", () => {
       const response = await callAction(action, post("neu", fields("7")));
 
       expect(addDraftSlot).toHaveBeenCalledWith({ db: true }, "1", "d1", {
-        start: new Date("2099-01-07T10:00:00Z"),
-        end: new Date("2099-01-07T11:30:00Z"),
+        start: Temporal.Instant.from("2099-01-07T10:00:00Z"),
+        end: Temporal.Instant.from("2099-01-07T11:30:00Z"),
       });
       expect(response.location).toBe("/overview/new?entwurf=d1");
     });
@@ -209,8 +215,8 @@ describe("create-termin slot route", () => {
       );
 
       expect(addDraftSlot).toHaveBeenCalledWith({ db: true }, "1", "d1", {
-        start: new Date("2099-01-07T10:00:00Z"),
-        end: new Date("2099-01-07T11:30:00Z"),
+        start: Temporal.Instant.from("2099-01-07T10:00:00Z"),
+        end: Temporal.Instant.from("2099-01-07T11:30:00Z"),
       });
       expect(response.location).toBe("/overview/new?entwurf=d1");
     });
@@ -318,8 +324,8 @@ describe("create-termin slot route", () => {
       const response = await callAction(action, post("s5", fields("8")));
 
       expect(updateDraftSlot).toHaveBeenCalledWith({ db: true }, "1", "d1", "s5", {
-        start: new Date("2099-01-08T10:00:00Z"),
-        end: new Date("2099-01-08T11:30:00Z"),
+        start: Temporal.Instant.from("2099-01-08T10:00:00Z"),
+        end: Temporal.Instant.from("2099-01-08T11:30:00Z"),
       });
       expect(addDraftSlot).not.toHaveBeenCalled();
       expect(response.location).toBe("/overview/new?entwurf=d1");
@@ -381,8 +387,8 @@ describe("create-termin slot route", () => {
       );
 
       expect(addDraftSlot).toHaveBeenCalledWith({ db: true }, "1", "d1", {
-        start: new Date("2099-12-25T10:00:00Z"),
-        end: new Date("2099-12-25T11:30:00Z"),
+        start: Temporal.Instant.from("2099-12-25T10:00:00Z"),
+        end: Temporal.Instant.from("2099-12-25T11:30:00Z"),
       });
       expect(response.location).toBe("/overview/new?entwurf=d1");
     });

@@ -60,13 +60,23 @@ describe("parseSitzungstagForm", () => {
 
 describe("toHoursInput and toSitzungstagInput", () => {
   it("show saved times with two digits", () => {
-    expect(toHoursInput({ start: 9 * 60, end: 16 * 60 + 5 })).toEqual({
+    expect(
+      toHoursInput({
+        start: Temporal.PlainTime.from("09:00"),
+        end: Temporal.PlainTime.from("16:05"),
+      }),
+    ).toEqual({
       startHour: "09",
       startMinute: "00",
       endHour: "16",
       endMinute: "05",
     });
-    expect(toSitzungstagInput({ weekday: 4, hours: { start: 9 * 60, end: 16 * 60 } })).toEqual({
+    expect(
+      toSitzungstagInput({
+        weekday: 4,
+        hours: { start: Temporal.PlainTime.from("09:00"), end: Temporal.PlainTime.from("16:00") },
+      }),
+    ).toEqual({
       weekday: "4",
       startHour: "09",
       startMinute: "00",
@@ -86,10 +96,18 @@ describe("toHoursInput and toSitzungstagInput", () => {
 
 describe("describeHours and describeSitzungstag", () => {
   it("name the weekday and the times, if any", () => {
-    expect(describeHours({ start: 8 * 60 + 30, end: 16 * 60 })).toBe("08:30 bis 16:00");
-    expect(describeSitzungstag({ weekday: 2, hours: { start: 9 * 60, end: 12 * 60 } })).toBe(
-      "Dienstag, 09:00 bis 12:00",
-    );
+    expect(
+      describeHours({
+        start: Temporal.PlainTime.from("08:30"),
+        end: Temporal.PlainTime.from("16:00"),
+      }),
+    ).toBe("08:30 bis 16:00");
+    expect(
+      describeSitzungstag({
+        weekday: 2,
+        hours: { start: Temporal.PlainTime.from("09:00"), end: Temporal.PlainTime.from("12:00") },
+      }),
+    ).toBe("Dienstag, 09:00 bis 12:00");
     expect(describeSitzungstag({ weekday: 4, hours: null })).toBe("Donnerstag");
   });
 });
@@ -102,7 +120,7 @@ describe("validateHours", () => {
   it("accepts an end after the start", () => {
     expect(validateHours(hours())).toEqual({
       success: true,
-      hours: { start: 9 * 60, end: 12 * 60 + 30 },
+      hours: { start: Temporal.PlainTime.from("09:00"), end: Temporal.PlainTime.from("12:30") },
     });
   });
 
@@ -141,7 +159,10 @@ describe("validateSitzungstag", () => {
   it("accepts a weekday with its own hours", () => {
     expect(validateSitzungstag(input(), [])).toEqual({
       success: true,
-      entry: { weekday: 2, hours: { start: 9 * 60, end: 12 * 60 + 30 } },
+      entry: {
+        weekday: 2,
+        hours: { start: Temporal.PlainTime.from("09:00"), end: Temporal.PlainTime.from("12:30") },
+      },
     });
   });
 
@@ -182,7 +203,12 @@ describe("validateSitzungstag", () => {
   });
 
   it("accepts the same hours on another weekday", () => {
-    const others = [{ weekday: 3 as const, hours: { start: 9 * 60, end: 12 * 60 + 30 } }];
+    const others = [
+      {
+        weekday: 3 as const,
+        hours: { start: Temporal.PlainTime.from("09:00"), end: Temporal.PlainTime.from("12:30") },
+      },
+    ];
     expect(validateSitzungstag(input(), others).success).toBe(true);
   });
 });

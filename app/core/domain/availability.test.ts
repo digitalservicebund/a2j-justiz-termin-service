@@ -17,7 +17,7 @@ import {
 } from "./availability.ts";
 
 // Times on one day, as UTC hours and minutes: at("11:30").
-const at = (time: string) => new Date(`2026-09-17T${time}:00Z`);
+const at = (time: string) => Temporal.Instant.from(`2026-09-17T${time}:00Z`);
 const range = (start: string, end: string) => ({ start: at(start), end: at(end) });
 const window = (slotId: string, start: string, end: string) => ({ slotId, ...range(start, end) });
 
@@ -257,7 +257,7 @@ describe("windowKey", () => {
   });
 
   it("does not read anything else", () => {
-    const start = at("12:00").getTime();
+    const start = at("12:00").epochMilliseconds;
     for (const key of ["", "s1", `s1_${start}`, `s1_${start}_${start}`, `s1_${start}_x`, `_1_2`]) {
       expect(parseWindowKey(key)).toBeUndefined();
     }

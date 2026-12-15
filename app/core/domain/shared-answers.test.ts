@@ -9,7 +9,8 @@ import {
   SHARED_INFO_LABEL,
 } from "./shared-answers.ts";
 
-const at = (hour: number) => new Date(Date.UTC(2099, 10, 9, hour));
+const at = (hour: number) =>
+  Temporal.Instant.from(`2099-11-09T${String(hour).padStart(2, "0")}:00:00Z`);
 const slot = { id: "s1", start: at(9), end: at(13) };
 const other = { id: "s2", start: at(14), end: at(16) };
 

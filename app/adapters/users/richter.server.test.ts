@@ -2,6 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { fakeDb } from "~tests/fake-db";
 
+import { instantToSql } from "../../core/domain/time/sql.ts";
 import {
   completeSetup,
   getJudgeNotificationSettings,
@@ -160,7 +161,7 @@ describe("hasCompletedSetup", () => {
 describe("completeSetup", () => {
   it("creates the row or keeps the first time the setup was finished", async () => {
     const { db, queries } = fakeDb();
-    const now = new Date("2026-12-08T10:00:00Z");
+    const now = Temporal.Instant.from("2026-12-08T10:00:00Z");
 
     await completeSetup(db, "j1", now);
 
@@ -169,6 +170,6 @@ describe("completeSetup", () => {
     expect(sql).toMatch(/^insert into "richter" \("user_id", "setup_completed_at"\) values/);
     expect(sql).toContain('"setup_completed_at" = coalesce("richter"."setup_completed_at", $3)');
     expect(sql).not.toContain("court_code");
-    expect(parameters.slice(0, 3)).toEqual(["j1", now, now]);
+    expect(parameters.slice(0, 3)).toEqual(["j1", instantToSql(now), instantToSql(now)]);
   });
 });

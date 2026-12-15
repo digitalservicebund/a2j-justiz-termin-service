@@ -15,6 +15,7 @@ import { SurveyLinkField } from "~/components/shared/SurveyLinkField";
 import { TimeWindowTable } from "~/components/shared/TimeWindowTable";
 import { invitationSummary } from "~/core/domain/invitation";
 import { formatResponseDeadline } from "~/core/domain/time/format";
+import { dayFromWire, dayToWire } from "~/core/domain/time/wire";
 import { getDb } from "~/database/database";
 import { PUBLISHED, requireOwnAppointment } from "~/lib/auth/appointment-guard.server";
 import {
@@ -29,9 +30,9 @@ import { GUESTS_ANCHOR } from "~/routes/overview/guests";
 import { createTerminBreadcrumbs } from "./breadcrumbs";
 import { createdTitle } from "./created-title";
 import { slotWindows } from "./slot-days";
-import { rangeToSlot } from "./slots";
 
 import "./created.css";
+import { rangeToSlot } from "./slots";
 
 type Params = { params: { appointmentId?: string } };
 
@@ -49,13 +50,13 @@ export async function loader({ request, params }: { request: Request } & Params)
   // The app invited the guests when the Terminanfrage was published.
   const { email, erv, notSent } = invitationSummary(
     await listGuests(getDb(), user.id, id),
-    new Date(),
+    Temporal.Now.instant(),
   );
   return {
     user,
     windows: slotWindows(appointment.slots.map(rangeToSlot)),
     // Terminanfragen from before the Rückmeldedatum have none.
-    responseDeadline: appointment.responseDeadline ?? null,
+    responseDeadline: dayToWire(appointment.responseDeadline ?? null),
     surveyUrl: surveyUrl(origin, appointment.universalToken),
     calendarPath: appointmentCalendarPath(id),
     invited: { email, erv },
@@ -66,7 +67,7 @@ export async function loader({ request, params }: { request: Request } & Params)
 
 function keepFreeTitle(responseDeadline: string | null) {
   return responseDeadline
-    ? `Halten Sie sich die vorgeschlagenen Zeitfenster bis zum Rückmeldedatum am ${formatResponseDeadline(responseDeadline)} frei.`
+    ? `Halten Sie sich die vorgeschlagenen Zeitfenster bis zum Rückmeldedatum am ${formatResponseDeadline(dayFromWire(responseDeadline))} frei.`
     : "Halten Sie sich die vorgeschlagenen Zeitfenster frei.";
 }
 

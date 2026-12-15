@@ -16,7 +16,7 @@ import { invitationLabel } from "./invitation";
 import type * as route from "./person";
 import PersonAnswers from "./person";
 
-const at = formatInstant(new Date("2099-10-01T08:15:00Z"));
+const at = formatInstant(Temporal.Instant.from("2099-10-01T08:15:00Z"));
 
 // The Zeitfenster with the status of the person, in the order of the table.
 const answered = (...statuses: string[]) =>

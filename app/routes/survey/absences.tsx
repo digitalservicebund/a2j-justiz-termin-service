@@ -20,14 +20,15 @@ import {
 } from "~/components/shared/kern/KernTable";
 import { courtName } from "~/core/domain/court/court";
 import { formatDaySpan } from "~/core/domain/time/format";
+import { dayToWire } from "~/core/domain/time/wire";
 import { getDb } from "~/database/database";
 import { NEW_ITEM, surveyAbsencePath, surveyAbsencesPath, surveyResultPath } from "~/lib/web/paths";
 import { badRequest, notFound } from "~/lib/web/responses";
 
 import { AbsenceLayout } from "./absence-layout";
-import { loadJudgeSitzungstage, requireAnsweredGuest } from "./absences.server";
 
 import "./absences.css";
+import { loadJudgeSitzungstage, requireAnsweredGuest } from "./absences.server";
 
 type Args = { request: Request; params: { token?: string } };
 
@@ -40,7 +41,7 @@ export async function loader(args: Args) {
   return {
     aktenzeichen: survey.aktenzeichen,
     court: courtName(survey.courtCode) ?? null,
-    responseDeadline: survey.responseDeadline,
+    responseDeadline: dayToWire(survey.responseDeadline),
     sitzungstage,
     absences: absences.map(({ id, start, end }) => ({
       id,

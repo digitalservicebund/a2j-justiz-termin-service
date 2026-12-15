@@ -18,7 +18,7 @@ let ervSender: ReturnType<typeof openErvVersandSender> | undefined;
 
 const ok = await runDailyTasks(DAILY_TASKS, {
   db: getDb(),
-  now: new Date(),
+  now: Temporal.Now.instant(),
   ervClient: async () => (await (ervSender ??= openErvVersandSender())).client,
 });
 

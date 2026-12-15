@@ -1,4 +1,4 @@
-import { parseTimeOfDay, toSqlTime } from "./time-of-day.ts";
+import { parseTimeOfDay, toHoursAndMinutes } from "./time-of-day.ts";
 
 // The values of the browser's own date and time inputs, <input type="date"> and
 // <input type="time">, turned into the separate parts the forms validate, and back. They are
@@ -32,7 +32,7 @@ export function parseNativeDate(value: string): DateParts {
 // "09:30" for a time input, or empty when the parts are no clock time.
 export function toNativeTime({ hour, minute }: TimeParts): string {
   const time = parseTimeOfDay(hour.trim(), minute.trim());
-  return time === null ? "" : toSqlTime(time);
+  return time === null ? "" : toHoursAndMinutes(time);
 }
 
 // "2026-12-03" for a date input, or empty when the parts cannot be one. The browser itself

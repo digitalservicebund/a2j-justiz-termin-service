@@ -10,7 +10,7 @@ import {
   type SitzungstagEntry,
 } from "./sitzungstag.ts";
 
-const at = (hour: number, minute = 0) => hour * 60 + minute;
+const at = (hour: number, minute = 0) => new Temporal.PlainTime(hour, minute);
 const general = { start: at(8, 30), end: at(16) };
 const thursdayHours = { start: at(10), end: at(15, 30) };
 // Tuesday with the general hours, Thursday with hours of its own.
@@ -20,10 +20,10 @@ const sitzungstage: SitzungstagEntry[] = [
 ];
 
 // 8 December 2026 is a Tuesday.
-const TUESDAY = "2026-12-08";
-const WEDNESDAY = "2026-12-09";
-const THURSDAY = "2026-12-10";
-const SATURDAY = "2026-12-12";
+const TUESDAY = Temporal.PlainDate.from("2026-12-08");
+const WEDNESDAY = Temporal.PlainDate.from("2026-12-09");
+const THURSDAY = Temporal.PlainDate.from("2026-12-10");
+const SATURDAY = Temporal.PlainDate.from("2026-12-12");
 
 describe("weekdays", () => {
   it("are Monday to Friday", () => {
@@ -68,13 +68,13 @@ describe("isSitzungstag", () => {
   it("is true on the weekdays of the Sitzungstage", () => {
     expect(isSitzungstag(TUESDAY, sitzungstage)).toBe(true);
     expect(isSitzungstag(THURSDAY, sitzungstage)).toBe(true);
-    expect(isSitzungstag("2026-12-15", sitzungstage)).toBe(true);
+    expect(isSitzungstag(Temporal.PlainDate.from("2026-12-15"), sitzungstage)).toBe(true);
   });
 
   it("is false on other weekdays and on weekends", () => {
     expect(isSitzungstag(WEDNESDAY, sitzungstage)).toBe(false);
     expect(isSitzungstag(SATURDAY, sitzungstage)).toBe(false);
-    expect(isSitzungstag("2026-12-13", sitzungstage)).toBe(false);
+    expect(isSitzungstag(Temporal.PlainDate.from("2026-12-13"), sitzungstage)).toBe(false);
   });
 
   it("is false on every day without Sitzungstage", () => {

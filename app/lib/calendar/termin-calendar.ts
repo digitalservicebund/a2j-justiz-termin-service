@@ -16,9 +16,9 @@ type TerminEvents = {
   // and accepts later updates from an organizer it can identify by e-mail address. Feeds leave it
   // out.
   organizerEmail?: string;
-  now?: Date;
+  now?: Temporal.Instant;
   // Adds the time the calendar was last synchronized to the descriptions. Only feeds have one.
-  synchronizedAt?: Date;
+  synchronizedAt?: Temporal.Instant;
 };
 
 type TerminCalendar = TerminEvents & { organizerEmail: string };
@@ -32,11 +32,9 @@ export type CalendarSlot = Slot & {
   windows?: TimeRange[];
 };
 
-const toUtcStamp = (date: Date) =>
-  date
-    .toISOString()
-    .replace(/[-:]/g, "")
-    .replace(/\.\d{3}Z$/, "Z");
+// "20260917T073000Z": RFC 5545 date-time in UTC, to the second.
+const toUtcStamp = (instant: Temporal.Instant) =>
+  instant.toString({ smallestUnit: "second" }).replace(/[-:]/g, "");
 
 // RFC 5545 section 3.3.11: escape backslash, semicolon and comma, and write line breaks as \n.
 const escapeText = (value: string) =>
@@ -141,7 +139,7 @@ export function createTerminEvents(events: TerminEvents): string[] {
     terminUrl,
     sequence,
     organizerEmail,
-    now = new Date(),
+    now = Temporal.Now.instant(),
   } = events;
   const stamp = toUtcStamp(now);
 
@@ -206,7 +204,7 @@ type GuestCalendar = {
   // "termin": the Termin the court picked.
   kind: "blocker" | "termin";
   events: GuestEvent[];
-  now?: Date;
+  now?: Temporal.Instant;
 };
 
 // What a guest's event says. Unlike the judge's events it has no link: the judge's page is not the
@@ -231,7 +229,7 @@ function describeForGuest({ aktenzeichen, court, kind }: GuestCalendar) {
 // court picked. It has no URL and no organizer, and never contains the judge's link or a survey
 // link.
 export function createGuestCalendar(calendar: GuestCalendar): string {
-  const { aktenzeichen, court, kind, events, now = new Date() } = calendar;
+  const { aktenzeichen, court, kind, events, now = Temporal.Now.instant() } = calendar;
   const stamp = toUtcStamp(now);
   const label = kind === "termin" ? "Termin" : "Terminblocker";
   const description = describeForGuest(calendar);

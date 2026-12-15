@@ -31,7 +31,7 @@ const url = "http://localhost:3000/anfrage/t1/zusammenfassung";
 
 // A window as the survey offers it: its id is the window key, which the form submits.
 const offer = (slotId: string, start: string, end: string) => {
-  const window = { slotId, start: new Date(start), end: new Date(end) };
+  const window = { slotId, start: Temporal.Instant.from(start), end: Temporal.Instant.from(end) };
   return { id: windowKey(window), ...window };
 };
 const w1 = offer("s1", "2026-09-17T08:00:00Z", "2026-09-17T12:00:00Z");
@@ -48,7 +48,7 @@ const universal: Survey = {
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
   // A Monday.
-  responseDeadline: "2026-11-30",
+  responseDeadline: Temporal.PlainDate.from("2026-11-30"),
   answered: false,
   minDurationMinutes: null,
   slots: [w1, w2, w3],

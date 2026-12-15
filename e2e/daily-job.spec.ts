@@ -24,8 +24,8 @@ const noticeSubject = (aktenzeichen: string) =>
   `Das Rückmeldedatum liegt in der Vergangenheit. ${aktenzeichen}.`;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const today = () => berlinDay(new Date());
-const yesterday = () => berlinDay(new Date(Date.now() - DAY_MS));
+const today = () => berlinDay(Temporal.Now.instant()).toString();
+const yesterday = () => berlinDay(Temporal.Now.instant().subtract({ hours: 24 })).toString();
 const twoDaysAgo = new Date(Date.now() - 2 * DAY_MS);
 
 // Obviously fake contacts, new per test, so each test finds its own mails and ERV messages.

@@ -8,6 +8,7 @@ import {
 } from "../../core/domain/availability.ts";
 import type { FinishedReason } from "../../core/domain/notification-settings.ts";
 import { stateAfterAnswer, type SurveyState } from "../../core/domain/survey.ts";
+import { dayFromSql, instantToSql } from "../../core/domain/time/sql.ts";
 import { rowToRange } from "../../core/domain/time/time-range.ts";
 import type { Database } from "../../database/types.ts";
 import { logAudit } from "../../lib/infra/logging.ts";
@@ -24,8 +25,8 @@ export type Survey = {
   aktenzeichen: string;
   // The code of the court in GDS.Gerichte. Older Terminanfragen have none.
   courtCode: string | null;
-  // The Rückmeldedatum, a Berlin day "YYYY-MM-DD". Older Terminanfragen have none.
-  responseDeadline: string | null;
+  // The Rückmeldedatum, a Berlin day. Older Terminanfragen have none.
+  responseDeadline: Temporal.PlainDate | null;
   // The shortest an availability window may be.
   minDurationMinutes: number | null;
   // The guest behind a personal link. Behind the universal link guests give their name themselves.
@@ -78,7 +79,7 @@ export async function findSurvey(db: Executor, token: string): Promise<Survey | 
     appointmentId: appointment.id,
     aktenzeichen: appointment.aktenzeichen,
     courtCode: appointment.court_code,
-    responseDeadline: appointment.response_deadline,
+    responseDeadline: dayFromSql(appointment.response_deadline),
     minDurationMinutes: appointment.min_duration_minutes,
     participant: personal ? { id: personal.id, name: personal.name } : undefined,
     answered,
@@ -222,8 +223,8 @@ export async function saveAnswer(db: Executor, answer: Answer): Promise<SaveResu
           .values(
             windows.map(({ slotId, start, end }) => ({
               response_id: responseIds.get(slotId)!,
-              start_time: start,
-              end_time: end,
+              start_time: instantToSql(start),
+              end_time: instantToSql(end),
             })),
           )
           .execute();

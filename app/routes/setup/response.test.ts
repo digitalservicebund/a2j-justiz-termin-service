@@ -69,7 +69,7 @@ describe("setup: Rückmeldedatum", () => {
 
     expect(outcome).toMatchObject({ status: 302, location: "/einrichtung/abgeschlossen" });
     expect(setResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "j1", 3);
-    expect(completeSetup).toHaveBeenCalledWith({ db: true }, "j1", expect.any(Date));
+    expect(completeSetup).toHaveBeenCalledWith({ db: true }, "j1", expect.any(Temporal.Instant));
     expect(logAudit).toHaveBeenCalledWith("response-working-days.changed", {
       actorId: "j1",
       previous: 5,

@@ -20,10 +20,17 @@ const empty = {
 
 const filled = {
   ...empty,
-  hours: toHoursInput({ start: 8 * 60 + 30, end: 16 * 60 }),
+  hours: toHoursInput({
+    start: Temporal.PlainTime.from("08:30"),
+    end: Temporal.PlainTime.from("16:00"),
+  }),
   rows: [
     toSitzungstagRow({ id: "s1", weekday: 2, hours: null }),
-    toSitzungstagRow({ id: "s2", weekday: 4, hours: { start: 10 * 60, end: 15 * 60 + 30 } }),
+    toSitzungstagRow({
+      id: "s2",
+      weekday: 4,
+      hours: { start: Temporal.PlainTime.from("10:00"), end: Temporal.PlainTime.from("15:30") },
+    }),
   ],
 };
 

@@ -19,19 +19,23 @@ const base = "http://localhost:3000/anfrage/t1/zeitfenster";
 // 14:00 to 17:00 Berlin time on 24 September 2026 is 12:00 to 15:00 UTC.
 const window = {
   slotId: "s1",
-  start: new Date("2026-09-24T12:00:00Z"),
-  end: new Date("2026-09-24T15:00:00Z"),
+  start: Temporal.Instant.from("2026-09-24T12:00:00Z"),
+  end: Temporal.Instant.from("2026-09-24T15:00:00Z"),
 };
 const offerKey = windowKey(window);
 const offer = { id: offerKey, ...window };
 // 09:00 to 11:00 on 21 September, another offered window.
 const other = windowKey({
   slotId: "s2",
-  start: new Date("2026-09-21T07:00:00Z"),
-  end: new Date("2026-09-21T09:00:00Z"),
+  start: Temporal.Instant.from("2026-09-21T07:00:00Z"),
+  end: Temporal.Instant.from("2026-09-21T09:00:00Z"),
 });
 // 15:30 to 17:00 within the offered window.
-const smaller = { slotId: "s1", start: new Date("2026-09-24T13:30:00Z"), end: window.end };
+const smaller = {
+  slotId: "s1",
+  start: Temporal.Instant.from("2026-09-24T13:30:00Z"),
+  end: window.end,
+};
 const smallerKey = windowKey(smaller);
 
 const survey: Survey = {
@@ -39,7 +43,7 @@ const survey: Survey = {
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
   // A Monday.
-  responseDeadline: "2026-11-30",
+  responseDeadline: Temporal.PlainDate.from("2026-11-30"),
   minDurationMinutes: 60,
   answered: false,
   slots: [offer],
@@ -160,7 +164,7 @@ describe("survey window route", () => {
 
     const merged = windowKey({
       slotId: "s1",
-      start: new Date("2026-09-24T13:00:00Z"),
+      start: Temporal.Instant.from("2026-09-24T13:00:00Z"),
       end: window.end,
     });
     expect(response.location).toBe(`/anfrage/t1?verfuegbar=${merged}#zeitfenster-${offerKey}`);
@@ -175,7 +179,7 @@ describe("survey window route", () => {
 
     const merged = windowKey({
       slotId: "s1",
-      start: new Date("2026-09-24T13:00:00Z"),
+      start: Temporal.Instant.from("2026-09-24T13:00:00Z"),
       end: window.end,
     });
     expect(response.location).toBe(`/anfrage/t1?verfuegbar=${merged}#zeitfenster-${offerKey}`);
@@ -214,7 +218,7 @@ describe("survey window route", () => {
     const changed = windowKey({
       slotId: "s1",
       start: window.start,
-      end: new Date("2026-09-24T13:00:00Z"),
+      end: Temporal.Instant.from("2026-09-24T13:00:00Z"),
     });
     expect(response.location).toBe(`/anfrage/t1?verfuegbar=${changed}#zeitfenster-${offerKey}`);
   });

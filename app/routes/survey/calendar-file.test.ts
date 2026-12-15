@@ -28,13 +28,21 @@ const survey: Survey = {
   aktenzeichen: "574 C 65412/26",
   courtCode: "B2402",
   // A Monday.
-  responseDeadline: "2026-11-30",
+  responseDeadline: Temporal.PlainDate.from("2026-11-30"),
   minDurationMinutes: null,
   answered: true,
   slots: [],
   proposedSlots: [
-    { id: "s1", start: new Date("2026-09-17T08:00:00Z"), end: new Date("2026-09-17T12:00:00Z") },
-    { id: "s2", start: new Date("2026-09-21T07:00:00Z"), end: new Date("2026-09-21T09:00:00Z") },
+    {
+      id: "s1",
+      start: Temporal.Instant.from("2026-09-17T08:00:00Z"),
+      end: Temporal.Instant.from("2026-09-17T12:00:00Z"),
+    },
+    {
+      id: "s2",
+      start: Temporal.Instant.from("2026-09-21T07:00:00Z"),
+      end: Temporal.Instant.from("2026-09-21T09:00:00Z"),
+    },
   ],
 };
 
@@ -45,8 +53,8 @@ const answer: SavedAnswer = {
     {
       id: "s1_1789634400000_1789641600000",
       slotId: "s1",
-      start: new Date("2026-09-17T09:00:00Z"),
-      end: new Date("2026-09-17T11:00:00Z"),
+      start: Temporal.Instant.from("2026-09-17T09:00:00Z"),
+      end: Temporal.Instant.from("2026-09-17T11:00:00Z"),
     },
   ],
 };

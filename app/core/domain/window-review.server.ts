@@ -6,11 +6,10 @@ import {
   type SlotWindow,
 } from "./availability.ts";
 import { isSitzungstag, type SitzungstagEntry } from "./sitzungstag.ts";
-import { toWallClock, wallClockToInstant } from "./time/berlin.server.ts";
-import { berlinDay } from "./time/time-zone.ts";
+import { berlinDay, inBerlin } from "./time/time-zone.ts";
 
 // "Zeitfenster überprüfen": the judge narrows what is left of the proposed slots down with filters
-// before choosing the Termin. Uses Temporal through berlin.server.ts, so it runs on the server.
+// before choosing the Termin.
 
 // Vormittags ends and Nachmittags starts at 12:00 Berlin time. A lunch break is not considered.
 export type TimeOfDayPreference = "any" | "morning" | "afternoon";
@@ -33,22 +32,21 @@ export const DEFAULT_FILTERS: WindowFilters = {
   minDurationMinutes: null,
 };
 
-const NOON = 12;
+const NOON = new Temporal.PlainTime(12);
 
 // 12:00 Berlin time on the day the instant falls on. Noon is never skipped or repeated.
-function noonOn(instant: Date): Date {
-  const { year, month, day } = toWallClock(instant);
-  return wallClockToInstant({ year, month, day, hour: NOON, minute: 0 });
-}
+const noonOn = (instant: Temporal.Instant): Temporal.Instant =>
+  inBerlin(instant).withPlainTime(NOON).toInstant();
+
+const { compare } = Temporal.Instant;
 
 // The part of the window in the time of day, if any is left. A window lies within one day.
 function clip(window: SlotWindow, timeOfDay: TimeOfDayPreference): SlotWindow[] {
   if (timeOfDay === "any") return [window];
-  const noon = noonOn(window.start).getTime();
-  const start = timeOfDay === "afternoon" ? Math.max(window.start.getTime(), noon) : window.start;
-  const end = timeOfDay === "morning" ? Math.min(window.end.getTime(), noon) : window.end;
-  const clipped = { slotId: window.slotId, start: new Date(start), end: new Date(end) };
-  return clipped.end > clipped.start ? [clipped] : [];
+  const noon = noonOn(window.start);
+  const start = timeOfDay === "afternoon" && compare(window.start, noon) < 0 ? noon : window.start;
+  const end = timeOfDay === "morning" && compare(window.end, noon) > 0 ? noon : window.end;
+  return compare(end, start) > 0 ? [{ slotId: window.slotId, start, end }] : [];
 }
 
 // The longer of the Mindestdauer of the filter and of the Terminanfrage, or null without either.
