@@ -70,6 +70,7 @@ function post(fields: Record<string, string>, query = "") {
   });
 }
 
+const idsFor = async (query: string) => (await get(query)).users.map(({ id }) => id);
 const ids = async (sort: string) => (await get(`?sortierung=${sort}`)).users.map(({ id }) => id);
 
 beforeEach(() => {
@@ -85,10 +86,10 @@ beforeEach(() => {
 });
 
 describe("the administration page", () => {
-  it("lists the people with one role each and the names of their courts, admins first", async () => {
+  it("lists the people with one role each and the names of their courts, by name", async () => {
     const page = await get();
     expect(page.options).toEqual({
-      userSort: "admin-zuerst",
+      userSort: "name-a-z",
       role: "alle",
       court: "alle",
       domainSort: "a-z",
@@ -126,33 +127,28 @@ describe("the administration page", () => {
     ]);
   });
 
-  it("puts judges first on request and falls back to the defaults for unknown values", async () => {
-    expect((await get("?sortierung=gericht-zuerst")).users.map(({ id }) => id)).toEqual([
-      "u2",
-      "u1",
-      "admin-1",
-      "u3",
-    ]);
+  it("falls back to the defaults for unknown values", async () => {
     expect((await get("?sortierung=x&rolle=y&gericht=z&domain-sortierung=z")).options).toEqual({
-      userSort: "admin-zuerst",
+      userSort: "name-a-z",
       role: "alle",
       court: "alle",
       domainSort: "a-z",
     });
   });
 
-  it("sorts by name with the people without one last, and by the domain of the address", async () => {
+  it("sorts by name, address or court, with the people without a name or a court last", async () => {
     expect(await ids("name-a-z")).toEqual(["admin-1", "u3", "u2", "u1"]);
     expect(await ids("name-z-a")).toEqual(["u2", "u3", "admin-1", "u1"]);
     expect(await ids("e-mail-a-z")).toEqual(["admin-1", "u2", "u3", "u1"]);
-    expect(await ids("domain-a-z")).toEqual(["u1", "admin-1", "u2", "u3"]);
-    expect(await ids("domain-z-a")).toEqual(["admin-1", "u2", "u3", "u1"]);
+    expect(await ids("e-mail-z-a")).toEqual(["u1", "u3", "u2", "admin-1"]);
+    expect(await ids("gericht-a-z")).toEqual(["u1", "admin-1", "u3", "u2"]);
+    expect(await ids("gericht-z-a")).toEqual(["admin-1", "u3", "u1", "u2"]);
   });
 
-  it("leaves out the people at Testgericht on request", async () => {
-    const page = await get("?gericht=ohne-testgericht");
-    expect(page.users.map(({ id }) => id)).toEqual(["u2", "u1"]);
-    expect((await get("?gericht=ohne-testgericht&rolle=admin")).users).toEqual([]);
+  it("shows only the people at a real court, or only those at Testgericht", async () => {
+    expect(await idsFor("?gericht=echte")).toEqual(["u1"]);
+    expect(await idsFor("?gericht=testgericht")).toEqual(["admin-1", "u3"]);
+    expect(await idsFor("?gericht=echte&rolle=admin")).toEqual([]);
   });
 
   it("deletes a person at once and shows the page again with the same choice", async () => {

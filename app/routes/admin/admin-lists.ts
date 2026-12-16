@@ -18,14 +18,12 @@ export const roleOf = (roles: readonly UserRole[]): AdminRole =>
   roles.includes("admin") ? "admin" : "gericht";
 
 export const userSortOptions = [
-  { value: "admin-zuerst", label: "Rolle: Admin zuerst" },
-  { value: "gericht-zuerst", label: "Rolle: Gericht zuerst" },
   { value: "name-a-z", label: "Name: Von A nach Z" },
   { value: "name-z-a", label: "Name: Von Z nach A" },
   { value: "e-mail-a-z", label: "E‑Mail: Von A nach Z" },
   { value: "e-mail-z-a", label: "E‑Mail: Von Z nach A" },
-  { value: "domain-a-z", label: "E‑Mail-Domain: Von A nach Z" },
-  { value: "domain-z-a", label: "E‑Mail-Domain: Von Z nach A" },
+  { value: "gericht-a-z", label: "Gericht: Von A nach Z" },
+  { value: "gericht-z-a", label: "Gericht: Von Z nach A" },
 ] as const;
 
 export const roleFilterOptions = [
@@ -36,7 +34,8 @@ export const roleFilterOptions = [
 
 export const courtFilterOptions = [
   { value: "alle", label: "Alle Gerichte" },
-  { value: "ohne-testgericht", label: "Ohne Testgericht" },
+  { value: "echte", label: "Nur echte Gerichte" },
+  { value: "testgericht", label: "Nur Testgericht" },
 ] as const;
 
 export const domainSortOptions = [
@@ -71,7 +70,8 @@ export function parseListOptions(params: URLSearchParams): ListOptions {
 
 const compare = (a: string, b: string) => a.localeCompare(b, "de");
 
-// Who the filters let through: everyone, or only one role; everyone, or nobody at Testgericht.
+// Who the filters let through: everyone or one role; everyone, only the people at a real court, or
+// only those at Testgericht. A person without a court is at no real court.
 export function filterUsers<T extends { role: AdminRole; courtCode: string | null }>(
   users: readonly T[],
   { role, court }: Pick<ListOptions, "role" | "court">,
@@ -80,36 +80,33 @@ export function filterUsers<T extends { role: AdminRole; courtCode: string | nul
   return users.filter(
     (user) =>
       (role === "alle" || user.role === role) &&
-      (court === "alle" || user.courtCode !== testgericht),
+      (court === "alle" ||
+        (court === "testgericht"
+          ? user.courtCode === testgericht
+          : user.courtCode !== null && user.courtCode !== testgericht)),
   );
 }
 
-const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1);
-
-// Within a role, a domain or the same name, the people are in the order of their addresses. People
-// without a name come last, in both directions.
-export function sortUsers<T extends { name: string; email: string; role: AdminRole }>(
+// Within the same name or court the people are in the order of their addresses. People without a
+// name, or without a court, come last in both directions.
+export function sortUsers<T extends { name: string; email: string; court: string | null }>(
   users: readonly T[],
   sort: ListOptions["userSort"],
 ): T[] {
   const byEmail = (a: T, b: T) => compare(a.email, b.email);
-  const first = (role: AdminRole) => (a: T, b: T) =>
-    Number(b.role === role) - Number(a.role === role) || byEmail(a, b);
-  const byName = (direction: 1 | -1) => (a: T, b: T) =>
-    Number(a.name === "") - Number(b.name === "") ||
-    direction * compare(a.name, b.name) ||
+  const by = (key: (user: T) => string, direction: 1 | -1) => (a: T, b: T) =>
+    Number(key(a) === "") - Number(key(b) === "") ||
+    direction * compare(key(a), key(b)) ||
     byEmail(a, b);
-  const byDomain = (direction: 1 | -1) => (a: T, b: T) =>
-    direction * compare(domainOf(a.email), domainOf(b.email)) || byEmail(a, b);
+  const name = (user: T) => user.name;
+  const court = (user: T) => user.court ?? "";
   const comparators: Record<ListOptions["userSort"], (a: T, b: T) => number> = {
-    "admin-zuerst": first("admin"),
-    "gericht-zuerst": first("gericht"),
-    "name-a-z": byName(1),
-    "name-z-a": byName(-1),
+    "name-a-z": by(name, 1),
+    "name-z-a": by(name, -1),
     "e-mail-a-z": byEmail,
     "e-mail-z-a": (a, b) => byEmail(b, a),
-    "domain-a-z": byDomain(1),
-    "domain-z-a": byDomain(-1),
+    "gericht-a-z": by(court, 1),
+    "gericht-z-a": by(court, -1),
   };
   return [...users].sort(comparators[sort]);
 }

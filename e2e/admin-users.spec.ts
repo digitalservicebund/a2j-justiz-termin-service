@@ -201,18 +201,16 @@ test("the people can be sorted and filtered by role, also without JavaScript", a
     (await people.getByRole("row").allTextContents()).filter(
       (text) => text.includes(admin.email) || text.includes(judge.email),
     );
-  // Administrators come first by default.
-  expect((await emails())[0]).toContain(admin.email);
-
-  await people.getByRole("combobox", { name: "Sortieren" }).selectOption("gericht-zuerst");
+  // Sorting by court puts the judge at a real court before the administrators at Testgericht.
+  await people.getByRole("combobox", { name: "Sortieren" }).selectOption("gericht-a-z");
   await people.getByRole("button", { name: "Anwenden" }).click();
-  await expect(page).toHaveURL(/sortierung=gericht-zuerst/);
+  await expect(page).toHaveURL(/sortierung=gericht-a-z/);
   expect((await emails())[0]).toContain(judge.email);
 
   await people.getByRole("combobox", { name: "Rolle" }).selectOption("admin");
   await people.getByRole("button", { name: "Anwenden" }).click();
   await expect(page).toHaveURL(/rolle=admin/);
-  await expect(people.getByRole("combobox", { name: "Sortieren" })).toHaveValue("gericht-zuerst");
+  await expect(people.getByRole("combobox", { name: "Sortieren" })).toHaveValue("gericht-a-z");
   await expect(people.getByRole("row").filter({ hasText: admin.email })).toBeVisible();
   await expect(people.getByRole("row").filter({ hasText: judge.email })).toHaveCount(0);
   for (const row of await people
@@ -229,14 +227,14 @@ test("the people can be sorted and filtered by role, also without JavaScript", a
   await expect(page).toHaveURL(/domain-sortierung=z-a/);
   await expect(page).toHaveURL(/rolle=admin/);
 
-  // Without Testgericht only the judge at another court is left; administrators are at Testgericht.
+  // Only real courts leaves the judge at another court; administrators are at Testgericht.
   await people.getByRole("combobox", { name: "Rolle" }).selectOption("alle");
-  await people.getByRole("combobox", { name: "Gericht" }).selectOption("ohne-testgericht");
+  await people.getByRole("combobox", { name: "Gericht" }).selectOption("echte");
   await people.getByRole("button", { name: "Anwenden" }).click();
-  await expect(page).toHaveURL(/gericht=ohne-testgericht/);
+  await expect(page).toHaveURL(/gericht=echte/);
   await expect(people.getByRole("row").filter({ hasText: judge.email })).toBeVisible();
   await expect(people.getByRole("row").filter({ hasText: admin.email })).toHaveCount(0);
-  await expect(people.getByRole("combobox", { name: "Gericht" })).toHaveValue("ohne-testgericht");
+  await expect(people.getByRole("combobox", { name: "Gericht" })).toHaveValue("echte");
 });
 
 test("the former pages of the administration lead to it", async ({ page, users }) => {

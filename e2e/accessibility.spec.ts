@@ -387,7 +387,10 @@ for (const colorScheme of ["light", "dark"] as const) {
 
       await expectPagesAccessible(page, colorScheme, [
         ["/admin", "the administration"],
-        ["/admin?rolle=gericht&sortierung=e-mail-z-a", "the administration, filtered"],
+        [
+          "/admin?rolle=gericht&gericht=echte&sortierung=gericht-z-a",
+          "the administration, filtered",
+        ],
         ["/admin/users/neu/richter", "a new judge"],
         ["/admin/users/neu/admin", "a new administrator"],
         ["/admin/domains/neu", "a new domain"],

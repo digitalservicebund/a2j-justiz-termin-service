@@ -64,14 +64,15 @@ export async function loader({ request }: { request: Request }) {
   return {
     user,
     options,
+    // Sorted by the name of the court, as shown, so the filter needs the code first.
     users: sortUsers(
       filterUsers(
         users.map(({ roles, ...entry }) => ({ ...entry, role: roleOf(roles) })),
         options,
         TESTGERICHT.code,
-      ),
+      ).map(({ courtCode, ...entry }) => ({ ...entry, court: courtName(courtCode) ?? null })),
       options.userSort,
-    ).map(({ courtCode, ...entry }) => ({ ...entry, court: courtName(courtCode) ?? null })),
+    ),
     domains: sortDomains(
       domains.map(({ domain, courtCode }) => ({ domain, court: courtName(courtCode) ?? null })),
       options.domainSort,

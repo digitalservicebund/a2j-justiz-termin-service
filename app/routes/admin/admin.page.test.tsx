@@ -144,31 +144,25 @@ describe("the administration page", () => {
   });
 
   it("sorts and filters each table with a form that keeps the choice of the other", async () => {
-    renderAt(
-      "/admin?sortierung=name-z-a&rolle=admin&gericht=ohne-testgericht&domain-sortierung=z-a",
-    );
+    renderAt("/admin?sortierung=name-z-a&rolle=admin&gericht=testgericht&domain-sortierung=z-a");
 
     const people = await screen.findByRole("form", { name: "Personen sortieren und filtern" });
     expect(people).toHaveAttribute("method", "get");
     expect(within(people).getByRole("combobox", { name: "Sortieren" })).toHaveValue("name-z-a");
     expect(within(people).getByRole("combobox", { name: "Rolle" })).toHaveValue("admin");
-    expect(within(people).getByRole("combobox", { name: "Gericht" })).toHaveValue(
-      "ohne-testgericht",
-    );
+    expect(within(people).getByRole("combobox", { name: "Gericht" })).toHaveValue("testgericht");
     expect(within(people).getByRole("button", { name: "Anwenden" })).toBeVisible();
     expect(
       within(within(people).getByRole("combobox", { name: "Sortieren" }))
         .getAllByRole("option")
         .map((option) => option.textContent),
     ).toEqual([
-      "Rolle: Admin zuerst",
-      "Rolle: Gericht zuerst",
       "Name: Von A nach Z",
       "Name: Von Z nach A",
       "E‑Mail: Von A nach Z",
       "E‑Mail: Von Z nach A",
-      "E‑Mail-Domain: Von A nach Z",
-      "E‑Mail-Domain: Von Z nach A",
+      "Gericht: Von A nach Z",
+      "Gericht: Von Z nach A",
     ]);
     expect(
       within(within(people).getByRole("combobox", { name: "Rolle" }))
@@ -179,7 +173,7 @@ describe("the administration page", () => {
       within(within(people).getByRole("combobox", { name: "Gericht" }))
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual(["Alle Gerichte", "Ohne Testgericht"]);
+    ).toEqual(["Alle Gerichte", "Nur echte Gerichte", "Nur Testgericht"]);
     expect(people.querySelector("input[type=hidden]")).toHaveAttribute("value", "z-a");
 
     const domains = screen.getByRole("form", { name: "Domains sortieren" });
@@ -188,7 +182,7 @@ describe("the administration page", () => {
       [...domains.querySelectorAll("input[type=hidden]")].map((input) =>
         input.getAttribute("value"),
       ),
-    ).toEqual(["name-z-a", "admin", "ohne-testgericht"]);
+    ).toEqual(["name-z-a", "admin", "testgericht"]);
   });
 
   it("says when no person has the role and when there are no domains", async () => {
