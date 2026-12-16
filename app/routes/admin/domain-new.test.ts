@@ -75,4 +75,21 @@ describe("adding a domain", () => {
       data: { errors: { domain: "Diese Domain existiert bereits" } },
     });
   });
+
+  it("answers a court search without JavaScript with the form as typed and saves nothing", async () => {
+    const outcome = await submit({
+      domain: "example.com",
+      "gericht-suche": "B2402",
+      courtCode: "",
+    });
+    expect(outcome).toMatchObject({
+      status: 200,
+      data: {
+        domain: "example.com",
+        errors: {},
+        search: { total: 1, courts: [{ code: "B2402" }] },
+      },
+    });
+    expect(insertAllowedDomain).not.toHaveBeenCalled();
+  });
 });

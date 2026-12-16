@@ -1,3 +1,4 @@
+import { searchCourts } from "~/core/domain/court/court-search";
 import { courtMessages } from "~/lib/web/court-form";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
 import { figma } from "~/routes/kitchen-sink/fixtures";
@@ -19,6 +20,18 @@ export const newDomainEntry = kitchenSinkEntry<typeof route>({
       title: "Leer",
       status: { kind: "designed" },
       loaderData: page,
+    },
+    // Without JavaScript the server answers the search; open with JavaScript turned off to see it.
+    suchergebnisse: {
+      title: "Gericht suchen ohne JavaScript: Suchergebnisse",
+      status: { kind: "needs-design", reason: "Kein Design für die Suche ohne JavaScript" },
+      loaderData: page,
+      actionData: {
+        domain: "court-x.example.com",
+        courtCode: "",
+        errors: {},
+        search: searchCourts(courtGroups, "Court"),
+      },
     },
     fehler: {
       title: "Domain und Gericht fehlen",

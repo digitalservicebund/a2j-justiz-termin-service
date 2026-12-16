@@ -13,8 +13,9 @@ import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { AllowedDomainSchema } from "~/core/domain/allowed-domain";
 import { courtGroups } from "~/core/domain/court/court";
+import type { CourtSearch } from "~/core/domain/court/court-search";
 import { getDb } from "~/database/database";
-import { parseCourtField } from "~/lib/web/court-field";
+import { parseCourtField, readCourtSearch } from "~/lib/web/court-field";
 import { COURT_FIELD } from "~/lib/web/court-form";
 import { ADMIN_PATH } from "~/lib/web/paths";
 
@@ -34,6 +35,7 @@ type ActionResult = {
   domain: string;
   courtCode: string;
   errors: { domain?: string; court?: string };
+  search?: CourtSearch;
 };
 
 export async function action({ request }: { request: Request }) {
@@ -41,6 +43,12 @@ export async function action({ request }: { request: Request }) {
   const formData = await request.formData();
   const domain = String(formData.get("domain") ?? "");
   const courtCode = String(formData.get(COURT_FIELD) ?? "");
+  // Without JavaScript the court is searched on the server first; the form comes back as typed.
+  const search = readCourtSearch(formData);
+  if (search) {
+    const searched: ActionResult = { domain, courtCode, errors: {}, search };
+    return searched;
+  }
   const parsedDomain = AllowedDomainSchema.safeParse(domain);
   const court = parseCourtField(courtCode, { required: true });
   const rejected = (result: Omit<ActionResult, "domain" | "courtCode">) =>
@@ -104,7 +112,7 @@ export default function NewDomain() {
               label="Gericht"
               groups={groups}
               defaultValue={result?.courtCode || null}
-              emptyLabel="Bitte auswählen"
+              search={result?.search}
               error={result?.errors.court}
             />
           </FieldColumn>

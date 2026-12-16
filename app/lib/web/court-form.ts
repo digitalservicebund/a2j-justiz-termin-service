@@ -3,6 +3,13 @@
 
 export const COURT_FIELD = "courtCode";
 
+// Without JavaScript the court is found with a search the server answers: the query, the button
+// that sends it, and the query of the results on the page.
+export const COURT_SEARCH_FIELD = "gericht-suche";
+export const COURT_SEARCHED_FIELD = "gericht-gesucht";
+export const INTENT_FIELD = "intent";
+export const COURT_SEARCH_INTENT = "gericht-suchen";
+
 export const courtMessages = {
   required: "Wählen Sie ein Gericht aus",
   invalid: "Wählen Sie ein Gericht aus der Liste aus",

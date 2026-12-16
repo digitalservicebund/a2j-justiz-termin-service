@@ -18,6 +18,7 @@ import {
 } from "react-aria-components";
 
 import type { CourtGroup } from "~/core/domain/court/court";
+import { filterCourtGroups } from "~/core/domain/court/court-search";
 
 import { KernIcon } from "./kern/KernIcon";
 import { classNames } from "./kern/layout";
@@ -33,26 +34,6 @@ export type CourtComboBoxProps = {
   error?: string;
   hint?: string;
 };
-
-// The courts whose name contains the query or whose code starts with it, still grouped by
-// Bundesland. Groups without a match are left out.
-export function filterCourtGroups(
-  groups: readonly CourtGroup[],
-  query: string,
-): readonly CourtGroup[] {
-  const needle = query.trim().toLocaleLowerCase("de");
-  if (needle === "") return groups;
-  return groups
-    .map(({ label, courts }) => ({
-      label,
-      courts: courts.filter(
-        ({ code, name }) =>
-          name.toLocaleLowerCase("de").includes(needle) ||
-          code.toLocaleLowerCase("de").startsWith(needle),
-      ),
-    }))
-    .filter(({ courts }) => courts.length > 0);
-}
 
 // The searchable list of courts that CourtSelect shows once JavaScript runs. It submits the code
 // of the picked court under the same name as the native dropdown, in a hidden input.

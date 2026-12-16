@@ -10,7 +10,9 @@ import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { courtGroups } from "~/core/domain/court/court";
+import type { CourtSearch } from "~/core/domain/court/court-search";
 import { getDb } from "~/database/database";
+import { readCourtSearch } from "~/lib/web/court-field";
 import { ADMIN_PATH, type NewUserKind } from "~/lib/web/paths";
 import { notFound } from "~/lib/web/responses";
 
@@ -44,15 +46,22 @@ export async function loader({ request, params }: { request: Request; params: { 
   return { user, kind, groups: kind === "richter" ? courtGroups : [] };
 }
 
-type ActionResult = { values: UserFormValues; errors: UserFormErrors };
+type ActionResult = { values: UserFormValues; errors: UserFormErrors; search?: CourtSearch };
 
 const rejected = (result: ActionResult) => data(result, { status: 400 });
 
 export async function action({ request, params }: { request: Request; params: { kind?: string } }) {
   const actor = await requireAdmin(request);
   const kind = kindOf(params);
-  const parsed = parseUserForm(await request.formData(), kind);
+  const formData = await request.formData();
+  const parsed = parseUserForm(formData, kind);
   const { values } = parsed;
+  // Without JavaScript the court is searched on the server first; the form comes back as typed.
+  const search = kind === "richter" ? readCourtSearch(formData) : null;
+  if (search) {
+    const searched: ActionResult = { values, errors: {}, search };
+    return searched;
+  }
   if (parsed.errors) return rejected({ values, errors: parsed.errors });
 
   try {
@@ -83,6 +92,7 @@ export default function NewUser() {
             values={result?.values ?? emptyUser}
             errors={result?.errors}
             groups={groups}
+            search={result?.search}
           />
           <FormActions>
             <KernLinkButton style="secondary" to={ADMIN_PATH}>

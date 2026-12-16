@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-import { BASE_PATH, baseURL, expect, signIn, test, saveSlot } from "./fixtures.ts";
+import { BASE_PATH, baseURL, expect, signIn, test, saveSlot, pickCourt } from "./fixtures.ts";
 
 // Dates relative to today so the "no past dates" rule never makes this test age badly, in the
 // form of a native date input.
@@ -40,7 +40,7 @@ test("an administrator adds a judge with a court, which the judge's Terminanfrag
   const email = users.email();
   await page.getByRole("textbox", { name: /^Name/ }).fill("Judge A");
   await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(email);
-  await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
+  await pickCourt(page);
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page).toHaveURL(`${baseURL}/admin`);
   const judge = await db
