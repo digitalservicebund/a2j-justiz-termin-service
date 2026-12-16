@@ -1,4 +1,4 @@
-import type { Kysely } from "kysely";
+import { sql, type Kysely } from "kysely";
 
 import type { Slot } from "../../core/domain/availability.ts";
 import type { ErvSettlement, InvitationStatus } from "../../core/domain/invitation.ts";
@@ -157,7 +157,9 @@ async function invitees(
 // Records an invitation to a guest of the user's own open appointment. An ERV invitation is
 // pending until the reply with its correlation ID settles it (see settleErvInvitation); an e-mail
 // is recorded once it went out or failed, with the id of its Message-ID, which a later bounce
-// quotes (see markEmailBounced). Returns false when there is no such guest.
+// quotes (see markEmailBounced). An e-mail that failed is shown to the judge who sent it, so the
+// daily job does not tell them again (see delivery-failure.ts). Returns false when there is no
+// such guest.
 export async function recordInvitation(
   db: Kysely<Database>,
   userId: string,
@@ -176,7 +178,14 @@ export async function recordInvitation(
   const failure = status === "failed" ? "not sent" : null;
   const recorded = await db
     .insertInto("participant_invitation")
-    .columns(["participant_id", "channel", "status", "correlation_id", "failure"])
+    .columns([
+      "participant_id",
+      "channel",
+      "status",
+      "correlation_id",
+      "failure",
+      "judge_notified_at",
+    ])
     .expression((eb) =>
       eb
         .selectFrom("participant")
@@ -187,6 +196,9 @@ export async function recordInvitation(
           eb.val(status).as("status"),
           eb.val(correlationId).as("correlation_id"),
           eb.val(failure).as("failure"),
+          (status === "failed" ? sql<Date | null>`NOW()` : sql<Date | null>`NULL`).as(
+            "judge_notified_at",
+          ),
         ])
         .where("participant.id", "=", participantId)
         .where("appointment.id", "=", appointmentId)
@@ -211,17 +223,21 @@ export async function recordInvitation(
 const sentOrFailed = (sent: boolean): InvitationStatus => (sent ? "sent" : "failed");
 
 // Settles the pending ERV invitation with this correlation ID with the reply of the Basisdienst.
-// Returns false when there is none, for example because it was settled before.
+// `shown` says that the judge who sent it sees the outcome right away, as when it could not be
+// handed over, so the daily job does not tell them about a failure again. Returns false when there
+// is none, for example because it was settled before.
 export async function settleErvInvitation(
   db: Kysely<Database>,
   correlationId: string,
   settlement: ErvSettlement,
+  { shown = false }: { shown?: boolean } = {},
 ): Promise<boolean> {
   const settled = await db
     .updateTable("participant_invitation")
     .set({
       status: settlement.status,
       failure: settlement.status === "failed" ? settlement.failure : null,
+      ...(shown ? { judge_notified_at: sql<Date>`NOW()` } : {}),
     })
     .where("correlation_id", "=", correlationId)
     .where("channel", "=", "erv")

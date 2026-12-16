@@ -13,6 +13,7 @@ import {
   ervMessages,
   expect,
   mailboxMessages,
+  mailsWithSubject,
   readErvMessage,
   readMail,
   runDailyJob,
@@ -320,7 +321,9 @@ function bounceOf(email: string, messageId: string, status: string) {
   ].join("\r\n");
 }
 
-test("an e-mail invitation that bounces shows as not sent after the daily job, which deletes the bounce", async ({
+const NOTICE_SUBJECT = "Eine Nachricht an Verfahrensbeteiligte wurde nicht zugestellt. 574 C 7/26.";
+
+test("an e-mail invitation that bounces shows as not sent after the daily job, which deletes the bounce and tells the judge", async ({
   page,
   users,
   db,
@@ -358,6 +361,16 @@ test("an e-mail invitation that bounces shows as not sent after the daily job, w
   expect(bounced).toEqual({ status: "failed", failure: "bounced" });
   await openGuest(page, id, "Person A");
   await expect(invitationSection(page)).toContainText("Per E-Mail: nicht gesendet");
+
+  // The judge is told once, about the bounce only: the page showed the malformed SAFE-ID as not
+  // sent when the judge created the Terminanfrage.
+  const notice = await readMail(page.request, judge.email, NOTICE_SUBJECT);
+  expect(notice.text).toContain("- Person A: Einladung per E-Mail");
+  expect(notice.text).not.toContain(MALFORMED_SAFE_ID);
+  expect(notice.text).toContain(`${BASE_PATH}/overview/${id}`);
+  const again = runDailyJob();
+  expect(again.status, again.output).toBe(0);
+  expect(await mailsWithSubject(page.request, judge.email, NOTICE_SUBJECT)).toHaveLength(1);
 
   // The permanent bounce is gone; a delay report is not a bounce and stays.
   const left = (await mailboxMessages(page.request)).map(({ raw }) => raw);

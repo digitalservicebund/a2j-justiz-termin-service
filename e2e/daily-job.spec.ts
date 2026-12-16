@@ -241,3 +241,65 @@ test("the day after the deadline the judge is told once, while a listed guest ha
   expect(handled.deadline_notified_at).not.toBeNull();
   expect(await mailsWithSubject(request, quiet.email, noticeSubject(off.aktenzeichen))).toEqual([]);
 });
+
+const deliveryNoticeSubject = (aktenzeichen: string) =>
+  `Eine Nachricht an Verfahrensbeteiligte wurde nicht zugestellt. ${aktenzeichen}.`;
+
+test("the judge is told once about a reminder that did not reach a guest, but not about a closed Terminanfrage", async ({
+  users,
+  db,
+  request,
+}) => {
+  const judge = await users.create({ roles: ["richter"] });
+  // The deadline was yesterday: the guest was reminded through the ERV, which refused it.
+  const open = await seedAppointment(db, judge.id, { responseDeadline: yesterday() });
+  const guest = await seedGuest(db, open.id, { name: "Guest A", safeId: newSafeId() });
+  await db
+    .insertInto("participant_reminder")
+    .values({
+      participant_id: guest.id,
+      channel: "erv",
+      status: "failed",
+      failure: "https://schemas.service.justiz.de/basisdienst/erv/problems/receiver-unknown",
+      created_at: new Date(Date.now() - DAY_MS),
+    })
+    .execute();
+  // A Termin was chosen: nobody waits for the guest whose invitation failed.
+  const confirmed = await seedAppointment(db, judge.id, {
+    status: "confirmed",
+    responseDeadline: yesterday(),
+  });
+  const closedGuest = await seedGuest(db, confirmed.id, { name: "Guest B" });
+  const failed = await db
+    .insertInto("participant_invitation")
+    .values({
+      participant_id: closedGuest.id,
+      channel: "email",
+      status: "failed",
+      failure: "bounced",
+    })
+    .returning("id")
+    .executeTakeFirstOrThrow();
+
+  const run = runDailyJob();
+  expect(run.status, run.output).toBe(0);
+
+  const mail = await readMail(request, judge.email, deliveryNoticeSubject(open.aktenzeichen));
+  expect(mail.text).toContain("- Guest A: Erinnerung über das ERV");
+  expect(mail.text).toContain(`${BASE_PATH}/overview/${open.id}`);
+  expect(
+    await mailsWithSubject(request, judge.email, deliveryNoticeSubject(confirmed.aktenzeichen)),
+  ).toEqual([]);
+  const handled = await db
+    .selectFrom("participant_invitation")
+    .select("judge_notified_at")
+    .where("id", "=", failed.id)
+    .executeTakeFirstOrThrow();
+  expect(handled.judge_notified_at).not.toBeNull();
+
+  const again = runDailyJob();
+  expect(again.status, again.output).toBe(0);
+  expect(
+    await mailsWithSubject(request, judge.email, deliveryNoticeSubject(open.aktenzeichen)),
+  ).toHaveLength(1);
+});

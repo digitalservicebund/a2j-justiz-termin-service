@@ -126,7 +126,13 @@ async function send(
     now: Temporal.Now.instant(),
   });
   if (handedOver) return "sent";
-  await settleErvInvitation(db, correlationId, { status: "failed", failure: "not handed over" });
+  // The page says so at once (see inviteAllGuests and resendInvitation).
+  await settleErvInvitation(
+    db,
+    correlationId,
+    { status: "failed", failure: "not handed over" },
+    { shown: true },
+  );
   return "failed";
 }
 

@@ -24,7 +24,8 @@ export type EmailKind =
   | "survey-finished"
   | "termin-selected"
   | "deadline-reminder"
-  | "deadline-reached";
+  | "deadline-reached"
+  | "delivery-failed";
 
 // Who caused the mail and what it is about, with ids only. participantId names the guest the mail
 // is about or goes to, if any.

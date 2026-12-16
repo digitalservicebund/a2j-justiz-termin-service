@@ -7,12 +7,18 @@
 // failed run shows in Kubernetes. Running it again is safe: each task claims what it sends.
 import { getDb } from "../app/database/database.ts";
 import { runDailyTasks, type DailyTask } from "../app/jobs/daily.ts";
+import { deliveryFailuresTask } from "../app/jobs/delivery-failures.ts";
 import { emailBouncesTask } from "../app/jobs/email-bounces.ts";
 import { responseDeadlineTask } from "../app/jobs/response-deadline.ts";
 import { openErvVersandSender } from "../app/lib/infra/erv-versand/erv-versand-connection.ts";
 
 // Add a task here. The bounces come first, so a guest whose invitation bounced gets no reminder.
-const DAILY_TASKS: readonly DailyTask[] = [emailBouncesTask, responseDeadlineTask];
+// The judge hears about failures last, so the bounces of this run are among them.
+const DAILY_TASKS: readonly DailyTask[] = [
+  emailBouncesTask,
+  responseDeadlineTask,
+  deliveryFailuresTask,
+];
 
 // Connected only if a task sends through the ERV.
 let ervSender: ReturnType<typeof openErvVersandSender> | undefined;

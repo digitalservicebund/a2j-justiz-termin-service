@@ -971,6 +971,7 @@ describe("guest invitations", () => {
       { db: true },
       (recorded as { correlationId: string }).correlationId,
       { status: "failed", failure: "not handed over" },
+      { shown: true },
     );
     expect(result).toMatchObject({ thrown: false, status: 502, data: { notSent: "Person A" } });
   });
