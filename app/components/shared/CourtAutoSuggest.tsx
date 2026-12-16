@@ -21,16 +21,12 @@ export function courtOptions(groups: readonly CourtGroup[]) {
   );
 }
 
-// The field CourtSelect shows once JavaScript runs: suggestions by court name or code from the
-// third character on.
+// The field CourtSelect shows once JavaScript runs: suggestions by court name, or by the key of the
+// XJustiz list GDS.Gerichte, from the third character on. Without a placeholder, as the key is
+// not widely known.
 export function CourtAutoSuggest({ groups, ...props }: Readonly<CourtAutoSuggestProps>) {
   const options = useMemo(() => courtOptions(groups), [groups]);
   return (
-    <AutoSuggestInput
-      {...props}
-      options={options}
-      placeholder="Gericht oder Code eingeben"
-      noSuggestionMessage="Kein Gericht gefunden"
-    />
+    <AutoSuggestInput {...props} options={options} noSuggestionMessage="Kein Gericht gefunden" />
   );
 }
