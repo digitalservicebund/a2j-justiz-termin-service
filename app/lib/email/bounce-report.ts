@@ -6,12 +6,20 @@
 // (see deliver-email.ts).
 //
 // Only what the job needs comes out of it: whether the failure is permanent and the id in the
-// original Message-ID. The addresses and the server's diagnostic stay inside.
+// original Message-ID, plus what the job logs when that id matches no mail. The addresses and the
+// server's diagnostic stay inside.
 
 export type BounceReport =
   // A permanent failure (status 5.x.x), for the mail with this id. The id is null when the report
-  // does not quote a Message-ID of the form <id@domain>.
-  | { kind: "permanent"; messageId: string | null }
+  // does not quote a Message-ID of the form <id@domain>. For the log, when the id matches no mail:
+  // originalMessageId is the whole quoted Message-ID (<id@domain>), partTypes the content types of
+  // the report's parts, which show a layout the reader does not know.
+  | {
+      kind: "permanent";
+      messageId: string | null;
+      originalMessageId: string | null;
+      partTypes: string[];
+    }
   // A delay or a temporary failure (4.x.x): the server keeps trying, nothing failed yet.
   | { kind: "temporary" }
   // Not a delivery status notification.
@@ -86,10 +94,10 @@ const isPermanent = (fields: Map<string, string>) =>
   (fields.get("action") ?? "").toLowerCase() === "failed" &&
   (fields.get("status") ?? "").trim().startsWith("5.");
 
-// "<0f8c…@example.com>" → "0f8c…".
-function idOf(messageIdHeader: string | undefined): string | null {
-  const match = /<([^@<>\s]+)@[^<>\s]+>/.exec(messageIdHeader ?? "");
-  return match ? match[1]! : null;
+// "<0f8c…@example.com>" → the whole Message-ID and its id "0f8c…".
+function messageIdOf(header: string | undefined) {
+  const match = /<([^@<>\s]+)@[^<>\s]+>/.exec(header ?? "");
+  return match ? { full: match[0], id: match[1]! } : null;
 }
 
 export function readBounceReport(source: string): BounceReport {
@@ -112,6 +120,13 @@ export function readBounceReport(source: string): BounceReport {
       contentType(part.headers.get("content-type")).type,
     ),
   );
-  const messageId = original ? idOf(splitPart(decode(original)).headers.get("message-id")) : null;
-  return { kind: "permanent", messageId };
+  const quoted = original
+    ? messageIdOf(splitPart(decode(original)).headers.get("message-id"))
+    : null;
+  return {
+    kind: "permanent",
+    messageId: quoted?.id ?? null,
+    originalMessageId: quoted?.full ?? null,
+    partTypes: parts.map((part) => contentType(part.headers.get("content-type")).type),
+  };
 }

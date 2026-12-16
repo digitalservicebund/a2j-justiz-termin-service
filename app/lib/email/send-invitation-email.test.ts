@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { allLogged } from "~tests/logging";
 
 import { log, logAudit } from "../infra/logging.ts";
 import { sendInvitationEmail } from "./send-invitation-email.ts";
@@ -64,6 +65,40 @@ describe("sendInvitationEmail", () => {
       participantId: "p1",
       status: "sent",
     });
+  });
+
+  it("logs the Message-ID and the server's reply without addresses", async () => {
+    const messageId = "<0f8c4b8e-1111-4222-8333-444455556666@example.com>";
+    sendMail.mockResolvedValue({
+      messageId,
+      response: `250 2.0.0 Ok: queued as 4Xyz for <guest.a@example.com> ${messageId}`,
+      accepted: ["guest.a@example.com"],
+    });
+
+    await sendInvitationEmail(invitation);
+
+    expect(log.info).toHaveBeenCalledWith(
+      {
+        messageId,
+        smtpResponse: `250 2.0.0 Ok: queued as 4Xyz for <[address]> ${messageId}`,
+      },
+      "E-mail sent",
+    );
+    expect(allLogged(log, logAudit)).not.toContain("guest.a@example.com");
+  });
+
+  it("counts the mail as sent even when the transport reports nothing to log", async () => {
+    sendMail.mockResolvedValue(undefined);
+
+    expect(await sendInvitationEmail(invitation)).toBe(true);
+  });
+
+  it("logs no Message-ID when the mail did not go out", async () => {
+    sendMail.mockRejectedValue(new Error("SMTP down"));
+
+    await sendInvitationEmail(invitation);
+
+    expect(log.info).not.toHaveBeenCalledWith(expect.anything(), "E-mail sent");
   });
 
   it("tells the guest the Rückmeldedatum", async () => {

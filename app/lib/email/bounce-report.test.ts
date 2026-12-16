@@ -68,21 +68,23 @@ function report({
 
 describe("readBounceReport", () => {
   it("reads a permanent failure and the id of the original Message-ID", () => {
-    expect(readBounceReport(report())).toEqual({ kind: "permanent", messageId: ID });
+    expect(readBounceReport(report())).toMatchObject({ kind: "permanent", messageId: ID });
   });
 
   it("reads the Message-ID from a quoted header only (text/rfc822-headers)", () => {
     const headersOnly = originalMail.split("\r\n\r\n")[0]!;
     expect(
       readBounceReport(report({ original: headersOnly, originalType: "text/rfc822-headers" })),
-    ).toEqual({ kind: "permanent", messageId: ID });
+    ).toMatchObject({ kind: "permanent", messageId: ID });
   });
 
   it("reads a quoted mail that the server encoded in base64", () => {
     const encoded = Buffer.from(originalMail)
       .toString("base64")
       .replace(/(.{76})/g, "$1\r\n");
-    expect(readBounceReport(report({ original: encoded, originalEncoding: "base64" }))).toEqual({
+    expect(
+      readBounceReport(report({ original: encoded, originalEncoding: "base64" })),
+    ).toMatchObject({
       kind: "permanent",
       messageId: ID,
     });
@@ -90,7 +92,7 @@ describe("readBounceReport", () => {
 
   it("joins a folded Message-ID header", () => {
     const folded = originalMail.replace(`Message-ID: <${ID}`, `Message-ID:\r\n <${ID}`);
-    expect(readBounceReport(report({ original: folded }))).toEqual({
+    expect(readBounceReport(report({ original: folded }))).toMatchObject({
       kind: "permanent",
       messageId: ID,
     });
@@ -98,12 +100,18 @@ describe("readBounceReport", () => {
 
   it("accepts an unquoted boundary and parameters in any case", () => {
     const contentType = "Multipart/Report; Boundary=B; Report-Type=delivery-status";
-    expect(readBounceReport(report({ contentType }))).toEqual({ kind: "permanent", messageId: ID });
+    expect(readBounceReport(report({ contentType }))).toMatchObject({
+      kind: "permanent",
+      messageId: ID,
+    });
   });
 
   it("counts as permanent when one of several recipients failed for good", () => {
     const recipients = [recipient("delayed", "4.4.1"), recipient("failed", "5.2.2")];
-    expect(readBounceReport(report({ recipients }))).toEqual({ kind: "permanent", messageId: ID });
+    expect(readBounceReport(report({ recipients }))).toMatchObject({
+      kind: "permanent",
+      messageId: ID,
+    });
   });
 
   it("calls a delay or a temporary failure temporary", () => {
@@ -117,7 +125,7 @@ describe("readBounceReport", () => {
 
   it("gives no id when the report does not quote the original Message-ID", () => {
     const withoutId = originalMail.replace(/^Message-ID:.*\r\n/m, "");
-    expect(readBounceReport(report({ original: withoutId }))).toEqual({
+    expect(readBounceReport(report({ original: withoutId }))).toMatchObject({
       kind: "permanent",
       messageId: null,
     });
@@ -127,9 +135,35 @@ describe("readBounceReport", () => {
     const inBody = originalMail
       .replace(/^Message-ID:.*\r\n/m, "")
       .replace("Hallo", `Message-ID: <${ID}@example.com>`);
-    expect(readBounceReport(report({ original: inBody }))).toEqual({
+    expect(readBounceReport(report({ original: inBody }))).toMatchObject({
       kind: "permanent",
       messageId: null,
+    });
+  });
+
+  it("gives the whole quoted Message-ID and the types of the parts, for the log", () => {
+    expect(readBounceReport(report())).toEqual({
+      kind: "permanent",
+      messageId: ID,
+      originalMessageId: `<${ID}@example.com>`,
+      partTypes: ["text/plain", "message/delivery-status", "message/rfc822"],
+    });
+  });
+
+  it("gives a Message-ID that is not the app's, so the log shows what the server quoted", () => {
+    const foreign = originalMail.replace(`<${ID}@example.com>`, "<abc.123@mail.example.net>");
+    expect(readBounceReport(report({ original: foreign }))).toMatchObject({
+      messageId: "abc.123",
+      originalMessageId: "<abc.123@mail.example.net>",
+    });
+  });
+
+  it("names the type of an original part it does not read", () => {
+    expect(readBounceReport(report({ originalType: "message/global-headers" }))).toEqual({
+      kind: "permanent",
+      messageId: null,
+      originalMessageId: null,
+      partTypes: ["text/plain", "message/delivery-status", "message/global-headers"],
     });
   });
 

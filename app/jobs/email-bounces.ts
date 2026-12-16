@@ -14,7 +14,9 @@ import type { DailyTask } from "./daily.ts";
 // - Every permanent bounce is deleted once it is handled, also one that belongs to no invitation or
 //   reminder, such as a bounced sign-in link. Temporary failures and all other mail stay.
 //
-// Only ids are logged, never addresses or what the bounce says.
+// Only ids are logged, never addresses or what the bounce says. A bounce that matches no invitation
+// or reminder is logged with why: the Message-ID it quotes (compare it with "E-mail sent" in the
+// log), or the content types of its parts when it quotes none.
 export const emailBouncesTask: DailyTask = {
   name: "email-bounces",
   async run({ db }) {
@@ -50,6 +52,12 @@ export const emailBouncesTask: DailyTask = {
               });
             } else {
               unmatched += 1;
+              log.warn(
+                report.originalMessageId
+                  ? { reason: "no-sent-email", messageId: report.originalMessageId }
+                  : { reason: "no-message-id", partTypes: report.partTypes },
+                "E-mail bounce matches no invitation or reminder",
+              );
             }
             // Only once it is recorded: a bounce that could not be handled stays for the next run.
             await client.messageDelete(String(uid), { uid: true });
