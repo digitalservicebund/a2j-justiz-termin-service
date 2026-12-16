@@ -131,6 +131,7 @@ export async function readFailureReport(
   return {
     ...appointment,
     guests: guests.map(({ id, answered, ...guest }) => ({
+      id,
       ...guest,
       answered: Boolean(answered),
       messages: messages

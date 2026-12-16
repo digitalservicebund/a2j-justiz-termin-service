@@ -42,6 +42,7 @@ const report = (overrides: Partial<FailureReport> = {}): FailureReport => ({
   judgeEmail: "judge.b@example.com",
   guests: [
     {
+      id: "p1",
       name: "Person A",
       email: "person.a@example.com",
       safeId: null,
@@ -79,7 +80,7 @@ describe("deliveryFailuresTask", () => {
       appointmentId: "a1",
       aktenzeichen: "574 C 7/26",
       court: null,
-      undelivered: [{ guest: "Person A", kind: "invitation", channel: "email" }],
+      undelivered: [{ guestId: "p1", guest: "Person A", kind: "invitation", channel: "email" }],
     });
     expect(vi.mocked(claimFailures).mock.invocationCallOrder[0]!).toBeLessThan(
       vi.mocked(sendDeliveryFailedEmail).mock.invocationCallOrder[0]!,

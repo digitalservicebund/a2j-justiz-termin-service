@@ -17,6 +17,7 @@ export type SentMessage = {
 };
 
 export type GuestMessages = {
+  id: string;
   name: string | null;
   email: string | null;
   safeId: string | null;
@@ -27,7 +28,9 @@ export type GuestMessages = {
 
 // A message the judge is told did not reach a guest.
 export type UndeliveredMessage = {
-  // The guest, named by name, else by the contact of the channel: address or SAFE-ID.
+  // The guest's id, and the guest named by name, else by the contact of the channel: address or
+  // SAFE-ID.
+  guestId: string;
   guest: string;
   kind: SentMessage["kind"];
   channel: "email" | "erv";
@@ -61,6 +64,7 @@ export function deliveryFailures(
       const newest = newestOf(guest.messages.filter((message) => message.channel === channel));
       if (newest && isNew(newest)) {
         tell.push({
+          guestId: guest.id,
           guest: nameOf(guest, channel),
           kind: newest.kind,
           channel,

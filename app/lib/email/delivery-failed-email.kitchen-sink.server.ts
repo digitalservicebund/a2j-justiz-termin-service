@@ -5,9 +5,11 @@ import { previewCourt, previewLinks } from "./email-fixtures.server.ts";
 const notice: DeliveryFailedEmail = {
   aktenzeichen: "574 C 65412/26",
   court: previewCourt,
-  undelivered: [{ guest: "Person A", kind: "invitation", channel: "email" }],
+  undelivered: [{ guestId: "p1", guest: "Person A", kind: "invitation", channel: "email" }],
   terminUrl: previewLinks.terminUrl,
 };
+
+const needsDesign = { kind: "needs-design" } as const;
 
 export const deliveryFailedEmailEntry: KitchenSinkEmailEntry = {
   id: "nicht-zugestellt",
@@ -17,33 +19,46 @@ export const deliveryFailedEmailEntry: KitchenSinkEmailEntry = {
   states: {
     eine: {
       title: "Eine Nachricht",
-      status: { kind: "needs-design" },
+      status: needsDesign,
       render: () => renderDeliveryFailedEmail(notice),
     },
     mehrere: {
-      title: "Mehrere Nachrichten, ohne Gericht",
-      status: { kind: "needs-design" },
+      title: "Mehrere Nachrichten auf beiden Kanälen, ohne Gericht",
+      status: needsDesign,
       render: () =>
         renderDeliveryFailedEmail({
           ...notice,
           court: null,
           undelivered: [
-            { guest: "Person A", kind: "invitation", channel: "email" },
-            { guest: "Person B", kind: "invitation", channel: "erv" },
-            { guest: "Person C", kind: "reminder", channel: "erv" },
+            { guestId: "p1", guest: "Person A", kind: "invitation", channel: "email" },
+            { guestId: "p2", guest: "Person B", kind: "invitation", channel: "erv" },
+            { guestId: "p3", guest: "Person C", kind: "reminder", channel: "erv" },
           ],
         }),
     },
-    "ohne-namen": {
-      title: "Personen ohne Namen: E-Mail-Adresse bzw. SAFE-ID des Kanals",
-      status: { kind: "needs-design" },
+    "zwei-e-mails": {
+      title: "Zwei E-Mails: E-Mail-Adressen und Links in der Mehrzahl",
+      status: needsDesign,
       render: () =>
         renderDeliveryFailedEmail({
           ...notice,
           undelivered: [
-            { guest: "person.a@example.com", kind: "invitation", channel: "email" },
+            { guestId: "p1", guest: "Person A", kind: "invitation", channel: "email" },
+            { guestId: "p2", guest: "Person B", kind: "invitation", channel: "email" },
+          ],
+        }),
+    },
+    "ohne-namen": {
+      title: "Eine Person ohne Namen auf beiden Kanälen: E-Mail-Adresse bzw. SAFE-ID des Kanals",
+      status: needsDesign,
+      render: () =>
+        renderDeliveryFailedEmail({
+          ...notice,
+          undelivered: [
+            { guestId: "p1", guest: "person.a@example.com", kind: "invitation", channel: "email" },
             {
-              guest: "DE.Example.00000000-0000-4000-8000-000000000002.0001",
+              guestId: "p1",
+              guest: "DE.Example.00000000-0000-4000-8000-000000000001.0001",
               kind: "invitation",
               channel: "erv",
             },
@@ -52,11 +67,11 @@ export const deliveryFailedEmailEntry: KitchenSinkEmailEntry = {
     },
     "nur-erinnerung-erv": {
       title: "Nur eine Erinnerung über das ERV: ohne E-Mail-Adresse und ohne erneutes Senden",
-      status: { kind: "needs-design" },
+      status: needsDesign,
       render: () =>
         renderDeliveryFailedEmail({
           ...notice,
-          undelivered: [{ guest: "Person C", kind: "reminder", channel: "erv" }],
+          undelivered: [{ guestId: "p3", guest: "Person C", kind: "reminder", channel: "erv" }],
         }),
     },
   },

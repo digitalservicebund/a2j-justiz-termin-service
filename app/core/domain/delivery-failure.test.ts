@@ -18,6 +18,7 @@ const message = (overrides: Partial<SentMessage> = {}): SentMessage => ({
 });
 
 const guest = (overrides: Partial<GuestMessages> = {}): GuestMessages => ({
+  id: "p1",
   name: "Person A",
   email: "person.a@example.com",
   safeId: null,
@@ -31,6 +32,7 @@ describe("deliveryFailures", () => {
     expect(deliveryFailures([guest()], true, now)).toEqual({
       tell: [
         {
+          guestId: "p1",
           guest: "Person A",
           kind: "invitation",
           channel: "email",

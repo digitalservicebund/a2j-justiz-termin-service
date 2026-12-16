@@ -17,7 +17,9 @@ const notice = {
   appointmentId: "a/1",
   aktenzeichen: "574 C 65412/26",
   court: null,
-  undelivered: [{ guest: "Person A", kind: "invitation", channel: "email" }] as const,
+  undelivered: [
+    { guestId: "Person A", guest: "Person A", kind: "invitation", channel: "email" },
+  ] as const,
 };
 
 describe("sendDeliveryFailedEmail", () => {

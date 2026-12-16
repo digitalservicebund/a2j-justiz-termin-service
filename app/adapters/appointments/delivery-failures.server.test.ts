@@ -101,6 +101,7 @@ describe("readFailureReport", () => {
       judgeEmail: "judge.b@example.com",
       guests: [
         {
+          id: "p1",
           name: "Person A",
           email: "person.a@example.com",
           safeId: null,
@@ -124,7 +125,14 @@ describe("readFailureReport", () => {
             },
           ],
         },
-        { name: "Person B", email: null, safeId: "DE.Example.2", answered: true, messages: [] },
+        {
+          id: "p2",
+          name: "Person B",
+          email: null,
+          safeId: "DE.Example.2",
+          answered: true,
+          messages: [],
+        },
       ],
     });
   });

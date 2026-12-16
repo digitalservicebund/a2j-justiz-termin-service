@@ -18,15 +18,18 @@ const HEADING = {
   one: "Eine Nachricht an Verfahrensbeteiligte wurde nicht zugestellt.",
   several: "Nachrichten an Verfahrensbeteiligte wurden nicht zugestellt.",
 };
-// What to check: the contacts of the channels that failed.
-const CHECK = {
-  email: "Prüfen Sie die E-Mail-Adresse.",
-  erv: "Prüfen Sie die SAFE-ID.",
-  both: "Prüfen Sie die E-Mail-Adresse oder SAFE-ID.",
+// What to check: the contacts of the channels that failed, singular or plural as many failed.
+const CONTACT = {
+  email: { one: "die E-Mail-Adresse", several: "die E-Mail-Adressen" },
+  erv: { one: "die SAFE-ID", several: "die SAFE-IDs" },
 };
 // Only an invitation can be sent again (see loadGuestRows).
 const RESEND = "Eine Einladung können Sie in der Terminanfrage erneut senden.";
-const OTHER_WAY = "Sie können den Link zur Terminanfrage auch auf anderem Weg weitergeben.";
+// Each guest has a link of their own.
+const OTHER_WAY = {
+  one: "Sie können den Link zur Terminanfrage auch auf anderem Weg weitergeben.",
+  several: "Sie können die Links zur Terminanfrage auch auf anderem Weg weitergeben.",
+};
 const LINK = "Zur Terminanfrage";
 
 export type DeliveryFailedEmail = {
@@ -44,14 +47,19 @@ const heading = ({ undelivered }: DeliveryFailedEmail) =>
 
 const subject = (email: DeliveryFailedEmail) => `${heading(email)} ${email.aktenzeichen}.`;
 
-// What the judge can do, for the channels and kinds of message that failed.
+const oneOrSeveral = (count: number) => (count === 1 ? "one" : "several");
+
+// What the judge can do, for the channels and kinds of message that failed and how many guests.
+// Each message is to another guest on its channel, so the messages of a channel count its contacts.
 function body({ undelivered }: DeliveryFailedEmail) {
-  const failedOn = (channel: UndeliveredMessage["channel"]) =>
-    undelivered.some((message) => message.channel === channel);
-  const check =
-    failedOn("email") && failedOn("erv") ? CHECK.both : failedOn("email") ? CHECK.email : CHECK.erv;
+  const contacts = (["email", "erv"] as const).flatMap((channel) => {
+    const count = undelivered.filter((message) => message.channel === channel).length;
+    return count > 0 ? [CONTACT[channel][oneOrSeveral(count)]] : [];
+  });
+  const check = `Prüfen Sie ${contacts.join(" oder ")}.`;
   const resend = undelivered.some(({ kind }) => kind === "invitation");
-  return [check, ...(resend ? [RESEND] : []), OTHER_WAY].join(" ");
+  const guests = new Set(undelivered.map(({ guestId }) => guestId)).size;
+  return [check, ...(resend ? [RESEND] : []), OTHER_WAY[oneOrSeveral(guests)]].join(" ");
 }
 
 const KIND = { invitation: "Einladung", reminder: "Erinnerung" } as const;

@@ -37,7 +37,7 @@ export const deliveryFailuresTask: DailyTask = {
           claimed.some((message) => message.kind === kind && message.id === id);
         const undelivered = tell
           .filter(({ message }) => isClaimed(message))
-          .map(({ guest, kind, channel }) => ({ guest, kind, channel }));
+          .map(({ guestId, guest, kind, channel }) => ({ guestId, guest, kind, channel }));
         if (undelivered.length === 0) continue;
         const sent = await sendDeliveryFailedEmail({
           to: report.judgeEmail,
