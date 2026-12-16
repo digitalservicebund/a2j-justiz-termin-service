@@ -375,6 +375,41 @@ die Message-ID, die sie zitiert, oder, wenn sie keine zitiert, nur die Inhaltsty
 Jede versendete E-Mail protokolliert ihre Message-ID und die Antwort des Mailservers, darin
 E-Mail-Adressen unkenntlich gemacht. Eine Message-ID enthält keine personenbezogenen Daten.
 
+## Täglicher Job (nicht zugestellte Nachrichten)
+
+Als letzte Aufgabe informiert der tägliche Job die Richter:in, wenn eine Einladung oder Erinnerung
+eine VB nach dem Senden doch nicht erreicht hat: Die E-Mail kam als unzustellbar zurück (siehe
+oben), der Basisdienst ERV Versand hat die Nachricht abgelehnt, oder er hat nicht rechtzeitig
+geantwortet. Eine Einladung, die schon beim Senden scheitert, zeigt die Seite der Richter:in sofort
+an; dafür gibt es keine E-Mail.
+
+```mermaid
+flowchart TB
+    classDef data fill:#eeeeee,stroke:#777777,color:#000
+    classDef deletion fill:#fff8d6,stroke:#b8a000,color:#000
+    classDef sent fill:#e3eefc,stroke:#3a6ea5,color:#000
+
+    N1(["Täglich 06:00 Uhr, nach den Erinnerungen:<br>nicht zugestellte Einladungen und<br>Erinnerungen, über die die Richter:in<br>noch nicht informiert wurde"])
+    N2{"Terminanfrage offen,<br>VB hat nicht geantwortet,<br>keine neuere Nachricht<br>auf demselben Kanal?"}
+    N3["📧 Eine E-Mail je Terminanfrage<br>an die Richter:in"]
+    N3S["An den Mailserver:<br>• E-Mail-Adresse der Richter:in<br>• Aktenzeichen, Gericht<br>• Je betroffener VB: Name, ohne Name<br>die E-Mail-Adresse bzw. SAFE-ID<br>• Einladung oder Erinnerung, Kanal<br>• Link zur Terminanfrage<br>Kein Fehlergrund"]:::sent
+    N4["Keine E-Mail"]
+    N5[("In participant_invitation bzw.<br>participant_reminder:<br>• Zeitpunkt, zu dem der Fehler<br>behandelt wurde")]:::data
+    NDB["Gelöscht mit der Einladung<br>bzw. Erinnerung (siehe oben)"]:::deletion
+
+    N1 --> N2
+    N2 -- ja --> N3
+    N3 -.- N3S
+    N2 -- nein --> N4
+    N3 -.- N5
+    N4 -.- N5
+    N5 -.- NDB
+```
+
+Über jeden Fehler wird die Richter:in höchstens einmal informiert. Geht die E-Mail nicht raus,
+versucht der Job es am nächsten Tag erneut. Das Audit-Log vermerkt die E-Mail als `email.sent` mit
+der Art `delivery-failed`, nur mit IDs. Die Logs nennen keine Namen, Adressen oder SAFE-IDs.
+
 ## Logs
 
 Logs entstehen bei allen Nutzergruppen.
