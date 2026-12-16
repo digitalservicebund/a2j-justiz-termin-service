@@ -18,8 +18,15 @@ const HEADING = {
   one: "Eine Nachricht an Verfahrensbeteiligte wurde nicht zugestellt.",
   several: "Nachrichten an Verfahrensbeteiligte wurden nicht zugestellt.",
 };
-const BODY =
-  "Prüfen Sie die E-Mail-Adresse oder SAFE-ID. Eine Einladung können Sie in der Terminanfrage erneut senden. Sie können den Link zur Terminanfrage auch auf anderem Weg weitergeben.";
+// What to check: the contacts of the channels that failed.
+const CHECK = {
+  email: "Prüfen Sie die E-Mail-Adresse.",
+  erv: "Prüfen Sie die SAFE-ID.",
+  both: "Prüfen Sie die E-Mail-Adresse oder SAFE-ID.",
+};
+// Only an invitation can be sent again (see loadGuestRows).
+const RESEND = "Eine Einladung können Sie in der Terminanfrage erneut senden.";
+const OTHER_WAY = "Sie können den Link zur Terminanfrage auch auf anderem Weg weitergeben.";
 const LINK = "Zur Terminanfrage";
 
 export type DeliveryFailedEmail = {
@@ -36,6 +43,16 @@ const heading = ({ undelivered }: DeliveryFailedEmail) =>
   undelivered.length === 1 ? HEADING.one : HEADING.several;
 
 const subject = (email: DeliveryFailedEmail) => `${heading(email)} ${email.aktenzeichen}.`;
+
+// What the judge can do, for the channels and kinds of message that failed.
+function body({ undelivered }: DeliveryFailedEmail) {
+  const failedOn = (channel: UndeliveredMessage["channel"]) =>
+    undelivered.some((message) => message.channel === channel);
+  const check =
+    failedOn("email") && failedOn("erv") ? CHECK.both : failedOn("email") ? CHECK.email : CHECK.erv;
+  const resend = undelivered.some(({ kind }) => kind === "invitation");
+  return [check, ...(resend ? [RESEND] : []), OTHER_WAY].join(" ");
+}
 
 const KIND = { invitation: "Einladung", reminder: "Erinnerung" } as const;
 const CHANNEL = { email: "per E-Mail", erv: "über das ERV" } as const;
@@ -59,7 +76,7 @@ function renderText(email: DeliveryFailedEmail) {
     "",
     ...email.undelivered.map((message) => `- ${itemOf(message)}`),
     "",
-    BODY,
+    body(email),
     "",
     `${LINK}:`,
     email.terminUrl,
@@ -79,7 +96,7 @@ export function renderDeliveryFailedEmail(email: DeliveryFailedEmail) {
     subject: subject(email),
     text: renderText(email),
     html: Layout(
-      { subject: subject(email), preheader: BODY },
+      { subject: subject(email), preheader: body(email) },
       html`$${Header()} $${Divider("0 0 40px 0")}
         <tr>
           <td>
@@ -87,7 +104,7 @@ export function renderDeliveryFailedEmail(email: DeliveryFailedEmail) {
               $${Warning({
                 heading: heading(email),
                 items: email.undelivered.map(itemOf),
-                body: BODY,
+                body: body(email),
                 links: [{ label: LINK, url: email.terminUrl }],
               })}
               $${Facts(facts(email))} $${Divider("8px 0 24px 0")} $${Footer()}

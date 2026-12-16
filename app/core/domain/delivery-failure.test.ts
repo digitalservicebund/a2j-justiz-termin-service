@@ -132,6 +132,19 @@ describe("deliveryFailures", () => {
     });
   });
 
+  it("names a guest without a name by the contact of the channel that failed", () => {
+    const both = guest({
+      name: null,
+      safeId: "DE.Example.1",
+      messages: [message(), message({ id: "i2", channel: "erv" })],
+    });
+
+    expect(deliveryFailures([both], true, now).tell.map(({ guest }) => guest)).toEqual([
+      "person.a@example.com",
+      "DE.Example.1",
+    ]);
+  });
+
   it("tells about each channel and each guest, in order", () => {
     const both = guest({
       name: null,
@@ -154,7 +167,7 @@ describe("deliveryFailures", () => {
     ).toEqual([
       ["Person A", "email"],
       ["person.b@example.com", "email"],
-      ["person.b@example.com", "erv"],
+      ["DE.Example.2", "erv"],
       ["DE.Example.3", "erv"],
     ]);
   });

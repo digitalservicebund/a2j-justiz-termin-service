@@ -27,7 +27,7 @@ export type GuestMessages = {
 
 // A message the judge is told did not reach a guest.
 export type UndeliveredMessage = {
-  // The guest, named by name, address or SAFE-ID.
+  // The guest, named by name, else by the contact of the channel: address or SAFE-ID.
   guest: string;
   kind: SentMessage["kind"];
   channel: "email" | "erv";
@@ -60,7 +60,12 @@ export function deliveryFailures(
     for (const channel of ["email", "erv"] as const) {
       const newest = newestOf(guest.messages.filter((message) => message.channel === channel));
       if (newest && isNew(newest)) {
-        tell.push({ guest: nameOf(guest), kind: newest.kind, channel, message: ref(newest) });
+        tell.push({
+          guest: nameOf(guest, channel),
+          kind: newest.kind,
+          channel,
+          message: ref(newest),
+        });
       }
     }
   }
@@ -76,4 +81,7 @@ const newestOf = (messages: readonly SentMessage[]) =>
     undefined,
   );
 
-const nameOf = ({ name, email, safeId }: GuestMessages) => name ?? email ?? safeId ?? "";
+// The contact of the channel says which address or SAFE-ID to check. The other one only stands in
+// for data that cannot occur: a message on a channel the guest has no contact for.
+const nameOf = ({ name, email, safeId }: GuestMessages, channel: "email" | "erv") =>
+  name ?? (channel === "email" ? (email ?? safeId) : (safeId ?? email)) ?? "";

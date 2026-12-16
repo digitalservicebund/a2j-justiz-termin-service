@@ -34,5 +34,30 @@ export const deliveryFailedEmailEntry: KitchenSinkEmailEntry = {
           ],
         }),
     },
+    "ohne-namen": {
+      title: "Personen ohne Namen: E-Mail-Adresse bzw. SAFE-ID des Kanals",
+      status: { kind: "needs-design" },
+      render: () =>
+        renderDeliveryFailedEmail({
+          ...notice,
+          undelivered: [
+            { guest: "person.a@example.com", kind: "invitation", channel: "email" },
+            {
+              guest: "DE.Example.00000000-0000-4000-8000-000000000002.0001",
+              kind: "invitation",
+              channel: "erv",
+            },
+          ],
+        }),
+    },
+    "nur-erinnerung-erv": {
+      title: "Nur eine Erinnerung über das ERV: ohne E-Mail-Adresse und ohne erneutes Senden",
+      status: { kind: "needs-design" },
+      render: () =>
+        renderDeliveryFailedEmail({
+          ...notice,
+          undelivered: [{ guest: "Person C", kind: "reminder", channel: "erv" }],
+        }),
+    },
   },
 };

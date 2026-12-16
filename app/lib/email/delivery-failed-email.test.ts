@@ -48,15 +48,40 @@ describe("renderDeliveryFailedEmail", () => {
     expect(html).not.toContain("<b>Person A</b>");
   });
 
-  it("tells the judge what to do next", () => {
+  it("asks to check the address and offers to send the invitation again or pass on the link", () => {
     const { html, text } = renderDeliveryFailedEmail(email);
 
     for (const body of [html, text]) {
-      expect(body).toContain("Prüfen Sie die E-Mail-Adresse oder SAFE-ID.");
-      expect(body).toContain("Eine Einladung können Sie in der Terminanfrage erneut senden.");
       expect(body).toContain(
-        "Sie können den Link zur Terminanfrage auch auf anderem Weg weitergeben.",
+        "Prüfen Sie die E-Mail-Adresse. Eine Einladung können Sie in der Terminanfrage erneut senden. Sie können den Link zur Terminanfrage auch auf anderem Weg weitergeben.",
       );
+    }
+  });
+
+  it("asks to check only the contacts of the channels that failed", () => {
+    const viaErv = renderDeliveryFailedEmail({
+      ...email,
+      undelivered: [{ guest: "Person A", kind: "invitation", channel: "erv" }],
+    });
+    expect(viaErv.text).toContain("Prüfen Sie die SAFE-ID. Eine Einladung");
+    expect(viaErv.text).not.toContain("E-Mail-Adresse");
+
+    expect(renderDeliveryFailedEmail(several).text).toContain(
+      "Prüfen Sie die E-Mail-Adresse oder SAFE-ID. Eine Einladung",
+    );
+  });
+
+  it("does not offer to send again when only reminders failed", () => {
+    const { html, text } = renderDeliveryFailedEmail({
+      ...email,
+      undelivered: [{ guest: "Person A", kind: "reminder", channel: "email" }],
+    });
+
+    for (const body of [html, text]) {
+      expect(body).toContain(
+        "Prüfen Sie die E-Mail-Adresse. Sie können den Link zur Terminanfrage auch auf anderem Weg weitergeben.",
+      );
+      expect(body).not.toContain("erneut senden");
     }
   });
 
