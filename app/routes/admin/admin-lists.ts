@@ -18,12 +18,14 @@ export const roleOf = (roles: readonly UserRole[]): AdminRole =>
   roles.includes("admin") ? "admin" : "gericht";
 
 export const userSortOptions = [
+  { value: "admin-zuerst", label: "Rolle: Admin zuerst" },
+  { value: "gericht-zuerst", label: "Rolle: Gericht zuerst" },
+  { value: "gericht-a-z", label: "Gericht: Von A nach Z" },
+  { value: "gericht-z-a", label: "Gericht: Von Z nach A" },
   { value: "name-a-z", label: "Name: Von A nach Z" },
   { value: "name-z-a", label: "Name: Von Z nach A" },
   { value: "e-mail-a-z", label: "E‑Mail: Von A nach Z" },
   { value: "e-mail-z-a", label: "E‑Mail: Von Z nach A" },
-  { value: "gericht-a-z", label: "Gericht: Von A nach Z" },
-  { value: "gericht-z-a", label: "Gericht: Von Z nach A" },
 ] as const;
 
 export const roleFilterOptions = [
@@ -87,20 +89,23 @@ export function filterUsers<T extends { role: AdminRole; courtCode: string | nul
   );
 }
 
-// Within the same name or court the people are in the order of their addresses. People without a
-// name, or without a court, come last in both directions.
-export function sortUsers<T extends { name: string; email: string; court: string | null }>(
-  users: readonly T[],
-  sort: ListOptions["userSort"],
-): T[] {
+// Within the same role, court or name the people are in the order of their addresses. People
+// without a name, or without a court, come last in both directions.
+export function sortUsers<
+  T extends { name: string; email: string; role: AdminRole; court: string | null },
+>(users: readonly T[], sort: ListOptions["userSort"]): T[] {
   const byEmail = (a: T, b: T) => compare(a.email, b.email);
   const by = (key: (user: T) => string, direction: 1 | -1) => (a: T, b: T) =>
     Number(key(a) === "") - Number(key(b) === "") ||
     direction * compare(key(a), key(b)) ||
     byEmail(a, b);
+  const first = (role: AdminRole) => (a: T, b: T) =>
+    Number(b.role === role) - Number(a.role === role) || byEmail(a, b);
   const name = (user: T) => user.name;
   const court = (user: T) => user.court ?? "";
   const comparators: Record<ListOptions["userSort"], (a: T, b: T) => number> = {
+    "admin-zuerst": first("admin"),
+    "gericht-zuerst": first("gericht"),
     "name-a-z": by(name, 1),
     "name-z-a": by(name, -1),
     "e-mail-a-z": byEmail,

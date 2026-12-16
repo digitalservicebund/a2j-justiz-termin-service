@@ -201,12 +201,21 @@ test("the people can be sorted and filtered by role, also without JavaScript", a
     (await people.getByRole("row").allTextContents()).filter(
       (text) => text.includes(admin.email) || text.includes(judge.email),
     );
+  // Administrators come first by default.
+  expect((await emails())[0]).toContain(admin.email);
+
   // Sorting by court puts the judge at a real court before the administrators at Testgericht.
   await people.getByRole("combobox", { name: "Sortieren" }).selectOption("gericht-a-z");
   await people.getByRole("button", { name: "Anwenden" }).click();
   await expect(page).toHaveURL(/sortierung=gericht-a-z/);
   expect((await emails())[0]).toContain(judge.email);
 
+  // The filters come before the sorting.
+  await expect(people.getByRole("combobox")).toHaveText([
+    /Alle Rollen/,
+    /Alle Gerichte/,
+    /Rolle: Admin zuerst/,
+  ]);
   await people.getByRole("combobox", { name: "Rolle" }).selectOption("admin");
   await people.getByRole("button", { name: "Anwenden" }).click();
   await expect(page).toHaveURL(/rolle=admin/);

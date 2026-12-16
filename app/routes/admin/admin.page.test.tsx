@@ -157,13 +157,21 @@ describe("the administration page", () => {
         .getAllByRole("option")
         .map((option) => option.textContent),
     ).toEqual([
+      "Rolle: Admin zuerst",
+      "Rolle: Gericht zuerst",
+      "Gericht: Von A nach Z",
+      "Gericht: Von Z nach A",
       "Name: Von A nach Z",
       "Name: Von Z nach A",
       "E‑Mail: Von A nach Z",
       "E‑Mail: Von Z nach A",
-      "Gericht: Von A nach Z",
-      "Gericht: Von Z nach A",
     ]);
+    // The filters come first, sorting is used less.
+    expect(
+      within(people)
+        .getAllByRole("combobox")
+        .map((select) => select.getAttribute("name")),
+    ).toEqual(["rolle", "gericht", "sortierung"]);
     expect(
       within(within(people).getByRole("combobox", { name: "Rolle" }))
         .getAllByRole("option")

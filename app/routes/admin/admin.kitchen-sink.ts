@@ -28,7 +28,7 @@ export const courtGroups = [
 ];
 
 const defaults: ListOptions = {
-  userSort: "name-a-z",
+  userSort: "admin-zuerst",
   role: "alle",
   court: "alle",
   domainSort: "a-z",
@@ -39,6 +39,13 @@ const team = [
     id: admin.id,
     name: admin.name,
     email: admin.email,
+    role: "admin" as const,
+    court: "Testgericht",
+  },
+  {
+    id: "user-b",
+    name: "",
+    email: "admin.b@example.com",
     role: "admin" as const,
     court: "Testgericht",
   },
@@ -55,13 +62,6 @@ const team = [
     email: "judge.c.with.a.long.address@court-z.example.com",
     role: "gericht" as const,
     court: "Court Z",
-  },
-  {
-    id: "user-b",
-    name: "",
-    email: "admin.b@example.com",
-    role: "admin" as const,
-    court: "Testgericht",
   },
 ];
 
@@ -107,7 +107,7 @@ export const adminEntry = kitchenSinkEntry<typeof route>({
           court: "echte",
           domainSort: "z-a",
         },
-        users: [team[2]!, team[1]!],
+        users: [team[3]!, team[2]!],
         domains: [...domains].reverse(),
       },
     },

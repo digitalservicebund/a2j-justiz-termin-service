@@ -86,10 +86,10 @@ beforeEach(() => {
 });
 
 describe("the administration page", () => {
-  it("lists the people with one role each and the names of their courts, by name", async () => {
+  it("lists the people with one role each and the names of their courts, admins first", async () => {
     const page = await get();
     expect(page.options).toEqual({
-      userSort: "name-a-z",
+      userSort: "admin-zuerst",
       role: "alle",
       court: "alle",
       domainSort: "a-z",
@@ -129,14 +129,16 @@ describe("the administration page", () => {
 
   it("falls back to the defaults for unknown values", async () => {
     expect((await get("?sortierung=x&rolle=y&gericht=z&domain-sortierung=z")).options).toEqual({
-      userSort: "name-a-z",
+      userSort: "admin-zuerst",
       role: "alle",
       court: "alle",
       domainSort: "a-z",
     });
   });
 
-  it("sorts by name, address or court, with the people without a name or a court last", async () => {
+  it("sorts by role, court, name or address, with the people without a name or a court last", async () => {
+    expect(await ids("admin-zuerst")).toEqual(["admin-1", "u3", "u2", "u1"]);
+    expect(await ids("gericht-zuerst")).toEqual(["u2", "u1", "admin-1", "u3"]);
     expect(await ids("name-a-z")).toEqual(["admin-1", "u3", "u2", "u1"]);
     expect(await ids("name-z-a")).toEqual(["u2", "u3", "admin-1", "u1"]);
     expect(await ids("e-mail-a-z")).toEqual(["admin-1", "u2", "u3", "u1"]);

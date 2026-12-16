@@ -141,18 +141,6 @@ export default function AdminRoute() {
                 keep={[DOMAIN_SORT]}
               >
                 <KernFormSelect
-                  id="personen-sortieren"
-                  label="Sortieren"
-                  name={USER_SORT}
-                  defaultValue={options.userSort}
-                >
-                  {userSortOptions.map(({ value, label }) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </KernFormSelect>
-                <KernFormSelect
                   id="personen-rolle"
                   label="Rolle"
                   name={ROLE_FILTER}
@@ -171,6 +159,18 @@ export default function AdminRoute() {
                   defaultValue={options.court}
                 >
                   {courtFilterOptions.map(({ value, label }) => (
+                    <option key={value} value={value}>
+                      {label}
+                    </option>
+                  ))}
+                </KernFormSelect>
+                <KernFormSelect
+                  id="personen-sortieren"
+                  label="Sortieren"
+                  name={USER_SORT}
+                  defaultValue={options.userSort}
+                >
+                  {userSortOptions.map(({ value, label }) => (
                     <option key={value} value={value}>
                       {label}
                     </option>
