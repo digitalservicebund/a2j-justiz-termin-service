@@ -12,7 +12,6 @@ import {
   readMagicLink,
   signIn,
   test,
-  pickCourt,
 } from "./fixtures.ts";
 
 function addDomain(...args: string[]) {
@@ -185,8 +184,7 @@ test("an administrator can allow domains with a court and remove them", async ({
   await page.getByRole("link", { name: "Domain hinzufügen" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wie lautet die Domain?");
   // No court is picked beforehand.
-  await expect(page.getByRole("searchbox", { name: "Gericht" })).toHaveValue("");
-  await expect(page.getByRole("radio")).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Gericht" })).toHaveValue("");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Geben Sie eine Domain an", { exact: true })).toBeVisible();
   await expect(page.getByText("Wählen Sie ein Gericht aus", { exact: true })).toBeVisible();
@@ -197,7 +195,7 @@ test("an administrator can allow domains with a court and remove them", async ({
   await expect(page.getByRole("textbox", { name: "Domain" })).toHaveValue(
     ` ${domain.toUpperCase()} `,
   );
-  await pickCourt(page);
+  await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page).toHaveURL(`${baseURL}/admin`);
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -207,7 +205,7 @@ test("an administrator can allow domains with a court and remove them", async ({
 
   await page.getByRole("link", { name: "Domain hinzufügen" }).click();
   await page.getByRole("textbox", { name: "Domain" }).fill(domain);
-  await pickCourt(page);
+  await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page.getByText("Diese Domain existiert bereits", { exact: true })).toBeVisible();
 

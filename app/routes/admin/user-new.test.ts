@@ -117,24 +117,6 @@ describe("adding a judge", () => {
       data: { errors: { email: "Eine Person mit dieser E‑Mail-Adresse existiert bereits" } },
     });
   });
-
-  it("answers a court search without JavaScript with the form as typed and saves nothing", async () => {
-    const outcome = await submit("richter", {
-      name: "Judge A",
-      email: "",
-      "gericht-suche": "Biberach an der",
-      intent: "gericht-suchen",
-    });
-    expect(outcome).toMatchObject({
-      status: 200,
-      data: {
-        values: { name: "Judge A", email: "", courtCode: "" },
-        errors: {},
-        search: { query: "Biberach an der", total: 1, courts: [{ code: "B2402" }] },
-      },
-    });
-    expect(insertUser).not.toHaveBeenCalled();
-  });
 });
 
 describe("adding an administrator", () => {

@@ -343,14 +343,3 @@ export const test = base.extend<{ users: Users }, { db: Kysely<Database> }>({
 });
 
 export { expect } from "@playwright/test";
-
-// Picks a court in the court field without JavaScript: searches for it, then checks its result.
-export async function pickCourt(
-  page: Page,
-  query = "Biberach an der",
-  name = /Amtsgericht Biberach an der Riß/,
-) {
-  await page.getByRole("searchbox", { name: "Gericht" }).fill(query);
-  await page.getByRole("button", { name: "Suchen" }).click();
-  await page.getByRole("radio", { name }).check();
-}

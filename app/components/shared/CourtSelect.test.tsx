@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from "vitest";
 
 import { courtGroups } from "~/core/domain/court/court";
 
+import { filterCourtGroups } from "./CourtComboBox";
 import { CourtSelect } from "./CourtSelect";
 
 const field = (props: Partial<Parameters<typeof CourtSelect>[0]> = {}) => (
@@ -14,6 +15,7 @@ const field = (props: Partial<Parameters<typeof CourtSelect>[0]> = {}) => (
     label="Gericht"
     groups={courtGroups}
     defaultValue={null}
+    emptyLabel="Bitte auswählen"
     {...props}
   />
 );
@@ -22,8 +24,6 @@ const field = (props: Partial<Parameters<typeof CourtSelect>[0]> = {}) => (
 function serverMarkup(props: Partial<Parameters<typeof CourtSelect>[0]> = {}) {
   const container = document.createElement("div");
   container.innerHTML = renderToString(field(props));
-  // Attached, so descriptions resolve their ids.
-  document.body.replaceChildren(container);
   return container;
 }
 
@@ -52,108 +52,36 @@ async function combobox() {
 }
 
 describe("CourtSelect without JavaScript", () => {
-  it("is a search field with a button that asks the server, saving by default", () => {
-    const container = serverMarkup();
+  it("is a native dropdown grouped by Bundesland", () => {
+    const container = serverMarkup({ defaultValue: "B2402" });
 
-    const query = within(container).getByRole("searchbox", { name: "Gericht" });
-    expect(query).toHaveAttribute("name", "gericht-suche");
-    expect(query).toHaveAccessibleDescription(expect.stringContaining("Namen oder dem Code"));
-    const search = within(container).getByRole("button", { name: "Suchen" });
-    expect(search).toHaveAttribute("name", "intent");
-    expect(search).toHaveAttribute("value", "gericht-suchen");
-    // The first submit button of the form is the one Enter presses.
-    const buttons = container.querySelectorAll("button[type=submit]");
-    expect(buttons[0]).toHaveTextContent("Speichern");
-    expect(buttons[0]).not.toHaveAttribute("name");
-    expect(within(container).queryByRole("radio")).toBeNull();
+    const select = within(container).getByRole("combobox", { name: "Gericht" });
+    expect(select.tagName).toBe("SELECT");
+    expect(select).toHaveAttribute("name", "courtCode");
+    expect(select).toHaveValue("B2402");
+    const bayern = within(select).getByRole("group", { name: "Bayern" });
+    expect(within(bayern).getByRole("option", { name: "Oberlandesgericht München" })).toHaveValue(
+      "D2000",
+    );
   });
 
-  it("offers the matches as radio buttons with their Bundesland, one match picked", () => {
-    const many = serverMarkup({
-      search: {
-        query: "München ",
-        total: 2,
-        courts: [
-          { code: "D2000", name: "Oberlandesgericht München", group: "Bayern" },
-          { code: "D2100", name: "Landgericht München I", group: "Bayern" },
-        ],
-      },
-    });
-    const results = within(many).getByRole("group", { name: "Suchergebnisse für „München“" });
-    expect(within(results).getByText("2 Gerichte gefunden.")).toBeInTheDocument();
-    const radio = within(results).getByRole("radio", { name: /Oberlandesgericht München/ });
-    expect(radio).toHaveAttribute("name", "courtCode");
-    expect(radio).toHaveAttribute("value", "D2000");
-    expect(radio).toHaveAccessibleName("Oberlandesgericht MünchenBayern");
-    expect(
-      within(results)
-        .getAllByRole("radio")
-        .filter((r) => (r as HTMLInputElement).checked),
-    ).toEqual([]);
-    expect(within(many).getByRole("searchbox", { name: "Gericht" })).toHaveValue("München ");
-    expect(many.querySelector("input[name=gericht-gesucht]")).toHaveValue("München ");
+  it("offers the empty option only with a label for it", () => {
+    const empty = within(serverMarkup()).getByRole("combobox", { name: "Gericht" });
+    expect(within(empty).getByRole("option", { name: "Bitte auswählen" })).toHaveValue("");
 
-    const one = serverMarkup({
-      search: {
-        query: "D2000",
-        total: 1,
-        courts: [{ code: "D2000", name: "Oberlandesgericht München", group: "Bayern" }],
-      },
-    });
-    expect(within(one).getByRole("radio")).toBeChecked();
+    const required = within(
+      serverMarkup({ defaultValue: "B2402", emptyLabel: undefined }),
+    ).getByRole("combobox", { name: "Gericht" });
+    expect(within(required).queryByRole("option", { name: "Bitte auswählen" })).toBeNull();
+    expect(required).toHaveValue("B2402");
   });
 
-  it("keeps a court picked before, and says when the list is cut or nothing matched", () => {
-    const picked = serverMarkup({ defaultValue: "B2402" });
-    const group = within(picked).getByRole("group", { name: "Ausgewähltes Gericht" });
-    expect(within(group).getByRole("radio", { name: /Amtsgericht Biberach/ })).toBeChecked();
+  it("links the hint and the error to the dropdown", () => {
+    const container = serverMarkup({ hint: "Pflichtfeld.", error: "Wählen Sie ein Gericht aus." });
 
-    const cut = serverMarkup({
-      defaultValue: "B2402",
-      search: {
-        query: "Amtsgericht",
-        total: 600,
-        courts: [{ code: "D2000", name: "Oberlandesgericht München", group: "Bayern" }],
-      },
-    });
-    expect(
-      within(cut)
-        .getAllByRole("radio")
-        .map((r) => (r as HTMLInputElement).value),
-    ).toEqual(["B2402", "D2000"]);
-    expect(within(cut).getByText(/Die ersten 20 von 600 Gerichten/)).toBeInTheDocument();
-
-    const none = serverMarkup({ search: { query: "xyz", total: 0, courts: [] } });
-    expect(within(none).getByText(/Kein Gericht gefunden/)).toBeInTheDocument();
-    expect(within(none).queryByRole("group")).toBeNull();
-  });
-
-  it("puts the errors at the search field, or at the results once there are some", () => {
-    const empty = serverMarkup({ error: "Wählen Sie ein Gericht aus" });
-    expect(within(empty).getByRole("searchbox", { name: "Gericht" })).toHaveAccessibleDescription(
-      expect.stringContaining("Wählen Sie ein Gericht aus"),
-    );
-
-    const query = serverMarkup({
-      search: { query: " ", problem: "Geben Sie einen Namen oder Code ein" },
-    });
-    expect(within(query).getByRole("searchbox", { name: "Gericht" })).toHaveAttribute(
-      "aria-invalid",
-      "true",
-    );
-
-    const results = serverMarkup({
-      error: "Wählen Sie ein Gericht aus",
-      search: {
-        query: "München",
-        total: 1,
-        courts: [{ code: "D2000", name: "Oberlandesgericht München", group: "Bayern" }],
-      },
-    });
-    expect(within(results).getByRole("group")).toHaveAccessibleDescription(
-      "Wählen Sie ein Gericht aus",
-    );
-    expect(within(results).getByRole("searchbox")).not.toHaveAttribute("aria-invalid");
+    const select = within(container).getByRole("combobox", { name: "Gericht" });
+    expect(select).toHaveAttribute("aria-invalid", "true");
+    expect(select).toHaveAttribute("aria-describedby", "court-hint court-error");
   });
 });
 
@@ -218,7 +146,7 @@ describe("CourtSelect with JavaScript", { timeout: 15_000 }, () => {
   });
 
   it("keeps the court when its text is deleted", async () => {
-    const submitted = renderInForm({ defaultValue: "B2402" });
+    const submitted = renderInForm({ defaultValue: "B2402", emptyLabel: undefined });
     const user = userEvent.setup();
 
     const input = await combobox();
@@ -239,5 +167,22 @@ describe("CourtSelect with JavaScript", { timeout: 15_000 }, () => {
     expect(input).toHaveAccessibleDescription(
       expect.stringContaining("Wählen Sie ein Gericht aus der Liste aus."),
     );
+  });
+});
+
+describe("filterCourtGroups", () => {
+  const groups = [
+    { label: "Land X", courts: [{ code: "X1", name: "Court X" }] },
+    { label: "Land Y", courts: [{ code: "Y1", name: "Court Y" }] },
+  ];
+
+  it("keeps every group for an empty query", () => {
+    expect(filterCourtGroups(groups, "  ")).toBe(groups);
+  });
+
+  it("matches the name anywhere and the code at its start, ignoring case", () => {
+    expect(filterCourtGroups(groups, "court y")).toEqual([groups[1]]);
+    expect(filterCourtGroups(groups, "x1")).toEqual([groups[0]]);
+    expect(filterCourtGroups(groups, "1")).toEqual([]);
   });
 });

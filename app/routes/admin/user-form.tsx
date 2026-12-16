@@ -2,7 +2,6 @@ import { CourtSelect } from "~/components/shared/CourtSelect";
 import { FieldColumn } from "~/components/shared/FormLayout";
 import { KernFormInput } from "~/components/shared/kern/KernFormInput";
 import type { CourtGroup } from "~/core/domain/court/court";
-import type { CourtSearch } from "~/core/domain/court/court-search";
 import { COURT_FIELD } from "~/lib/web/court-form";
 import type { NewUserKind } from "~/lib/web/paths";
 
@@ -30,13 +29,11 @@ export function UserFields({
   values,
   errors,
   groups,
-  search,
 }: Readonly<{
   kind: NewUserKind;
   values: UserFormValues;
   errors?: UserFormErrors;
   groups: readonly CourtGroup[];
-  search?: CourtSearch;
 }>) {
   // Remounts the fields when a rejected submit brings back what was typed.
   const key = JSON.stringify(values);
@@ -78,7 +75,7 @@ export function UserFields({
             label="Gericht"
             groups={groups}
             defaultValue={values.courtCode || null}
-            search={search}
+            emptyLabel="Bitte auswählen"
             error={errors?.court}
           />
         </FieldColumn>

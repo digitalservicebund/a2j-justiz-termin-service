@@ -10,7 +10,6 @@ import {
   signIn,
   startPageURL,
   test,
-  pickCourt,
 } from "./fixtures.ts";
 
 const ADMIN = `${BASE_PATH}/admin`;
@@ -57,7 +56,7 @@ test("an administrator adds a judge and an administrator and deletes a user thro
   const judgeEmail = users.email();
   await page.getByRole("textbox", nameField).fill("Judge A");
   await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(judgeEmail);
-  await pickCourt(page);
+  await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page).toHaveURL(adminURL);
   await expect(page.getByRole("alert")).toHaveCount(0);
@@ -83,7 +82,7 @@ test("an administrator adds a judge and an administrator and deletes a user thro
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Geben Sie die Daten der Administrationsperson an",
   );
-  await expect(page.getByRole("searchbox", { name: "Gericht" })).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Gericht" })).toHaveCount(0);
   const adminEmail = users.email();
   await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(adminEmail);
   await page.getByRole("button", { name: "Speichern" }).click();
@@ -141,7 +140,7 @@ test("an administrator adds a judge and an administrator and deletes a user thro
     // Re-adding the address does not reactivate the old link.
     await page.getByRole("link", { name: "Richter:in hinzufügen" }).click();
     await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(judgeEmail);
-    await pickCourt(page);
+    await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
     await page.getByRole("button", { name: "Speichern" }).click();
     await expect(people.getByRole("row").filter({ hasText: judgeEmail })).toBeVisible();
     await otherPage.goto(pendingLink);
@@ -173,7 +172,7 @@ test("the forms check every field and show the errors under it", async ({ page, 
   await expect(page.getByRole("textbox", nameField)).toHaveValue("Judge B");
 
   await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(existing.email);
-  await pickCourt(page);
+  await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(
     page.getByText("Eine Person mit dieser E‑Mail-Adresse existiert bereits", { exact: true }),
@@ -315,68 +314,18 @@ test("the CLI creates an administrator at Testgericht, with or without a name", 
   ).toThrow();
 });
 
-test("without JavaScript the court is found with a search the server answers", async ({
-  page,
-  users,
-  db,
-}) => {
-  await signIn(page, await users.createAdmin());
-  await page.goto(`${ADMIN}/users/neu/richter`);
-  const email = users.email();
-  await page.getByRole("textbox", nameField).fill("Judge S");
-  await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(email);
-  const query = page.getByRole("searchbox", { name: "Gericht" });
-
-  // An empty search asks for a query; the other fields stay as typed.
-  await page.getByRole("button", { name: "Suchen" }).click();
-  await expect(
-    page.getByText("Geben Sie einen Namen oder Code ein", { exact: true }),
-  ).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "E‑Mail-Adresse" })).toHaveValue(email);
-
-  // Nothing matches.
-  await query.fill("Nirgendwo");
-  await page.getByRole("button", { name: "Suchen" }).click();
-  await expect(page.getByText(/Kein Gericht gefunden/)).toBeVisible();
-
-  // Enter in the search field searches; a long list is cut.
-  await query.fill("Amtsgericht");
-  await query.press("Enter");
-  const results = page.getByRole("group", { name: "Suchergebnisse für „Amtsgericht“" });
-  await expect(results.getByRole("radio")).toHaveCount(20);
-  await expect(results.getByText(/Die ersten 20 von \d+ Gerichten/)).toBeVisible();
-
-  // Saving without picking one asks for a court.
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Wählen Sie ein Gericht aus", { exact: true })).toBeVisible();
-
-  // A code finds its court, picked as the only match; Enter in another field then saves.
-  await query.fill("B2402");
-  await page.getByRole("button", { name: "Suchen" }).click();
-  await expect(page.getByRole("radio", { name: /Amtsgericht Biberach an der Riß/ })).toBeChecked();
-  await expect(page.getByRole("radio", { name: /Baden-Württemberg/ })).toBeVisible();
-  await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).press("Enter");
-  await expect(page).toHaveURL(adminURL);
-  const stored = await db
-    .selectFrom("user")
-    .innerJoin("richter", "richter.user_id", "user.id")
-    .select(["name", "court_code"])
-    .where("email", "=", email)
-    .executeTakeFirstOrThrow();
-  expect(stored).toEqual({ name: "Judge S", court_code: "B2402" });
-});
-
+// The administration expects JavaScript; the tests above pick the court in the dropdown that
+// stands in for the list while the page loads.
 test.describe("with JavaScript", () => {
   test.use({ javaScriptEnabled: true });
 
-  test("the court field becomes a list to search while typing", async ({ page, users, db }) => {
+  test("the court field is a list to search while typing", async ({ page, users, db }) => {
     await signIn(page, await users.createAdmin());
     await page.goto(`${ADMIN}/domains/neu`);
     const domain = `${users.email().split("@")[0]}.example.com`;
     await page.getByRole("textbox", { name: "Domain" }).fill(domain);
     const field = page.getByRole("combobox", { name: "Gericht" });
     await expect(field).toHaveAttribute("aria-autocomplete", "list");
-    await expect(page.getByRole("button", { name: "Suchen" })).toHaveCount(0);
     await field.fill("Biberach an der");
     await page.getByRole("option", { name: "Amtsgericht Biberach an der Riß" }).click();
     await page.getByRole("button", { name: "Speichern" }).click();

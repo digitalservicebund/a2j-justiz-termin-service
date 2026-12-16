@@ -230,10 +230,7 @@ describe("adding a person", () => {
     ).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Name - Optional" })).toHaveValue("");
     expect(screen.getByRole("textbox", { name: "E‑Mail-Adresse" })).toHaveValue("");
-    // With JavaScript the search field gives way to the list to search, once its code is there.
-    expect(
-      await screen.findByRole("combobox", { name: "Gericht" }, { timeout: 5_000 }),
-    ).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue("");
     expect(screen.getByRole("link", { name: "Administration" })).toHaveAttribute("href", "/admin");
     expect(screen.getByRole("link", { name: "Abbrechen" })).toHaveAttribute("href", "/admin");
   });
