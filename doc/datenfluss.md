@@ -370,6 +370,11 @@ Einladung keine Erinnerung und keine weitere E-Mail. Der Fehler wird mit der Ein
 Erinnerung gelöscht (siehe oben). Das Audit-Log vermerkt jede markierte Meldung als
 `email.bounced`, nur mit IDs.
 
+Zur Fehlersuche: Passt eine Meldung zu keiner Einladung und keiner Erinnerung, protokolliert der Job
+die Message-ID, die sie zitiert, oder, wenn sie keine zitiert, nur die Inhaltstypen ihrer Teile.
+Jede versendete E-Mail protokolliert ihre Message-ID und die Antwort des Mailservers, darin
+E-Mail-Adressen unkenntlich gemacht. Eine Message-ID enthält keine personenbezogenen Daten.
+
 ## Logs
 
 Logs entstehen bei allen Nutzergruppen.

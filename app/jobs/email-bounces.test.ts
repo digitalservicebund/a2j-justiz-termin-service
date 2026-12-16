@@ -141,6 +141,45 @@ describe("emailBouncesTask", () => {
     );
   });
 
+  it("logs the quoted Message-ID of a bounce that matches no sent e-mail", async () => {
+    vi.mocked(markEmailBounced).mockResolvedValue(undefined);
+    mailbox.add(bounce());
+
+    await emailBouncesTask.run(context);
+
+    expect(log.warn).toHaveBeenCalledExactlyOnceWith(
+      { reason: "no-sent-email", messageId: `<${ID}@example.com>` },
+      "E-mail bounce matches no invitation or reminder",
+    );
+  });
+
+  it("logs the part types of a bounce that quotes no Message-ID", async () => {
+    mailbox.add(bounce().replace(/^Message-ID:.*\r\n/m, ""));
+
+    expect(await emailBouncesTask.run(context)).toEqual({ failures: 0 });
+
+    expect(markEmailBounced).not.toHaveBeenCalled();
+    expect(log.warn).toHaveBeenCalledExactlyOnceWith(
+      {
+        reason: "no-message-id",
+        partTypes: ["text/plain", "message/delivery-status", "text/rfc822-headers"],
+      },
+      "E-mail bounce matches no invitation or reminder",
+    );
+    expect(log.info).toHaveBeenCalledWith(
+      { bounced: 0, unmatched: 1, failed: 0 },
+      "E-mail bounces handled",
+    );
+  });
+
+  it("logs nothing about a bounce it matched beyond the audit event", async () => {
+    mailbox.add(bounce());
+
+    await emailBouncesTask.run(context);
+
+    expect(log.warn).not.toHaveBeenCalled();
+  });
+
   it("leaves temporary failures and all other mail in the mailbox", async () => {
     const delayed = bounce({ status: "4.4.1" });
     mailbox.add(delayed);
@@ -174,15 +213,27 @@ describe("emailBouncesTask", () => {
     await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   });
 
-  it("logs no addresses or anything else from the bounce", async () => {
-    mailbox.add(bounce());
+  it("logs no addresses or anything else from the bounce but the Message-ID", async () => {
+    // The first bounce matches no e-mail, the second one does.
     vi.mocked(markEmailBounced).mockResolvedValueOnce(undefined);
     mailbox.add(bounce({ messageId: "11111111-2222-4333-8444-555566667777" }));
+    mailbox.add(bounce());
+    mailbox.add(bounce().replace(/^Message-ID:.*\r\n/m, ""));
 
     await emailBouncesTask.run(context);
 
     const logged = allLogged(log, logAudit);
-    expect(logged).not.toContain("example.com");
+    for (const address of [
+      "person.a@example.com",
+      "jts@example.com",
+      "mailer-daemon@example.com",
+    ]) {
+      expect(logged).not.toContain(address);
+    }
+    expect(logged).not.toContain("could not be delivered");
+    expect(logged).not.toContain("Undelivered");
+    // Only the unmatched bounce names its Message-ID, the matched one is audited with ids.
+    expect(logged).toContain("11111111-2222-4333-8444-555566667777");
     expect(logged).not.toContain(ID);
   });
 });
