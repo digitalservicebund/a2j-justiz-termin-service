@@ -13,8 +13,6 @@ const optionBackground = (isFocused: boolean, isSelected: boolean) => {
 export const customStyles = (hasError: boolean): StylesConfig<AutoSuggestOption, false> => ({
   menuPortal: (base) => ({ ...base, zIndex: 999 }),
   control: (_base, { isFocused }) => ({
-    minHeight: "48px",
-    height: "100%",
     display: "flex",
     alignItems: "center",
     cursor: "text",
@@ -29,6 +27,7 @@ export const customStyles = (hasError: boolean): StylesConfig<AutoSuggestOption,
     backgroundColor: optionBackground(isFocused, isSelected),
     borderLeft: isFocused ? "4px solid #1A3DA5" : "",
     color: "inherit",
+    cursor: "pointer",
   }),
   clearIndicator: (base) => ({ ...base, padding: 0 }),
   valueContainer: (base) => ({
