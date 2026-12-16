@@ -99,13 +99,23 @@ describe("CourtSelect with JavaScript", { timeout: 15_000 }, () => {
     expect(submittedField()).toHaveValue("B2402");
   });
 
-  it("suggests nothing before the third character", async () => {
-    renderInForm();
+  it("offers Testgericht as soon as the field is active, and nothing else before the third character", async () => {
+    const submitted = renderInForm();
     const user = userEvent.setup();
 
-    await user.type(await combobox(), "Ob");
+    await user.click(await combobox());
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "TestgerichtTest",
+    ]);
 
+    await user.keyboard("Ob");
     expect(screen.queryByRole("option")).toBeNull();
+    await user.clear(screen.getByRole("combobox", { name: "Gericht" }));
+    await user.keyboard("te");
+    await user.click(await screen.findByRole("option", { name: /Testgericht/ }));
+    await user.click(screen.getByRole("button", { name: "Speichern" }));
+
+    expect(submitted).toHaveBeenCalledWith("F-TEST");
   });
 
   it("suggests courts by name with their Bundesland and submits the code", async () => {

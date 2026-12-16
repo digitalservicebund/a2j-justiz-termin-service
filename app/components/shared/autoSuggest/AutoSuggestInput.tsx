@@ -15,6 +15,7 @@ import { useLiveMessage } from "./useLiveMessage";
 import "./AutoSuggest.css";
 
 const MINIMUM_SEARCH_SUGGESTION_CHARACTERS = 3;
+const noOptions: readonly AutoSuggestOption[] = [];
 
 export type AutoSuggestInputProps = {
   // The id of the text input, which the label points to.
@@ -23,6 +24,8 @@ export type AutoSuggestInputProps = {
   name: string;
   label: string;
   options: readonly AutoSuggestOption[];
+  // Offered as soon as the field is active, before the minimum number of characters is typed.
+  initialOptions?: readonly AutoSuggestOption[];
   defaultValue: string | null;
   error?: string;
   hint?: string;
@@ -84,13 +87,14 @@ const selectComponents = {
 };
 
 // A text field that suggests options as one types, from the third character on, and submits the
-// value of the chosen one. Adapted from a2j-rechtsantragstelle, see README.md. It needs JavaScript;
+// value of the chosen one. Initial options show as soon as the field is active. Adapted from a2j-rechtsantragstelle, see README.md. It needs JavaScript;
 // the page shows something else until it runs.
 export function AutoSuggestInput({
   id,
   name,
   label,
   options: allOptions,
+  initialOptions = noOptions,
   defaultValue,
   error,
   hint,
@@ -101,7 +105,7 @@ export function AutoSuggestInput({
   const [value, setValue] = useState<AutoSuggestOption | null>(
     () => allOptions.find((option) => option.value === defaultValue) ?? null,
   );
-  const [options, setOptions] = useState<AutoSuggestOption[]>([]);
+  const [options, setOptions] = useState<AutoSuggestOption[]>([...initialOptions]);
   const { liveMessage, liveMessageKey, announceLiveMessage } = useLiveMessage();
   const messages = useMemo(() => ariaLiveMessages(label), [label]);
   const hasError = Boolean(error);
@@ -145,6 +149,7 @@ export function AutoSuggestInput({
         isClearable
         isSearchable
         menuShouldScrollIntoView
+        openMenuOnFocus={initialOptions.length > 0}
         menuPortalTarget={document.body}
         name={name}
         noOptionsMessage={({ inputValue }) =>
@@ -153,8 +158,9 @@ export function AutoSuggestInput({
         onChange={setValue}
         onInputChange={(text, { action }) => {
           if (action !== "input-change") return;
+          // Too short for suggestions: the initial ones, as long as they match.
           if (text.trim().length < minSuggestCharacters) {
-            setOptions([]);
+            setOptions(filterOptions(initialOptions, text));
             return;
           }
           const found = filterOptions(allOptions, text);

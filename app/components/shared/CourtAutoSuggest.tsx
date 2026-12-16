@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 
 import type { CourtGroup } from "~/core/domain/court/court";
+import { TESTGERICHT } from "~/core/domain/court/testgericht";
 
 import { AutoSuggestInput } from "./autoSuggest/AutoSuggestInput";
 
@@ -22,11 +23,20 @@ export function courtOptions(groups: readonly CourtGroup[]) {
 }
 
 // The field CourtSelect shows once JavaScript runs: suggestions by court name, or by the key of the
-// XJustiz list GDS.Gerichte, from the third character on. Without a placeholder, as the key is
-// not widely known.
+// XJustiz list GDS.Gerichte, from the third character on. Testgericht is offered right away, as
+// most accounts of the pilot get it. Without a placeholder, as the key is not widely known.
 export function CourtAutoSuggest({ groups, ...props }: Readonly<CourtAutoSuggestProps>) {
   const options = useMemo(() => courtOptions(groups), [groups]);
+  const initialOptions = useMemo(
+    () => options.filter(({ value }) => value === TESTGERICHT.code),
+    [options],
+  );
   return (
-    <AutoSuggestInput {...props} options={options} noSuggestionMessage="Kein Gericht gefunden" />
+    <AutoSuggestInput
+      {...props}
+      options={options}
+      initialOptions={initialOptions}
+      noSuggestionMessage="Kein Gericht gefunden"
+    />
   );
 }

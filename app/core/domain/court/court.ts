@@ -3,6 +3,9 @@
 // with scripts/update-court-codelist.ts. The database stores the code; the name is looked up here.
 // The attribute lets Node load the list directly, for the CLI scripts and the E2E fixtures.
 import codeList from "./GDS.Gerichte_3.7.json" with { type: "json" };
+import { TESTGERICHT } from "./testgericht.ts";
+
+export { TESTGERICHT };
 
 type Court = { code: string; name: string };
 
@@ -44,9 +47,6 @@ const OTHER_REGION = "Sonstige";
 const compareGerman = (a: string, b: string) => a.localeCompare(b, "de");
 
 // A court of our own next to the code list, for administrators and anyone trying the service out.
-// Its code has a hyphen, which no code of GDS.Gerichte has, so the two cannot clash. The first
-// letter F places it in Berlin, for its group and its public holidays (see holidays.server.ts).
-export const TESTGERICHT = { code: "F-TEST", name: "Testgericht" } as const;
 const TEST_GROUP = "Test";
 
 const names = new Map<string, string>([
