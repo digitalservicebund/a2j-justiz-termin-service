@@ -29,10 +29,10 @@ export const newUserEntry = kitchenSinkEntry<typeof route>({
       status: { kind: "designed" },
       loaderData: adminPage,
     },
-    // With JavaScript the court field is a searchable list (React Aria ComboBox); without it, a
-    // native dropdown. Open the list and type a court name or code to see the filtered list.
+    // With JavaScript the court field suggests courts (AutoSuggestInput, from a2j-rechtsantragstelle);
+    // until it runs, a native dropdown. Type three letters of a court name or a code to see them.
     "gericht-suchen": {
-      title: "Gericht suchen (Liste mit Suche, mit JavaScript)",
+      title: "Gericht suchen (Vorschläge, mit JavaScript)",
       status: { kind: "needs-design" },
       loaderData: judgePage,
       actionData: { values: { ...typed, courtCode: "X1002" }, errors: {} },

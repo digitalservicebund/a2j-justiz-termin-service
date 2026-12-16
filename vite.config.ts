@@ -50,4 +50,7 @@ export default defineConfig({
     tsconfigPaths: true,
     alias: [temporalPolyfillScript],
   },
+  // Otherwise the dev server bundles the polyfill's "?url" import as a module without a default
+  // export, the page fails to hydrate and stays without JavaScript.
+  optimizeDeps: { exclude: ["temporal-polyfill-script?url"] },
 });
