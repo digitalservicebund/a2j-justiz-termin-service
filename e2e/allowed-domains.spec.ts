@@ -10,6 +10,7 @@ import {
   issueMagicLink,
   messages,
   readMagicLink,
+  pickCourt,
   signIn,
   test,
 } from "./fixtures.ts";
@@ -164,73 +165,78 @@ test("a provisioned user outside the allowed domains keeps signing in", async ({
   expect((await messages(request, user.email)).length).toBe(1);
 });
 
-test("an administrator can allow domains with a court and remove them", async ({
-  page,
-  users,
-  db,
-}) => {
-  const admin = await users.createAdmin();
-  await signIn(page, admin);
-  await page.goto(`${BASE_PATH}/admin`);
-  const domain = `e2e-${randomUUID()}.example.com`;
-  users.domains.add(domain);
-  const stored = () =>
-    db
-      .selectFrom("allowed_domain")
-      .select(["domain", "court_code"])
-      .where("domain", "=", domain)
-      .execute();
+// The court field needs JavaScript, which the administration expects.
+test.describe("with JavaScript", () => {
+  test.use({ javaScriptEnabled: true });
 
-  await page.getByRole("link", { name: "Domain hinzufügen" }).click();
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wie lautet die Domain?");
-  // No court is picked beforehand.
-  await expect(page.getByRole("combobox", { name: "Gericht" })).toHaveValue("");
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Geben Sie eine Domain an", { exact: true })).toBeVisible();
-  await expect(page.getByText("Wählen Sie ein Gericht aus", { exact: true })).toBeVisible();
+  test("an administrator can allow domains with a court and remove them", async ({
+    page,
+    users,
+    db,
+  }) => {
+    const admin = await users.createAdmin();
+    await signIn(page, admin);
+    await page.goto(`${BASE_PATH}/admin`);
+    const domain = `e2e-${randomUUID()}.example.com`;
+    users.domains.add(domain);
+    const stored = () =>
+      db
+        .selectFrom("allowed_domain")
+        .select(["domain", "court_code"])
+        .where("domain", "=", domain)
+        .execute();
 
-  await page.getByRole("textbox", { name: "Domain" }).fill(` ${domain.toUpperCase()} `);
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Wählen Sie ein Gericht aus", { exact: true })).toBeVisible();
-  await expect(page.getByRole("textbox", { name: "Domain" })).toHaveValue(
-    ` ${domain.toUpperCase()} `,
-  );
-  await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page).toHaveURL(`${baseURL}/admin`);
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  expect(await stored()).toEqual([{ domain, court_code: "B2402" }]);
-  const row = page.getByRole("row").filter({ hasText: domain });
-  await expect(row).toContainText("Amtsgericht Biberach an der Riß");
+    await page.getByRole("link", { name: "Domain hinzufügen" }).click();
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Wie lautet die Domain?");
+    // No court is picked beforehand.
+    await expect(page.getByRole("combobox", { name: "Gericht" })).toHaveValue("");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByText("Geben Sie eine Domain an", { exact: true })).toBeVisible();
+    await expect(page.getByText("Wählen Sie ein Gericht aus", { exact: true })).toBeVisible();
 
-  await page.getByRole("link", { name: "Domain hinzufügen" }).click();
-  await page.getByRole("textbox", { name: "Domain" }).fill(domain);
-  await page.getByRole("combobox", { name: "Gericht" }).selectOption("B2402");
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Diese Domain existiert bereits", { exact: true })).toBeVisible();
+    await page.getByRole("textbox", { name: "Domain" }).fill(` ${domain.toUpperCase()} `);
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByText("Wählen Sie ein Gericht aus", { exact: true })).toBeVisible();
+    await expect(page.getByRole("textbox", { name: "Domain" })).toHaveValue(
+      ` ${domain.toUpperCase()} `,
+    );
+    await pickCourt(page, "Biberach an der", "Amtsgericht Biberach an der Riß");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page).toHaveURL(`${baseURL}/admin`);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(await stored()).toEqual([{ domain, court_code: "B2402" }]);
+    const row = page.getByRole("row").filter({ hasText: domain });
+    await expect(row).toContainText("Amtsgericht Biberach an der Riß");
 
-  await page.getByRole("textbox", { name: "Domain" }).fill("person@example.com");
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Geben Sie eine gültige Domain an", { exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Domain hinzufügen" }).click();
+    await page.getByRole("textbox", { name: "Domain" }).fill(domain);
+    await pickCourt(page, "Biberach an der", "Amtsgericht Biberach an der Riß");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByText("Diese Domain existiert bereits", { exact: true })).toBeVisible();
 
-  await page.getByRole("link", { name: "Abbrechen" }).click();
-  await expect(page).toHaveURL(`${baseURL}/admin`);
-  await page.getByRole("combobox", { name: "Rolle" }).selectOption("admin");
-  await page.getByRole("button", { name: "Anwenden" }).first().click();
-  await row.getByRole("button", { name: `${domain} entfernen` }).click();
-  // The page comes back with the same sorting and filter.
-  await expect(page).toHaveURL(new RegExp(`^${baseURL}/admin\\?.*rolle=admin`));
-  await expect(page.getByRole("heading", { level: 2, name: "Domains" })).toBeVisible();
-  await expect(row).toHaveCount(0);
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  expect(await stored()).toEqual([]);
+    await page.getByRole("textbox", { name: "Domain" }).fill("person@example.com");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByText("Geben Sie eine gültige Domain an", { exact: true })).toBeVisible();
 
-  const crossOrigin = await page.request.post(`${BASE_PATH}/admin/domains/neu`, {
-    form: { domain, courtCode: "B2402" },
-    headers: { Origin: "https://untrusted.example" },
+    await page.getByRole("link", { name: "Abbrechen" }).click();
+    await expect(page).toHaveURL(`${baseURL}/admin`);
+    await page.getByRole("combobox", { name: "Rolle" }).selectOption("admin");
+    await page.getByRole("button", { name: "Anwenden" }).first().click();
+    await row.getByRole("button", { name: `${domain} entfernen` }).click();
+    // The page comes back with the same sorting and filter.
+    await expect(page).toHaveURL(new RegExp(`^${baseURL}/admin\\?.*rolle=admin`));
+    await expect(page.getByRole("heading", { level: 2, name: "Domains" })).toBeVisible();
+    await expect(row).toHaveCount(0);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    expect(await stored()).toEqual([]);
+
+    const crossOrigin = await page.request.post(`${BASE_PATH}/admin/domains/neu`, {
+      form: { domain, courtCode: "B2402" },
+      headers: { Origin: "https://untrusted.example" },
+    });
+    expect(crossOrigin.status()).toBe(400);
+    expect(await stored()).toEqual([]);
   });
-  expect(crossOrigin.status()).toBe(400);
-  expect(await stored()).toEqual([]);
 });
 
 test("the domains are sorted from A to Z unless the administrator picks Z to A", async ({

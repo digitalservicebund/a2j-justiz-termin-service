@@ -87,8 +87,9 @@ const selectComponents = {
 };
 
 // A text field that suggests options as one types, from the third character on, and submits the
-// value of the chosen one. Initial options show as soon as the field is active. Adapted from a2j-rechtsantragstelle, see README.md. It needs JavaScript;
-// the page shows something else until it runs.
+// value of the chosen one. Initial options show as soon as the field is active. Adapted from
+// a2j-rechtsantragstelle, see README.md. The server renders it as well, but it needs JavaScript to
+// be used.
 export function AutoSuggestInput({
   id,
   name,
@@ -150,7 +151,8 @@ export function AutoSuggestInput({
         isSearchable
         menuShouldScrollIntoView
         openMenuOnFocus={initialOptions.length > 0}
-        menuPortalTarget={document.body}
+        // The server has no document; the menu only opens in the browser.
+        menuPortalTarget={typeof document === "undefined" ? undefined : document.body}
         name={name}
         noOptionsMessage={({ inputValue }) =>
           inputValue.trim().length >= minSuggestCharacters ? noSuggestionMessage : null

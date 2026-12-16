@@ -267,6 +267,13 @@ export async function saveSlot(page: Page) {
   }
 }
 
+// Picks a court in the field of the administration, which suggests courts while one types. It needs
+// JavaScript, so the spec has to switch it on.
+export async function pickCourt(page: Page, search: string, court: string) {
+  await page.getByRole("combobox", { name: "Gericht" }).fill(search);
+  await page.getByRole("option", { name: court }).click();
+}
+
 // Signs the user in and lands on the overview, or with `landing` on another page, such as the setup
 // (Einrichtung) of a judge who has not finished it.
 export async function signIn(

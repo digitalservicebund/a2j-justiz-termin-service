@@ -104,7 +104,6 @@ export default function NewDomain() {
               label="Gericht"
               groups={groups}
               defaultValue={result?.courtCode || null}
-              emptyLabel="Bitte auswählen"
               error={result?.errors.court}
             />
           </FieldColumn>

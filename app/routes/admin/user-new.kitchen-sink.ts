@@ -29,8 +29,8 @@ export const newUserEntry = kitchenSinkEntry<typeof route>({
       status: { kind: "designed" },
       loaderData: adminPage,
     },
-    // With JavaScript the court field suggests courts (AutoSuggestInput, from a2j-rechtsantragstelle);
-    // until it runs, a native dropdown. Type three letters of a court name or a code to see them.
+    // The court field suggests courts (AutoSuggestInput, from a2j-rechtsantragstelle). Type three
+    // letters of a court name or a code to see them.
     "gericht-suchen": {
       title: "Gericht suchen (Vorschläge, mit JavaScript)",
       status: { kind: "needs-design" },

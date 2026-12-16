@@ -75,7 +75,6 @@ export function UserFields({
             label="Gericht"
             groups={groups}
             defaultValue={values.courtCode || null}
-            emptyLabel="Bitte auswählen"
             error={errors?.court}
           />
         </FieldColumn>

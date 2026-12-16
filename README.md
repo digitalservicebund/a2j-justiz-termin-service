@@ -154,6 +154,8 @@ Anything that needs JavaScript, such as the copy buttons or opening all review s
 is an enhancement that only appears once the page has hydrated (`useHydrated`). Do not turn
 JavaScript back on for a spec; fix the page instead. Lists of inputs cannot grow without
 JavaScript, which is why every time slot has a page of its own.
+The administration is the exception: it is for administrators only and expects JavaScript,
+so the specs that pick a court in its suggestion field switch it on.
 
 Tests in [`e2e/`](e2e/) cover:
 
