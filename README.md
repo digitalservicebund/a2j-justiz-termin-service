@@ -155,7 +155,8 @@ is an enhancement that only appears once the page has hydrated (`useHydrated`). 
 JavaScript back on for a spec; fix the page instead. Lists of inputs cannot grow without
 JavaScript, which is why every time slot has a page of its own.
 The administration is the exception: it is for administrators only and expects JavaScript,
-so the specs that pick a court in its suggestion field switch it on.
+so the specs that pick a court in its suggestion field, or sort and filter its lists (the
+selects apply as soon as one changes), switch it on.
 
 Tests in [`e2e/`](e2e/) cover:
 

@@ -71,7 +71,8 @@ const domains = [
 ];
 
 const columns =
-  "Spalten so breit wie ihr Inhalt statt gleich breit; Adressen brechen nur nach „@“ oder „.“ um";
+  "Spalten so breit wie ihr Inhalt statt gleich breit; Adressen brechen nur nach „@“ oder „.“ um; " +
+  "Einleitungstexte wie im neueren Frame „Admin-Empty“";
 
 export const adminEntry = kitchenSinkEntry<typeof route>({
   id: "administration",

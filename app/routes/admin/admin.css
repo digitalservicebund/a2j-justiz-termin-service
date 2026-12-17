@@ -1,6 +1,6 @@
 /* The administration: the lists of users and domains. */
 
-/* The selects of a table and the button that applies them, side by side, bottoms aligned. */
+/* The selects of a table, side by side, bottoms aligned. */
 .admin__list-options {
   display: flex;
   flex-wrap: wrap;

@@ -221,7 +221,7 @@ test.describe("with JavaScript", () => {
     await page.getByRole("link", { name: "Abbrechen" }).click();
     await expect(page).toHaveURL(`${baseURL}/admin`);
     await page.getByRole("combobox", { name: "Rolle" }).selectOption("admin");
-    await page.getByRole("button", { name: "Anwenden" }).first().click();
+    await expect(page).toHaveURL(/rolle=admin/);
     await row.getByRole("button", { name: `${domain} entfernen` }).click();
     // The page comes back with the same sorting and filter.
     await expect(page).toHaveURL(new RegExp(`^${baseURL}/admin\\?.*rolle=admin`));
@@ -239,26 +239,30 @@ test.describe("with JavaScript", () => {
   });
 });
 
-test("the domains are sorted from A to Z unless the administrator picks Z to A", async ({
-  page,
-  users,
-}) => {
-  const first = await users.allowedDomain();
-  const second = await users.allowedDomain();
-  const [low, high] = [first, second].sort((a, b) => a.localeCompare(b, "de"));
-  await signIn(page, await users.createAdmin());
-  await page.goto(`${BASE_PATH}/admin`);
-  const domains = page.getByRole("region", { name: "Domains" });
-  const order = async () =>
-    (await domains.getByRole("row").allTextContents()).filter(
-      (text) => text.includes(low!) || text.includes(high!),
-    );
-  expect((await order())[0]).toContain(low);
+// The selects apply as soon as one changes, which needs JavaScript.
+test.describe("with JavaScript", () => {
+  test.use({ javaScriptEnabled: true });
 
-  await domains.getByRole("combobox", { name: "Sortieren" }).selectOption("z-a");
-  await domains.getByRole("button", { name: "Anwenden" }).click();
-  await expect(page).toHaveURL(/domain-sortierung=z-a/);
-  expect((await order())[0]).toContain(high);
+  test("the domains are sorted from A to Z unless the administrator picks Z to A", async ({
+    page,
+    users,
+  }) => {
+    const first = await users.allowedDomain();
+    const second = await users.allowedDomain();
+    const [low, high] = [first, second].sort((a, b) => a.localeCompare(b, "de"));
+    await signIn(page, await users.createAdmin());
+    await page.goto(`${BASE_PATH}/admin`);
+    const domains = page.getByRole("region", { name: "Domains" });
+    const order = async () =>
+      (await domains.getByRole("row").allTextContents()).filter(
+        (text) => text.includes(low!) || text.includes(high!),
+      );
+    expect((await order())[0]).toContain(low);
+
+    await domains.getByRole("combobox", { name: "Sortieren" }).selectOption("z-a");
+    await expect(page).toHaveURL(/domain-sortierung=z-a/);
+    expect((await order())[0]).toContain(high);
+  });
 });
 
 test("only administrators can manage domains", async ({ page, request, users }) => {

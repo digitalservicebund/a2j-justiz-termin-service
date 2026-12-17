@@ -1,4 +1,4 @@
-import { Form, redirect, useLoaderData, useNavigation } from "react-router";
+import { Form, redirect, useLoaderData, useNavigation, useSubmit } from "react-router";
 
 import { requireAdmin } from "~/adapters/session/session";
 import {
@@ -122,7 +122,7 @@ export default function AdminRoute() {
                   Personen
                 </KernHeading>
                 <KernBody className="kern-m-none">
-                  Die individuelle Rolle überschreibt die Domain-Rolle.
+                  Die Rolle „Admin“ überschreibt die Rolle „Gericht“ der Domain.
                 </KernBody>
               </KernStack>
               <KernCluster gap="md">
@@ -199,11 +199,12 @@ export default function AdminRoute() {
                     ) : (
                       users.map((entry) => (
                         <KernRow key={entry.id}>
-                          <KernCell>{entry.name || "–"}</KernCell>
                           <KernCell>
-                            {breakableAddress(entry.email)}
-                            {entry.id === user.id && " (Sie)"}
+                            {entry.id === user.id
+                              ? [entry.name, "(Sie)"].filter(Boolean).join(" ")
+                              : entry.name || "–"}
                           </KernCell>
+                          <KernCell>{breakableAddress(entry.email)}</KernCell>
                           <KernCell>{roleLabels[entry.role]}</KernCell>
                           <KernCell>{entry.court ?? "–"}</KernCell>
                           <KernCell variant="action">
@@ -232,8 +233,7 @@ export default function AdminRoute() {
                   Domains
                 </KernHeading>
                 <KernBody className="kern-m-none">
-                  Alle Personen mit einer bestimmten E‑Mail-Domain erhalten Zugang mit der Rolle
-                  „Gericht“.
+                  Allen Domains wird automatisch die Rolle „Gericht“ zugewiesen.
                 </KernBody>
               </KernStack>
               <KernCluster gap="md">
@@ -270,17 +270,20 @@ export default function AdminRoute() {
                   <KernTableHead>
                     <KernRow>
                       <KernColumn>Domain</KernColumn>
+                      <KernColumn>Rolle</KernColumn>
                       <KernColumn>Gericht</KernColumn>
                       <KernColumn variant="action">Aktionen</KernColumn>
                     </KernRow>
                   </KernTableHead>
                   <KernTableBody>
                     {domains.length === 0 ? (
-                      <EmptyRow columns={3}>Sie haben keine Domains hinzugefügt.</EmptyRow>
+                      <EmptyRow columns={4}>Sie haben keine Domains hinzugefügt.</EmptyRow>
                     ) : (
                       domains.map(({ domain, court }) => (
                         <KernRow key={domain}>
                           <KernCell>{breakableAddress(domain)}</KernCell>
+                          {/* Everyone who signs up through a domain becomes a judge. */}
+                          <KernCell>{roleLabels.gericht}</KernCell>
                           <KernCell>{court ?? "–"}</KernCell>
                           <KernCell variant="action">
                             <DeleteButton
@@ -304,8 +307,10 @@ export default function AdminRoute() {
   );
 }
 
-// The selects of one table and the button that applies them. A plain GET form, so it works without
-// JavaScript and the choice stays in the address. It carries the choice of the other table along.
+// The selects of one table, which apply as soon as one changes. A GET form, so the choice stays in
+// the address; it carries the choice of the other table along. The administration expects
+// JavaScript, so there is no button to apply them. The table updates in place and the focus stays
+// on the select, so the change is no change of context.
 function ListOptionsForm({
   label,
   options,
@@ -317,15 +322,19 @@ function ListOptionsForm({
   keep: ReadonlyArray<keyof typeof listParams>;
   children: React.ReactNode;
 }>) {
+  const submit = useSubmit();
   return (
-    <Form method="get" aria-label={label} className="admin__list-options" preventScrollReset>
+    <Form
+      method="get"
+      aria-label={label}
+      className="admin__list-options"
+      preventScrollReset
+      onChange={(event) => submit(event.currentTarget, { preventScrollReset: true, replace: true })}
+    >
       {keep.map((param) => (
         <input key={param} type="hidden" name={param} value={listParams[param](options)} />
       ))}
       {children}
-      <KernButton type="submit" style="secondary">
-        Anwenden
-      </KernButton>
     </Form>
   );
 }

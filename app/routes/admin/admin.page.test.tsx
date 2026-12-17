@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -101,7 +102,7 @@ describe("the administration page", () => {
       within(own!)
         .getAllByRole("cell")
         .map((cell) => cell.textContent),
-    ).toEqual(["Admin A", "admin.a@example.com (Sie)", "Admin", "Testgericht", ""]);
+    ).toEqual(["Admin A (Sie)", "admin.a@example.com", "Admin", "Testgericht", ""]);
     expect(
       within(judge!)
         .getAllByRole("cell")
@@ -151,7 +152,8 @@ describe("the administration page", () => {
     expect(within(people).getByRole("combobox", { name: "Sortieren" })).toHaveValue("name-z-a");
     expect(within(people).getByRole("combobox", { name: "Rolle" })).toHaveValue("admin");
     expect(within(people).getByRole("combobox", { name: "Gericht" })).toHaveValue("testgericht");
-    expect(within(people).getByRole("button", { name: "Anwenden" })).toBeVisible();
+    // The selects apply as soon as one changes.
+    expect(within(people).queryByRole("button")).not.toBeInTheDocument();
     expect(
       within(within(people).getByRole("combobox", { name: "Sortieren" }))
         .getAllByRole("option")
@@ -193,6 +195,24 @@ describe("the administration page", () => {
     ).toEqual(["name-z-a", "admin", "testgericht"]);
   });
 
+  it("applies a select as soon as it changes, keeping the other choices", async () => {
+    renderAt("/admin?domain-sortierung=z-a");
+    const user = userEvent.setup();
+
+    const people = await screen.findByRole("form", { name: "Personen sortieren und filtern" });
+    await user.selectOptions(within(people).getByRole("combobox", { name: "Rolle" }), "gericht");
+
+    await vi.waitFor(() =>
+      expect(vi.mocked(requireAdmin).mock.calls.at(-1)![0].url).toMatch(
+        /\/admin\?domain-sortierung=z-a&rolle=gericht&gericht=alle&sortierung=admin-zuerst$/,
+      ),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("cell", { name: /Admin A/ })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("cell", { name: "judge.b@court-x.example.com" })).toBeVisible();
+  });
+
   it("says when no person has the role and when there are no domains", async () => {
     vi.mocked(listUsers).mockResolvedValue([{ ...admin, courtCode: "F-TEST" }]);
     vi.mocked(listAllowedDomains).mockResolvedValue([]);
@@ -208,8 +228,16 @@ describe("the administration page", () => {
 
     const table = await screen.findByRole("table", { name: "Domains" });
     const [, row] = within(table).getAllByRole("row");
-    expect(row).toHaveTextContent("court-x.example.com");
-    expect(row).toHaveTextContent("Amtsgericht Biberach an der Riß");
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent),
+    ).toEqual(["Domain", "Rolle", "Gericht", "Aktionen"]);
+    expect(
+      within(row!)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["court-x.example.com", "Gericht", "Amtsgericht Biberach an der Riß", ""]);
     expect(
       within(row!).getByRole("button", { name: "court-x.example.com entfernen" }),
     ).toHaveAttribute("value", "delete-domain");
