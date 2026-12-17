@@ -71,6 +71,8 @@ function post(fields: Record<string, string>, query = "") {
 }
 
 const idsFor = async (query: string) => (await get(query)).users.map(({ id }) => id);
+const domains = async (sort: string) =>
+  (await get(`?domain-sortierung=${sort}`)).domains.map(({ domain }) => domain);
 const ids = async (sort: string) => (await get(`?sortierung=${sort}`)).users.map(({ id }) => id);
 
 beforeEach(() => {
@@ -124,6 +126,28 @@ describe("the administration page", () => {
     expect(page.domains.map(({ domain }) => domain)).toEqual([
       "example.com",
       "court-x.example.com",
+    ]);
+  });
+
+  it("sorts the domains by court, with the domains at the same court by name and those without a court last", async () => {
+    vi.mocked(listAllowedDomains).mockResolvedValue([
+      { domain: "zz.example.com", courtCode: "F-TEST" },
+      { domain: "none.example.com", courtCode: null },
+      { domain: "court-x.example.com", courtCode: "B2402" },
+      { domain: "example.com", courtCode: "F-TEST" },
+    ]);
+
+    expect(await domains("gericht-a-z")).toEqual([
+      "court-x.example.com",
+      "example.com",
+      "zz.example.com",
+      "none.example.com",
+    ]);
+    expect(await domains("gericht-z-a")).toEqual([
+      "example.com",
+      "zz.example.com",
+      "court-x.example.com",
+      "none.example.com",
     ]);
   });
 

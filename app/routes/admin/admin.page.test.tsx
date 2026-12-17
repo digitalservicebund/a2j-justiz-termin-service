@@ -189,6 +189,16 @@ describe("the administration page", () => {
     const domains = screen.getByRole("form", { name: "Domains sortieren" });
     expect(within(domains).getByRole("combobox", { name: "Sortieren" })).toHaveValue("z-a");
     expect(
+      within(within(domains).getByRole("combobox", { name: "Sortieren" }))
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual([
+      "Domain: Von A nach Z",
+      "Domain: Von Z nach A",
+      "Gericht: Von A nach Z",
+      "Gericht: Von Z nach A",
+    ]);
+    expect(
       [...domains.querySelectorAll("input[type=hidden]")].map((input) =>
         input.getAttribute("value"),
       ),

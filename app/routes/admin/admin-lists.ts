@@ -43,6 +43,8 @@ export const courtFilterOptions = [
 export const domainSortOptions = [
   { value: "a-z", label: "Domain: Von A nach Z" },
   { value: "z-a", label: "Domain: Von Z nach A" },
+  { value: "gericht-a-z", label: "Gericht: Von A nach Z" },
+  { value: "gericht-z-a", label: "Gericht: Von Z nach A" },
 ] as const;
 
 type Value<T extends ReadonlyArray<{ value: string }>> = T[number]["value"];
@@ -116,10 +118,22 @@ export function sortUsers<
   return [...users].sort(comparators[sort]);
 }
 
-export function sortDomains<T extends { domain: string }>(
+// By domain, or by the name of the court; domains at the same court are in the order of their
+// names, and a domain without a court comes last in both directions.
+export function sortDomains<T extends { domain: string; court: string | null }>(
   domains: readonly T[],
   sort: ListOptions["domainSort"],
 ): T[] {
-  const sorted = [...domains].sort((a, b) => compare(a.domain, b.domain));
-  return sort === "z-a" ? sorted.reverse() : sorted;
+  const byDomain = (a: T, b: T) => compare(a.domain, b.domain);
+  const byCourt = (direction: 1 | -1) => (a: T, b: T) =>
+    Number(a.court === null) - Number(b.court === null) ||
+    direction * compare(a.court ?? "", b.court ?? "") ||
+    byDomain(a, b);
+  const comparators: Record<ListOptions["domainSort"], (a: T, b: T) => number> = {
+    "a-z": byDomain,
+    "z-a": (a, b) => byDomain(b, a),
+    "gericht-a-z": byCourt(1),
+    "gericht-z-a": byCourt(-1),
+  };
+  return [...domains].sort(comparators[sort]);
 }
