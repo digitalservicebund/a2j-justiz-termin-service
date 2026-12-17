@@ -71,7 +71,8 @@ test.describe("with JavaScript", () => {
       judgeEmail,
       "Gericht",
       "Amtsgericht Biberach an der Riß",
-      "",
+      // The trash icon, with its closed dialog.
+      /^Person löschen\?/,
     ]);
     const judge = await db
       .selectFrom("user")
@@ -94,7 +95,7 @@ test.describe("with JavaScript", () => {
     await expect(page).toHaveURL(adminURL);
     await expect(
       people.getByRole("row").filter({ hasText: adminEmail }).getByRole("cell"),
-    ).toHaveText(["–", adminEmail, "Admin", "Testgericht", ""]);
+    ).toHaveText(["–", adminEmail, "Admin", "Testgericht", /^Person löschen\?/]);
     expect(
       await db
         .selectFrom("user")
@@ -118,7 +119,17 @@ test.describe("with JavaScript", () => {
       await signIn(otherPage, judge, { landing: "/einrichtung" });
       const pendingLink = await issueMagicLink(page.request, judgeEmail);
 
-      await judgeRow.getByRole("button", { name: `${judgeEmail} entfernen` }).click();
+      // The trash icon asks first; "Abbrechen" keeps the person and gives the focus back.
+      const trash = judgeRow.getByRole("button", { name: `${judgeEmail} entfernen` });
+      const dialog = page.getByRole("dialog", { name: "Person löschen?" });
+      await trash.click();
+      await expect(dialog).toContainText(`${judgeEmail} verliert den Zugang.`);
+      await dialog.getByRole("button", { name: "Abbrechen" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(trash).toBeFocused();
+      await expect(judgeRow).toHaveCount(1);
+      await trash.click();
+      await dialog.getByRole("button", { name: "Endgültig löschen" }).click();
       await expect(page).toHaveURL(adminURL);
       await expect(judgeRow).toHaveCount(0);
       await expect(page.getByRole("alert")).toHaveCount(0);

@@ -1,4 +1,4 @@
-import { Form, redirect, useLoaderData, useNavigation, useSubmit } from "react-router";
+import { Form, redirect, useLoaderData, useSubmit } from "react-router";
 
 import { requireAdmin } from "~/adapters/session/session";
 import {
@@ -8,8 +8,8 @@ import {
 } from "~/adapters/users/allowed-domains.server";
 import { deleteUser, listUsers, UserManagementError } from "~/adapters/users/users.server";
 import { AppShell } from "~/components/shared/AppShell";
+import { ConfirmDeleteButton } from "~/components/shared/ConfirmDeleteButton";
 import { KernBody } from "~/components/shared/kern/KernBody";
-import { KernButton } from "~/components/shared/kern/KernButton";
 import { KernCluster } from "~/components/shared/kern/KernCluster";
 import { KernFormSelect } from "~/components/shared/kern/KernFormSelect";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
@@ -50,6 +50,7 @@ import {
   type ListOptions,
 } from "./admin-lists";
 import { breakableAddress } from "./breakable-address";
+import { domainDialogId, personDialogId } from "./dialog-ids";
 
 import "./admin.css";
 
@@ -109,7 +110,6 @@ export async function action({ request }: { request: Request }) {
 
 export default function AdminRoute() {
   const { user, options, users, domains } = useLoaderData<typeof loader>();
-  const pending = useNavigation().state !== "idle";
   return (
     <AppShell breadcrumbs={[{ label: "Administration" }]} user={user}>
       <SidebarPage current="admin" user={user} spacing="roomy">
@@ -209,11 +209,12 @@ export default function AdminRoute() {
                           <KernCell>{entry.court ?? "–"}</KernCell>
                           <KernCell variant="action">
                             {entry.id !== user.id && (
-                              <DeleteButton
-                                intent={DELETE_USER}
-                                field={{ name: "userId", value: entry.id }}
+                              <ConfirmDeleteButton
+                                id={personDialogId(entry.id)}
                                 label={`${entry.email} entfernen`}
-                                disabled={pending}
+                                title="Person löschen?"
+                                message={`${entry.email} verliert den Zugang. Die Terminanfragen der Person werden ebenfalls gelöscht. Dies kann nicht rückgängig gemacht werden.`}
+                                fields={{ [INTENT]: DELETE_USER, userId: entry.id }}
                               />
                             )}
                           </KernCell>
@@ -286,11 +287,12 @@ export default function AdminRoute() {
                           <KernCell>{roleLabels.gericht}</KernCell>
                           <KernCell>{court ?? "–"}</KernCell>
                           <KernCell variant="action">
-                            <DeleteButton
-                              intent={DELETE_DOMAIN}
-                              field={{ name: "domain", value: domain }}
+                            <ConfirmDeleteButton
+                              id={domainDialogId(domain)}
                               label={`${domain} entfernen`}
-                              disabled={pending}
+                              title="Domain löschen?"
+                              message={`Personen mit einer E‑Mail-Adresse bei ${domain} können sich nicht mehr neu anmelden. Bestehende Zugänge bleiben erhalten.`}
+                              fields={{ [INTENT]: DELETE_DOMAIN, domain }}
                             />
                           </KernCell>
                         </KernRow>
@@ -353,34 +355,5 @@ function EmptyRow({ columns, children }: Readonly<{ columns: number; children: s
         {children}
       </KernCell>
     </KernRow>
-  );
-}
-
-function DeleteButton({
-  intent,
-  field,
-  label,
-  disabled,
-}: Readonly<{
-  intent: string;
-  field: { name: string; value: string };
-  label: string;
-  disabled: boolean;
-}>) {
-  return (
-    <Form method="post" preventScrollReset>
-      <input type="hidden" name={field.name} value={field.value} />
-      <KernButton
-        type="submit"
-        name={INTENT}
-        value={intent}
-        style="secondary"
-        className="kern-btn--x-small"
-        disabled={disabled}
-        aria-label={label}
-      >
-        <KernIcon name="delete" />
-      </KernButton>
-    </Form>
   );
 }

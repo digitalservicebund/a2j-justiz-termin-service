@@ -34,10 +34,6 @@
   text-align: right;
 }
 
-.admin-table .kern-table__cell--action form {
-  display: inline-flex;
-}
-
 /* An empty table says so in the middle of its one row. */
 .admin-table .admin-table__empty {
   padding-block: var(--kern-metric-space-large);

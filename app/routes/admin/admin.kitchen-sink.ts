@@ -5,6 +5,7 @@ import { figma, judge } from "~/routes/kitchen-sink/fixtures";
 import type * as route from "./admin";
 import Admin from "./admin";
 import type { ListOptions } from "./admin-lists";
+import { domainDialogId, personDialogId } from "./dialog-ids";
 
 export const admin: AuthUser = {
   id: "kitchen-sink-admin",
@@ -111,6 +112,25 @@ export const adminEntry = kitchenSinkEntry<typeof route>({
         users: [team[3]!, team[2]!],
         domains: [...domains].reverse(),
       },
+    },
+    // The dialogs open from the trash icons; the link to the state opens one through its id.
+    "person-loeschen": {
+      title: "Person löschen? (Dialog)",
+      status: {
+        kind: "needs-design",
+        reason: "KERN-Dialog nach dem Muster der a2j-kommunikationsplattform",
+      },
+      fragment: personDialogId(judge.id),
+      loaderData: { user: admin, options: defaults, users: team, domains },
+    },
+    "domain-loeschen": {
+      title: "Domain löschen? (Dialog)",
+      status: {
+        kind: "needs-design",
+        reason: "KERN-Dialog nach dem Muster der a2j-kommunikationsplattform",
+      },
+      fragment: domainDialogId(domains[0]!.domain),
+      loaderData: { user: admin, options: defaults, users: team, domains },
     },
   },
 });

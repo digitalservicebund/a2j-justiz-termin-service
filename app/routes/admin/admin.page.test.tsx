@@ -103,20 +103,16 @@ describe("the administration page", () => {
         .getAllByRole("cell")
         .map((cell) => cell.textContent),
     ).toEqual(["Admin A (Sie)", "admin.a@example.com", "Admin", "Testgericht", ""]);
+    // The last cell holds the trash icon, and its closed dialog.
     expect(
       within(judge!)
         .getAllByRole("cell")
+        .slice(0, 4)
         .map((cell) => cell.textContent),
-    ).toEqual([
-      "–",
-      "judge.b@court-x.example.com",
-      "Gericht",
-      "Amtsgericht Biberach an der Riß",
-      "",
-    ]);
+    ).toEqual(["–", "judge.b@court-x.example.com", "Gericht", "Amtsgericht Biberach an der Riß"]);
     expect(
       within(judge!).getByRole("button", { name: "judge.b@court-x.example.com entfernen" }),
-    ).toHaveAttribute("value", "delete-user");
+    ).toHaveAttribute("aria-haspopup", "dialog");
     expect(within(own!).queryByRole("button")).not.toBeInTheDocument();
   });
 
@@ -246,11 +242,12 @@ describe("the administration page", () => {
     expect(
       within(row!)
         .getAllByRole("cell")
+        .slice(0, 3)
         .map((cell) => cell.textContent),
-    ).toEqual(["court-x.example.com", "Gericht", "Amtsgericht Biberach an der Riß", ""]);
+    ).toEqual(["court-x.example.com", "Gericht", "Amtsgericht Biberach an der Riß"]);
     expect(
       within(row!).getByRole("button", { name: "court-x.example.com entfernen" }),
-    ).toHaveAttribute("value", "delete-domain");
+    ).toHaveAttribute("aria-haspopup", "dialog");
   });
 });
 

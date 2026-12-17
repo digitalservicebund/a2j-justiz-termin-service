@@ -222,7 +222,16 @@ test.describe("with JavaScript", () => {
     await expect(page).toHaveURL(`${baseURL}/admin`);
     await page.getByRole("combobox", { name: "Rolle" }).selectOption("admin");
     await expect(page).toHaveURL(/rolle=admin/);
-    await row.getByRole("button", { name: `${domain} entfernen` }).click();
+    // The trash icon asks first; Escape closes the dialog without deleting.
+    const trash = row.getByRole("button", { name: `${domain} entfernen` });
+    const dialog = page.getByRole("dialog", { name: "Domain löschen?" });
+    await trash.click();
+    await expect(dialog).toContainText(`Personen mit einer E‑Mail-Adresse bei ${domain}`);
+    await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
+    expect(await stored()).toEqual([{ domain, court_code: "B2402" }]);
+    await trash.click();
+    await dialog.getByRole("button", { name: "Endgültig löschen" }).click();
     // The page comes back with the same sorting and filter.
     await expect(page).toHaveURL(new RegExp(`^${baseURL}/admin\\?.*rolle=admin`));
     await expect(page.getByRole("heading", { level: 2, name: "Domains" })).toBeVisible();
