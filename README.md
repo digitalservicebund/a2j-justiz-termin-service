@@ -476,7 +476,8 @@ sends a bounce, a delivery status notification (RFC 3464), to the mailbox the ap
 Message-ID a permanent bounce (status `5.x.x`) quotes as `failed` with `failure = 'bounced'`, and
 deletes the bounce. It deletes a permanent bounce that matches no row as well, and leaves temporary
 failures and all other mail in the mailbox. A bounced invitation shows as "Per E-Mail: nicht
-gesendet", and the guest gets no reminder or other mail through it.
+gesendet", and the guest gets no reminder or other mail through it. The same run tells the judge
+(see "Daily job").
 
 Locally, the Compose service `imap` stands in for the mailbox:
 [`tests/mock-services/fake-imap.ts`](tests/mock-services/fake-imap.ts) speaks just enough IMAP for
@@ -769,6 +770,15 @@ Tasks live in `app/jobs/`. To add one, write a `DailyTask` there and list it in 
   not everyone has answered. A reminder the job missed is not sent late; a notice is. ERV
   reminders are recorded in `participant_reminder` and settled by the server, which receives the
   replies.
+
+- `delivery-failures`: tells the judge, in one e-mail per Terminanfrage, about invitations and
+  reminders that did not reach a guest after the judge sent them: e-mails that bounced, ERV
+  messages the ERV refused, and ERV messages without a reply after `ERV_REPLY_TIMEOUT_MS`. Rules in
+  `app/core/domain/delivery-failure.ts`: it says nothing once a Termin is chosen, once the guest
+  answered, or when a newer message on the same channel went out. `judge_notified_at` on
+  `participant_invitation` and `participant_reminder` marks a failure as handled. An invitation
+  that failed while the judge sent it is marked at once, because the page showed it. The task
+  runs last, so it includes the bounces of the same run.
 
 ## Business Rules
 

@@ -103,6 +103,9 @@ type ParticipantInvitationsTable = {
   // Why it was not delivered: the problem type of the ERV reply, "not sent", or "bounced" for an
   // e-mail that bounced later.
   failure: string | null;
+  // When the judge's notice about its failure was handled (migration 0028): when the daily job told
+  // the judge or found nothing to tell, or when the page showed a failure as the judge sent it.
+  judge_notified_at: Date | string | null;
   created_at: Generated<Date>;
 };
 
@@ -118,6 +121,8 @@ type ParticipantReminderTable = {
   correlation_id: string | null;
   // Why it was not delivered: the problem type of the ERV reply, "not sent", or "bounced".
   failure: string | null;
+  // When the daily job told the judge about its failure, or found nothing to tell (migration 0028).
+  judge_notified_at: Date | string | null;
   created_at: Generated<Date>;
 };
 

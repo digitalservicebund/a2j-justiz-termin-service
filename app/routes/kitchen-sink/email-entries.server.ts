@@ -1,6 +1,7 @@
 import { answerReceivedEmailEntry } from "~/lib/email/answer-received-email.kitchen-sink.server";
 import { deadlineReachedEmailEntry } from "~/lib/email/deadline-reached-email.kitchen-sink.server";
 import { deadlineReminderEmailEntry } from "~/lib/email/deadline-reminder-email.kitchen-sink.server";
+import { deliveryFailedEmailEntry } from "~/lib/email/delivery-failed-email.kitchen-sink.server";
 import { invitationEmailEntry } from "~/lib/email/invitation-email.kitchen-sink.server";
 import { surveyFinishedEmailEntry } from "~/lib/email/survey-finished-email.kitchen-sink.server";
 
@@ -14,6 +15,7 @@ export const kitchenSinkEmailEntries: readonly KitchenSinkEmailEntry[] = [
   invitationEmailEntry,
   deadlineReminderEmailEntry,
   deadlineReachedEmailEntry,
+  deliveryFailedEmailEntry,
 ];
 
 export function findKitchenSinkEmail(

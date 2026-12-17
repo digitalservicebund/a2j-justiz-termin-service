@@ -305,14 +305,29 @@ function ArrowLink({ label, url }: EmailLink) {
   </tr>`;
 }
 
-// The warning box of the designs: a coloured heading with a warning sign over an optional text and
-// the links.
+// A bulleted list in the warning box.
+function WarningItems(items: readonly string[]) {
+  return html`<tr>
+    <td style="padding:0 0 8px 0;">
+      <ul style="margin:0;padding:0 0 0 24px;">
+        $${items
+          .map((item) => html`<li style="$${textStyle(18, 24, COLOR.text)}">${item}</li>`)
+          .join("")}
+      </ul>
+    </td>
+  </tr>`;
+}
+
+// The warning box of the designs: a coloured heading with a warning sign over an optional list, an
+// optional text and the links.
 export function Warning({
   heading,
+  items = [],
   body,
   links,
 }: {
   heading: string;
+  items?: readonly string[];
   body?: string;
   links: EmailLink[];
 }) {
@@ -340,6 +355,7 @@ export function Warning({
         <tr>
           <td style="padding:16px 16px 16px 16px;">
             <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
+              $${items.length > 0 ? WarningItems(items) : ""}
               $${body ? TextRow({ children: html`${body}`, padding: "0 0 8px 0", size: 18, color: COLOR.text }) : ""}
               $${links.map(ArrowLink).join("")}
             </table>

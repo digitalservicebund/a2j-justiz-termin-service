@@ -134,7 +134,7 @@ describe("inviteAllGuests", () => {
     );
   });
 
-  it("records the ERV invitations as failed when the ERV cannot be reached, and still mails", async () => {
+  it("records the ERV invitations as failed and shown when the ERV cannot be reached, and still mails", async () => {
     vi.mocked(sendErvInvitation).mockResolvedValue(false);
 
     await inviteAllGuests("1", "a1");
@@ -147,6 +147,7 @@ describe("inviteAllGuests", () => {
         { db: true },
         correlationId,
         { status: "failed", failure: "not handed over" },
+        { shown: true },
       ]),
     );
     expect(sendInvitationEmail).toHaveBeenCalledTimes(2);
