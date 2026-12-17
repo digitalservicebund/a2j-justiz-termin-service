@@ -219,7 +219,7 @@ jobs:
           docker push --all-tags ghcr.io/${{ env.IMAGE_NAME }}
 
       - name: Create SBOM
-        uses: digitalservicebund/create-sbom@ff3ec88bf7f33238cbc66c75d9fb852b439b7cef # main branch, latest full commit SHA
+        uses: digitalservicebund/create-sbom@5365b07036309e607f32224b34fff7def9ef4d59 # main branch, latest full commit SHA
         with:
           image_name: ${{ env.IMAGE_NAME }}:${{ github.sha }}
 
