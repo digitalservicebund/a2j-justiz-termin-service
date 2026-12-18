@@ -151,7 +151,6 @@ describe("create-termin confirm route", () => {
     it.each([
       ["has no Aktenzeichen yet", { aktenzeichen: " " }],
       ["has no minimum duration yet", { minDurationMinutes: null }],
-      ["has no court", { courtCode: null }],
       ["has no Rückmeldedatum", { responseDeadline: null }],
       [
         "has a Rückmeldedatum in the past",

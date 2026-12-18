@@ -72,26 +72,6 @@ describe("validateCreateTermin", () => {
     });
   });
 
-  describe("court", () => {
-    it("requires one, which only the administration can assign", () => {
-      const result = validateCreateTermin(
-        {
-          aktenzeichen: "A",
-          minDurationMinutes: 1,
-          courtCode: null,
-          responseDeadline: Temporal.PlainDate.from("2026-10-30"),
-          slots: validSlots(),
-        },
-        { now },
-      );
-      expect(errorsOf(result)).toEqual({
-        rows: {},
-        court:
-          "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.",
-      });
-    });
-  });
-
   describe("Rückmeldedatum", () => {
     it("requires a value", () => {
       expect(errorsOf(withDeadline(null)).responseDeadline).toBe(

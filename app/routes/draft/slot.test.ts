@@ -80,7 +80,7 @@ describe("create-termin slot route", () => {
     vi.mocked(getAppointment).mockResolvedValue(draft());
     vi.mocked(addDraftSlot).mockResolvedValue(true);
     vi.mocked(updateDraftSlot).mockResolvedValue(true);
-    vi.mocked(getCourt).mockResolvedValue(null);
+    vi.mocked(getCourt).mockResolvedValue("B2402");
     vi.mocked(getHearingHours).mockResolvedValue(null);
     vi.mocked(listSitzungstage).mockResolvedValue([]);
   });

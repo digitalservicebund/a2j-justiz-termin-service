@@ -65,8 +65,9 @@ describe("protected route entry points", () => {
     ).toBe(false);
   });
 
-  it("grants an admin every role and anyone else only their own", () => {
-    expect(hasRole(user(["admin"]), "richter")).toBe(true);
+  it("grants each role on its own, so an admin is a judge only with that role too", () => {
+    expect(hasRole(user(["admin"]), "richter")).toBe(false);
+    expect(hasRole(user(["admin", "richter"]), "richter")).toBe(true);
     expect(hasRole(user(["richter"]), "richter")).toBe(true);
     expect(hasRole(user(["richter"]), "admin")).toBe(false);
   });

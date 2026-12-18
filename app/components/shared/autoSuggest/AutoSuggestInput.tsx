@@ -1,4 +1,4 @@
-import { useMemo, useState, type KeyboardEvent } from "react";
+import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import Select, { components, type ClearIndicatorProps, type InputProps } from "react-select";
 
 import { ErrorMessage } from "~/components/shared/ErrorMessage";
@@ -23,6 +23,8 @@ export type AutoSuggestInputProps = {
   // The name the value of the chosen option is submitted under.
   name: string;
   label: string;
+  // Shown after the label, such as "- Optional". Screen readers get it with the label.
+  labelNote?: ReactNode;
   options: readonly AutoSuggestOption[];
   // Offered as soon as the field is active, before the minimum number of characters is typed.
   initialOptions?: readonly AutoSuggestOption[];
@@ -94,6 +96,7 @@ export function AutoSuggestInput({
   id,
   name,
   label,
+  labelNote,
   options: allOptions,
   initialOptions = noOptions,
   defaultValue,
@@ -117,7 +120,10 @@ export function AutoSuggestInput({
     <div
       className={classNames("kern-form-input auto-suggest", hasError && "kern-form-input--error")}
     >
-      <KernLabel htmlFor={id}>{label}</KernLabel>
+      <KernLabel htmlFor={id}>
+        {label}
+        {labelNote && <> {labelNote}</>}
+      </KernLabel>
       {hint && (
         <p className="kern-hint" id={hintId}>
           {hint}

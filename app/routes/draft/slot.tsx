@@ -95,13 +95,12 @@ type ActionResult = {
 const respond = (result: ActionResult, status: number) => data(result, { status });
 
 // The public holiday on the day at the court, if any. A draft takes the court of its judge, so that
-// court counts; without one, the draft's own.
+// court counts.
 async function holidayOn(
   userId: string,
-  draftCourt: string | null | undefined,
   day: Temporal.PlainDate,
 ): Promise<SlotHoliday | undefined> {
-  const courtCode = (await getCourt(getDb(), userId)) ?? draftCourt;
+  const courtCode = await getCourt(getDb(), userId);
   const holiday = holidayAt(courtCode, day);
   return holiday && { ...holiday, nationwide: isNationwideHoliday(day) };
 }
@@ -135,7 +134,7 @@ export async function action({ request, params }: { request: Request } & Params)
     const fingerprint = slotFingerprint(slot);
     if (form.get(ACKNOWLEDGEMENT_FIELD) !== fingerprint) {
       const warnings = slotWarnings(slot.day, {
-        holiday: await holidayOn(user.id, appointment.courtCode, slot.day),
+        holiday: await holidayOn(user.id, slot.day),
         sitzungstage: await listSitzungstage(db, user.id),
       });
       if (warnings.length > 0) {

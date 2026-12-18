@@ -151,12 +151,11 @@ type SitzungstagTable = {
   updated_at: Generated<Date>;
 };
 
-// What only a judge has. The row is written when an administrator assigns a court, the user signs
-// up or the user saves the e-mail settings; until then the user has none of it. It stays when the role richter is taken away.
+// The settings of a judge. The row is written when the user saves a setting or finishes the setup;
+// until then the user has the defaults. It stays when the role richter is taken away. The judge's
+// court is on the user (UserTable.court_code).
 type RichterTable = {
   user_id: string;
-  // The court of the user, as a code of GDS.Gerichte. Only administrators change it.
-  court_code: string | null;
   // Which e-mails the judge gets about answers. Read them with notificationSettings(), which also
   // knows the defaults for judges without a row.
   notify_on_finished: Generated<boolean>;
@@ -201,6 +200,9 @@ type UserTable = DefaultTimestamps & {
   emailVerified: boolean;
   image: string | null;
   roles: UserRole[];
+  // The court of a judge, as a code of GDS.Gerichte or F-TEST. A judge has one and only a judge
+  // does: a check on the row holds to that (migration 0029). Only administrators change it.
+  court_code: string | null;
   // The secret in the URL of the user's calendar feed. The database generates it.
   calendar_token: Generated<string>;
 };

@@ -6,7 +6,8 @@
   participants, shares the survey links, and confirms the final slot.
 - **Participants** (Kläger, Beklagter and other Verfahrensbeteiligte): do not sign in. They
   answer each proposed time slot through a survey link (`/anfrage/:token`).
-- **Administrator**: manages users and allowed domains.
+- **Administrator**: manages users and allowed domains. An administrator is no judge, unless they
+  have that role too.
 
 Login uses a single-use magic link sent by email through Better Auth. Only users
 already provisioned in the database and addresses on an allowed domain can sign in.
@@ -167,20 +168,22 @@ Tests in [`e2e/`](e2e/) cover:
   invalid links, and unthrottled API/form requests.
 - Self sign-up from allowed domains with the domain's court, refusal of domains without a court,
   domain and court management in the admin UI and the `domain:add` CLI.
-- Courts assigned by administrators: drafts take the judge's court and move with it, sent
-  Terminanfragen keep theirs, and judges without a court cannot send a Terminanfrage.
+- Courts assigned by administrators: drafts take the judge's court and move with it, and sent
+  Terminanfragen keep theirs.
 - Invitations sent when the Terminanfrage is created: by e-mail to every address and through the
   ERV to every SAFE-ID; invitations that fail are named and can be sent again from the detail page.
 - E-mails to the judge about answers: one when a Terminanfrage is finished (every invited guest
   answered, or no window is left), sent once, and one per answer when the judge switches it on in
   the settings.
-- Anonymous access, each scheduling role, admin access, privilege escalation,
-  profile updates, and cross-origin management requests.
+- Anonymous access, each role on its own and both together (an administrator who is no judge
+  lands on the administration and sees no judge's page), privilege escalation, profile updates,
+  and cross-origin management requests.
 - Accessibility: every page, including its error states, passes axe-core's WCAG 2.2 AA rules in
   the light and the dark colour scheme ([`e2e/accessibility.spec.ts`](e2e/accessibility.spec.ts)).
-- CLI administrator provisioning, duplicate rejection, browser-driven user
-  creation/editing/deletion, granting/revoking admin rights, session revocation,
-  self-removal prevention, and invalidation of deleted users' outstanding links.
+- CLI administrator provisioning with and without a court, duplicate rejection, browser-driven
+  user creation and deletion, self-removal prevention, and invalidation of deleted users'
+  outstanding links.
+- Migration 0029 and the database rule that ties a court to the role `richter`.
 
 Tests use unique addresses, seed their own users, and clean up database rows
 and captured mail. They run with one worker. To run a focused test:
@@ -577,8 +580,10 @@ There are no default accounts. After starting the local database:
 pnpm user:create-admin --email admin@example.com --name "Administrator"
 ```
 
-The command runs migrations and creates an administrator with the court Testgericht; it fails if
-the address already exists. `--name` is optional.
+The command runs migrations and creates an administrator, who manages people and domains. With
+`--court`, a code of GDS.Gerichte or `F-TEST` for Testgericht, the administrator is also a judge at
+that court and can make Terminanfragen. It fails if the address already exists or the court cannot
+be picked. `--name` and `--court` are optional.
 In the deployed container, run the equivalent command using its mounted
 database credentials:
 
@@ -588,19 +593,23 @@ node scripts/create-admin.ts --email admin@example.com --name "Administrator"
 
 Request a link on the welcome page (`/`), then open the email in
 [Mailpit](http://localhost:8025) locally. Administrators find "Administration" in the sidebar,
-which leads to `/admin`: one page with the people (name, address, role, court) and the allowed
+which leads to `/admin`: one page with the people (name, address, roles, court) and the allowed
 domains, each list with its own sorting; people sort by role, court, name or address, and filter
 by role and by court (all, only real courts, only Testgericht). Judges are added at
-`/admin/users/neu/richter` with a court, administrators at `/admin/users/neu/admin`; the name is
-optional. Administrators always get Testgericht. The trash icon deletes a person or a domain at
-once. Deleting a person removes their sessions, their outstanding magic links and their
-Terminanfragen. People and domains cannot be edited: delete and add them again. The former
-addresses `/admin/users`, `/admin/domains` and their sub-pages redirect to `/admin`.
+`/admin/users/neu/richter` with a court, administrators at `/admin/users/neu/admin` with an
+optional court, which makes them a judge as well; the name is optional. The trash icon deletes a
+person or a domain after a confirmation. Deleting a person removes their sessions, their
+outstanding magic links and their Terminanfragen. People and domains cannot be edited yet: delete
+and add them again. The former addresses `/admin/users`, `/admin/domains` and their sub-pages
+redirect to `/admin`.
 
 Administrators cannot delete their own account.
-Each user has the role `admin` or `richter` (the page calls a judge "Gericht"). After signing in,
-the home page is the overview of the user's Terminanfragen. `richter` and `admin` can create and
-manage them. The `admin` role grants access to every page as well as the administration.
+There are two roles, and they are independent: `admin` manages people and domains, `richter`
+(shown as "Richter:in") makes Terminanfragen. A user has one or both. A judge always has a court,
+and only a judge has one (see "Courts"). After signing in, a judge lands on the overview of their
+Terminanfragen; an administrator who is no judge is sent on to the administration. The pages of
+judges answer 403 to anyone without the role `richter`. Roles are read from the database on every
+request, so a change applies at the person's next request.
 All loaders and actions enforce access server-side. The former role-picker
 login and development-secret cookie are no longer accepted.
 
@@ -643,24 +652,29 @@ Every Terminanfrage belongs to a court (Gericht). The courts come from the XJust
 committed unchanged as `app/core/domain/court/GDS.Gerichte_3.7.json`. oxfmt leaves the file
 alone, so a new version is a plain diff.
 
-- The database stores the code of a court (`appointment.court_code`, `richter.court_code`,
+- The database stores the code of a court (`appointment.court_code`, `user.court_code`,
   `allowed_domain.court_code`). The name is looked up with `courtName()` in
   `app/core/domain/court/court.ts` wherever it is shown: pages, e-mails, the ERV PDF and the
   calendar (`LOCATION`). The XJustiz message of an ERV invitation names no court.
 - Next to the list there is one court of our own, Testgericht (code `F-TEST`, defined in
   `court.ts`). It sits in Berlin for its public holidays and comes first in the court field, in a
-  group "Test". Every administrator has it.
+  group "Test". Migration 0029 gave it to every judge and every domain that had no court yet, and
+  moved the judge's court from the table of judge settings (`richter`) to the user. Users who had a
+  court kept it. The same migration made every administrator a judge too, as the
+  role admin used to include everything a judge does, and counted their setup as done.
 - A judge can pick an open court, but no Staatsanwaltschaft (code ends in `S`), Grundbuchamt
   (`G`), test entry of the code list or closed court. The list keeps a closed court with the prefix `aufgelöst-`,
   so a stored code always has a name; it is shown without the prefix.
-- Every user has at most one court, which only administrators assign: when they add a judge, or
-  through the domain at self sign-up. Administrators always get Testgericht. Users with the role
-  `richter` must have one. Judges see their court in the settings and on the draft, but cannot
-  change it.
+- A judge (`richter`) has exactly one court, and only a judge has one. Only administrators assign
+  it: when they add a person, through the domain at self sign-up, or with
+  `pnpm user:create-admin --court`. The court field is what makes someone a judge on those pages.
+  The database holds to the rule as well: the check `user_judge_has_court` (migration 0029) on the
+  user row refuses every insert and update that breaks it, so roles and court change in one
+  statement. Self sign-up writes the domain's court with the user, in the same insert. Judges see
+  their court in the settings and on the draft, but cannot change it.
 - A draft always belongs to its judge's court: it takes the court every time it is saved, and
   moves along when the judge's court changes. A sent Terminanfrage keeps the
-  court it was sent with. A judge without a court can save drafts but cannot send them.
-  Terminanfragen from before courts existed have none.
+  court it was sent with. Terminanfragen sent before courts existed have none.
 - The code list stays on the server. Pages get the grouped list from their loader, and only
   when they show the dropdown.
 
@@ -675,7 +689,8 @@ The draft of a Terminanfrage and its review warn about time slots on a public ho
 - `holidays.server.ts` holds the holidays of each Bundesland as rules: a fixed date, a number of
   days after Easter (`app/core/domain/time/easter.server.ts`), Buß- und Bettag, and the days a law
   added later or only for one year. The first letter of the court code names the Bundesland.
-  Courts of the Bund or the EU, and drafts without a court, only get the nationwide holidays.
+  Courts of the Bund or the EU, and Terminanfragen without a court, only get the nationwide
+  holidays.
 - The statewide rules were taken over from the npm library `date-holidays` 4.0.0, not written
   from the Feiertagsgesetze clause by clause. In December 2026 they were checked against the
   Python package `holidays` 0.110 for all 16 Länder from 2017 to 2100 (no difference) and against
@@ -793,7 +808,8 @@ Tasks live in `app/jobs/`. To add one, write a `DailyTask` there and list it in 
 ## Business Rules
 
 - Data is stored in PostgreSQL.
-- Only a `richter` (or `admin`) creates and manages Terminanfragen and confirms the final slot.
+- Only a `richter` creates and manages Terminanfragen and confirms the final slot. An `admin` does
+  so only if they have the role `richter` too.
 - Participants answer without signing in, through a survey link. A personal link answers once;
   the universal link of an appointment starts a new participant every time.
 - Every Terminanfrage has a minimum duration in minutes. No proposed time slot may be shorter.

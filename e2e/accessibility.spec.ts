@@ -372,14 +372,6 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page, colorScheme, "the empty settings");
     });
 
-    test("the pages of a judge without a court are accessible", async ({ page, users }) => {
-      await signIn(page, await users.create({ roles: ["richter"], courtCode: null }));
-      await page.goto(`${BASE_PATH}/overview/new`);
-      await expectAccessible(page, colorScheme, "a new Terminanfrage without a court");
-      await page.goto(`${BASE_PATH}/einstellungen`);
-      await expectAccessible(page, colorScheme, "the settings without a court");
-    });
-
     test("the administration is accessible", async ({ page, users }) => {
       await users.create({ roles: ["richter"] });
       await users.allowedDomain();
@@ -388,7 +380,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectPagesAccessible(page, colorScheme, [
         ["/admin", "the administration"],
         [
-          "/admin?rolle=gericht&gericht=echte&sortierung=gericht-z-a",
+          "/admin?rolle=richter&gericht=echte&sortierung=gericht-z-a",
           "the administration, filtered",
         ],
         ["/admin/users/neu/richter", "a new judge"],

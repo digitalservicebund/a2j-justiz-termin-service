@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, type ReactNode } from "react";
 
 import type { CourtGroup } from "~/core/domain/court/court";
 import { TESTGERICHT } from "~/core/domain/court/testgericht";
@@ -26,6 +26,7 @@ export function CourtSelect({
   id: string;
   name: string;
   label: string;
+  labelNote?: ReactNode;
   groups: readonly CourtGroup[];
   // The code of the court that is selected at first. Null selects none.
   defaultValue: string | null;

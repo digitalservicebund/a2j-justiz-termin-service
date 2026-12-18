@@ -1,7 +1,7 @@
 import { Link, useLoaderData } from "react-router";
 
 import { readFeedAppointments } from "~/adapters/appointments/calendar-feed.server";
-import { requireUser } from "~/adapters/session/session";
+import { requireRole } from "~/adapters/session/session";
 import { AppShell } from "~/components/shared/AppShell";
 import { KernBadge } from "~/components/shared/kern/KernBadge";
 import { KernBody } from "~/components/shared/kern/KernBody";
@@ -18,7 +18,7 @@ import { buildAgenda, type AgendaEntry } from "./agenda-days";
 import "./agenda.css";
 
 export async function loader({ request }: { request: Request }) {
-  const user = await requireUser(request);
+  const user = await requireRole(request, "richter");
   const appointments = await readFeedAppointments(getDb(), user.id);
   return { user, days: buildAgenda(appointments, Temporal.Now.instant()) };
 }
