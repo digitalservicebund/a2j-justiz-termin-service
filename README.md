@@ -154,6 +154,8 @@ Anything that needs JavaScript, such as the copy buttons or opening all review s
 is an enhancement that only appears once the page has hydrated (`useHydrated`). Do not turn
 JavaScript back on for a spec; fix the page instead. Lists of inputs cannot grow without
 JavaScript, which is why every time slot has a page of its own.
+The administration is the exception: it is for administrators only and expects JavaScript,
+so the specs that pick a court in its suggestion field switch it on.
 
 Tests in [`e2e/`](e2e/) cover:
 
@@ -648,8 +650,11 @@ alone, so a new version is a plain diff.
   `allowed_domain.court_code`). The name is looked up with `courtName()` in
   `app/core/domain/court/court.ts` wherever it is shown: pages, e-mails, the ERV PDF and the
   calendar (`LOCATION`). The XJustiz message of an ERV invitation names no court.
+- Next to the list there is one court of our own, Testgericht (code `F-TEST`, defined in
+  `court.ts`). It sits in Berlin for its public holidays and comes first in the court field, in a
+  group "Test".
 - A judge can pick an open court, but no Staatsanwaltschaft (code ends in `S`), Grundbuchamt
-  (`G`), test entry or closed court. The list keeps a closed court with the prefix `aufgelöst-`,
+  (`G`), test entry of the code list or closed court. The list keeps a closed court with the prefix `aufgelöst-`,
   so a stored code always has a name; it is shown without the prefix.
 - Every user has at most one court, which only administrators assign: when they add or edit a
   user, or through the domain at self sign-up. Users with the role `richter` must have one. When

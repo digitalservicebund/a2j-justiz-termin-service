@@ -135,7 +135,6 @@ export default function EditUser() {
               groups={groups}
               withEmail={false}
               ownAccount={ownAccount}
-              courtAssigned={target.courtCode !== null}
             />
             <FormActions>
               <KernLinkButton style="secondary" to={ADMIN_USERS_PATH}>

@@ -106,7 +106,6 @@ export default function EditDomain() {
               // What the admin just submitted wins over the saved court.
               defaultValue={(result?.courtCode ?? courtCode) || null}
               // Once the domain has a court, it can be changed but not cleared.
-              emptyLabel={courtCode ? undefined : "Bitte auswählen"}
               error={result?.error}
             />
           </FieldColumn>
