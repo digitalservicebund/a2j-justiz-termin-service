@@ -102,7 +102,7 @@ describe("the administration page", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("lists the people with name, address, roles and court, and a trash icon but on the own row", async () => {
+  it("lists the people with name, address, roles and court, an edit icon, and a trash icon but on the own row", async () => {
     renderAt("/admin");
 
     const table = await screen.findByRole("table", { name: "Personen" });
@@ -126,10 +126,17 @@ describe("the administration page", () => {
       "Richter:in",
       "Amtsgericht Biberach an der Riß",
     ]);
-    // The last cell holds the trash icon, and its closed dialog.
+    // The last cell holds the edit icon and the trash icon, with its closed dialog.
+    expect(
+      within(judge!).getByRole("link", { name: "judge.b@court-x.example.com bearbeiten" }),
+    ).toHaveAttribute("href", "/admin/users/u1");
     expect(
       within(judge!).getByRole("button", { name: "judge.b@court-x.example.com entfernen" }),
     ).toHaveAttribute("aria-haspopup", "dialog");
+    // The own account can be edited, but not deleted.
+    expect(
+      within(own!).getByRole("link", { name: "admin.a@example.com bearbeiten" }),
+    ).toHaveAttribute("href", "/admin/users/admin-1");
     expect(within(own!).queryByRole("button")).not.toBeInTheDocument();
   });
 

@@ -359,3 +359,136 @@ test("the CLI creates an administrator, who is a judge too when given a court", 
   expect(await stored(unknownCourt)).toBeUndefined();
   expect(() => createAdmin("--email", adminOnly)).toThrow();
 });
+
+// The court field needs JavaScript, which the administration expects.
+test.describe("editing with JavaScript", () => {
+  test.use({ javaScriptEnabled: true });
+
+  test("an administrator changes a person's roles and court, and asks before taking the judge's away", async ({
+    page,
+    users,
+    db,
+  }) => {
+    const admin = await users.createAdmin();
+    const judge = await users.create({ roles: ["richter"], name: "Judge F" });
+    const draft = await db
+      .insertInto("appointment")
+      .values({
+        user_id: judge.id,
+        aktenzeichen: "574 C 9/26",
+        status: "draft",
+        court_code: "B2402",
+      })
+      .returning("id")
+      .executeTakeFirstOrThrow();
+    await signIn(page, admin);
+    await page.goto(ADMIN);
+    const people = page.getByRole("region", { name: "Personen" });
+    const row = people.getByRole("row").filter({ hasText: judge.email });
+    const stored = () =>
+      db
+        .selectFrom("user")
+        .leftJoin("richter", "richter.user_id", "user.id")
+        .select(["user.name", "user.roles", "user.court_code", "richter.setup_completed_at"])
+        .where("user.id", "=", judge.id)
+        .executeTakeFirstOrThrow();
+
+    // Make the judge an administrator too, at Testgericht; their draft moves along.
+    await row.getByRole("link", { name: `${judge.email} bearbeiten` }).click();
+    await expect(page).toHaveURL(`${baseURL}/admin/users/${judge.id}`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText("Person bearbeiten");
+    await expect(page.getByRole("textbox", { name: "E‑Mail-Adresse" })).toHaveValue(judge.email);
+    await expect(page.getByRole("textbox", { name: "E‑Mail-Adresse" })).not.toBeEditable();
+    await page.getByRole("textbox", nameField).fill("Judge G");
+    await page.getByRole("checkbox", { name: "Admin" }).check();
+    await page.getByRole("button", { name: "Eingabe löschen" }).click();
+    await pickCourt(page, "Testg", "Testgericht");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page).toHaveURL(adminURL);
+    await expect(row.getByRole("cell")).toHaveText([
+      "Judge G",
+      judge.email,
+      "Admin, Richter:in",
+      "Testgericht",
+      /^Person löschen\?/,
+    ]);
+    expect(await stored()).toMatchObject({
+      name: "Judge G",
+      roles: ["admin", "richter"],
+      court_code: "F-TEST",
+    });
+    expect(
+      await db
+        .selectFrom("appointment")
+        .select("court_code")
+        .where("id", "=", draft.id)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ court_code: "F-TEST" });
+
+    // Without a court and without the role admin, the person would have no role.
+    await row.getByRole("link", { name: `${judge.email} bearbeiten` }).click();
+    await page.getByRole("checkbox", { name: "Admin" }).uncheck();
+    await page.getByRole("button", { name: "Eingabe löschen" }).click();
+    // Clearing the field offers Testgericht again; Escape closes the list.
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(
+      page.getByText("Wählen Sie ein Gericht aus oder machen Sie die Person zum Admin", {
+        exact: true,
+      }),
+    ).toBeVisible();
+
+    // Taking the court away asks first; "Abbrechen" changes nothing.
+    await page.getByRole("checkbox", { name: "Admin" }).check();
+    await page.getByRole("button", { name: "Speichern" }).click();
+    const dialog = page.getByRole("dialog", { name: "Rolle Richter:in entfernen?" });
+    await expect(dialog).toContainText(
+      `${judge.email} ist dann keine Richterin oder kein Richter mehr.`,
+    );
+    await dialog.getByRole("button", { name: "Abbrechen" }).click();
+    await expect(dialog).toBeHidden();
+    expect(await stored()).toMatchObject({ roles: ["admin", "richter"], court_code: "F-TEST" });
+
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await dialog.getByRole("button", { name: "Rolle entfernen" }).click();
+    await expect(page).toHaveURL(adminURL);
+    await expect(row.getByRole("cell")).toHaveText([
+      "Judge G",
+      judge.email,
+      "Admin",
+      "–",
+      /^Person löschen\?/,
+    ]);
+    // The settings stay for when they are a judge again, and so does the draft.
+    expect(await stored()).toMatchObject({ roles: ["admin"], court_code: null });
+    expect((await stored()).setup_completed_at).not.toBeNull();
+    expect(
+      await db.selectFrom("appointment").select("id").where("id", "=", draft.id).execute(),
+    ).toHaveLength(1);
+  });
+
+  test("administrators cannot take the role admin from themselves", async ({ page, users, db }) => {
+    const admin = await users.createAdmin();
+    await signIn(page, admin);
+    await page.goto(`${ADMIN}/users/${admin.id}`);
+    const checkbox = page.getByRole("checkbox", { name: "Admin" });
+    await expect(checkbox).toBeChecked();
+    await expect(checkbox).toBeDisabled();
+    await expect(
+      page.getByText("Sie können sich die Rolle Admin nicht selbst entziehen."),
+    ).toBeVisible();
+
+    // A request that bypasses the form keeps the role too.
+    const response = await page.request.post(`${ADMIN}/users/${admin.id}`, {
+      form: { name: "Admin Z", courtCode: "F-TEST" },
+    });
+    expect(response.ok()).toBe(true);
+    expect(
+      await db
+        .selectFrom("user")
+        .select(["name", "roles"])
+        .where("id", "=", admin.id)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ name: "Admin Z", roles: ["admin", "richter"] });
+  });
+});

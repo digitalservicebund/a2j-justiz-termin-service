@@ -373,9 +373,10 @@ for (const colorScheme of ["light", "dark"] as const) {
     });
 
     test("the administration is accessible", async ({ page, users }) => {
-      await users.create({ roles: ["richter"] });
+      const judge = await users.create({ roles: ["richter"] });
       await users.allowedDomain();
-      await signIn(page, await users.createAdmin());
+      const admin = await users.createAdmin();
+      await signIn(page, admin);
 
       await expectPagesAccessible(page, colorScheme, [
         ["/admin", "the administration"],
@@ -386,6 +387,9 @@ for (const colorScheme of ["light", "dark"] as const) {
         ["/admin/users/neu/richter", "a new judge"],
         ["/admin/users/neu/admin", "a new administrator"],
         ["/admin/domains/neu", "a new domain"],
+        // With a court in the field, which once lacked contrast in the dark colour scheme.
+        [`/admin/users/${judge.id}`, "a judge to edit"],
+        [`/admin/users/${admin.id}`, "the own account to edit"],
       ]);
 
       await page.goto(`${BASE_PATH}/admin/users/neu/richter`);

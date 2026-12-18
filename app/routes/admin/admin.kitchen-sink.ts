@@ -77,7 +77,8 @@ const domains = [
 const roles =
   "Einleitung „Personen können beide Rollen haben.“ statt „Die Rolle „Admin“ überschreibt …“; " +
   "die Rolle heißt „Richter:in“ statt „Gericht“, wie auf dem Button „Richter:in hinzufügen“; " +
-  "„Rolle“ nennt beide Rollen („Admin, Richter:in“), „Gericht“ zeigt „–“ für Admins ohne Gericht";
+  "„Rolle“ nennt beide Rollen („Admin, Richter:in“), „Gericht“ zeigt „–“ für Admins ohne Gericht; " +
+  "Stift „bearbeiten“ neben dem Papierkorb";
 
 const columns =
   "Spalten so breit wie ihr Inhalt statt gleich breit; Adressen brechen nur nach „@“ oder „.“ um; " +

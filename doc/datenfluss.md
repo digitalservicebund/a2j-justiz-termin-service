@@ -123,6 +123,9 @@ flowchart TB
     A7DB["Gelöscht, wenn ein:e<br>Administrator:in die Domain entfernt"]:::deletion
     A8["Seite Administration<br>(/admin):<br>Administrator:in löscht Personen<br>und Domains"]
     A8DB["Löscht auch Sessions, Magic Links,<br>Einstellungen und alle Terminanfragen<br>mit Verfahrensbeteiligten, Antworten<br>und Einladungen"]:::deletion
+    A9["Seite Person bearbeiten<br>(/admin/users/:id):<br>Administrator:in ändert Name,<br>Rolle admin und Gericht"]
+    A9D[("• Name (optional)<br>• Rollen<br>• Gericht")]:::data
+    A9DB["Ohne Gericht ist die Person keine<br>Richter:in mehr: Gericht gelöscht,<br>Einstellungen und Terminanfragen<br>bleiben bis zur Löschung des Kontos"]:::deletion
 
     A0 --> A6
     A6 -.- A6D -.- A6DB
@@ -130,6 +133,8 @@ flowchart TB
     A7 -.- A7D -.- A7DB
     A0 --> A8
     A8 -.- A8DB
+    A0 --> A9
+    A9 -.- A9D -.- A9DB
 ```
 
 ## Richter:in
