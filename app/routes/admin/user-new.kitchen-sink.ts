@@ -8,9 +8,19 @@ import type * as route from "./user-new";
 import NewUser from "./user-new";
 
 const judgePage = { user: admin, kind: "richter" as const, groups: courtGroups };
-const adminPage = { user: admin, kind: "admin" as const, groups: [] };
+const adminPage = { user: admin, kind: "admin" as const, groups: courtGroups };
 
-const typed = { name: "Judge E", email: "judge.e@court-x.example.com", courtCode: "" };
+const typed = {
+  name: "Judge E",
+  email: "judge.e@court-x.example.com",
+  courtCode: "",
+  admin: false,
+};
+
+// The form of an administrator has a court field that Figma does not have yet: with a court the
+// administrator is also a judge.
+const adminCourt =
+  "Feld „Gericht - Optional“ mit Hinweis, das die Person auch zur Richter:in macht";
 
 export const newUserEntry = kitchenSinkEntry<typeof route>({
   id: "person-hinzufuegen",
@@ -26,8 +36,17 @@ export const newUserEntry = kitchenSinkEntry<typeof route>({
     },
     admin: {
       title: "Admin, leer",
-      status: { kind: "designed" },
+      status: { kind: "differs", reason: adminCourt },
       loaderData: adminPage,
+    },
+    "admin-mit-gericht": {
+      title: "Admin, der auch Richter:in ist",
+      status: { kind: "needs-design" },
+      loaderData: adminPage,
+      actionData: {
+        values: { name: "Admin D", email: "admin.d@example.com", courtCode: "F-TEST", admin: true },
+        errors: {},
+      },
     },
     // The court field suggests courts (AutoSuggestInput, from a2j-rechtsantragstelle). Type three
     // letters of a court name or a code to see them.
@@ -43,17 +62,17 @@ export const newUserEntry = kitchenSinkEntry<typeof route>({
       status: { kind: "designed" },
       loaderData: judgePage,
       actionData: {
-        values: { name: "", email: "", courtCode: "" },
+        values: { name: "", email: "", courtCode: "", admin: false },
         errors: { email: userFormMessages.emailRequired, court: courtMessages.required },
       },
     },
     ungueltig: {
       title: "Admin: E‑Mail-Adresse ungültig",
       figma: figma("2833-292844"),
-      status: { kind: "designed" },
+      status: { kind: "differs", reason: adminCourt },
       loaderData: adminPage,
       actionData: {
-        values: { name: "", email: "admin.c", courtCode: "" },
+        values: { name: "", email: "admin.c", courtCode: "", admin: true },
         errors: { email: userFormMessages.emailInvalid },
       },
     },

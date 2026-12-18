@@ -1,7 +1,7 @@
 import { betterAuth } from "better-auth";
 import { magicLink } from "better-auth/plugins";
 
-import { assignSignupCourt, signupCourtOf } from "../../adapters/users/allowed-domains.server.ts";
+import { signupCourtOf } from "../../adapters/users/allowed-domains.server.ts";
 import { canSignIn, userExists } from "../../adapters/users/users.server.ts";
 import { SELF_SIGNUP_ROLES } from "../../core/domain/user.ts";
 import { getDb } from "../../database/database.ts";
@@ -26,6 +26,9 @@ function createAuth() {
     user: {
       additionalFields: {
         roles: { type: "string[]", required: true, input: false },
+        // The court of a judge. Written with the user, so the check that a judge has a court
+        // (migration 0029) holds from the first insert.
+        court_code: { type: "string", required: false, input: false },
       },
     },
     session: {
@@ -38,10 +41,12 @@ function createAuth() {
         create: {
           // Only reached when a verified magic link belongs to an address without an
           // account; provisioned users are created by administrators directly. Only a domain
-          // with a court lets users sign up, since every judge needs one.
+          // with a court lets users sign up, since every judge needs one. They get its court with
+          // the same insert.
           async before(user) {
             const email = user.email.trim().toLowerCase();
-            if ((await signupCourtOf(getDb(), email)) === null) return false;
+            const courtCode = await signupCourtOf(getDb(), email);
+            if (courtCode === null) return false;
             return {
               data: {
                 ...user,
@@ -50,17 +55,17 @@ function createAuth() {
                 // Better Auth sends arrays as JSON, which a text[] column rejects, so pass
                 // the Postgres array literal. Role names need no escaping.
                 roles: `{${SELF_SIGNUP_ROLES.join(",")}}`,
+                court_code: courtCode,
               },
             };
           },
-          // Self sign-up: the person creates their own account and gets the court of the domain.
+          // Self sign-up: the person created their own account with the court of the domain.
           async after(user) {
-            const courtCode = await assignSignupCourt(getDb(), user.id, user.email);
             logAudit("user.created", {
               actorId: user.id,
               userId: user.id,
               selfSignup: true,
-              ...(courtCode === null ? {} : { courtCode }),
+              ...(typeof user.court_code === "string" ? { courtCode: user.court_code } : {}),
             });
           },
         },

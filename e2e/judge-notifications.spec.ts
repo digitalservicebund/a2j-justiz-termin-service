@@ -181,7 +181,8 @@ test("a judge switches the finished mail off and on in the settings, and gets no
   expect(
     await db
       .selectFrom("richter")
-      .select(["court_code", "notify_on_finished", "notify_on_each_answer"])
+      .innerJoin("user", "user.id", "richter.user_id")
+      .select(["user.court_code", "notify_on_finished", "notify_on_each_answer"])
       .where("user_id", "=", judge.id)
       .executeTakeFirstOrThrow(),
   ).toEqual({ court_code: "B2402", notify_on_finished: false, notify_on_each_answer: false });

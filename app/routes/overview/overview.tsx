@@ -23,9 +23,16 @@ import {
 import { classNames, clusterClassName } from "~/components/shared/kern/layout";
 import { SidebarPage } from "~/components/shared/SidebarPage";
 import { courtName } from "~/core/domain/court/court";
+import { hasRole } from "~/core/domain/user";
 import { getDb } from "~/database/database";
 import type { AppointmentStatus } from "~/database/types";
-import { appointmentPath, draftPath, NEW_APPOINTMENT_PATH, SETUP_PATH } from "~/lib/web/paths";
+import {
+  ADMIN_PATH,
+  appointmentPath,
+  draftPath,
+  NEW_APPOINTMENT_PATH,
+  SETUP_PATH,
+} from "~/lib/web/paths";
 
 import { applyOverviewQuery, parseOverviewQuery, sortLabels } from "./query";
 import {
@@ -48,9 +55,15 @@ function detailHref(id: string, status: AppointmentStatus): string {
 
 export async function loader({ request }: { request: Request }) {
   const user = await requireUser(request);
-  // A judge lands here after signing in, and is sent through the setup until it is done. Other
-  // pages, such as a link to a Terminanfrage, open as they are.
-  if (user.roles.includes("richter") && !(await hasCompletedSetup(getDb(), user.id))) {
+  // Everyone lands here after signing in. An administrator who is no judge has no Terminanfragen
+  // and goes on to the administration; anyone else without the role of a judge may not see it.
+  if (!hasRole(user, "richter")) {
+    if (hasRole(user, "admin")) throw redirect(ADMIN_PATH);
+    throw new Response("Forbidden", { status: 403 });
+  }
+  // A judge is sent through the setup until it is done. Other pages, such as a link to a
+  // Terminanfrage, open as they are.
+  if (!(await hasCompletedSetup(getDb(), user.id))) {
     throw redirect(SETUP_PATH);
   }
   const query = parseOverviewQuery(new URL(request.url).searchParams);

@@ -29,12 +29,13 @@ vi.mock("~/database/database", () => ({ getDb: () => ({ name: "db" }) }));
 const admin = { id: "admin-1", name: "Admin A", email: "admin.a@example.com", roles: ["admin"] };
 
 const users = [
+  // An administrator who is no judge has no court.
   {
     id: "admin-1",
     name: "Admin A",
     email: "admin.a@example.com",
     roles: ["admin"],
-    courtCode: "F-TEST",
+    courtCode: null,
   },
   {
     id: "u1",
@@ -43,7 +44,7 @@ const users = [
     roles: ["richter"],
     courtCode: "B2402",
   },
-  { id: "u2", name: "Judge C", email: "c@example.com", roles: ["richter"], courtCode: null },
+  { id: "u2", name: "Judge C", email: "c@example.com", roles: ["richter"], courtCode: "F-TEST" },
   {
     id: "u3",
     name: "Admin D",
@@ -88,7 +89,7 @@ beforeEach(() => {
 });
 
 describe("the administration page", () => {
-  it("lists the people with one role each and the names of their courts, admins first", async () => {
+  it("lists the people with all their roles and the names of their courts, admins first", async () => {
     const page = await get();
     expect(page.options).toEqual({
       userSort: "admin-zuerst",
@@ -101,16 +102,28 @@ describe("the administration page", () => {
         id: "admin-1",
         name: "Admin A",
         email: "admin.a@example.com",
-        role: "admin",
+        roles: ["admin"],
+        court: null,
+      },
+      {
+        id: "u3",
+        name: "Admin D",
+        email: "d@example.com",
+        roles: ["admin", "richter"],
         court: "Testgericht",
       },
-      { id: "u3", name: "Admin D", email: "d@example.com", role: "admin", court: "Testgericht" },
-      { id: "u2", name: "Judge C", email: "c@example.com", role: "gericht", court: null },
+      {
+        id: "u2",
+        name: "Judge C",
+        email: "c@example.com",
+        roles: ["richter"],
+        court: "Testgericht",
+      },
       {
         id: "u1",
         name: "",
         email: "judge.b@court-x.example.com",
-        role: "gericht",
+        roles: ["richter"],
         court: "Amtsgericht Biberach an der Riß",
       },
     ]);
@@ -121,8 +134,9 @@ describe("the administration page", () => {
   });
 
   it("sorts and filters as the query says", async () => {
-    const page = await get("?sortierung=e-mail-z-a&rolle=gericht&domain-sortierung=z-a");
-    expect(page.users.map(({ id }) => id)).toEqual(["u1", "u2"]);
+    // Someone with both roles is a judge too.
+    const page = await get("?sortierung=e-mail-z-a&rolle=richter&domain-sortierung=z-a");
+    expect(page.users.map(({ id }) => id)).toEqual(["u1", "u3", "u2"]);
     expect(page.domains.map(({ domain }) => domain)).toEqual([
       "example.com",
       "court-x.example.com",
@@ -162,31 +176,31 @@ describe("the administration page", () => {
 
   it("sorts by role, court, name or address, with the people without a name or a court last", async () => {
     expect(await ids("admin-zuerst")).toEqual(["admin-1", "u3", "u2", "u1"]);
-    expect(await ids("gericht-zuerst")).toEqual(["u2", "u1", "admin-1", "u3"]);
+    expect(await ids("richter-zuerst")).toEqual(["u2", "u3", "u1", "admin-1"]);
     expect(await ids("name-a-z")).toEqual(["admin-1", "u3", "u2", "u1"]);
     expect(await ids("name-z-a")).toEqual(["u2", "u3", "admin-1", "u1"]);
     expect(await ids("e-mail-a-z")).toEqual(["admin-1", "u2", "u3", "u1"]);
     expect(await ids("e-mail-z-a")).toEqual(["u1", "u3", "u2", "admin-1"]);
-    expect(await ids("gericht-a-z")).toEqual(["u1", "admin-1", "u3", "u2"]);
-    expect(await ids("gericht-z-a")).toEqual(["admin-1", "u3", "u1", "u2"]);
+    expect(await ids("gericht-a-z")).toEqual(["u1", "u2", "u3", "admin-1"]);
+    expect(await ids("gericht-z-a")).toEqual(["u2", "u3", "u1", "admin-1"]);
   });
 
   it("shows only the people at a real court, or only those at Testgericht", async () => {
     expect(await idsFor("?gericht=echte")).toEqual(["u1"]);
-    expect(await idsFor("?gericht=testgericht")).toEqual(["admin-1", "u3"]);
+    expect(await idsFor("?gericht=testgericht")).toEqual(["u3", "u2"]);
     expect(await idsFor("?gericht=echte&rolle=admin")).toEqual([]);
   });
 
   it("deletes a person at once and shows the page again with the same choice", async () => {
     // Behind the base path the request URL has it, which the redirect must not repeat.
     const outcome = await callAction(action, {
-      request: new Request("http://localhost/verhandlungstermin-finder/admin?rolle=gericht", {
+      request: new Request("http://localhost/verhandlungstermin-finder/admin?rolle=richter", {
         method: "POST",
         body: new URLSearchParams({ intent: "delete-user", userId: "u1" }),
       }),
     });
     expect(deleteUser).toHaveBeenCalledWith({ name: "db" }, "admin-1", "u1");
-    expect(outcome).toMatchObject({ status: 302, location: "/admin?rolle=gericht" });
+    expect(outcome).toMatchObject({ status: 302, location: "/admin?rolle=richter" });
   });
 
   it("deletes a domain at once", async () => {

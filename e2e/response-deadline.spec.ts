@@ -279,7 +279,7 @@ test("the migration to Arbeitstage moves 5 to 3 and 0 to 1 and keeps the other n
       for (const { id, days } of judges) {
         await trx
           .insertInto("richter")
-          .values({ user_id: id, court_code: null, response_working_days: days })
+          .values({ user_id: id, response_working_days: days })
           .onConflict((oc) => oc.column("user_id").doUpdateSet({ response_working_days: days }))
           .execute();
       }
@@ -315,7 +315,7 @@ test("a new judge gets 3 working days from the database default", async ({ users
   const judge = await users.create({ roles: ["richter"] });
   await db
     .insertInto("richter")
-    .values({ user_id: judge.id, court_code: null })
+    .values({ user_id: judge.id })
     .onConflict((oc) => oc.column("user_id").doNothing())
     .execute();
   await db

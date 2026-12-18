@@ -20,7 +20,6 @@ import { DateField } from "~/components/shared/DateTimeField";
 import { ErrorMessage } from "~/components/shared/ErrorMessage";
 import { FlowPage } from "~/components/shared/FlowPage";
 import { FieldColumn, FormActions, FormStack } from "~/components/shared/FormLayout";
-import { KernAlert } from "~/components/shared/kern/KernAlert";
 import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernButton } from "~/components/shared/kern/KernButton";
 import { KernFormInput } from "~/components/shared/kern/KernFormInput";
@@ -32,7 +31,6 @@ import { holidayAt } from "~/core/domain/court/holidays.server";
 import { berlinDay } from "~/core/domain/time/time-zone";
 import { getDb } from "~/database/database";
 import { getOwnAppointment } from "~/lib/auth/appointment-guard.server";
-import { courtMessages } from "~/lib/web/court-form";
 import {
   confirmDraftPath,
   draftPath,
@@ -108,8 +106,8 @@ export async function loader({ request }: { request: Request }) {
     otherwise: OVERVIEW_PATH,
   });
   // A draft takes the court of its judge every time it is saved, so that court counts, also for a
-  // draft that still has another one. Without one, the draft's own.
-  const courtCode = judgeCourt ?? appointment.courtCode;
+  // draft that still has another one.
+  const courtCode = judgeCourt;
   const deadline = await responseDeadlineOf(user.id, courtCode, appointment.responseDeadline);
   return {
     user,
@@ -143,7 +141,6 @@ type ActionResult = {
   errors: {
     aktenzeichen?: string;
     minDuration?: string;
-    court?: string;
     responseDeadline?: string;
     slots?: string;
     rows: CreateTerminErrors["rows"];
@@ -200,7 +197,6 @@ export async function action({ request }: { request: Request }) {
       responseDeadline:
         deadline.problem ??
         (final && deadline.day === null ? messages.responseDeadlineRequired : undefined),
-      court: final && courtCode === null ? courtMessages.none : undefined,
     });
   }
 
@@ -333,14 +329,6 @@ export default function CreateTermin() {
                   autoComplete="off"
                 />
               </FieldColumn>
-            )}
-            {errors?.court && (
-              // The court is not shown. Only a judge without one, who cannot go on, hears of it.
-              <KernAlert
-                type="error"
-                title="Kein Gericht zugeordnet"
-                message={courtMessages.none}
-              />
             )}
           </KernStack>
 

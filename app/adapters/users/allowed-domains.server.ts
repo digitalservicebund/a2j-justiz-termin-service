@@ -66,22 +66,3 @@ export async function signupCourtOf(db: Kysely<Database>, email: string): Promis
     .executeTakeFirst();
   return row?.court_code ?? null;
 }
-
-// Gives a user who just signed up the court of their domain. Reads it in the same statement, so a
-// court changed in between is the one the user gets.
-export async function assignSignupCourt(db: Kysely<Database>, userId: string, email: string) {
-  const row = await db
-    .insertInto("richter")
-    .columns(["user_id", "court_code"])
-    .expression((eb) =>
-      eb
-        .selectFrom("allowed_domain")
-        .select((sb) => [sb.val(userId).as("user_id"), "court_code"])
-        .where("domain", "=", emailDomain(email))
-        .where("court_code", "is not", null),
-    )
-    .onConflict((oc) => oc.column("user_id").doNothing())
-    .returning("court_code")
-    .executeTakeFirst();
-  return row?.court_code ?? null;
-}

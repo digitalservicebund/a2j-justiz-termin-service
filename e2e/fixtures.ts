@@ -47,30 +47,21 @@ class Users {
   }
 
   // A judge, unless the test passes other roles. A judge gets DEFAULT_COURT unless the test passes
-  // another court, or null for a judge without one, as judges from before courts can be. The app
-  // refuses to create those, so such a user is written to the database directly. An administrator
-  // always gets Testgericht. A judge has finished the setup (Einrichtung) unless the test passes
-  // `setupCompleted: false`, so that signing in leads to the overview.
+  // another court; an administrator who is no judge gets none. A judge has finished the setup
+  // (Einrichtung) unless the test passes `setupCompleted: false`, so that signing in leads to the
+  // overview.
   async create(
-    input: Partial<NewUser> & { courtCode?: string | null; setupCompleted?: boolean } = {},
+    input: Partial<NewUser> & { courtCode?: string; setupCompleted?: boolean } = {},
   ): Promise<AuthUser> {
     const { setupCompleted = true, ...userInput } = input;
     const email = userInput.email ?? this.email();
     this.emails.add(email);
     const roles = userInput.roles ?? ["richter"];
-    const courtCode = userInput.courtCode === undefined ? DEFAULT_COURT : userInput.courtCode;
+    const judge = roles.includes("richter");
+    const courtCode = judge ? (userInput.courtCode ?? DEFAULT_COURT) : null;
     const name = userInput.name ?? "E2E user";
-    let id: string;
-    if (courtCode === null && !roles.includes("admin")) {
-      id = randomUUID();
-      await getDb()
-        .insertInto("user")
-        .values({ id, email, name, roles, emailVerified: false })
-        .execute();
-    } else {
-      ({ id } = await insertUser(getDb(), SYSTEM_ACTOR, { email, name, roles, courtCode }));
-    }
-    if (roles.includes("richter") && setupCompleted) {
+    const { id } = await insertUser(getDb(), SYSTEM_ACTOR, { email, name, roles, courtCode });
+    if (judge && setupCompleted) {
       await getDb()
         .insertInto("richter")
         .values({ user_id: id, setup_completed_at: new Date() })
@@ -88,12 +79,21 @@ class Users {
       email,
       "--name",
       "E2E administrator",
+      "--court",
+      "F-TEST",
     ]);
-    return getDb()
+    const admin = await getDb()
       .selectFrom("user")
       .select(["id", "name", "email", "roles"])
       .where("email", "=", email)
       .executeTakeFirstOrThrow();
+    // A judge too, who has finished the setup, so that signing in leads to the overview.
+    await getDb()
+      .insertInto("richter")
+      .values({ user_id: admin.id, setup_completed_at: new Date() })
+      .onConflict((oc) => oc.column("user_id").doUpdateSet({ setup_completed_at: new Date() }))
+      .execute();
+    return admin;
   }
 }
 
@@ -269,8 +269,8 @@ export async function saveSlot(page: Page) {
 
 // Picks a court in the field of the administration, which suggests courts while one types. It needs
 // JavaScript, so the spec has to switch it on.
-export async function pickCourt(page: Page, search: string, court: string) {
-  await page.getByRole("combobox", { name: "Gericht" }).fill(search);
+export async function pickCourt(page: Page, search: string, court: string, label = "Gericht") {
+  await page.getByRole("combobox", { name: label, exact: true }).fill(search);
   await page.getByRole("option", { name: court }).click();
 }
 
@@ -290,7 +290,7 @@ export async function signIn(
   const link = await readMagicLink(page.request, user.email);
   await page.goto(link);
   await expect(page).toHaveURL(`${baseURL}${options.landing ?? "/overview"}`);
-  await expect(page.getByText(user.email)).toBeVisible();
+  await expect(page.getByRole("banner").getByText(user.email)).toBeVisible();
   return link;
 }
 

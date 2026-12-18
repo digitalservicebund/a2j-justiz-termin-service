@@ -2,6 +2,7 @@ import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { callLoader } from "~tests/route";
 
 import { listAppointments } from "~/adapters/appointments/appointments.server";
 import { requireUser } from "~/adapters/session/session";
@@ -83,19 +84,33 @@ describe("Overview", () => {
       expect(await screen.findByRole("link", { name: /Terminanfrage erstellen/ })).toBeVisible();
     });
 
-    it("does not send users without the role richter, such as an administrator", async () => {
-      vi.mocked(hasCompletedSetup).mockResolvedValue(false);
+    it("sends an administrator who is no judge on to the administration", async () => {
       vi.mocked(requireUser).mockResolvedValueOnce({
         id: "a1",
         name: "Admin A",
         email: "admin.a@example.com",
         roles: ["admin"],
       });
-      vi.mocked(listAppointments).mockResolvedValue([]);
-      renderPage();
-
-      expect(await screen.findByRole("link", { name: /Terminanfrage erstellen/ })).toBeVisible();
+      const outcome = await callLoader(loader, {
+        request: new Request("http://localhost/overview"),
+      });
+      expect(outcome).toMatchObject({ status: 302, location: "/admin" });
       expect(hasCompletedSetup).not.toHaveBeenCalled();
+      expect(listAppointments).not.toHaveBeenCalled();
+    });
+
+    it("sends an administrator who is also a judge through the setup like any judge", async () => {
+      vi.mocked(hasCompletedSetup).mockResolvedValue(false);
+      vi.mocked(requireUser).mockResolvedValueOnce({
+        id: "a1",
+        name: "Admin A",
+        email: "admin.a@example.com",
+        roles: ["admin", "richter"],
+      });
+      const outcome = await callLoader(loader, {
+        request: new Request("http://localhost/overview"),
+      });
+      expect(outcome).toMatchObject({ status: 302, location: "/einrichtung" });
     });
   });
 

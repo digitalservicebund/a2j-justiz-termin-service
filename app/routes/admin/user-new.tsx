@@ -29,7 +29,12 @@ const newUserBreadcrumbs = [
   { label: "Person hinzufügen" },
 ];
 
-const emptyUser: UserFormValues = { name: "", email: "", courtCode: "" };
+const emptyUser = (kind: NewUserKind): UserFormValues => ({
+  name: "",
+  email: "",
+  courtCode: "",
+  admin: kind === "admin",
+});
 
 // The page adds a judge ("richter") or an administrator ("admin"), which the address says.
 function kindOf(params: { kind?: string }): NewUserKind {
@@ -40,8 +45,8 @@ function kindOf(params: { kind?: string }): NewUserKind {
 export async function loader({ request, params }: { request: Request; params: { kind?: string } }) {
   const user = await requireAdmin(request);
   const kind = kindOf(params);
-  // Only a judge's form has a court field, so only it needs the courts.
-  return { user, kind, groups: kind === "richter" ? courtGroups : [] };
+  // Both forms have a court field: a judge needs a court, an administrator may have one.
+  return { user, kind, groups: courtGroups };
 }
 
 type ActionResult = { values: UserFormValues; errors: UserFormErrors };
@@ -79,8 +84,8 @@ export default function NewUser() {
             {userFormHeadings[kind]}
           </KernHeading>
           <UserFields
-            kind={kind}
-            values={result?.values ?? emptyUser}
+            mode={{ kind }}
+            values={result?.values ?? emptyUser(kind)}
             errors={result?.errors}
             groups={groups}
           />

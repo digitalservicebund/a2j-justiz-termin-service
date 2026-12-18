@@ -99,33 +99,6 @@ test.describe("with JavaScript", () => {
   });
 });
 
-test("a judge without a court cannot go on to the review", async ({ page, users }) => {
-  const judge = await users.create({ roles: ["richter"], courtCode: null });
-  await signIn(page, judge);
-
-  await page.goto(`${BASE_PATH}/overview/new`);
-  const notice =
-    "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.";
-  // Nothing is said before the judge tries to go on.
-  await expect(page.getByRole("alert")).toHaveCount(0);
-  await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 3/26");
-  await addSlot(page, 7);
-  await addSlot(page, 8);
-  await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(
-    page.getByRole("heading", { level: 1, name: "Geben Sie die Verhandlungsdaten an" }),
-  ).toBeVisible();
-  await expect(page.getByRole("alert").filter({ hasText: notice })).toBeVisible();
-
-  // Nor straight to the review.
-  const id = new URL(page.url()).searchParams.get("entwurf")!;
-  await page.goto(`${BASE_PATH}/overview/${id}/confirm`);
-  await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));
-
-  await page.goto(`${BASE_PATH}/einstellungen`);
-  await expect(page.getByText(notice)).toHaveCount(0);
-});
-
 test("the page to change the court of a draft is gone", async ({ page, users, db }) => {
   const judge = await users.create({ roles: ["richter"] });
   const { id } = await db

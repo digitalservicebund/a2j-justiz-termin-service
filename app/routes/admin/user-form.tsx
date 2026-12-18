@@ -6,7 +6,8 @@ import { COURT_FIELD } from "~/lib/web/court-form";
 import type { NewUserKind } from "~/lib/web/paths";
 
 // The fields of the pages that add a judge or an administrator. The server reads them in
-// user-form.server.ts.
+// user-form.server.ts. The court makes a person a judge: a judge always has one, an administrator
+// only when they are a judge too.
 
 export const userFormMessages = {
   name: "Geben Sie einen Namen mit höchstens 200 Zeichen an",
@@ -19,18 +20,28 @@ export const userFormHeadings: Record<NewUserKind, string> = {
   admin: "Geben Sie die Daten der Administrationsperson an",
 };
 
+export const courtHints = {
+  // Adding an administrator: the court is optional.
+  admin: "Mit einem Gericht ist die Person auch Richter:in und kann Terminanfragen erstellen.",
+};
+
 // What the form holds, as typed.
-export type UserFormValues = { name: string; email: string; courtCode: string };
+export type UserFormValues = { name: string; email: string; courtCode: string; admin: boolean };
 
 export type UserFormErrors = { name?: string; email?: string; court?: string };
 
+// Which form it is: adding a judge or adding an administrator.
+export type UserFormMode = { kind: NewUserKind };
+
+const optional = <span className="admin__optional">- Optional</span>;
+
 export function UserFields({
-  kind,
+  mode,
   values,
   errors,
   groups,
 }: Readonly<{
-  kind: NewUserKind;
+  mode: UserFormMode;
   values: UserFormValues;
   errors?: UserFormErrors;
   groups: readonly CourtGroup[];
@@ -43,11 +54,7 @@ export function UserFields({
         <KernFormInput
           key={`name-${key}`}
           id="name"
-          label={
-            <>
-              Name <span className="admin__optional">- Optional</span>
-            </>
-          }
+          label={<>Name {optional}</>}
           name="name"
           defaultValue={values.name}
           error={errors?.name}
@@ -60,25 +67,26 @@ export function UserFields({
           key={`email-${key}`}
           id="email"
           label="E‑Mail-Adresse"
-          name="email"
           type="email"
           defaultValue={values.email}
           error={errors?.email}
+          name="email"
           autoComplete="off"
         />
       </FieldColumn>
-      {kind === "richter" && (
-        <FieldColumn size="medium">
-          <CourtSelect
-            id="court"
-            name={COURT_FIELD}
-            label="Gericht"
-            groups={groups}
-            defaultValue={values.courtCode || null}
-            error={errors?.court}
-          />
-        </FieldColumn>
-      )}
+      <FieldColumn size="medium">
+        <CourtSelect
+          key={`court-${key}`}
+          id="court"
+          name={COURT_FIELD}
+          label="Gericht"
+          labelNote={mode.kind === "admin" ? optional : undefined}
+          groups={groups}
+          defaultValue={values.courtCode || null}
+          error={errors?.court}
+          hint={mode.kind === "admin" ? courtHints.admin : undefined}
+        />
+      </FieldColumn>
     </>
   );
 }

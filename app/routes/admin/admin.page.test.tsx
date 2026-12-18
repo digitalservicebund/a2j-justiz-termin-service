@@ -58,7 +58,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAdmin).mockResolvedValue(admin);
   vi.mocked(listUsers).mockResolvedValue([
-    { ...admin, courtCode: "F-TEST" },
+    { ...admin, courtCode: null },
     {
       id: "u1",
       name: "",
@@ -66,11 +66,25 @@ beforeEach(() => {
       roles: ["richter"],
       courtCode: "B2402",
     },
+    {
+      id: "u2",
+      name: "Admin C",
+      email: "admin.c@example.com",
+      roles: ["admin", "richter"],
+      courtCode: "F-TEST",
+    },
   ]);
   vi.mocked(listAllowedDomains).mockResolvedValue([
     { domain: "court-x.example.com", courtCode: "B2402" },
   ]);
 });
+
+// The texts of a row's cells, without the actions.
+const cells = (row: HTMLElement) =>
+  within(row)
+    .getAllByRole("cell")
+    .slice(0, 4)
+    .map((cell) => cell.textContent);
 
 describe("the administration page", () => {
   it("has a hidden page heading and the sections Personen and Domains", async () => {
@@ -88,7 +102,7 @@ describe("the administration page", () => {
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("lists the people with name, address, role and court, and a trash icon but on the own row", async () => {
+  it("lists the people with name, address, roles and court, and a trash icon but on the own row", async () => {
     renderAt("/admin");
 
     const table = await screen.findByRole("table", { name: "Personen" });
@@ -97,19 +111,22 @@ describe("the administration page", () => {
         .getAllByRole("columnheader")
         .map((header) => header.textContent),
     ).toEqual(["Name", "E‑Mail-Adresse", "Rolle", "Gericht", "Aktionen"]);
-    const [, own, judge] = within(table).getAllByRole("row");
-    expect(
-      within(own!)
-        .getAllByRole("cell")
-        .map((cell) => cell.textContent),
-    ).toEqual(["Admin A (Sie)", "admin.a@example.com", "Admin", "Testgericht", ""]);
+    // Admins first: the own account, who is no judge, then the admin who is a judge too.
+    const [, own, both, judge] = within(table).getAllByRole("row");
+    expect(cells(own!)).toEqual(["Admin A (Sie)", "admin.a@example.com", "Admin", "–"]);
+    expect(cells(both!)).toEqual([
+      "Admin C",
+      "admin.c@example.com",
+      "Admin, Richter:in",
+      "Testgericht",
+    ]);
+    expect(cells(judge!)).toEqual([
+      "–",
+      "judge.b@court-x.example.com",
+      "Richter:in",
+      "Amtsgericht Biberach an der Riß",
+    ]);
     // The last cell holds the trash icon, and its closed dialog.
-    expect(
-      within(judge!)
-        .getAllByRole("cell")
-        .slice(0, 4)
-        .map((cell) => cell.textContent),
-    ).toEqual(["–", "judge.b@court-x.example.com", "Gericht", "Amtsgericht Biberach an der Riß"]);
     expect(
       within(judge!).getByRole("button", { name: "judge.b@court-x.example.com entfernen" }),
     ).toHaveAttribute("aria-haspopup", "dialog");
@@ -156,7 +173,7 @@ describe("the administration page", () => {
         .map((option) => option.textContent),
     ).toEqual([
       "Rolle: Admin zuerst",
-      "Rolle: Gericht zuerst",
+      "Rolle: Richter:in zuerst",
       "Gericht: Von A nach Z",
       "Gericht: Von Z nach A",
       "Name: Von A nach Z",
@@ -174,7 +191,7 @@ describe("the administration page", () => {
       within(within(people).getByRole("combobox", { name: "Rolle" }))
         .getAllByRole("option")
         .map((option) => option.textContent),
-    ).toEqual(["Alle Rollen", "Nur Admin", "Nur Gericht"]);
+    ).toEqual(["Alle Rollen", "Nur Admin", "Nur Richter:in"]);
     expect(
       within(within(people).getByRole("combobox", { name: "Gericht" }))
         .getAllByRole("option")
@@ -206,11 +223,11 @@ describe("the administration page", () => {
     const user = userEvent.setup();
 
     const people = await screen.findByRole("form", { name: "Personen sortieren und filtern" });
-    await user.selectOptions(within(people).getByRole("combobox", { name: "Rolle" }), "gericht");
+    await user.selectOptions(within(people).getByRole("combobox", { name: "Rolle" }), "richter");
 
     await vi.waitFor(() =>
       expect(vi.mocked(requireAdmin).mock.calls.at(-1)![0].url).toMatch(
-        /\/admin\?domain-sortierung=z-a&rolle=gericht&gericht=alle&sortierung=admin-zuerst$/,
+        /\/admin\?domain-sortierung=z-a&rolle=richter&gericht=alle&sortierung=admin-zuerst$/,
       ),
     );
     await vi.waitFor(() =>
@@ -220,9 +237,9 @@ describe("the administration page", () => {
   });
 
   it("says when no person has the role and when there are no domains", async () => {
-    vi.mocked(listUsers).mockResolvedValue([{ ...admin, courtCode: "F-TEST" }]);
+    vi.mocked(listUsers).mockResolvedValue([{ ...admin, courtCode: null }]);
     vi.mocked(listAllowedDomains).mockResolvedValue([]);
-    renderAt("/admin?rolle=gericht");
+    renderAt("/admin?rolle=richter");
 
     expect(await screen.findByText("Keine Person mit dieser Rolle gefunden.")).toBeVisible();
     expect(screen.queryByRole("cell", { name: /admin\.a@example\.com/ })).not.toBeInTheDocument();
@@ -244,7 +261,7 @@ describe("the administration page", () => {
         .getAllByRole("cell")
         .slice(0, 3)
         .map((cell) => cell.textContent),
-    ).toEqual(["court-x.example.com", "Gericht", "Amtsgericht Biberach an der Riß"]);
+    ).toEqual(["court-x.example.com", "Richter:in", "Amtsgericht Biberach an der Riß"]);
     expect(
       within(row!).getByRole("button", { name: "court-x.example.com entfernen" }),
     ).toHaveAttribute("aria-haspopup", "dialog");
@@ -270,7 +287,7 @@ describe("adding a person", () => {
     expect(screen.getByRole("link", { name: "Abbrechen" })).toHaveAttribute("href", "/admin");
   });
 
-  it("asks an administrator's name and address, without a court", async () => {
+  it("asks an administrator's name and address, and a court only if they are a judge too", async () => {
     renderAt("/admin/users/neu/admin");
 
     expect(
@@ -281,7 +298,11 @@ describe("adding a person", () => {
     ).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Name - Optional" })).toBeVisible();
     expect(screen.getByRole("textbox", { name: "E‑Mail-Adresse" })).toBeVisible();
-    expect(screen.queryByRole("combobox", { name: "Gericht" })).not.toBeInTheDocument();
+    const court = screen.getByRole("combobox", { name: "Gericht - Optional" });
+    expect(court).toHaveValue("");
+    expect(court).toHaveAccessibleDescription(
+      "Mit einem Gericht ist die Person auch Richter:in und kann Terminanfragen erstellen.",
+    );
   });
 });
 

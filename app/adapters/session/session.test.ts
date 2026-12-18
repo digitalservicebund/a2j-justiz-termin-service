@@ -53,12 +53,17 @@ describe("session access checks", () => {
     expect(await requireRole(request, "richter")).toEqual(user);
   });
 
-  it("permits administrators independently of their scheduling role", async () => {
+  it("lets an administrator into the administration but not onto the judges' pages", async () => {
     findUser.mockResolvedValue({ ...user, roles: ["admin"] });
     expect(await requireAdmin(request)).toMatchObject({ roles: ["admin"] });
-    for (const role of ["richter", "admin"] as const) {
-      expect(await requireRole(request, role)).toMatchObject({ roles: ["admin"] });
-    }
+    expect(await requireRole(request, "admin")).toMatchObject({ roles: ["admin"] });
+    await expect(requireRole(request, "richter")).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("lets an administrator who is also a judge onto both", async () => {
+    findUser.mockResolvedValue({ ...user, roles: ["admin", "richter"] });
+    expect(await requireAdmin(request)).toBeDefined();
+    expect(await requireRole(request, "richter")).toBeDefined();
   });
 
   it("authorizes the assigned role but not the administration", async () => {

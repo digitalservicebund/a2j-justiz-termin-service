@@ -40,7 +40,7 @@
   text-align: center;
 }
 
-/* "- Optional" after the label of the name on the pages that add a person. */
+/* "- Optional" after the label of an optional field on the pages that add a person. */
 .admin__optional {
   color: var(--kern-color-layout-text-muted);
   font-weight: var(--kern-typography-font-weight-regular);

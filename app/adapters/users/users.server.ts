@@ -3,13 +3,12 @@ import { randomUUID } from "node:crypto";
 import { sql, type Kysely } from "kysely";
 import { type z } from "zod";
 
-import { isPickableCourt, TESTGERICHT } from "../../core/domain/court/court.ts";
+import { isPickableCourt } from "../../core/domain/court/court.ts";
 import { NewUserSchema, type UserRole } from "../../core/domain/user.ts";
 import { getDb } from "../../database/database.ts";
 import type { Database } from "../../database/types.ts";
 import { logAudit } from "../../lib/infra/logging.ts";
 import { signupCourtOf } from "./allowed-domains.server.ts";
-import { setCourt } from "./richter.server.ts";
 
 export class UserManagementError extends Error {}
 
@@ -20,17 +19,21 @@ export class DuplicateEmailError extends UserManagementError {
   }
 }
 
-// The court a user is given or changed to. Null leaves it as it is, or gives a new user none.
+// The court of a new user. Null gives them none.
 type CourtInput = { courtCode?: string | null };
 
-// Users with the role richter need a court. Administrators always have Testgericht. The pages check the field
-// first, so these messages are for the CLI and requests that bypass the form.
+// A judge ("richter") has exactly one court, and only a judge has one; a check on the user row
+// holds to the same rule (migration 0029). The pages check the fields first, so these messages are for the CLI
+// and requests that bypass the form.
 function checkCourt(roles: readonly UserRole[], courtCode: string | null) {
   if (courtCode !== null && !isPickableCourt(courtCode)) {
     throw new UserManagementError("Dieses Gericht gibt es nicht.");
   }
   if (courtCode === null && roles.includes("richter")) {
     throw new UserManagementError("Personen mit der Rolle Richter brauchen ein Gericht.");
+  }
+  if (courtCode !== null && !roles.includes("richter")) {
+    throw new UserManagementError("Nur Personen mit der Rolle Richter haben ein Gericht.");
   }
 }
 
@@ -40,19 +43,15 @@ export async function insertUser(
   input: z.infer<typeof NewUserSchema> & CourtInput,
 ) {
   const user = NewUserSchema.parse(input);
-  const courtCode = user.roles.includes("admin") ? TESTGERICHT.code : (input.courtCode ?? null);
+  const courtCode = input.courtCode ?? null;
   checkCourt(user.roles, courtCode);
-  const result = await db.transaction().execute(async (trx) => {
-    const created = await trx
-      .insertInto("user")
-      .values({ ...user, id: randomUUID(), emailVerified: false })
-      .onConflict((conflict) => conflict.column("email").doNothing())
-      .returning(["id", "name", "email", "roles"])
-      .executeTakeFirst();
-    if (!created) throw new DuplicateEmailError();
-    if (courtCode !== null) await setCourt(trx, created.id, courtCode);
-    return created;
-  });
+  const result = await db
+    .insertInto("user")
+    .values({ ...user, court_code: courtCode, id: randomUUID(), emailVerified: false })
+    .onConflict((conflict) => conflict.column("email").doNothing())
+    .returning(["id", "name", "email", "roles"])
+    .executeTakeFirst();
+  if (!result) throw new DuplicateEmailError();
   logAudit("user.created", {
     actorId,
     userId: result.id,
@@ -81,8 +80,7 @@ export async function canSignIn(db: Kysely<Database>, email: string) {
 export function listUsers() {
   return getDb()
     .selectFrom("user")
-    .leftJoin("richter", "richter.user_id", "user.id")
-    .select(["user.id", "user.name", "user.email", "user.roles", "richter.court_code as courtCode"])
+    .select(["user.id", "user.name", "user.email", "user.roles", "user.court_code as courtCode"])
     .orderBy("user.email")
     .execute();
 }

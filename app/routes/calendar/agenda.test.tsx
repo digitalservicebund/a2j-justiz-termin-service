@@ -3,7 +3,7 @@ import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readFeedAppointments } from "~/adapters/appointments/calendar-feed.server";
-import { requireUser } from "~/adapters/session/session";
+import { requireRole } from "~/adapters/session/session";
 import type { AnsweredSlot, FeedAppointment } from "~/core/domain/availability";
 import type { TimeRange } from "~/core/domain/time/time-range";
 
@@ -13,7 +13,7 @@ vi.mock("~/adapters/appointments/calendar-feed.server", () => ({
   readFeedAppointments: vi.fn(),
 }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
-vi.mock("~/adapters/session/session", () => ({ requireUser: vi.fn() }));
+vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
 
 const judge = { id: "j1", name: "Judge A", email: "judge.a@example.com", roles: ["richter"] };
 
@@ -67,7 +67,7 @@ function renderPage() {
 describe("Agenda", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    vi.mocked(requireUser).mockResolvedValue({ ...judge, roles: ["richter"] });
+    vi.mocked(requireRole).mockResolvedValue({ ...judge, roles: ["richter"] });
     vi.mocked(readFeedAppointments).mockResolvedValue([openAppointment, confirmedAppointment]);
   });
 
@@ -80,7 +80,7 @@ describe("Agenda", () => {
 
   it("requires a signed-in user", async () => {
     const unauthorized = new Response(null, { status: 302 });
-    vi.mocked(requireUser).mockRejectedValue(unauthorized);
+    vi.mocked(requireRole).mockRejectedValue(unauthorized);
 
     await expect(loader({ request: new Request("http://localhost/kalender") })).rejects.toBe(
       unauthorized,

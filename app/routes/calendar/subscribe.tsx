@@ -1,7 +1,7 @@
 import { useLoaderData } from "react-router";
 
 import { readCalendarToken } from "~/adapters/appointments/calendar-feed.server";
-import { requireUser } from "~/adapters/session/session";
+import { requireRole } from "~/adapters/session/session";
 import { A2JIcon } from "~/components/shared/a2j/A2JIcon";
 import { AppShell } from "~/components/shared/AppShell";
 import { CopyButton } from "~/components/shared/CopyButton";
@@ -23,7 +23,7 @@ import "~/components/shared/NextSteps.css";
 import "./subscribe.css";
 
 export async function loader({ request }: { request: Request }) {
-  const user = await requireUser(request);
+  const user = await requireRole(request, "richter");
   const token = await readCalendarToken(getDb(), user.id);
   if (!token) throw new Response("Not Found", { status: 404 });
   const feedUrl = `${requireEnv("BASE_URL")}${calendarFeedPath(token)}`;

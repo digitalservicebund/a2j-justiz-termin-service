@@ -249,21 +249,6 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
         errors: { aktenzeichen: messages.aktenzeichenRequired, rows: {} },
       },
     },
-    "ohne-gericht": {
-      title: "Fehler: Kein Gericht zugeordnet",
-      status: {
-        kind: "needs-design",
-        reason:
-          "Das Gericht wird nicht angezeigt; nur wer kein Gericht hat und weitergehen will, erhält diesen Fehler",
-      },
-      loaderData: empty,
-      actionData: {
-        aktenzeichen: "574 C 2/99",
-        minDuration: "",
-        responseDeadline: toDateInput(draftResponseDeadline),
-        errors: { court: messages.courtRequired, rows: {} },
-      },
-    },
     "zu-wenige-zeitfenster": {
       title: "Fehler: Zu wenige Zeitfenster",
       status: { kind: "needs-design" },

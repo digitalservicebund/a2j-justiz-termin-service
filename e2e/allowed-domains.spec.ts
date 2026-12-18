@@ -83,8 +83,7 @@ test("a new user gets the court of the domain, also after the domain's court cha
 
   const courts = await db
     .selectFrom("user")
-    .innerJoin("richter", "richter.user_id", "user.id")
-    .select(["user.email", "richter.court_code"])
+    .select(["user.email", "user.court_code"])
     .where("user.email", "in", [first, second])
     .execute();
   expect(Object.fromEntries(courts.map(({ email, court_code }) => [email, court_code]))).toEqual({

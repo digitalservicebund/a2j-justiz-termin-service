@@ -130,9 +130,10 @@ test("the setup shows what is wrong and does not finish", async ({ page, users, 
   await expect(page).toHaveURL(`${baseURL}/einstellungen`);
   expect(
     await db
-      .selectFrom("richter")
-      .select("setup_completed_at")
-      .where("user_id", "=", judge.id)
+      .selectFrom("user")
+      .leftJoin("richter", "richter.user_id", "user.id")
+      .select("richter.setup_completed_at")
+      .where("user.id", "=", judge.id)
       .executeTakeFirstOrThrow(),
   ).toEqual({ setup_completed_at: null });
 });
