@@ -1,5 +1,6 @@
 import { hasRole, type AuthUser } from "~/core/domain/user";
 import {
+  ADMIN_PATH,
   CALENDAR_PATH,
   CALENDAR_SUBSCRIBE_PATH,
   OVERVIEW_PATH,
@@ -10,12 +11,13 @@ import { A2JIcon } from "./a2j/A2JIcon";
 import { KernIcon } from "./kern/KernIcon";
 import { SideNav, type SideNavItem } from "./SideNav";
 
-export type MainNavPage = "overview" | "agenda" | "calendar" | "settings";
+export type MainNavPage = "overview" | "agenda" | "calendar" | "settings" | "admin";
 
 type MainNavProps = {
   // The page the user is on.
   current: MainNavPage;
-  // The settings only exist for judges, and for admins, who may do whatever a judge does.
+  // The settings only exist for judges, and for admins, who may do whatever a judge does. Only
+  // admins see the administration.
   user: AuthUser;
 };
 
@@ -47,6 +49,14 @@ export function MainNav({ current, user }: Readonly<MainNavProps>) {
       icon: <A2JIcon name="settings" />,
       to: SETTINGS_PATH,
       current: current === "settings",
+    });
+  }
+  if (user.roles.includes("admin")) {
+    items.push({
+      label: "Administration",
+      icon: <A2JIcon name="person" />,
+      to: ADMIN_PATH,
+      current: current === "admin",
     });
   }
   return <SideNav label="Bereiche" items={items} />;

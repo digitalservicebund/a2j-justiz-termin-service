@@ -1,0 +1,23 @@
+/* The dialog may sit in a table cell, such as the column of actions; it does not take on its
+   alignment or its refusal to wrap. */
+.confirm-delete__dialog {
+  white-space: normal;
+  text-align: start;
+}
+
+/* "Endgültig löschen": a primary button in KERN's danger colour, which KERN has no button for. */
+.kern-btn--primary.confirm-delete__confirm {
+  background: var(--kern-color-feedback-danger);
+}
+
+.kern-btn--primary.confirm-delete__confirm:not(:disabled):hover {
+  background: color-mix(in srgb, var(--kern-color-feedback-danger), black 16%);
+}
+
+.kern-btn--primary.confirm-delete__confirm:not(:disabled):active {
+  background: color-mix(in srgb, var(--kern-color-feedback-danger), black 28%);
+}
+
+.kern-btn--primary.confirm-delete__confirm:disabled {
+  background: var(--kern-color-feedback-danger);
+}

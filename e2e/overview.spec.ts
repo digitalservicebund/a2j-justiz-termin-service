@@ -195,7 +195,7 @@ test("overview ignores an invalid sort and filter", async ({ page, users, db }) 
   await expect(page.getByLabel("Filter")).toHaveValue("none");
 });
 
-test("overview shows a party the sidebar with the overview and the calendar subscription linked", async ({
+test("overview shows a judge the sidebar with the overview, the calendars and the settings linked", async ({
   page,
   users,
 }) => {
@@ -209,9 +209,9 @@ test("overview shows a party the sidebar with the overview and the calendar subs
   );
   await expect(nav.getByRole("link", { name: "Kalender", exact: true })).toBeVisible();
   await expect(nav.getByRole("link", { name: "Kalender abonnieren" })).toBeVisible();
-  await expect(nav.getByRole("link")).toHaveCount(3);
-  // The settings are for judges only.
-  await expect(nav.getByText("Einstellungen")).toHaveCount(0);
+  await expect(nav.getByRole("link", { name: "Einstellungen" })).toBeVisible();
+  // The administration is for administrators only.
+  await expect(nav.getByRole("link")).toHaveCount(4);
 });
 
 test("a richter can open the create-termin page from the overview", async ({ page, users }) => {

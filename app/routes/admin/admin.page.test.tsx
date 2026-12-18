@@ -4,35 +4,27 @@ import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { requireAdmin } from "~/adapters/session/session";
-import {
-  getAllowedDomain,
-  listAllowedDomains,
-  signupCourtOf,
-} from "~/adapters/users/allowed-domains.server";
-import { getUser, listUsers } from "~/adapters/users/users.server";
+import { listAllowedDomains } from "~/adapters/users/allowed-domains.server";
+import { listUsers } from "~/adapters/users/users.server";
 
-import EditDomain, { loader as editDomainLoader } from "./domain-edit";
-import AdminDomains, { loader as domainsLoader } from "./domains";
-import EditUser, { loader as editUserLoader } from "./user-edit";
+import Admin, { loader as adminLoader } from "./admin";
+import NewDomain, { action as newDomainAction, loader as newDomainLoader } from "./domain-new";
 import NewUser, { action as newUserAction, loader as newUserLoader } from "./user-new";
-import AdminUsers, { loader as usersLoader } from "./users";
 
 vi.mock("~/adapters/session/session", () => ({ requireAdmin: vi.fn() }));
 vi.mock("~/adapters/users/users.server", () => ({
   listUsers: vi.fn(),
-  getUser: vi.fn(),
   insertUser: vi.fn(),
-  updateUser: vi.fn(),
   deleteUser: vi.fn(),
   UserManagementError: class UserManagementError extends Error {},
+  DuplicateEmailError: class DuplicateEmailError extends Error {},
 }));
 vi.mock("~/adapters/users/allowed-domains.server", () => ({
-  AllowedDomainError: class AllowedDomainError extends Error {},
   listAllowedDomains: vi.fn(),
-  getAllowedDomain: vi.fn(),
-  setAllowedDomainCourt: vi.fn(),
+  insertAllowedDomain: vi.fn(),
   deleteAllowedDomain: vi.fn(),
-  signupCourtOf: vi.fn(),
+  AllowedDomainError: class AllowedDomainError extends Error {},
+  DuplicateDomainError: class DuplicateDomainError extends Error {},
 }));
 vi.mock("~/database/database", () => ({ getDb: () => ({}) }));
 
@@ -45,16 +37,19 @@ const admin = {
 
 function renderAt(entry: string) {
   const Stub = createRoutesStub([
-    { path: "/admin/users", Component: AdminUsers, loader: usersLoader },
+    { path: "/admin", Component: Admin, loader: adminLoader },
     {
-      path: "/admin/users/neu",
+      path: "/admin/users/neu/:kind",
       Component: NewUser,
       loader: newUserLoader,
       action: newUserAction,
     },
-    { path: "/admin/users/:userId", Component: EditUser, loader: editUserLoader },
-    { path: "/admin/domains", Component: AdminDomains, loader: domainsLoader },
-    { path: "/admin/domains/:domain", Component: EditDomain, loader: editDomainLoader },
+    {
+      path: "/admin/domains/neu",
+      Component: NewDomain,
+      loader: newDomainLoader,
+      action: newDomainAction,
+    },
   ]);
   render(<Stub initialEntries={[entry]} />);
 }
@@ -62,188 +57,248 @@ function renderAt(entry: string) {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(requireAdmin).mockResolvedValue(admin);
-  vi.mocked(signupCourtOf).mockResolvedValue(null);
+  vi.mocked(listUsers).mockResolvedValue([
+    { ...admin, courtCode: "F-TEST" },
+    {
+      id: "u1",
+      name: "",
+      email: "judge.b@court-x.example.com",
+      roles: ["richter"],
+      courtCode: "B2402",
+    },
+  ]);
+  vi.mocked(listAllowedDomains).mockResolvedValue([
+    { domain: "court-x.example.com", courtCode: "B2402" },
+  ]);
 });
 
-describe("user list", () => {
-  beforeEach(() => {
-    vi.mocked(listUsers).mockResolvedValue([
-      { ...admin, courtCode: null },
-      {
-        id: "u1",
-        name: "Judge B",
-        email: "judge.b@example.com",
-        roles: ["richter"],
-        courtCode: "B2402",
-      },
-      {
-        id: "u2",
-        name: "Judge C",
-        email: "judge.c@example.com",
-        roles: ["richter"],
-        courtCode: null,
-      },
-    ]);
-  });
+describe("the administration page", () => {
+  it("has a hidden page heading and the sections Personen and Domains", async () => {
+    renderAt("/admin");
 
-  it("shows each user's court and flags judges without one", async () => {
-    renderAt("/admin/users");
-
-    const table = await screen.findByRole("table", { name: "Benutzer" });
-    const [, own, withCourt, withoutCourt] = within(table).getAllByRole("row");
-    expect(own).toHaveTextContent("admin.a@example.com (Sie)");
-    expect(own).not.toHaveTextContent("Gericht fehlt");
-    expect(withCourt).toHaveTextContent("Amtsgericht Biberach an der Riß");
-    expect(withoutCourt).toHaveTextContent("Gericht fehlt");
-  });
-
-  it("links each user to their page and offers to add a person", async () => {
-    renderAt("/admin/users");
-
-    expect(
-      await screen.findByRole("link", { name: "judge.b@example.com bearbeiten" }),
-    ).toHaveAttribute("href", "/admin/users/u1");
-    expect(screen.getByRole("link", { name: "Person hinzufügen" })).toHaveAttribute(
-      "href",
-      "/admin/users/neu",
+    expect(await screen.findByRole("heading", { level: 1, name: "Administration" })).toHaveClass(
+      "kern-sr-only",
+    );
+    expect(screen.getByRole("region", { name: "Personen" })).toBeVisible();
+    expect(screen.getByRole("region", { name: "Domains" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Administration" })).toHaveAttribute(
+      "aria-current",
+      "page",
     );
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
   });
 
-  it("says that a change was saved", async () => {
-    renderAt("/admin/users?gespeichert");
+  it("lists the people with name, address, role and court, and a trash icon but on the own row", async () => {
+    renderAt("/admin");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Gespeichert");
-  });
-});
-
-describe("adding a person", () => {
-  it("has the fields of a person with the court, and the role richter checked", async () => {
-    renderAt("/admin/users/neu");
-
-    // The first render of the file also loads the code of the court field, which takes a while.
+    const table = await screen.findByRole("table", { name: "Personen" });
     expect(
-      await screen.findByRole(
-        "heading",
-        { level: 1, name: "Person hinzufügen" },
-        { timeout: 5_000 },
-      ),
-    ).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("");
-    expect(screen.getByRole("textbox", { name: "E‑Mail-Adresse" })).toHaveValue("");
-    expect(screen.getByRole("checkbox", { name: "Richter" })).toBeChecked();
-    expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue("");
-  });
-
-  it("shows the court of the domain picked for the admin to confirm", async () => {
-    vi.mocked(signupCourtOf).mockResolvedValue("B2402");
-    renderAt("/admin/users/neu");
-    const typist = userEvent.setup();
-
-    await typist.type(await screen.findByRole("textbox", { name: "Name" }), "Judge D");
-    await typist.type(
-      screen.getByRole("textbox", { name: "E‑Mail-Adresse" }),
-      "judge.d@court-x.example.com",
-    );
-    await typist.click(screen.getByRole("button", { name: "Speichern" }));
-
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Gericht der Domain vorausgewählt");
-    expect(alert).toHaveTextContent("court-x.example.com");
-    // The court field shows the name of the court and submits its code.
-    expect(await screen.findByText("Amtsgericht Biberach an der Riß")).toBeInTheDocument();
-    expect(document.querySelector('input[name="courtCode"]')).toHaveValue("B2402");
-    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Judge D");
-  });
-
-  it("names the missing court at the field", async () => {
-    renderAt("/admin/users/neu");
-    const typist = userEvent.setup();
-
-    await typist.type(await screen.findByRole("textbox", { name: "Name" }), "Judge D");
-    await typist.type(
-      screen.getByRole("textbox", { name: "E‑Mail-Adresse" }),
-      "judge.d@example.com",
-    );
-    await typist.click(screen.getByRole("button", { name: "Speichern" }));
-
-    await screen.findByText("Wählen Sie ein Gericht aus.");
-    expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveAccessibleDescription(
-      expect.stringContaining("Wählen Sie ein Gericht aus."),
-    );
-  });
-});
-
-describe("editing a person", () => {
-  it("shows the person's court and offers to delete them", async () => {
-    vi.mocked(getUser).mockResolvedValue({
-      id: "u1",
-      name: "Judge B",
-      email: "judge.b@example.com",
-      roles: ["richter"],
-      courtCode: "B2402",
-    });
-    renderAt("/admin/users/u1");
-
-    expect(await screen.findByText("judge.b@example.com")).toBeVisible();
-    expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Judge B");
-    // The court field shows the name of the court and submits its code.
-    expect(await screen.findByText("Amtsgericht Biberach an der Riß")).toBeInTheDocument();
-    expect(document.querySelector('input[name="courtCode"]')).toHaveValue("B2402");
-    expect(document.querySelector('input[name="courtCode"]')).toHaveValue("B2402");
-    expect(screen.queryByRole("textbox", { name: "E‑Mail-Adresse" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Benutzer löschen" })).toBeVisible();
-  });
-
-  it("keeps the admin from taking away their own rights or deleting themselves", async () => {
-    vi.mocked(getUser).mockResolvedValue({ ...admin, courtCode: null });
-    renderAt("/admin/users/admin-1");
-
-    expect(await screen.findByRole("checkbox", { name: "Administratorrechte" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Benutzer löschen" })).not.toBeInTheDocument();
-  });
-});
-
-describe("domains", () => {
-  it("shows each domain's court and flags domains without one", async () => {
-    vi.mocked(listAllowedDomains).mockResolvedValue([
-      { domain: "example.com", courtCode: "B2402" },
-      { domain: "court-x.example.com", courtCode: null },
-    ]);
-    renderAt("/admin/domains");
-
-    const table = await screen.findByRole("table", { name: "Freigegebene Domains" });
-    const [, withCourt, withoutCourt] = within(table).getAllByRole("row");
-    expect(withCourt).toHaveTextContent("Amtsgericht Biberach an der Riß");
-    expect(withoutCourt).toHaveTextContent("Gericht fehlt");
+      within(table)
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent),
+    ).toEqual(["Name", "E‑Mail-Adresse", "Rolle", "Gericht", "Aktionen"]);
+    const [, own, judge] = within(table).getAllByRole("row");
     expect(
-      screen.getByRole("link", { name: "Gericht von court-x.example.com ändern" }),
-    ).toHaveAttribute("href", "/admin/domains/court-x.example.com");
-    expect(screen.getByRole("button", { name: "example.com entfernen" })).toBeVisible();
+      within(own!)
+        .getAllByRole("cell")
+        .map((cell) => cell.textContent),
+    ).toEqual(["Admin A (Sie)", "admin.a@example.com", "Admin", "Testgericht", ""]);
+    // The last cell holds the trash icon, and its closed dialog.
+    expect(
+      within(judge!)
+        .getAllByRole("cell")
+        .slice(0, 4)
+        .map((cell) => cell.textContent),
+    ).toEqual(["–", "judge.b@court-x.example.com", "Gericht", "Amtsgericht Biberach an der Riß"]);
+    expect(
+      within(judge!).getByRole("button", { name: "judge.b@court-x.example.com entfernen" }),
+    ).toHaveAttribute("aria-haspopup", "dialog");
+    expect(within(own!).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("lets an address wrap only after its @ and its dots", async () => {
+    renderAt("/admin");
+
+    const cell = await screen.findByRole("cell", { name: "judge.b@court-x.example.com" });
+    expect(cell.querySelectorAll("wbr")).toHaveLength(4);
+  });
+
+  it("offers to add a judge, an administrator and a domain", async () => {
+    renderAt("/admin");
+
+    expect(await screen.findByRole("link", { name: "Richter:in hinzufügen" })).toHaveAttribute(
+      "href",
+      "/admin/users/neu/richter",
+    );
+    expect(screen.getByRole("link", { name: "Admin hinzufügen" })).toHaveAttribute(
+      "href",
+      "/admin/users/neu/admin",
+    );
     expect(screen.getByRole("link", { name: "Domain hinzufügen" })).toHaveAttribute(
       "href",
       "/admin/domains/neu",
     );
   });
 
-  it("warns that nobody can sign up through a domain without a court", async () => {
-    vi.mocked(getAllowedDomain).mockResolvedValue({
-      domain: "court-x.example.com",
-      courtCode: null,
-    });
-    renderAt("/admin/domains/court-x.example.com");
+  it("sorts and filters each table with a form that keeps the choice of the other", async () => {
+    renderAt("/admin?sortierung=name-z-a&rolle=admin&gericht=testgericht&domain-sortierung=z-a");
 
-    expect(await screen.findByRole("alert")).toHaveTextContent("Gericht fehlt");
-    expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue("");
+    const people = await screen.findByRole("form", { name: "Personen sortieren und filtern" });
+    expect(people).toHaveAttribute("method", "get");
+    expect(within(people).getByRole("combobox", { name: "Sortieren" })).toHaveValue("name-z-a");
+    expect(within(people).getByRole("combobox", { name: "Rolle" })).toHaveValue("admin");
+    expect(within(people).getByRole("combobox", { name: "Gericht" })).toHaveValue("testgericht");
+    // The selects apply as soon as one changes.
+    expect(within(people).queryByRole("button")).not.toBeInTheDocument();
+    expect(
+      within(within(people).getByRole("combobox", { name: "Sortieren" }))
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual([
+      "Rolle: Admin zuerst",
+      "Rolle: Gericht zuerst",
+      "Gericht: Von A nach Z",
+      "Gericht: Von Z nach A",
+      "Name: Von A nach Z",
+      "Name: Von Z nach A",
+      "E‑Mail: Von A nach Z",
+      "E‑Mail: Von Z nach A",
+    ]);
+    // The filters come first, sorting is used less.
+    expect(
+      within(people)
+        .getAllByRole("combobox")
+        .map((select) => select.getAttribute("name")),
+    ).toEqual(["rolle", "gericht", "sortierung"]);
+    expect(
+      within(within(people).getByRole("combobox", { name: "Rolle" }))
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Alle Rollen", "Nur Admin", "Nur Gericht"]);
+    expect(
+      within(within(people).getByRole("combobox", { name: "Gericht" }))
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual(["Alle Gerichte", "Nur echte Gerichte", "Nur Testgericht"]);
+    expect(people.querySelector("input[type=hidden]")).toHaveAttribute("value", "z-a");
+
+    const domains = screen.getByRole("form", { name: "Domains sortieren" });
+    expect(within(domains).getByRole("combobox", { name: "Sortieren" })).toHaveValue("z-a");
+    expect(
+      within(within(domains).getByRole("combobox", { name: "Sortieren" }))
+        .getAllByRole("option")
+        .map((option) => option.textContent),
+    ).toEqual([
+      "Domain: Von A nach Z",
+      "Domain: Von Z nach A",
+      "Gericht: Von A nach Z",
+      "Gericht: Von Z nach A",
+    ]);
+    expect(
+      [...domains.querySelectorAll("input[type=hidden]")].map((input) =>
+        input.getAttribute("value"),
+      ),
+    ).toEqual(["name-z-a", "admin", "testgericht"]);
   });
 
-  it("shows the court a domain has", async () => {
-    vi.mocked(getAllowedDomain).mockResolvedValue({ domain: "example.com", courtCode: "B2402" });
-    renderAt("/admin/domains/example.com");
+  it("applies a select as soon as it changes, keeping the other choices", async () => {
+    renderAt("/admin?domain-sortierung=z-a");
+    const user = userEvent.setup();
 
-    // The court field shows the name of the court and submits its code.
-    expect(await screen.findByText("Amtsgericht Biberach an der Riß")).toBeInTheDocument();
-    expect(document.querySelector('input[name="courtCode"]')).toHaveValue("B2402");
-    expect(document.querySelector('input[name="courtCode"]')).toHaveValue("B2402");
+    const people = await screen.findByRole("form", { name: "Personen sortieren und filtern" });
+    await user.selectOptions(within(people).getByRole("combobox", { name: "Rolle" }), "gericht");
+
+    await vi.waitFor(() =>
+      expect(vi.mocked(requireAdmin).mock.calls.at(-1)![0].url).toMatch(
+        /\/admin\?domain-sortierung=z-a&rolle=gericht&gericht=alle&sortierung=admin-zuerst$/,
+      ),
+    );
+    await vi.waitFor(() =>
+      expect(screen.queryByRole("cell", { name: /Admin A/ })).not.toBeInTheDocument(),
+    );
+    expect(screen.getByRole("cell", { name: "judge.b@court-x.example.com" })).toBeVisible();
+  });
+
+  it("says when no person has the role and when there are no domains", async () => {
+    vi.mocked(listUsers).mockResolvedValue([{ ...admin, courtCode: "F-TEST" }]);
+    vi.mocked(listAllowedDomains).mockResolvedValue([]);
+    renderAt("/admin?rolle=gericht");
+
+    expect(await screen.findByText("Keine Person mit dieser Rolle gefunden.")).toBeVisible();
+    expect(screen.queryByRole("cell", { name: /admin\.a@example\.com/ })).not.toBeInTheDocument();
+    expect(screen.getByText("Sie haben keine Domains hinzugefügt.")).toBeVisible();
+  });
+
+  it("lists the domains with their courts and a trash icon each", async () => {
+    renderAt("/admin");
+
+    const table = await screen.findByRole("table", { name: "Domains" });
+    const [, row] = within(table).getAllByRole("row");
+    expect(
+      within(table)
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent),
+    ).toEqual(["Domain", "Rolle", "Gericht", "Aktionen"]);
+    expect(
+      within(row!)
+        .getAllByRole("cell")
+        .slice(0, 3)
+        .map((cell) => cell.textContent),
+    ).toEqual(["court-x.example.com", "Gericht", "Amtsgericht Biberach an der Riß"]);
+    expect(
+      within(row!).getByRole("button", { name: "court-x.example.com entfernen" }),
+    ).toHaveAttribute("aria-haspopup", "dialog");
+  });
+});
+
+describe("adding a person", () => {
+  it("asks a judge's name, address and court", async () => {
+    renderAt("/admin/users/neu/richter");
+
+    // The first render of the file also loads the code of the court field, which takes a while.
+    expect(
+      await screen.findByRole(
+        "heading",
+        { level: 1, name: "Geben Sie die Daten der Person an" },
+        { timeout: 5_000 },
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Name - Optional" })).toHaveValue("");
+    expect(screen.getByRole("textbox", { name: "E‑Mail-Adresse" })).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue("");
+    expect(screen.getByRole("link", { name: "Administration" })).toHaveAttribute("href", "/admin");
+    expect(screen.getByRole("link", { name: "Abbrechen" })).toHaveAttribute("href", "/admin");
+  });
+
+  it("asks an administrator's name and address, without a court", async () => {
+    renderAt("/admin/users/neu/admin");
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Geben Sie die Daten der Administrationsperson an",
+      }),
+    ).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Name - Optional" })).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "E‑Mail-Adresse" })).toBeVisible();
+    expect(screen.queryByRole("combobox", { name: "Gericht" })).not.toBeInTheDocument();
+  });
+});
+
+describe("adding a domain", () => {
+  it("asks the domain with an example and the court, which starts empty", async () => {
+    renderAt("/admin/domains/neu");
+
+    expect(
+      await screen.findByRole(
+        "heading",
+        { level: 1, name: "Wie lautet die Domain?" },
+        { timeout: 5_000 },
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole("textbox", { name: "Domain" })).toHaveAccessibleDescription(
+      "Beispiel: digitalservice.bund.de",
+    );
+    expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue("");
   });
 });

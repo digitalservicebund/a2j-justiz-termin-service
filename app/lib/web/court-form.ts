@@ -4,8 +4,8 @@
 export const COURT_FIELD = "courtCode";
 
 export const courtMessages = {
-  required: "Wählen Sie ein Gericht aus.",
-  invalid: "Wählen Sie ein Gericht aus der Liste aus.",
+  required: "Wählen Sie ein Gericht aus",
+  invalid: "Wählen Sie ein Gericht aus der Liste aus",
   // For a user who has to have a court and has none yet. Only administrators assign courts.
   none: "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.",
 };

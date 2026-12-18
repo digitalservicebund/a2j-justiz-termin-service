@@ -8,11 +8,11 @@ import {
   createdPath,
   draftPath,
   kitchenSinkEmailPath,
+  NEW_DOMAIN_PATH,
   NEW_ITEM,
+  newUserPath,
   participantPath,
   newParticipantPath,
-  adminDomainPath,
-  adminUserPath,
   reviewFilterPath,
   selectedPath,
   selectPath,
@@ -60,9 +60,10 @@ describe("appointment paths", () => {
     );
   });
 
-  it("escapes the user and the domain of the administration pages", () => {
-    expect(adminUserPath("u/1")).toBe("/admin/users/u%2F1");
-    expect(adminDomainPath("court-x.example.com")).toBe("/admin/domains/court-x.example.com");
+  it("builds the paths of the pages that add people and domains", () => {
+    expect(newUserPath("richter")).toBe("/admin/users/neu/richter");
+    expect(newUserPath("admin")).toBe("/admin/users/neu/admin");
+    expect(NEW_DOMAIN_PATH).toBe("/admin/domains/neu");
   });
 
   it("carries the choice of a Termin in the query", () => {
