@@ -20,6 +20,25 @@ export async function getCourt(db: Kysely<Database>, userId: string): Promise<st
   return row.court_code;
 }
 
+// Moves the user's drafts to their new court, so a draft always belongs to the court of its judge.
+// Sent Terminanfragen keep the court they were sent with. Run it in the transaction that changes
+// the court. A user who is no longer a judge keeps their drafts as they are: they cannot open them
+// until they are a judge again, and then the drafts take the new court.
+export async function moveDrafts(
+  db: Kysely<Database>,
+  userId: string,
+  courtCode: string,
+): Promise<number> {
+  const moved = await db
+    .updateTable("appointment")
+    .set({ court_code: courtCode, updated_at: new Date() })
+    .where("user_id", "=", userId)
+    .where("status", "=", "draft")
+    .where((eb) => eb.or([eb("court_code", "is", null), eb("court_code", "!=", courtCode)]))
+    .executeTakeFirst();
+  return Number(moved.numUpdatedRows);
+}
+
 // Which e-mails the user gets about answers: what they chose, else the defaults.
 export async function getNotificationSettings(
   db: Kysely<Database>,

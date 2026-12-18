@@ -34,13 +34,18 @@
   text-align: right;
 }
 
+/* Edit and delete sit next to each other, with a little room between them. */
+.admin-table .kern-table__cell--action > .kern-btn + .kern-btn {
+  margin-inline-start: var(--kern-metric-space-x-small);
+}
+
 /* An empty table says so in the middle of its one row. */
 .admin-table .admin-table__empty {
   padding-block: var(--kern-metric-space-large);
   text-align: center;
 }
 
-/* "- Optional" after the label of an optional field on the pages that add a person. */
+/* "- Optional" after the label of an optional field on the pages that add or edit a person. */
 .admin__optional {
   color: var(--kern-color-layout-text-muted);
   font-weight: var(--kern-typography-font-weight-regular);

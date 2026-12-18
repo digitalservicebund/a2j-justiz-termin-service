@@ -7,6 +7,7 @@ const ADMIN_POSTS: Array<[string, Record<string, string>]> = [
   [`${ADMIN}/users/neu/richter`, { email: "judge@example.com", courtCode: "B2402" }],
   [`${ADMIN}/users/neu/admin`, { email: "admin@example.com" }],
   [`${ADMIN}/domains/neu`, { domain: "example.com", courtCode: "B2402" }],
+  [`${ADMIN}/users/anyone`, { name: "Escalated", admin: "on", courtCode: "B2402" }],
 ];
 
 test("anonymous users cannot read protected pages or invoke administration actions", async ({

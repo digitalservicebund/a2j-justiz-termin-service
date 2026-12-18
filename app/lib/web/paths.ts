@@ -133,14 +133,15 @@ export const setupSitzungstagPath = (id: string) => `${SETUP_PATH}/sitzungstage/
 export const SETUP_RESPONSE_PATH = `${SETUP_PATH}/rueckmeldedatum`;
 export const SETUP_DONE_PATH = `${SETUP_PATH}/abgeschlossen`;
 
-// The administration: one page with the users and the allowed domains, and the pages that add a
-// judge, an administrator and a domain. The former paths of the lists and of the edit pages
-// redirect to the administration.
+// The administration: one page with the users and the allowed domains, the pages that add a
+// judge, an administrator and a domain, and the page that edits a person. The former paths of the
+// lists and of the domains' edit pages redirect to the administration.
 export const ADMIN_PATH = "/admin";
 const ADMIN_USERS_PATH = `${ADMIN_PATH}/users`;
 const ADMIN_DOMAINS_PATH = `${ADMIN_PATH}/domains`;
 export type NewUserKind = "richter" | "admin";
 export const newUserPath = (kind: NewUserKind) => `${ADMIN_USERS_PATH}/${NEW_ITEM}/${kind}`;
+export const editUserPath = (id: string) => `${ADMIN_USERS_PATH}/${segment(id)}`;
 export const NEW_DOMAIN_PATH = `${ADMIN_DOMAINS_PATH}/${NEW_ITEM}`;
 
 // Full URLs, for links that leave the app: copied survey links, e-mails and calendar events.

@@ -181,7 +181,8 @@ Tests in [`e2e/`](e2e/) cover:
 - Accessibility: every page, including its error states, passes axe-core's WCAG 2.2 AA rules in
   the light and the dark colour scheme ([`e2e/accessibility.spec.ts`](e2e/accessibility.spec.ts)).
 - CLI administrator provisioning with and without a court, duplicate rejection, browser-driven
-  user creation and deletion, self-removal prevention, and invalidation of deleted users'
+  user creation/editing/deletion, granting admin rights and taking a judge's court away with a
+  confirmation, session revocation, self-removal prevention, and invalidation of deleted users'
   outstanding links.
 - Migration 0029 and the database rule that ties a court to the role `richter`.
 
@@ -597,13 +598,17 @@ which leads to `/admin`: one page with the people (name, address, roles, court) 
 domains, each list with its own sorting; people sort by role, court, name or address, and filter
 by role and by court (all, only real courts, only Testgericht). Judges are added at
 `/admin/users/neu/richter` with a court, administrators at `/admin/users/neu/admin` with an
-optional court, which makes them a judge as well; the name is optional. The trash icon deletes a
-person or a domain after a confirmation. Deleting a person removes their sessions, their
-outstanding magic links and their Terminanfragen. People and domains cannot be edited yet: delete
-and add them again. The former addresses `/admin/users`, `/admin/domains` and their sub-pages
-redirect to `/admin`.
+optional court, which makes them a judge as well; the name is optional. The pencil opens
+`/admin/users/:id`, where an administrator changes a person's name, the role admin and the court.
+The address cannot be changed, as the person signs in with it. Taking the court away takes the role
+of a judge away, after a confirmation: the person's Terminanfragen and settings stay, but they
+cannot see them until they are a judge again. The trash icon deletes a person or a domain after a
+confirmation. Deleting a person removes their sessions, their outstanding magic links and their
+Terminanfragen. Domains cannot be edited: delete and add them again. The former addresses
+`/admin/users`, `/admin/domains` and the domains' sub-pages redirect to `/admin`, and so does the
+edit page of someone who no longer exists.
 
-Administrators cannot delete their own account.
+Administrators cannot delete their own account or take the role admin from themselves.
 There are two roles, and they are independent: `admin` manages people and domains, `richter`
 (shown as "Richter:in") makes Terminanfragen. A user has one or both. A judge always has a court,
 and only a judge has one (see "Courts"). After signing in, a judge lands on the overview of their
@@ -666,7 +671,7 @@ alone, so a new version is a plain diff.
   (`G`), test entry of the code list or closed court. The list keeps a closed court with the prefix `aufgelöst-`,
   so a stored code always has a name; it is shown without the prefix.
 - A judge (`richter`) has exactly one court, and only a judge has one. Only administrators assign
-  it: when they add a person, through the domain at self sign-up, or with
+  it: when they add or edit a person, through the domain at self sign-up, or with
   `pnpm user:create-admin --court`. The court field is what makes someone a judge on those pages.
   The database holds to the rule as well: the check `user_judge_has_court` (migration 0029) on the
   user row refuses every insert and update that breaks it, so roles and court change in one

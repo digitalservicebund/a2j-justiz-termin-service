@@ -11,6 +11,7 @@ import {
   NEW_DOMAIN_PATH,
   NEW_ITEM,
   newUserPath,
+  editUserPath,
   participantPath,
   newParticipantPath,
   reviewFilterPath,
@@ -63,6 +64,7 @@ describe("appointment paths", () => {
   it("builds the paths of the pages that add people and domains", () => {
     expect(newUserPath("richter")).toBe("/admin/users/neu/richter");
     expect(newUserPath("admin")).toBe("/admin/users/neu/admin");
+    expect(editUserPath("u 1")).toBe("/admin/users/u%201");
     expect(NEW_DOMAIN_PATH).toBe("/admin/domains/neu");
   });
 

@@ -6,12 +6,15 @@ import { hasRole, NewUserSchema, UserRoleSchema } from "~/core/domain/user";
 
 import { action as adminAction, loader as adminLoader } from "./admin";
 import { action as newDomainAction, loader as newDomainLoader } from "./domain-new";
+import { action as editUserAction, loader as editUserLoader } from "./user-edit";
 import { action as newUserAction, loader as newUserLoader } from "./user-new";
 
 vi.mock("~/adapters/session/session", () => ({ requireAdmin: vi.fn() }));
 vi.mock("~/adapters/users/users.server", () => ({
   listUsers: vi.fn(),
   insertUser: vi.fn(),
+  findUser: vi.fn(),
+  updateUser: vi.fn(),
   deleteUser: vi.fn(),
   UserManagementError: class UserManagementError extends Error {},
   DuplicateEmailError: class DuplicateEmailError extends Error {},
@@ -44,6 +47,8 @@ describe("protected route entry points", () => {
     await expect(newUserAction({ request, params })).rejects.toBe(forbidden);
     await expect(newDomainLoader({ request })).rejects.toBe(forbidden);
     await expect(newDomainAction({ request })).rejects.toBe(forbidden);
+    await expect(editUserLoader({ request, params: { userId: "u1" } })).rejects.toBe(forbidden);
+    await expect(editUserAction({ request, params: { userId: "u1" } })).rejects.toBe(forbidden);
   });
 
   it("knows only the roles admin and richter", () => {

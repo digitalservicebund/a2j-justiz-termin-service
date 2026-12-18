@@ -48,6 +48,7 @@ export default [
   route("anfrage/:token/terminblocker.ics", "routes/survey/calendar-file.ts"),
   route("admin", "routes/admin/admin.tsx"),
   route("admin/users/neu/:kind", "routes/admin/user-new.tsx"),
+  route("admin/users/:userId", "routes/admin/user-edit.tsx"),
   route("admin/domains/neu", "routes/admin/domain-new.tsx"),
   // The former lists, edit pages and the page that added any user lead to the administration.
   route("admin/users/*", "routes/admin/to-admin.ts", { id: "admin-users-redirect" }),

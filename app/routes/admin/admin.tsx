@@ -29,7 +29,7 @@ import { SidebarPage } from "~/components/shared/SidebarPage";
 import { AllowedDomainSchema } from "~/core/domain/allowed-domain";
 import { courtName, TESTGERICHT } from "~/core/domain/court/court";
 import { getDb } from "~/database/database";
-import { ADMIN_PATH, NEW_DOMAIN_PATH, newUserPath } from "~/lib/web/paths";
+import { ADMIN_PATH, editUserPath, NEW_DOMAIN_PATH, newUserPath } from "~/lib/web/paths";
 import { badRequest } from "~/lib/web/responses";
 
 import {
@@ -207,6 +207,14 @@ export default function AdminRoute() {
                           <KernCell>{roleText(entry.roles)}</KernCell>
                           <KernCell>{entry.court ?? "–"}</KernCell>
                           <KernCell variant="action">
+                            <KernLinkButton
+                              style="secondary"
+                              className="kern-btn--x-small"
+                              to={editUserPath(entry.id)}
+                              aria-label={`${entry.email} bearbeiten`}
+                            >
+                              <KernIcon name="edit" />
+                            </KernLinkButton>
                             {entry.id !== user.id && (
                               <ConfirmDeleteButton
                                 id={personDialogId(entry.id)}
