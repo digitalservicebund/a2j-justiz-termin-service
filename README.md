@@ -155,7 +155,8 @@ is an enhancement that only appears once the page has hydrated (`useHydrated`). 
 JavaScript back on for a spec; fix the page instead. Lists of inputs cannot grow without
 JavaScript, which is why every time slot has a page of its own.
 The administration is the exception: it is for administrators only and expects JavaScript,
-so the specs that pick a court in its suggestion field switch it on.
+so the specs that pick a court in its suggestion field, or sort and filter its lists (the
+selects apply as soon as one changes), switch it on.
 
 Tests in [`e2e/`](e2e/) cover:
 
@@ -552,23 +553,21 @@ valid sender address for the real mail server.
 Anyone with an address on an allowed domain can sign up themselves: the account is
 created with the `richter` role and the court of the domain when they open their first magic
 link, so only owners of the address get an account. Every domain has one court
-(`allowed_domain.court_code`); a domain without one, which only domains from before courts can
-be, lets nobody sign up and answers like any other domain. Changing a domain's court only applies
-to accounts created afterwards. Domains are exact matches (subdomains need their own entry),
+(`allowed_domain.court_code`). Domains are exact matches (subdomains need their own entry),
 stored in the `allowed_domain` table. Removing a domain keeps existing accounts and invalidates
 links that were not opened yet.
 
-Administrators manage the list at `/admin/domains`, add domains at `/admin/domains/neu` and change
-a domain's court at `/admin/domains/<domain>`. To bootstrap the first domain without an
-administrator, run:
+Administrators add domains at `/admin/domains/neu` and remove them on the administration page
+(`/admin`). A domain cannot be edited: remove it and add it again. To bootstrap the first domain
+without an administrator, run:
 
 ```bash
-pnpm domain:add --domain example.com --court B2402
+pnpm domain:add --domain example.com --court F-TEST
 ```
 
-`--court` is a code of GDS.Gerichte (see "Courts"). In the deployed container, run
-`node scripts/add-domain.ts --domain example.com --court B2402`. The command runs migrations and
-fails if the domain is already allowed or the court cannot be picked.
+`--court` is a code of GDS.Gerichte or `F-TEST` for Testgericht (see "Courts"). In the deployed
+container, run `node scripts/add-domain.ts --domain example.com --court F-TEST`. The command runs
+migrations and fails if the domain is already allowed or the court cannot be picked.
 
 ### Provision the first administrator
 
@@ -578,12 +577,8 @@ There are no default accounts. After starting the local database:
 pnpm user:create-admin --email admin@example.com --name "Administrator"
 ```
 
-The command runs migrations and creates an administrator; it fails if the
-address already exists. It assigns only `admin` and accepts no role options. An optional
-`--court <code>` gives the administrator a court, which they need to create Terminanfragen
-themselves.
-Another administrator can change the user's roles in the admin UI, including
-removing `admin`; users cannot remove their own administrator access.
+The command runs migrations and creates an administrator with the court Testgericht; it fails if
+the address already exists. `--name` is optional.
 In the deployed container, run the equivalent command using its mounted
 database credentials:
 
@@ -592,18 +587,20 @@ node scripts/create-admin.ts --email admin@example.com --name "Administrator"
 ```
 
 Request a link on the welcome page (`/`), then open the email in
-[Mailpit](http://localhost:8025) locally. The account menu links administrators
-to `/admin/users`, which lists the users with their courts. Users are added at
-`/admin/users/neu` and edited (name, roles, admin rights, court) or deleted at
-`/admin/users/<id>`. Updating a user revokes their sessions. Deleting one removes
-their sessions and outstanding magic links. Email addresses are immutable:
-delete and re-create a user to change their address.
+[Mailpit](http://localhost:8025) locally. Administrators find "Administration" in the sidebar,
+which leads to `/admin`: one page with the people (name, address, role, court) and the allowed
+domains, each list with its own sorting; people sort by role, court, name or address, and filter
+by role and by court (all, only real courts, only Testgericht). Judges are added at
+`/admin/users/neu/richter` with a court, administrators at `/admin/users/neu/admin`; the name is
+optional. Administrators always get Testgericht. The trash icon deletes a person or a domain at
+once. Deleting a person removes their sessions, their outstanding magic links and their
+Terminanfragen. People and domains cannot be edited: delete and add them again. The former
+addresses `/admin/users`, `/admin/domains` and their sub-pages redirect to `/admin`.
 
-Administrators cannot delete their own account or remove their own admin rights.
-Each user has a nonempty list containing any combination of `admin`, `richter`,
-`klaeger`, and `beklagter`. After signing in, the home page is the overview of the user's
-Terminanfragen. Only `richter` (and `admin`) can create and manage them; no page uses `klaeger`
-or `beklagter` yet. The `admin` role grants access to every page as well as user management.
+Administrators cannot delete their own account.
+Each user has the role `admin` or `richter` (the page calls a judge "Gericht"). After signing in,
+the home page is the overview of the user's Terminanfragen. `richter` and `admin` can create and
+manage them. The `admin` role grants access to every page as well as the administration.
 All loaders and actions enforce access server-side. The former role-picker
 login and development-secret cookie are no longer accepted.
 
@@ -652,16 +649,16 @@ alone, so a new version is a plain diff.
   calendar (`LOCATION`). The XJustiz message of an ERV invitation names no court.
 - Next to the list there is one court of our own, Testgericht (code `F-TEST`, defined in
   `court.ts`). It sits in Berlin for its public holidays and comes first in the court field, in a
-  group "Test".
+  group "Test". Every administrator has it.
 - A judge can pick an open court, but no Staatsanwaltschaft (code ends in `S`), Grundbuchamt
   (`G`), test entry of the code list or closed court. The list keeps a closed court with the prefix `aufgelöst-`,
   so a stored code always has a name; it is shown without the prefix.
-- Every user has at most one court, which only administrators assign: when they add or edit a
-  user, or through the domain at self sign-up. Users with the role `richter` must have one. When
-  the role is taken away, the court stays for when it comes back. Judges see their court in the
-  settings and on the draft, but cannot change it.
+- Every user has at most one court, which only administrators assign: when they add a judge, or
+  through the domain at self sign-up. Administrators always get Testgericht. Users with the role
+  `richter` must have one. Judges see their court in the settings and on the draft, but cannot
+  change it.
 - A draft always belongs to its judge's court: it takes the court every time it is saved, and
-  moves along when an administrator changes the judge's court. A sent Terminanfrage keeps the
+  moves along when the judge's court changes. A sent Terminanfrage keeps the
   court it was sent with. A judge without a court can save drafts but cannot send them.
   Terminanfragen from before courts existed have none.
 - The code list stays on the server. Pages get the grouped list from their loader, and only

@@ -92,11 +92,23 @@ for (const { name, width } of WIDTHS) {
     });
 
     test("the admin pages do not scroll sideways", async ({ page, users }) => {
+      // Long addresses and court names, which have to wrap in the narrow columns.
+      const longDomain = await users.allowedDomain("D2000");
+      await users.create({
+        name: "Person mit einem sehr langen Namen",
+        email: users.email(longDomain),
+        courtCode: "B2402",
+      });
       const admin = await users.createAdmin();
       await signIn(page, admin);
       await useWidth(page, width);
 
-      for (const path of ["/admin/users", "/admin/domains"]) {
+      for (const path of [
+        "/admin",
+        "/admin/users/neu/richter",
+        "/admin/users/neu/admin",
+        "/admin/domains/neu",
+      ]) {
         await page.goto(`${BASE_PATH}${path}`);
         await expectNoHorizontalScroll(page, path);
       }

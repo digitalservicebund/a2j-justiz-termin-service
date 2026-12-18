@@ -380,37 +380,30 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page, colorScheme, "the settings without a court");
     });
 
-    test("the user management is accessible", async ({ page, users }) => {
-      const judge = await users.create({ roles: ["richter"] });
-      const withoutCourt = await users.create({ roles: ["richter"], courtCode: null });
+    test("the administration is accessible", async ({ page, users }) => {
+      await users.create({ roles: ["richter"] });
+      await users.allowedDomain();
       await signIn(page, await users.createAdmin());
 
       await expectPagesAccessible(page, colorScheme, [
-        ["/admin/users", "the user management"],
-        ["/admin/users/neu", "a new person"],
-        [`/admin/users/${judge.id}`, "a person"],
-        [`/admin/users/${withoutCourt.id}`, "a judge without a court"],
-      ]);
-
-      await page.goto(`${BASE_PATH}/admin/users/neu`);
-      await page.getByRole("button", { name: "Speichern" }).click();
-      await expect(page.getByText("Wählen Sie ein Gericht aus.")).toBeVisible();
-      await expectAccessible(page, colorScheme, "a new person with errors");
-    });
-
-    test("the domain management is accessible", async ({ page, users }) => {
-      const domain = await users.allowedDomain();
-      await signIn(page, await users.createAdmin());
-
-      await expectPagesAccessible(page, colorScheme, [
-        ["/admin/domains", "the domain management"],
+        ["/admin", "the administration"],
+        [
+          "/admin?rolle=gericht&gericht=echte&sortierung=gericht-z-a",
+          "the administration, filtered",
+        ],
+        ["/admin/users/neu/richter", "a new judge"],
+        ["/admin/users/neu/admin", "a new administrator"],
         ["/admin/domains/neu", "a new domain"],
-        [`/admin/domains/${domain}`, "the court of a domain"],
       ]);
+
+      await page.goto(`${BASE_PATH}/admin/users/neu/richter`);
+      await page.getByRole("button", { name: "Speichern" }).click();
+      await expect(page.getByText("Wählen Sie ein Gericht aus", { exact: true })).toBeVisible();
+      await expectAccessible(page, colorScheme, "a new judge with errors");
 
       await page.goto(`${BASE_PATH}/admin/domains/neu`);
       await page.getByRole("button", { name: "Speichern" }).click();
-      await expect(page.getByText("Wählen Sie ein Gericht aus.")).toBeVisible();
+      await expect(page.getByText("Wählen Sie ein Gericht aus", { exact: true })).toBeVisible();
       await expectAccessible(page, colorScheme, "a new domain with errors");
     });
   });

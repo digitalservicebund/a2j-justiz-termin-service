@@ -21,7 +21,7 @@ const user = {
   id: "user-1",
   name: "Test user",
   email: "test@example.com",
-  roles: ["klaeger"],
+  roles: ["richter"],
 };
 const request = new Request("http://localhost/home");
 
@@ -48,24 +48,23 @@ describe("session access checks", () => {
 
   it("uses the database role rather than stale session data", async () => {
     getSession.mockResolvedValue({ user: { ...user, roles: ["admin"] } });
-    await expect(requireRole(request, "richter")).rejects.toMatchObject({ status: 403 });
     await expect(requireAdmin(request)).rejects.toMatchObject({ status: 403 });
-    expect(await requireRole(request, "klaeger")).toEqual(user);
+    await expect(requireRole(request, "admin")).rejects.toMatchObject({ status: 403 });
+    expect(await requireRole(request, "richter")).toEqual(user);
   });
 
   it("permits administrators independently of their scheduling role", async () => {
     findUser.mockResolvedValue({ ...user, roles: ["admin"] });
     expect(await requireAdmin(request)).toMatchObject({ roles: ["admin"] });
-    for (const role of ["richter", "klaeger", "beklagter"] as const) {
+    for (const role of ["richter", "admin"] as const) {
       expect(await requireRole(request, role)).toMatchObject({ roles: ["admin"] });
     }
   });
 
-  it("authorizes every assigned role but not unassigned roles", async () => {
-    findUser.mockResolvedValue({ ...user, roles: ["richter", "beklagter"] });
+  it("authorizes the assigned role but not the administration", async () => {
+    findUser.mockResolvedValue({ ...user, roles: ["richter"] });
     expect(await requireRole(request, "richter")).toBeDefined();
-    expect(await requireRole(request, "beklagter")).toBeDefined();
-    await expect(requireRole(request, "klaeger")).rejects.toMatchObject({ status: 403 });
+    await expect(requireRole(request, "admin")).rejects.toMatchObject({ status: 403 });
     await expect(requireAdmin(request)).rejects.toMatchObject({ status: 403 });
   });
 });

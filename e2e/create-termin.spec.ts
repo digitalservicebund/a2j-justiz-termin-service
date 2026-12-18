@@ -1003,26 +1003,4 @@ test("only the richter who created the draft can open the page of a person", asy
   await page.context().clearCookies();
   await signIn(page, await users.create({ roles: ["richter"] }));
   expect((await page.goto(path))?.status()).toBe(404);
-
-  await page.context().clearCookies();
-  await signIn(page, await users.create({ roles: ["klaeger"] }));
-  expect((await page.goto(path))?.status()).toBe(403);
-});
-
-test("only a richter can open the slot page", async ({ page, users }) => {
-  await page.context().clearCookies();
-  await signIn(page, await users.create({ roles: ["klaeger"] }));
-
-  const response = await page.goto(`${BASE_PATH}/overview/anything/zeitfenster/neu`);
-
-  expect(response?.status()).toBe(403);
-});
-
-test("only a richter can open the page", async ({ page, users }) => {
-  await page.context().clearCookies();
-  await signIn(page, await users.create({ roles: ["klaeger"] }));
-
-  const response = await page.goto(`${BASE_PATH}/overview/new`);
-
-  expect(response?.status()).toBe(403);
 });

@@ -1,7 +1,10 @@
+import { execFileSync } from "node:child_process";
+
 import { sql } from "kysely";
 
 import {
   BASE_PATH,
+  baseURL,
   expect,
   issueMagicLink,
   pickCourt,
@@ -10,37 +13,34 @@ import {
   test,
 } from "./fixtures.ts";
 
-const editLink = (email: string) => ({ name: `${email} bearbeiten`, exact: true });
+const ADMIN = `${BASE_PATH}/admin`;
+const adminURL = `${baseURL}/admin`;
+const nameField = { name: /^Name/ };
 
-test("an administrator can downgrade another CLI-provisioned administrator through the UI", async ({
-  page,
-  users,
-  db,
-}) => {
-  const actor = await users.createAdmin();
-  const target = await users.createAdmin();
-  await signIn(page, actor);
-  await page.goto(`${BASE_PATH}/admin/users`);
-  await page.getByRole("link", editLink(target.email)).click();
-  await page.getByRole("checkbox", { name: "Administratorrechte" }).uncheck();
-  await page.getByRole("checkbox", { name: "Kläger", exact: true }).check();
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByRole("alert")).toContainText("Gespeichert");
-  expect(
-    await db.selectFrom("user").select("roles").where("id", "=", target.id).executeTakeFirst(),
-  ).toEqual({ roles: ["klaeger"] });
-  await page.getByRole("button", { name: "Abmelden" }).click();
-  await expect(page).toHaveURL(startPageURL);
-  await signIn(page, { ...target, roles: ["klaeger"] });
-  expect((await page.request.get(`${BASE_PATH}/admin/users`)).status()).toBe(403);
-  expect((await page.request.get(`${BASE_PATH}/overview`)).status()).toBe(200);
+test("only an administrator sees the administration in the sidebar", async ({ page, users }) => {
+  await signIn(page, await users.create({ roles: ["richter"] }));
+  const nav = page.getByRole("navigation", { name: "Bereiche" });
+  await expect(nav.getByRole("link", { name: "Einstellungen" })).toBeVisible();
+  await expect(nav.getByText("Administration")).toHaveCount(0);
+
+  await page.context().clearCookies();
+  await signIn(page, await users.createAdmin());
+  await nav.getByRole("link", { name: "Administration" }).click();
+  await expect(page).toHaveURL(adminURL);
+  await expect(nav.getByRole("link", { name: "Administration" })).toHaveAttribute(
+    "aria-current",
+    "page",
+  );
+  await expect(page.getByRole("heading", { level: 1, name: "Administration" })).toBeAttached();
+  await expect(page.getByRole("heading", { level: 2, name: "Personen" })).toBeVisible();
+  await expect(page.getByRole("heading", { level: 2, name: "Domains" })).toBeVisible();
 });
 
 // The court field needs JavaScript, which the administration expects.
 test.describe("with JavaScript", () => {
   test.use({ javaScriptEnabled: true });
 
-  test("administrator can create, edit, grant/revoke admin rights and delete users through the UI", async ({
+  test("an administrator adds a judge and an administrator and deletes a user through the UI", async ({
     page,
     browser,
     users,
@@ -49,102 +49,114 @@ test.describe("with JavaScript", () => {
   }) => {
     const admin = await users.createAdmin();
     await signIn(page, admin);
-    await page.goto(`${BASE_PATH}/admin/users`);
-    await page.getByRole("link", { name: "Person hinzufügen" }).click();
-    const email = users.email();
-    await page.getByRole("textbox", { name: "Name", exact: true }).fill("Managed user");
-    await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(email);
-    await page.getByRole("checkbox", { name: "Richter", exact: true }).uncheck();
-    await page.getByRole("checkbox", { name: "Beklagter", exact: true }).check();
-    await page.getByRole("button", { name: "Speichern" }).click();
-    await expect(page.getByRole("alert")).toContainText("Gespeichert");
-    const stored = await db
-      .selectFrom("user")
-      .selectAll()
-      .where("email", "=", email)
-      .executeTakeFirstOrThrow();
-    expect(stored).toMatchObject({ name: "Managed user", roles: ["beklagter"] });
-    await expect(page.getByRole("link", editLink(email))).toBeVisible();
+    await page.goto(ADMIN);
+    const people = page.getByRole("region", { name: "Personen" });
 
+    // A judge, with a name and a court.
+    await page.getByRole("link", { name: "Richter:in hinzufügen" }).click();
+    await expect(page).toHaveURL(`${baseURL}/admin/users/neu/richter`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Geben Sie die Daten der Person an",
+    );
+    const judgeEmail = users.email();
+    await page.getByRole("textbox", nameField).fill("Judge A");
+    await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(judgeEmail);
+    await pickCourt(page, "Biberach an der", "Amtsgericht Biberach an der Riß");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page).toHaveURL(adminURL);
+    await expect(page.getByRole("alert")).toHaveCount(0);
+    const judgeRow = people.getByRole("row").filter({ hasText: judgeEmail });
+    await expect(judgeRow.getByRole("cell")).toHaveText([
+      "Judge A",
+      judgeEmail,
+      "Gericht",
+      "Amtsgericht Biberach an der Riß",
+      // The trash icon, with its closed dialog.
+      /^Person löschen\?/,
+    ]);
+    const judge = await db
+      .selectFrom("user")
+      .innerJoin("richter", "richter.user_id", "user.id")
+      .select(["user.id", "user.name", "user.email", "user.roles", "richter.court_code"])
+      .where("user.email", "=", judgeEmail)
+      .executeTakeFirstOrThrow();
+    expect(judge).toMatchObject({ name: "Judge A", roles: ["richter"], court_code: "B2402" });
+
+    // An administrator, without a name and without a court field: they get Testgericht.
+    await page.getByRole("link", { name: "Admin hinzufügen" }).click();
+    await expect(page).toHaveURL(`${baseURL}/admin/users/neu/admin`);
+    await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+      "Geben Sie die Daten der Administrationsperson an",
+    );
+    await expect(page.getByRole("combobox", { name: "Gericht" })).toHaveCount(0);
+    const adminEmail = users.email();
+    await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(adminEmail);
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page).toHaveURL(adminURL);
+    await expect(
+      people.getByRole("row").filter({ hasText: adminEmail }).getByRole("cell"),
+    ).toHaveText(["–", adminEmail, "Admin", "Testgericht", /^Person löschen\?/]);
+    expect(
+      await db
+        .selectFrom("user")
+        .innerJoin("richter", "richter.user_id", "user.id")
+        .select(["user.name", "user.roles", "richter.court_code"])
+        .where("user.email", "=", adminEmail)
+        .executeTakeFirstOrThrow(),
+    ).toEqual({ name: "", roles: ["admin"], court_code: "F-TEST" });
+
+    // The own row says so and has no trash icon.
+    await expect(people.getByRole("row").filter({ hasText: admin.email })).toContainText("(Sie)");
+    await expect(
+      people.getByRole("row").filter({ hasText: admin.email }).getByRole("button"),
+    ).toHaveCount(0);
+
+    // Deleting the judge ends their session and invalidates links that were not opened yet.
     const otherContext = await browser.newContext({ extraHTTPHeaders });
     try {
       const otherPage = await otherContext.newPage();
-      await signIn(otherPage, stored);
-      expect((await otherPage.request.get(`${BASE_PATH}/admin/users`)).status()).toBe(403);
+      // A new judge starts with the setup (Einrichtung).
+      await signIn(otherPage, judge, { landing: "/einrichtung" });
+      const pendingLink = await issueMagicLink(page.request, judgeEmail);
 
-      await page.getByRole("link", editLink(email)).click();
-      await page.getByRole("textbox", { name: "Name", exact: true }).fill("Updated managed user");
-      await page.getByRole("checkbox", { name: "Beklagter", exact: true }).uncheck();
-      await page.getByRole("checkbox", { name: "Kläger", exact: true }).check();
-      await page.getByRole("checkbox", { name: "Administratorrechte" }).check();
-      await page.getByRole("button", { name: "Speichern" }).click();
-      await expect(page.getByRole("alert")).toContainText("Gespeichert");
-      await expect
-        .poll(async () =>
-          db
-            .selectFrom("user")
-            .select(["name", "roles"])
-            .where("id", "=", stored.id)
-            .executeTakeFirst(),
-        )
-        .toEqual({ name: "Updated managed user", roles: ["admin", "klaeger"] });
+      // The trash icon asks first; "Abbrechen" keeps the person and gives the focus back.
+      const trash = judgeRow.getByRole("button", { name: `${judgeEmail} entfernen` });
+      const dialog = page.getByRole("dialog", { name: "Person löschen?" });
+      await trash.click();
+      await expect(dialog).toContainText(`${judgeEmail} verliert den Zugang.`);
+      await dialog.getByRole("button", { name: "Abbrechen" }).click();
+      await expect(dialog).toBeHidden();
+      await expect(trash).toBeFocused();
+      await expect(judgeRow).toHaveCount(1);
+      await trash.click();
+      await dialog.getByRole("button", { name: "Endgültig löschen" }).click();
+      await expect(page).toHaveURL(adminURL);
+      await expect(judgeRow).toHaveCount(0);
+      await expect(page.getByRole("alert")).toHaveCount(0);
+      expect(await db.selectFrom("user").select("id").where("id", "=", judge.id).execute()).toEqual(
+        [],
+      );
       expect(
-        await db.selectFrom("session").select("id").where("userId", "=", stored.id).execute(),
-      ).toEqual([]);
-      await otherPage.reload();
-      await expect(otherPage).toHaveURL(startPageURL);
-      await signIn(otherPage, {
-        ...stored,
-        name: "Updated managed user",
-        roles: ["admin", "klaeger"],
-      });
-      expect((await otherPage.request.get(`${BASE_PATH}/admin/users`)).status()).toBe(200);
-
-      await page.getByRole("link", editLink(email)).click();
-      await expect(page.getByRole("checkbox", { name: "Administratorrechte" })).toBeChecked();
-      await page.getByRole("checkbox", { name: "Administratorrechte" }).uncheck();
-      await page.getByRole("button", { name: "Speichern" }).click();
-      await expect(page.getByRole("alert")).toContainText("Gespeichert");
-      await expect
-        .poll(async () =>
-          db.selectFrom("user").select("roles").where("id", "=", stored.id).executeTakeFirst(),
-        )
-        .toEqual({ roles: ["klaeger"] });
-      expect(
-        (await otherPage.request.get(`${BASE_PATH}/admin/users`, { maxRedirects: 0 })).status(),
-      ).toBe(302);
-
-      const pendingLink = await issueMagicLink(page.request, email);
-      await page.getByRole("link", editLink(email)).click();
-      await page.getByRole("button", { name: "Benutzer löschen" }).click();
-      await expect(page.getByRole("alert")).toContainText("Gespeichert");
-      await expect(page.getByRole("link", editLink(email))).toHaveCount(0);
-      expect(
-        await db.selectFrom("user").select("id").where("id", "=", stored.id).execute(),
-      ).toEqual([]);
-      expect(
-        await db.selectFrom("session").select("id").where("userId", "=", stored.id).execute(),
+        await db.selectFrom("session").select("id").where("userId", "=", judge.id).execute(),
       ).toEqual([]);
       expect(
         await db
           .selectFrom("verification")
           .select("id")
-          .where(sql<string>`"value"::jsonb ->> 'email'`, "=", email)
+          // Only magic links hold JSON; other tests may add other rows meanwhile.
+          .where("identifier", "like", "magic-link:%")
+          .where(sql<string>`"value"::jsonb ->> 'email'`, "=", judgeEmail)
           .execute(),
       ).toEqual([]);
+      await otherPage.reload();
+      await expect(otherPage).toHaveURL(startPageURL);
 
-      await page.getByRole("link", { name: "Person hinzufügen" }).click();
-      await page.getByRole("textbox", { name: "Name", exact: true }).fill("Recreated user");
-      await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(email);
+      // Re-adding the address does not reactivate the old link.
+      await page.getByRole("link", { name: "Richter:in hinzufügen" }).click();
+      await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(judgeEmail);
       await pickCourt(page, "Biberach an der", "Amtsgericht Biberach an der Riß");
       await page.getByRole("button", { name: "Speichern" }).click();
-      await expect(page.getByRole("link", editLink(email))).toBeVisible();
-      const recreated = await db
-        .selectFrom("user")
-        .select("id")
-        .where("email", "=", email)
-        .executeTakeFirstOrThrow();
-      expect(recreated.id).not.toBe(stored.id);
+      await expect(people.getByRole("row").filter({ hasText: judgeEmail })).toBeVisible();
       await otherPage.goto(pendingLink);
       await expect(otherPage).toHaveURL(/\/\?error=INVALID_TOKEN/);
       await expect(
@@ -154,110 +166,163 @@ test.describe("with JavaScript", () => {
       await otherContext.close();
     }
   });
+
+  test("the forms check every field and show the errors under it", async ({ page, users, db }) => {
+    const existing = await users.create();
+    await signIn(page, await users.createAdmin());
+
+    await page.goto(`${ADMIN}/users/neu/richter`);
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(page.getByText("Geben Sie eine E‑Mail-Adresse an", { exact: true })).toBeVisible();
+    await expect(page.getByText("Wählen Sie ein Gericht aus", { exact: true })).toBeVisible();
+
+    await page.getByRole("textbox", nameField).fill("Judge B");
+    await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill("not an address");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(
+      page.getByText("Geben Sie eine gültige E‑Mail-Adresse an", { exact: true }),
+    ).toBeVisible();
+    // What was typed stays.
+    await expect(page.getByRole("textbox", nameField)).toHaveValue("Judge B");
+
+    await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(existing.email);
+    await pickCourt(page, "Biberach an der", "Amtsgericht Biberach an der Riß");
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(
+      page.getByText("Eine Person mit dieser E‑Mail-Adresse existiert bereits", { exact: true }),
+    ).toBeVisible();
+    await expect(page.getByText("Person nicht hinzugefügt")).toHaveCount(0);
+    expect(
+      await db.selectFrom("user").select("id").where("email", "=", existing.email).execute(),
+    ).toEqual([{ id: existing.id }]);
+
+    await page.goto(`${ADMIN}/users/neu/admin`);
+    await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(existing.email);
+    await page.getByRole("button", { name: "Speichern" }).click();
+    await expect(
+      page.getByText("Eine Person mit dieser E‑Mail-Adresse existiert bereits", { exact: true }),
+    ).toBeVisible();
+  });
 });
 
-// The court field needs JavaScript, which the administration expects.
+// The selects apply as soon as one changes, which needs JavaScript.
 test.describe("with JavaScript", () => {
   test.use({ javaScriptEnabled: true });
 
-  test("a new judge gets the court of the domain proposed, and needs one", async ({
-    page,
-    users,
-    db,
-  }) => {
-    const domain = await users.allowedDomain("D2000");
-    await signIn(page, await users.createAdmin());
-    await page.goto(`${BASE_PATH}/admin/users/neu`);
+  test("the people can be sorted and filtered by role", async ({ page, users }) => {
+    const admin = await users.createAdmin();
+    const judge = await users.create({ roles: ["richter"] });
+    await signIn(page, admin);
+    await page.goto(ADMIN);
+    const people = page.getByRole("region", { name: "Personen" });
+    const emails = async () =>
+      (await people.getByRole("row").allTextContents()).filter(
+        (text) => text.includes(admin.email) || text.includes(judge.email),
+      );
+    // Administrators come first by default.
+    expect((await emails())[0]).toContain(admin.email);
 
-    // Without a domain court, the court is missing.
-    await page.getByRole("textbox", { name: "Name", exact: true }).fill("Judge B");
-    await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(users.email());
-    await page.getByRole("button", { name: "Speichern" }).click();
-    await expect(page.getByText("Wählen Sie ein Gericht aus.")).toBeVisible();
+    // Sorting by court puts the judge at a real court before the administrators at Testgericht.
+    await people.getByRole("combobox", { name: "Sortieren" }).selectOption("gericht-a-z");
+    await expect(page).toHaveURL(/sortierung=gericht-a-z/);
+    expect((await emails())[0]).toContain(judge.email);
 
-    // An address on a domain with a court gets that court proposed, and is saved on confirming.
-    const email = users.email(domain);
-    await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(email);
-    await page.getByRole("button", { name: "Speichern" }).click();
-    await expect(page.getByRole("alert")).toContainText("Gericht der Domain vorausgewählt");
-    await expect(page.locator('input[name="courtCode"]')).toHaveValue("D2000");
-    expect(await db.selectFrom("user").select("id").where("email", "=", email).execute()).toEqual(
-      [],
-    );
-    // The admin may pick another court.
-    await pickCourt(page, "Biberach an der", "Amtsgericht Biberach an der Riß");
-    await page.getByRole("button", { name: "Speichern" }).click();
-    await expect(page.getByRole("alert")).toContainText("Gespeichert");
-    const user = await db
+    // The filters come before the sorting.
+    await expect(people.getByRole("combobox")).toHaveText([
+      /Alle Rollen/,
+      /Alle Gerichte/,
+      /Rolle: Admin zuerst/,
+    ]);
+    await people.getByRole("combobox", { name: "Rolle" }).selectOption("admin");
+    await expect(page).toHaveURL(/rolle=admin/);
+    await expect(people.getByRole("combobox", { name: "Sortieren" })).toHaveValue("gericht-a-z");
+    await expect(people.getByRole("row").filter({ hasText: admin.email })).toBeVisible();
+    await expect(people.getByRole("row").filter({ hasText: judge.email })).toHaveCount(0);
+    for (const row of await people
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell") })
+      .all()) {
+      await expect(row.getByRole("cell").nth(2)).toHaveText("Admin");
+    }
+
+    // Sorting the domains keeps the choice for the people.
+    const domains = page.getByRole("region", { name: "Domains" });
+    await domains.getByRole("combobox", { name: "Sortieren" }).selectOption("z-a");
+    await expect(page).toHaveURL(/domain-sortierung=z-a/);
+    await expect(page).toHaveURL(/rolle=admin/);
+
+    // Only real courts leaves the judge at another court; administrators are at Testgericht.
+    await people.getByRole("combobox", { name: "Rolle" }).selectOption("alle");
+    await people.getByRole("combobox", { name: "Gericht" }).selectOption("echte");
+    await expect(page).toHaveURL(/gericht=echte/);
+    await expect(people.getByRole("row").filter({ hasText: judge.email })).toBeVisible();
+    await expect(people.getByRole("row").filter({ hasText: admin.email })).toHaveCount(0);
+    await expect(people.getByRole("combobox", { name: "Gericht" })).toHaveValue("echte");
+  });
+});
+
+test("the former pages of the administration lead to it", async ({ page, users }) => {
+  const user = await users.create();
+  await signIn(page, await users.createAdmin());
+  for (const path of [
+    "/admin/users",
+    "/admin/domains",
+    "/admin/users/neu",
+    `/admin/users/${user.id}`,
+    "/admin/domains/example.com",
+  ]) {
+    await page.goto(`${BASE_PATH}${path}`);
+    await expect(page, path).toHaveURL(adminURL);
+  }
+});
+
+test("deleting rejects the own account, invalid forms and cross-origin requests", async ({
+  page,
+  users,
+  db,
+}) => {
+  const admin = await users.createAdmin();
+  const user = await users.create();
+  await signIn(page, admin);
+
+  const invalidForms: Array<[string, Record<string, string>]> = [
+    ["/admin", { intent: "delete-user", userId: admin.id }],
+    ["/admin", { intent: "delete-user" }],
+    ["/admin", { intent: "delete-domain", domain: "person@example.com" }],
+    ["/admin", { intent: "unknown" }],
+    ["/admin/users/neu/richter", { email: users.email(), courtCode: "Q0000" }],
+  ];
+  for (const [path, form] of invalidForms) {
+    expect((await page.request.post(`${BASE_PATH}${path}`, { form })).status(), path).toBe(400);
+  }
+  expect((await page.request.get(`${BASE_PATH}/admin/users/neu/klaeger`)).status()).toBe(404);
+  const crossOrigin = await page.request.post(`${BASE_PATH}/admin`, {
+    form: { intent: "delete-user", userId: user.id },
+    headers: { Origin: "https://untrusted.example" },
+  });
+  expect(crossOrigin.status()).toBe(400);
+  expect(
+    await db.selectFrom("user").select("id").where("id", "in", [admin.id, user.id]).execute(),
+  ).toHaveLength(2);
+});
+
+test("the CLI creates an administrator at Testgericht, with or without a name", async ({
+  users,
+  db,
+}) => {
+  const email = users.email();
+  execFileSync(process.execPath, ["scripts/create-admin.ts", "--email", email]);
+  expect(
+    await db
       .selectFrom("user")
       .innerJoin("richter", "richter.user_id", "user.id")
-      .select(["user.roles", "richter.court_code"])
+      .select(["user.name", "user.roles", "richter.court_code"])
       .where("user.email", "=", email)
-      .executeTakeFirstOrThrow();
-    expect(user).toEqual({ roles: ["richter"], court_code: "B2402" });
-  });
-});
-
-test("the list flags judges without a court", async ({ page, users }) => {
-  const judge = await users.create({ roles: ["richter"], courtCode: null });
-  await signIn(page, await users.createAdmin());
-  await page.goto(`${BASE_PATH}/admin/users`);
-  await expect(page.getByRole("row").filter({ hasText: judge.email })).toContainText(
-    "Gericht fehlt",
-  );
-});
-
-// The court field needs JavaScript, which the administration expects.
-test.describe("with JavaScript", () => {
-  test.use({ javaScriptEnabled: true });
-
-  test("management validates duplicates, blocks self-removal and rejects cross-origin mutations", async ({
-    page,
-    users,
-    db,
-  }) => {
-    const admin = await users.createAdmin();
-    const user = await users.create();
-    await signIn(page, admin);
-    await page.goto(`${BASE_PATH}/admin/users`);
-    await page.getByRole("link", editLink(admin.email)).click();
-    await expect(page.getByRole("checkbox", { name: "Administratorrechte" })).toBeDisabled();
-    await expect(page.getByRole("button", { name: "Benutzer löschen" })).toHaveCount(0);
-
-    await page.goto(`${BASE_PATH}/admin/users/neu`);
-    await page.getByRole("textbox", { name: "Name", exact: true }).fill("Duplicate");
-    await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(user.email);
-    await pickCourt(page, "Biberach an der", "Amtsgericht Biberach an der Riß");
-    await page.getByRole("button", { name: "Speichern" }).click();
-    await expect(page.getByRole("alert")).toContainText(
-      "Diese E‑Mail-Adresse ist bereits hinterlegt.",
-    );
-    expect(
-      await db.selectFrom("user").select("id").where("email", "=", user.email).execute(),
-    ).toEqual([{ id: user.id }]);
-
-    const invalidForms: Array<[string, Record<string, string>]> = [
-      [`/admin/users/${admin.id}`, { intent: "update", name: admin.name, roles: "klaeger" }],
-      [`/admin/users/${admin.id}`, { intent: "delete" }],
-      ["/admin/users/neu", { name: "Invalid role", email: users.email(), roles: "ADMIN" }],
-      [
-        "/admin/users/neu",
-        { name: "Unknown court", email: users.email(), roles: "richter", courtCode: "Q0000" },
-      ],
-    ];
-    for (const [path, form] of invalidForms) {
-      expect((await page.request.post(`${BASE_PATH}${path}`, { form })).status()).toBe(400);
-    }
-    const crossOrigin = await page.request.post(`${BASE_PATH}/admin/users/${user.id}`, {
-      form: { intent: "delete" },
-      headers: { Origin: "https://untrusted.example" },
-    });
-    expect(crossOrigin.status()).toBe(400);
-    expect(
-      await db.selectFrom("user").select("roles").where("id", "=", admin.id).executeTakeFirst(),
-    ).toEqual({ roles: ["admin"] });
-    expect(
-      await db.selectFrom("user").select("id").where("id", "=", user.id).executeTakeFirst(),
-    ).toBeDefined();
-  });
+      .executeTakeFirstOrThrow(),
+  ).toEqual({ name: "", roles: ["admin"], court_code: "F-TEST" });
+  expect(() =>
+    execFileSync(process.execPath, ["scripts/create-admin.ts", "--email", email], {
+      stdio: "pipe",
+    }),
+  ).toThrow();
 });

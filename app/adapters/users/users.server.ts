@@ -1,26 +1,29 @@
 import { randomUUID } from "node:crypto";
 
 import { sql, type Kysely } from "kysely";
-import { z } from "zod";
+import { type z } from "zod";
 
-import { isPickableCourt } from "../../core/domain/court/court.ts";
+import { isPickableCourt, TESTGERICHT } from "../../core/domain/court/court.ts";
 import { NewUserSchema, type UserRole } from "../../core/domain/user.ts";
 import { getDb } from "../../database/database.ts";
 import type { Database } from "../../database/types.ts";
 import { logAudit } from "../../lib/infra/logging.ts";
 import { signupCourtOf } from "./allowed-domains.server.ts";
-import { getCourt, setCourt } from "./richter.server.ts";
+import { setCourt } from "./richter.server.ts";
 
 export class UserManagementError extends Error {}
 
-export const UpdateUserSchema = NewUserSchema.omit({ email: true }).extend({
-  id: z.string().min(1),
-});
+// The address of a new user is already taken. The page shows it under the e-mail field.
+export class DuplicateEmailError extends UserManagementError {
+  constructor() {
+    super("Eine Person mit dieser E‑Mail-Adresse existiert bereits");
+  }
+}
 
 // The court a user is given or changed to. Null leaves it as it is, or gives a new user none.
 type CourtInput = { courtCode?: string | null };
 
-// Users with the role richter need a court; anyone else may have one. The pages check the field
+// Users with the role richter need a court. Administrators always have Testgericht. The pages check the field
 // first, so these messages are for the CLI and requests that bypass the form.
 function checkCourt(roles: readonly UserRole[], courtCode: string | null) {
   if (courtCode !== null && !isPickableCourt(courtCode)) {
@@ -37,7 +40,7 @@ export async function insertUser(
   input: z.infer<typeof NewUserSchema> & CourtInput,
 ) {
   const user = NewUserSchema.parse(input);
-  const courtCode = input.courtCode ?? null;
+  const courtCode = user.roles.includes("admin") ? TESTGERICHT.code : (input.courtCode ?? null);
   checkCourt(user.roles, courtCode);
   const result = await db.transaction().execute(async (trx) => {
     const created = await trx
@@ -46,7 +49,7 @@ export async function insertUser(
       .onConflict((conflict) => conflict.column("email").doNothing())
       .returning(["id", "name", "email", "roles"])
       .executeTakeFirst();
-    if (!created) throw new UserManagementError("Diese E‑Mail-Adresse ist bereits hinterlegt.");
+    if (!created) throw new DuplicateEmailError();
     if (courtCode !== null) await setCourt(trx, created.id, courtCode);
     return created;
   });
@@ -56,16 +59,6 @@ export async function insertUser(
     ...(courtCode === null ? {} : { courtCode }),
   });
   return result;
-}
-
-// One user with the court, for the page that edits the user.
-export async function getUser(db: Kysely<Database>, id: string) {
-  return db
-    .selectFrom("user")
-    .leftJoin("richter", "richter.user_id", "user.id")
-    .select(["user.id", "user.name", "user.email", "user.roles", "richter.court_code as courtCode"])
-    .where("user.id", "=", id)
-    .executeTakeFirst();
 }
 
 export async function userExists(db: Kysely<Database>, email: string) {
@@ -92,44 +85,6 @@ export function listUsers() {
     .select(["user.id", "user.name", "user.email", "user.roles", "richter.court_code as courtCode"])
     .orderBy("user.email")
     .execute();
-}
-
-export async function updateUser(
-  db: Kysely<Database>,
-  actorId: string,
-  input: z.infer<typeof UpdateUserSchema> & CourtInput,
-) {
-  const { id, ...changes } = UpdateUserSchema.parse(input);
-  const courtCode = input.courtCode ?? null;
-  if (id === actorId && !changes.roles.includes("admin")) {
-    throw new UserManagementError("Sie können Ihre eigenen Administratorrechte nicht entfernen.");
-  }
-  const court = await db.transaction().execute(async (trx) => {
-    const result = await trx
-      .updateTable("user")
-      .set({ ...changes, updatedAt: new Date() })
-      .where("id", "=", id)
-      .returning("id")
-      .executeTakeFirst();
-    if (!result) throw new UserManagementError("Benutzer nicht gefunden.");
-    // Without a new court the user keeps the one they have, also when the role richter is taken
-    // away, so it is back when the role is given again.
-    const current = await getCourt(trx, id);
-    checkCourt(changes.roles, courtCode ?? current);
-    if (courtCode === null || courtCode === current) return undefined;
-    return setCourt(trx, id, courtCode);
-  });
-  await db.deleteFrom("session").where("userId", "=", id).execute();
-  logAudit("user.updated", { actorId, userId: id });
-  if (court && courtCode !== null) {
-    logAudit("user.court-changed", {
-      actorId,
-      userId: id,
-      ...(court.previous === null ? {} : { previousCourtCode: court.previous }),
-      courtCode,
-      movedDrafts: court.movedDrafts,
-    });
-  }
 }
 
 export async function deleteUser(db: Kysely<Database>, actorId: string, id: string) {

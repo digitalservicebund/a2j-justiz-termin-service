@@ -6,7 +6,7 @@ import { z } from "zod";
  * report it as unused.
  * @public
  */
-export const UserRoleSchema = z.enum(["admin", "richter", "klaeger", "beklagter"]);
+export const UserRoleSchema = z.enum(["admin", "richter"]);
 export type UserRole = z.infer<typeof UserRoleSchema>;
 
 export const AuthUserSchema = z.object({
@@ -29,7 +29,8 @@ export function hasRole(user: AuthUser, role: UserRole): boolean {
   return user.roles.includes("admin") || user.roles.includes(role);
 }
 
+// The name is optional: without one it stays empty.
 export const NewUserSchema = AuthUserSchema.omit({ id: true }).extend({
-  name: z.string().trim().min(1).max(200),
+  name: z.string().trim().max(200),
   email: z.string().trim().toLowerCase().pipe(z.email()),
 });

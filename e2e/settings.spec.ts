@@ -165,17 +165,6 @@ test("a judge cannot see or change another judge's Sitzungstag", async ({ page, 
   ).toBeDefined();
 });
 
-for (const role of ["klaeger", "beklagter"] as const) {
-  test(`a ${role} has no settings`, async ({ page, users }) => {
-    await signIn(page, await users.create({ roles: [role] }));
-    await expect(
-      page.getByRole("navigation", { name: "Bereiche" }).getByText("Einstellungen"),
-    ).toHaveCount(0);
-    expect((await page.goto(SETTINGS))?.status()).toBe(403);
-    expect((await page.goto(`${SETTINGS}/sitzungstage/neu`))?.status()).toBe(403);
-  });
-}
-
 test("an admin has settings of their own", async ({ page, users }) => {
   await signIn(page, await users.createAdmin());
   await page

@@ -114,19 +114,17 @@ flowchart TB
 
     A0(["Administrator:in ist angemeldet<br>(siehe Login)"])
 
-    A6["Seite Benutzerverwaltung<br>(/admin/users):<br>Administrator:in legt Nutzende<br>an oder ändert sie"]
-    A6D[("• Name<br>• E-Mail-Adresse<br>• Rollen (admin, richter)<br>• Gericht (Pflicht bei Rolle richter)")]:::data
+    A6["Seiten Person hinzufügen<br>(/admin/users/neu/richter, /admin/users/neu/admin):<br>Administrator:in legt Richter:innen<br>oder Administrator:innen an"]
+    A6D[("• Name (optional)<br>• E-Mail-Adresse<br>• Rolle (admin oder richter)<br>• Gericht (Pflicht bei Rolle richter,<br>Testgericht bei Rolle admin)")]:::data
     A6DB["Gelöscht, wenn ein:e<br>Administrator:in das Konto löscht"]:::deletion
-    A7["Seite Freigegebene Domains<br>(/admin/domains):<br>Administrator:in pflegt<br>erlaubte Domains"]
-    A7D[("• Domain<br>• Gericht der Domain (optional)")]:::data
+    A7["Seite Domain hinzufügen<br>(/admin/domains/neu):<br>Administrator:in gibt<br>eine Domain frei"]
+    A7D[("• Domain<br>• Gericht der Domain")]:::data
     A7DB["Gelöscht, wenn ein:e<br>Administrator:in die Domain entfernt"]:::deletion
-    A8["Seite Benutzerverwaltung<br>(/admin/users):<br>Administrator:in löscht Nutzende"]
+    A8["Seite Administration<br>(/admin):<br>Administrator:in löscht Personen<br>und Domains"]
     A8DB["Löscht auch Sessions, Magic Links,<br>Einstellungen und alle Terminanfragen<br>mit Verfahrensbeteiligten, Antworten<br>und Einladungen"]:::deletion
 
     A0 --> A6
     A6 -.- A6D -.- A6DB
-    A6SB["Beim Ändern werden alle<br>Sessions der Person gelöscht"]:::deletion
-    A6 -.- A6SB
     A0 --> A7
     A7 -.- A7D -.- A7DB
     A0 --> A8

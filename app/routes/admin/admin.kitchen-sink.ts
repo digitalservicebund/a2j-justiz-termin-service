@@ -1,0 +1,136 @@
+import type { AuthUser } from "~/core/domain/user";
+import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
+import { figma, judge } from "~/routes/kitchen-sink/fixtures";
+
+import type * as route from "./admin";
+import Admin from "./admin";
+import type { ListOptions } from "./admin-lists";
+import { domainDialogId, personDialogId } from "./dialog-ids";
+
+export const admin: AuthUser = {
+  id: "kitchen-sink-admin",
+  name: "Admin A",
+  email: "admin.a@example.com",
+  roles: ["admin"],
+};
+
+// Fake courts, so the court fields of the administration show no real court names. Testgericht is
+// the court of our own that administrators get.
+export const courtGroups = [
+  { label: "Test", courts: [{ code: "F-TEST", name: "Testgericht" }] },
+  {
+    label: "Bundesland X",
+    courts: [
+      { code: "X1001", name: "Court X" },
+      { code: "X1002", name: "Court Y" },
+    ],
+  },
+  { label: "Bundesland Z", courts: [{ code: "Z1001", name: "Court Z" }] },
+];
+
+const defaults: ListOptions = {
+  userSort: "admin-zuerst",
+  role: "alle",
+  court: "alle",
+  domainSort: "a-z",
+};
+
+const team = [
+  {
+    id: admin.id,
+    name: admin.name,
+    email: admin.email,
+    role: "admin" as const,
+    court: "Testgericht",
+  },
+  {
+    id: "user-b",
+    name: "",
+    email: "admin.b@example.com",
+    role: "admin" as const,
+    court: "Testgericht",
+  },
+  {
+    id: judge.id,
+    name: judge.name,
+    email: judge.email,
+    role: "gericht" as const,
+    court: "Court X",
+  },
+  {
+    id: "user-c",
+    name: "Judge C",
+    email: "judge.c.with.a.long.address@court-z.example.com",
+    role: "gericht" as const,
+    court: "Court Z",
+  },
+];
+
+const domains = [
+  { domain: "court-x.example.com", court: "Court X" },
+  { domain: "example.com", court: "Testgericht" },
+];
+
+const columns =
+  "Spalten so breit wie ihr Inhalt statt gleich breit; Adressen brechen nur nach „@“ oder „.“ um; " +
+  "Einleitungstexte wie im neueren Frame „Admin-Empty“";
+
+export const adminEntry = kitchenSinkEntry<typeof route>({
+  id: "administration",
+  title: "Administration",
+  path: "/admin",
+  figma: figma("2672-106834"),
+  Component: Admin,
+  states: {
+    liste: {
+      title: "Personen und Domains",
+      status: { kind: "differs", reason: columns },
+      loaderData: { user: admin, options: defaults, users: team, domains },
+    },
+    leer: {
+      title: "Kein Treffer für den Filter, keine Domains",
+      figma: figma("2833-291977"),
+      status: { kind: "designed" },
+      loaderData: {
+        user: admin,
+        options: { ...defaults, role: "gericht" },
+        users: [],
+        domains: [],
+      },
+    },
+    sortiert: {
+      title: "Sortiert und gefiltert",
+      status: { kind: "differs", reason: columns },
+      loaderData: {
+        user: admin,
+        options: {
+          userSort: "e-mail-z-a",
+          role: "gericht",
+          court: "echte",
+          domainSort: "z-a",
+        },
+        users: [team[3]!, team[2]!],
+        domains: [...domains].reverse(),
+      },
+    },
+    // The dialogs open from the trash icons; the link to the state opens one through its id.
+    "person-loeschen": {
+      title: "Person löschen? (Dialog)",
+      status: {
+        kind: "needs-design",
+        reason: "KERN-Dialog nach dem Muster der a2j-kommunikationsplattform",
+      },
+      fragment: personDialogId(judge.id),
+      loaderData: { user: admin, options: defaults, users: team, domains },
+    },
+    "domain-loeschen": {
+      title: "Domain löschen? (Dialog)",
+      status: {
+        kind: "needs-design",
+        reason: "KERN-Dialog nach dem Muster der a2j-kommunikationsplattform",
+      },
+      fragment: domainDialogId(domains[0]!.domain),
+      loaderData: { user: admin, options: defaults, users: team, domains },
+    },
+  },
+});

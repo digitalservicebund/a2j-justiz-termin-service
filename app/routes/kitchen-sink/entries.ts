@@ -1,10 +1,7 @@
 import { notFoundEntry } from "~/components/shared/NotFoundPage.kitchen-sink";
-import { editDomainEntry } from "~/routes/admin/domain-edit.kitchen-sink";
+import { adminEntry } from "~/routes/admin/admin.kitchen-sink";
 import { newDomainEntry } from "~/routes/admin/domain-new.kitchen-sink";
-import { adminDomainsEntry } from "~/routes/admin/domains.kitchen-sink";
-import { editUserEntry } from "~/routes/admin/user-edit.kitchen-sink";
 import { newUserEntry } from "~/routes/admin/user-new.kitchen-sink";
-import { adminUsersEntry } from "~/routes/admin/users.kitchen-sink";
 import { agendaEntry } from "~/routes/calendar/agenda.kitchen-sink";
 import { calendarSubscribeEntry } from "~/routes/calendar/subscribe.kitchen-sink";
 import { confirmEntry } from "~/routes/draft/confirm.kitchen-sink";
@@ -74,12 +71,9 @@ export const kitchenSinkEntries: readonly KitchenSinkEntry[] = [
   setupDoneEntry,
   settingsEntry,
   sitzungstagEntry,
-  adminUsersEntry,
+  adminEntry,
   newUserEntry,
-  editUserEntry,
-  adminDomainsEntry,
   newDomainEntry,
-  editDomainEntry,
   notFoundEntry,
 ];
 
