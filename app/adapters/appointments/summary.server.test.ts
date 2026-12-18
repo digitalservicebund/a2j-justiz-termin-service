@@ -19,9 +19,30 @@ const appointmentRow = {
 };
 
 const participants = [
-  { id: "u1", name: "Guest C", email: null, safe_id: null, type: "universal" },
-  { id: "p1", name: "Person A", email: "person.a@example.com", safe_id: null, type: "individual" },
-  { id: "p2", name: null, email: null, safe_id: "DE.X", type: "individual" },
+  {
+    id: "u1",
+    name: "Guest C",
+    email: null,
+    safe_id: null,
+    type: "universal",
+    created_at: new Date("2026-10-06T18:22:00Z"),
+  },
+  {
+    id: "p1",
+    name: "Person A",
+    email: "person.a@example.com",
+    safe_id: null,
+    type: "individual",
+    created_at: new Date("2026-09-28T12:59:00Z"),
+  },
+  {
+    id: "p2",
+    name: null,
+    email: null,
+    safe_id: "DE.X",
+    type: "individual",
+    created_at: new Date("2026-09-28T13:00:00Z"),
+  },
 ];
 
 const tableOf = ({ sql }: SentQuery) => /from "(\w+)"/.exec(sql)?.[1] ?? "";
@@ -76,7 +97,7 @@ describe("readTerminanfrageSummary", () => {
         },
       ],
       participant_response: [
-        { participant_id: "u1", answered_at: new Date("2026-10-06T18:22:00Z") },
+        { participant_id: "p2", answered_at: new Date("2026-10-02T15:40:00Z") },
       ],
       absence: [
         { participant_id: "u1", start_day: "2026-12-21", end_day: "2027-01-08" },
@@ -102,10 +123,12 @@ describe("readTerminanfrageSummary", () => {
     expect(personA!.messages.map(({ kind }) => kind)).toEqual(["reminder", "invitation"]);
     expect(personA!.answeredAt).toBeNull();
     expect(personB).toMatchObject({ safeId: "DE.X", viaGeneralLink: false });
+    expect(personB!.answeredAt!.toString()).toBe("2026-10-02T15:40:00Z");
     expect(personB!.messages).toMatchObject([
       { channel: "erv", status: "failed", failure: "bounced" },
     ]);
     expect(guestC).toMatchObject({ viaGeneralLink: true, messages: [] });
+    // Created by the answer, so it answered then, even without a response of its own.
     expect(guestC!.answeredAt!.toString()).toBe("2026-10-06T18:22:00Z");
     expect(guestC!.absences.map(({ start }) => start.toString())).toEqual([
       "2026-11-02",

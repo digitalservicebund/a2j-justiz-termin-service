@@ -67,7 +67,7 @@ export function guestLines(guest: SummaryGuest, now: Temporal.Instant): string[]
   const label = guestLabel(guest);
   if (guest.email && guest.email !== label) lines.push(`E-Mail: ${guest.email}`);
   if (guest.safeId && guest.safeId !== label) lines.push(`SAFE-ID: ${guest.safeId}`);
-  if (guest.viaGeneralLink) lines.push("Über den allgemeinen Link hinzugekommen");
+  if (guest.viaGeneralLink) lines.push("Hat über den allgemeinen Link geantwortet");
   lines.push(
     guest.answeredAt ? `Rückmeldung am ${formatDateTime(guest.answeredAt)}` : "Keine Rückmeldung",
   );

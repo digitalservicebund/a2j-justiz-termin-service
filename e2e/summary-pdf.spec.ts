@@ -102,7 +102,7 @@ test("the judge downloads the Zusammenfassung of a Terminanfrage as a PDF", asyn
   expect(flat).toContain("Person A: Nein");
   expect(flat).toContain("Guest B: Ja");
   expect(flat).toContain("Einladung per E-Mail am");
-  expect(flat).toContain("Über den allgemeinen Link hinzugekommen");
+  expect(flat).toContain("Hat über den allgemeinen Link geantwortet");
   // No survey link: nobody can answer for a guest with the PDF.
   expect(pdf.toString("latin1")).not.toContain("/URI");
 });

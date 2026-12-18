@@ -41,7 +41,7 @@ export async function readTerminanfrageSummary(
 
   const participants = await db
     .selectFrom("participant")
-    .select(["id", "name", "email", "safe_id", "type"])
+    .select(["id", "name", "email", "safe_id", "type", "created_at"])
     .where("appointment_id", "=", appointmentId)
     .orderBy("created_at")
     .orderBy("id")
@@ -68,7 +68,7 @@ export async function readTerminanfrageSummary(
           .orderBy("created_at")
           .orderBy("id")
           .execute(),
-    // A guest answers once, so the first response says when.
+    // A listed guest answers once, so the first response says when.
     ids.length === 0
       ? []
       : db
@@ -105,13 +105,18 @@ export async function readTerminanfrageSummary(
       .sort((a, b) => Temporal.Instant.compare(a.at, b.at));
 
   const toGuest = (participant: (typeof participants)[number]): SummaryGuest => {
-    const answered = answers.find((row) => row.participant_id === participant.id)?.answered_at;
+    const viaGeneralLink = participant.type === "universal";
+    // A guest of the general link only exists once they answered, even with nothing left to
+    // choose: the answer creates them.
+    const answered = viaGeneralLink
+      ? participant.created_at
+      : answers.find((row) => row.participant_id === participant.id)?.answered_at;
     return {
       id: participant.id,
       name: participant.name,
       email: participant.email,
       safeId: participant.safe_id,
-      viaGeneralLink: participant.type === "universal",
+      viaGeneralLink,
       answeredAt: answered ? instantFromSql(answered) : null,
       messages: messagesOf(participant.id),
       absences: absences

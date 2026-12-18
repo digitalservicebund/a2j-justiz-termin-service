@@ -93,7 +93,7 @@ describe("renderTerminanfrageSummaryPdf", () => {
       "nicht zugestellt: keine Antwort des ERV",
       "nicht zugestellt: vom ERV abgelehnt",
       "Person H E-Mail: person.h@example.com Keine Rückmeldung Nicht eingeladen",
-      "Über den allgemeinen Link hinzugekommen",
+      "Hat über den allgemeinen Link geantwortet",
       "Rückmeldung am 05.10.2026, 11:01 Uhr",
       "Abwesenheiten: 2. November 2026; 16. bis 27. November 2026; 21. Dezember 2026 bis 8. Januar 2027",
     ]) {
@@ -192,7 +192,7 @@ describe("guestLines", () => {
     );
     expect(lines).toEqual([
       "E-Mail: person.a@example.com",
-      "Über den allgemeinen Link hinzugekommen",
+      "Hat über den allgemeinen Link geantwortet",
       "Keine Rückmeldung",
     ]);
   });
