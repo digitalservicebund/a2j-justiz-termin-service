@@ -1014,56 +1014,6 @@ describe("create-termin route", () => {
       );
     });
 
-    it("lets a judge without a court save the draft but not continue", async () => {
-      vi.mocked(getCourt).mockResolvedValue(null);
-      vi.mocked(getAppointment).mockResolvedValue({
-        id: "d1",
-        status: "draft",
-        aktenzeichen: "A 1",
-        minDurationMinutes: 60,
-        courtCode: null,
-        slots: [stored("5"), stored("6")],
-      });
-
-      const outcome = await callAction(action, {
-        request: post({
-          intent: "next",
-          aktenzeichen: "A 1",
-          minDuration: "60",
-          appointmentId: "d1",
-        }),
-      });
-
-      expect(updateDraftDetails).toHaveBeenCalledWith(
-        { db: true },
-        "1",
-        "d1",
-        expect.objectContaining({ courtCode: null }),
-      );
-      expect(outcome).toMatchObject({
-        status: 400,
-        data: {
-          errors: {
-            court:
-              "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.",
-          },
-        },
-      });
-    });
-
-    it("reports the missing court together with a missing Aktenzeichen", async () => {
-      vi.mocked(getCourt).mockResolvedValue(null);
-
-      const outcome = await callAction(action, {
-        request: post({ intent: "next", aktenzeichen: "", minDuration: "60" }),
-      });
-
-      expect(outcome).toMatchObject({
-        status: 400,
-        data: { errors: { aktenzeichen: expect.any(String), court: expect.any(String) } },
-      });
-    });
-
     it("no longer knows the intent to change the court", async () => {
       expect(
         await callAction(action, {

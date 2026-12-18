@@ -4,13 +4,13 @@ import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { readCalendarToken } from "~/adapters/appointments/calendar-feed.server";
-import { requireUser } from "~/adapters/session/session";
+import { requireRole } from "~/adapters/session/session";
 
 import CalendarSubscribe, { loader } from "./subscribe";
 
 vi.mock("~/adapters/appointments/calendar-feed.server", () => ({ readCalendarToken: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
-vi.mock("~/adapters/session/session", () => ({ requireUser: vi.fn() }));
+vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
 
 const token = "7d9f4c52-6f0e-4b52-9a4a-3c1f6a0f2b11";
 const feedUrl = `http://localhost:3000/verhandlungstermin-finder/api/calendars/${token}/feed.ics`;
@@ -27,7 +27,7 @@ describe("CalendarSubscribe", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     vi.stubEnv("BASE_URL", "http://localhost:3000");
-    vi.mocked(requireUser).mockResolvedValue({
+    vi.mocked(requireRole).mockResolvedValue({
       id: "u1",
       name: "Judge A",
       email: "judge.a@example.com",
@@ -148,7 +148,7 @@ describe("CalendarSubscribe", () => {
 
   it("requires a signed-in user", async () => {
     const redirectResponse = new Response(null, { status: 302 });
-    vi.mocked(requireUser).mockRejectedValue(redirectResponse);
+    vi.mocked(requireRole).mockRejectedValue(redirectResponse);
 
     await expect(loader({ request: new Request("http://localhost/x") })).rejects.toBe(
       redirectResponse,

@@ -3,13 +3,13 @@ import { randomUUID } from "node:crypto";
 import { sql, type Kysely } from "kysely";
 import { type z } from "zod";
 
-import { isPickableCourt, TESTGERICHT } from "../../core/domain/court/court.ts";
-import { NewUserSchema, type UserRole } from "../../core/domain/user.ts";
+import { isPickableCourt } from "../../core/domain/court/court.ts";
+import { NewUserSchema, rolesFrom, type UserRole } from "../../core/domain/user.ts";
 import { getDb } from "../../database/database.ts";
 import type { Database } from "../../database/types.ts";
 import { logAudit } from "../../lib/infra/logging.ts";
 import { signupCourtOf } from "./allowed-domains.server.ts";
-import { setCourt } from "./richter.server.ts";
+import { moveDrafts } from "./richter.server.ts";
 
 export class UserManagementError extends Error {}
 
@@ -20,11 +20,12 @@ export class DuplicateEmailError extends UserManagementError {
   }
 }
 
-// The court a user is given or changed to. Null leaves it as it is, or gives a new user none.
+// The court of a new user. Null gives them none.
 type CourtInput = { courtCode?: string | null };
 
-// Users with the role richter need a court. Administrators always have Testgericht. The pages check the field
-// first, so these messages are for the CLI and requests that bypass the form.
+// A judge ("richter") has exactly one court, and only a judge has one; a check on the user row
+// holds to the same rule (migration 0029). The pages check the fields first, so these messages are for the CLI
+// and requests that bypass the form.
 function checkCourt(roles: readonly UserRole[], courtCode: string | null) {
   if (courtCode !== null && !isPickableCourt(courtCode)) {
     throw new UserManagementError("Dieses Gericht gibt es nicht.");
@@ -32,6 +33,68 @@ function checkCourt(roles: readonly UserRole[], courtCode: string | null) {
   if (courtCode === null && roles.includes("richter")) {
     throw new UserManagementError("Personen mit der Rolle Richter brauchen ein Gericht.");
   }
+  if (courtCode !== null && !roles.includes("richter")) {
+    throw new UserManagementError("Nur Personen mit der Rolle Richter haben ein Gericht.");
+  }
+}
+
+// What the edit page of the administration changes. The address stays, as the person signs in
+// with it. The court decides whether the person is a judge (rolesFrom).
+export type UserChanges = { id: string; name: string; admin: boolean; courtCode: string | null };
+
+// Changes a person's name, whether they are an administrator, and their court, which makes them a
+// judge or, when it is taken away, no longer one. Their Terminanfragen and settings stay. Nobody
+// can take the role admin from themselves, so the administration always has someone. The roles
+// are read from the database on every request, so the change applies at the person's next one.
+export async function updateUser(db: Kysely<Database>, actorId: string, changes: UserChanges) {
+  const { id, admin, courtCode } = changes;
+  const name = NewUserSchema.shape.name.parse(changes.name);
+  const roles = rolesFrom({ admin, courtCode });
+  if (id === actorId && !admin) {
+    throw new UserManagementError("Sie können sich die Rolle Admin nicht selbst entziehen.");
+  }
+  if (roles.length === 0) {
+    throw new UserManagementError("Eine Person braucht ein Gericht oder die Rolle Admin.");
+  }
+  checkCourt(roles, courtCode);
+  const court = await db.transaction().execute(async (trx) => {
+    const before = await trx
+      .selectFrom("user")
+      .select("court_code")
+      .where("id", "=", id)
+      .forUpdate()
+      .executeTakeFirst();
+    if (!before) throw new UserManagementError("Benutzer nicht gefunden.");
+    // Roles and court change in one statement, as the check on the row allows no step between.
+    await trx
+      .updateTable("user")
+      .set({ name, roles, court_code: courtCode, updatedAt: new Date() })
+      .where("id", "=", id)
+      .execute();
+    const previous = before.court_code;
+    if (courtCode === previous) return undefined;
+    const movedDrafts = courtCode === null ? 0 : await moveDrafts(trx, id, courtCode);
+    return { previous, movedDrafts };
+  });
+  logAudit("user.updated", { actorId, userId: id, roles: roles.join(",") });
+  if (court) {
+    logAudit("user.court-changed", {
+      actorId,
+      userId: id,
+      ...(court.previous === null ? {} : { previousCourtCode: court.previous }),
+      ...(courtCode === null ? {} : { courtCode }),
+      movedDrafts: court.movedDrafts,
+    });
+  }
+}
+
+// The person as the edit page shows them, or undefined for an unknown id.
+export function findUser(db: Kysely<Database>, id: string) {
+  return db
+    .selectFrom("user")
+    .select(["user.id", "user.name", "user.email", "user.roles", "user.court_code as courtCode"])
+    .where("user.id", "=", id)
+    .executeTakeFirst();
 }
 
 export async function insertUser(
@@ -40,19 +103,15 @@ export async function insertUser(
   input: z.infer<typeof NewUserSchema> & CourtInput,
 ) {
   const user = NewUserSchema.parse(input);
-  const courtCode = user.roles.includes("admin") ? TESTGERICHT.code : (input.courtCode ?? null);
+  const courtCode = input.courtCode ?? null;
   checkCourt(user.roles, courtCode);
-  const result = await db.transaction().execute(async (trx) => {
-    const created = await trx
-      .insertInto("user")
-      .values({ ...user, id: randomUUID(), emailVerified: false })
-      .onConflict((conflict) => conflict.column("email").doNothing())
-      .returning(["id", "name", "email", "roles"])
-      .executeTakeFirst();
-    if (!created) throw new DuplicateEmailError();
-    if (courtCode !== null) await setCourt(trx, created.id, courtCode);
-    return created;
-  });
+  const result = await db
+    .insertInto("user")
+    .values({ ...user, court_code: courtCode, id: randomUUID(), emailVerified: false })
+    .onConflict((conflict) => conflict.column("email").doNothing())
+    .returning(["id", "name", "email", "roles"])
+    .executeTakeFirst();
+  if (!result) throw new DuplicateEmailError();
   logAudit("user.created", {
     actorId,
     userId: result.id,
@@ -81,8 +140,7 @@ export async function canSignIn(db: Kysely<Database>, email: string) {
 export function listUsers() {
   return getDb()
     .selectFrom("user")
-    .leftJoin("richter", "richter.user_id", "user.id")
-    .select(["user.id", "user.name", "user.email", "user.roles", "richter.court_code as courtCode"])
+    .select(["user.id", "user.name", "user.email", "user.roles", "user.court_code as courtCode"])
     .orderBy("user.email")
     .execute();
 }

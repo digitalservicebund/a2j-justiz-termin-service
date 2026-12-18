@@ -11,11 +11,12 @@ export const admin: AuthUser = {
   id: "kitchen-sink-admin",
   name: "Admin A",
   email: "admin.a@example.com",
-  roles: ["admin"],
+  // Like every administrator after migration 0029, also a judge.
+  roles: ["admin", "richter"],
 };
 
 // Fake courts, so the court fields of the administration show no real court names. Testgericht is
-// the court of our own that administrators get.
+// the court of our own, offered first.
 export const courtGroups = [
   { label: "Test", courts: [{ code: "F-TEST", name: "Testgericht" }] },
   {
@@ -40,28 +41,29 @@ const team = [
     id: admin.id,
     name: admin.name,
     email: admin.email,
-    role: "admin" as const,
+    roles: ["admin" as const, "richter" as const],
     court: "Testgericht",
   },
   {
+    // An administrator who is no judge, so without a court.
     id: "user-b",
     name: "",
     email: "admin.b@example.com",
-    role: "admin" as const,
-    court: "Testgericht",
+    roles: ["admin" as const],
+    court: null,
   },
   {
     id: judge.id,
     name: judge.name,
     email: judge.email,
-    role: "gericht" as const,
+    roles: ["richter" as const],
     court: "Court X",
   },
   {
     id: "user-c",
     name: "Judge C",
     email: "judge.c.with.a.long.address@court-z.example.com",
-    role: "gericht" as const,
+    roles: ["richter" as const],
     court: "Court Z",
   },
 ];
@@ -71,9 +73,17 @@ const domains = [
   { domain: "example.com", court: "Testgericht" },
 ];
 
+// The roles are independent since migration 0029, which Figma does not show yet.
+const roles =
+  "Einleitung „Personen können beide Rollen haben.“ statt „Die Rolle „Admin“ überschreibt …“; " +
+  "die Rolle heißt „Richter:in“ statt „Gericht“, wie auf dem Button „Richter:in hinzufügen“; " +
+  "„Rolle“ nennt beide Rollen („Admin, Richter:in“), „Gericht“ zeigt „–“ für Admins ohne Gericht; " +
+  "Stift „bearbeiten“ neben dem Papierkorb";
+
 const columns =
   "Spalten so breit wie ihr Inhalt statt gleich breit; Adressen brechen nur nach „@“ oder „.“ um; " +
-  "Einleitungstexte wie im neueren Frame „Admin-Empty“";
+  "Einleitung der Domains wie im neueren Frame „Admin-Empty“; " +
+  roles;
 
 export const adminEntry = kitchenSinkEntry<typeof route>({
   id: "administration",
@@ -90,10 +100,15 @@ export const adminEntry = kitchenSinkEntry<typeof route>({
     leer: {
       title: "Kein Treffer für den Filter, keine Domains",
       figma: figma("2833-291977"),
-      status: { kind: "designed" },
+      status: {
+        kind: "differs",
+        reason:
+          "Einleitung „Personen können beide Rollen haben.“ statt „Die Rolle „Admin“ überschreibt …“; " +
+          "Rolle „Richter:in“ statt „Gericht“ im Filter und bei den Domains",
+      },
       loaderData: {
         user: admin,
-        options: { ...defaults, role: "gericht" },
+        options: { ...defaults, role: "richter" },
         users: [],
         domains: [],
       },
@@ -105,7 +120,7 @@ export const adminEntry = kitchenSinkEntry<typeof route>({
         user: admin,
         options: {
           userSort: "e-mail-z-a",
-          role: "gericht",
+          role: "richter",
           court: "echte",
           domainSort: "z-a",
         },

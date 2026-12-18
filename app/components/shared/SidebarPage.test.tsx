@@ -40,8 +40,8 @@ describe("SidebarPage", () => {
     expect(screen.getByRole("link", { name: "Übersicht" })).not.toHaveAttribute("aria-current");
   });
 
-  it("links the settings for a judge and an admin, and marks them as the current page", async () => {
-    for (const roles of [["richter"], ["admin"]] satisfies UserRole[][]) {
+  it("links the settings for a judge, and marks them as the current page", async () => {
+    for (const roles of [["richter"], ["admin", "richter"]] satisfies UserRole[][]) {
       const { unmount } = renderPage({ current: "settings", user: userWith(roles) });
       const link = await screen.findByRole("link", { name: "Einstellungen" });
       expect(link).toHaveAttribute("href", "/einstellungen");
@@ -50,12 +50,24 @@ describe("SidebarPage", () => {
     }
   });
 
-  it("links the administration last for an admin, and marks it as the current page", async () => {
+  it("links only the administration for an admin who is no judge", async () => {
     renderPage({ current: "admin", user: userWith(["admin"]) });
     const link = await screen.findByRole("link", { name: "Administration" });
     expect(link).toHaveAttribute("href", "/admin");
     expect(link).toHaveAttribute("aria-current", "page");
-    expect(screen.getAllByRole("link").at(-1)).toBe(link);
+    expect(screen.getAllByRole("link")).toEqual([link]);
+  });
+
+  it("links the judges' pages and then the administration for an admin who is a judge", async () => {
+    renderPage({ current: "admin", user: userWith(["admin", "richter"]) });
+    await screen.findByRole("navigation", { name: "Bereiche" });
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Übersicht",
+      "Kalender",
+      "Kalender abonnieren",
+      "Einstellungen",
+      "Administration",
+    ]);
   });
 
   it("leaves the administration out for a judge", async () => {

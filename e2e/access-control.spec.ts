@@ -7,6 +7,7 @@ const ADMIN_POSTS: Array<[string, Record<string, string>]> = [
   [`${ADMIN}/users/neu/richter`, { email: "judge@example.com", courtCode: "B2402" }],
   [`${ADMIN}/users/neu/admin`, { email: "admin@example.com" }],
   [`${ADMIN}/domains/neu`, { domain: "example.com", courtCode: "B2402" }],
+  [`${ADMIN}/users/anyone`, { name: "Escalated", admin: "on", courtCode: "B2402" }],
 ];
 
 test("anonymous users cannot read protected pages or invoke administration actions", async ({
@@ -70,8 +71,28 @@ test("a judge cannot administer users or grant themselves admin rights", async (
   ).toEqual({ name: "Updated profile" });
 });
 
-test("admin-only users can manage users", async ({ page, users }) => {
+test("an administrator who is no judge manages people and domains, but sees no judge's page", async ({
+  page,
+  users,
+}) => {
   const admin = await users.create({ roles: ["admin"] });
+  // Signing in leads to the overview, which sends them on to the administration.
+  await signIn(page, admin, { landing: "/admin" });
+  expect(
+    await page.getByRole("navigation", { name: "Bereiche" }).getByRole("link").allTextContents(),
+  ).toEqual(["Administration"]);
+  for (const path of ["/overview/new", "/kalender", "/kalender-abonnieren", "/einstellungen"]) {
+    expect((await page.request.get(`${BASE_PATH}${path}`)).status(), path).toBe(403);
+  }
+});
+
+test("an administrator who is a judge sees both", async ({ page, users }) => {
+  const admin = await users.create({ roles: ["admin", "richter"] });
   await signIn(page, admin);
+  await page.goto(`${BASE_PATH}/overview`);
+  await expect(page).toHaveURL(`${BASE_PATH}/overview`);
+  expect(
+    await page.getByRole("navigation", { name: "Bereiche" }).getByRole("link").allTextContents(),
+  ).toEqual(["Übersicht", "Kalender", "Kalender abonnieren", "Einstellungen", "Administration"]);
   expect((await page.request.get(ADMIN)).status()).toBe(200);
 });

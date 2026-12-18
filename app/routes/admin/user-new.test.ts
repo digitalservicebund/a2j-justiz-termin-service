@@ -120,19 +120,24 @@ describe("adding a judge", () => {
 });
 
 describe("adding an administrator", () => {
-  it("needs no courts", async () => {
+  it("offers the courts, as an administrator can be a judge too", async () => {
     const outcome = await callLoader(loader, {
       request: new Request("http://localhost/admin/users/neu/admin"),
       params: { kind: "admin" },
     });
-    expect(outcome.data).toMatchObject({ kind: "admin", groups: [] });
+    expect(outcome.data).toMatchObject({
+      kind: "admin",
+      groups: expect.arrayContaining([
+        { label: "Test", courts: [{ code: "F-TEST", name: "Testgericht" }] },
+      ]),
+    });
   });
 
-  it("creates an administrator and ignores a court that was sent anyway", async () => {
+  it("creates an administrator without a court, who is no judge", async () => {
     const outcome = await submit("admin", {
       name: "Admin B",
       email: "admin.b@example.com",
-      courtCode: "B2402",
+      courtCode: "",
     });
     expect(insertUser).toHaveBeenCalledWith({ name: "db" }, "admin-1", {
       name: "Admin B",
@@ -141,6 +146,25 @@ describe("adding an administrator", () => {
       courtCode: null,
     });
     expect(outcome).toMatchObject({ status: 302, location: "/admin" });
+  });
+
+  it("creates an administrator with a court, who is a judge too", async () => {
+    await submit("admin", { name: "", email: "admin.b@example.com", courtCode: "B2402" });
+    expect(insertUser).toHaveBeenCalledWith({ name: "db" }, "admin-1", {
+      name: "",
+      email: "admin.b@example.com",
+      roles: ["admin", "richter"],
+      courtCode: "B2402",
+    });
+  });
+
+  it("rejects a court that is not in the list", async () => {
+    const outcome = await submit("admin", { email: "admin.b@example.com", courtCode: "Q0000" });
+    expect(outcome).toMatchObject({
+      status: 400,
+      data: { errors: { court: "Wählen Sie ein Gericht aus der Liste aus" } },
+    });
+    expect(insertUser).not.toHaveBeenCalled();
   });
 
   it("only asks for the address", async () => {

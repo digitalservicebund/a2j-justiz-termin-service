@@ -35,7 +35,7 @@ type Details = {
 
 const drafts = vi.hoisted(() => new Map<string, Draft>());
 // The judge's court, as the fake of the richter adapter keeps it. Only administrators change it.
-const richter = vi.hoisted(() => ({ court: "B2402" as string | null, workingDays: 3 }));
+const richter = vi.hoisted(() => ({ court: "B2402", workingDays: 3 }));
 // Whether the judge switched on the pilot feature "min-duration".
 const pilot = vi.hoisted(() => ({ minDuration: true }));
 
@@ -386,27 +386,6 @@ describe("CreateTermin public holidays", () => {
     expect(screen.queryByText(/Feiertag/)).not.toBeInTheDocument();
   });
 
-  it("only warns about nationwide holidays while the judge has no court", async () => {
-    richter.court = null;
-    seedDraft(
-      "A 1",
-      [
-        [1, 9, 11],
-        [6, 9, 11],
-      ],
-      [],
-      60,
-      null,
-    );
-    renderPage("/overview/new?entwurf=abc");
-
-    await screen.findByRole("table", { name: "Zeitfenster" });
-    expect(rows().map((row) => row.textContent)).toEqual([
-      expect.stringContaining("Feiertag: Neujahr"),
-      expect.not.stringContaining("Feiertag"),
-    ]);
-  });
-
   it("warns on the review before publishing", async () => {
     // The review step offers 5 and 6 January; 6 January is a holiday at court B2402.
     await reviewStep();
@@ -589,42 +568,6 @@ describe("CreateTermin court", () => {
     await screen.findByRole("heading", { name: "Wie lautet die E-Mail-Adresse der Person?" });
 
     expect(drafts.get("abc")?.courtCode).toBe("B2402");
-  });
-
-  it("says nothing about a missing court before the judge tries to go on", async () => {
-    richter.court = null;
-    renderPage();
-
-    expect(await screen.findByRole("textbox", { name: "Aktenzeichen" })).toBeVisible();
-    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(screen.queryByText("Kein Gericht zugeordnet")).not.toBeInTheDocument();
-  });
-
-  it("keeps a judge without a court from going on to the review", async () => {
-    richter.court = null;
-    seedDraft(
-      "A 1",
-      [
-        [5, 9, 10],
-        [6, 9, 10],
-      ],
-      [],
-      60,
-      null,
-    );
-    renderPage("/overview/new?entwurf=abc");
-
-    await user().click(await screen.findByRole("button", { name: "Weiter" }));
-
-    const alert = await screen.findByRole("alert");
-    expect(alert).toHaveTextContent("Kein Gericht zugeordnet");
-    expect(alert).toHaveTextContent(
-      "Ihnen ist noch kein Gericht zugeordnet. Bitte wenden Sie sich an die Administration.",
-    );
-    expect(alert).toHaveClass("kern-alert--danger");
-    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Geben Sie die Verhandlungsdaten an",
-    );
   });
 
   it("names the court in the review", async () => {

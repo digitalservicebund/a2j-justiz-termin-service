@@ -7,16 +7,13 @@ import { requireEnv } from "../infra/env.ts";
 import { log, logAudit } from "../infra/logging.ts";
 import { getAuth } from "./auth.server.ts";
 
-const { canSignIn, userExists, signupCourtOf, assignSignupCourt, sendMail, close } = vi.hoisted(
-  () => ({
-    canSignIn: vi.fn(),
-    userExists: vi.fn(),
-    signupCourtOf: vi.fn(),
-    assignSignupCourt: vi.fn(),
-    sendMail: vi.fn(),
-    close: vi.fn(),
-  }),
-);
+const { canSignIn, userExists, signupCourtOf, sendMail, close } = vi.hoisted(() => ({
+  canSignIn: vi.fn(),
+  userExists: vi.fn(),
+  signupCourtOf: vi.fn(),
+  sendMail: vi.fn(),
+  close: vi.fn(),
+}));
 
 vi.mock("better-auth", () => ({ betterAuth: vi.fn((options) => ({ options })) }));
 vi.mock("better-auth/plugins", () => ({
@@ -26,7 +23,6 @@ vi.mock("../../database/database.ts", () => ({ getDb: () => ({ name: "db" }) }))
 vi.mock("../../adapters/users/users.server.ts", () => ({ canSignIn, userExists }));
 vi.mock("../../adapters/users/allowed-domains.server.ts", () => ({
   signupCourtOf,
-  assignSignupCourt,
 }));
 vi.mock("../infra/smtp.ts", () => ({
   createSmtpTransport: () => ({ sendMail, close }),
@@ -139,7 +135,12 @@ describe("self sign-up", () => {
     const result = await before({ email: " Person.A@Example.com ", name: "" } as never, null);
     expect(signupCourtOf).toHaveBeenCalledWith({ name: "db" }, "person.a@example.com");
     expect(result).toMatchObject({
-      data: { email: "person.a@example.com", name: "person.a", roles: "{richter}" },
+      data: {
+        email: "person.a@example.com",
+        name: "person.a",
+        roles: "{richter}",
+        court_code: "B2402",
+      },
     });
   });
 
@@ -154,10 +155,8 @@ describe("self sign-up", () => {
     expect(await before({ email: "person@example.org", name: "" } as never, null)).toBe(false);
   });
 
-  it("gives the new user the court of the domain and records it", async () => {
-    assignSignupCourt.mockResolvedValue("B2402");
-    await after({ id: "u1", email: "person.a@example.com" } as never, null);
-    expect(assignSignupCourt).toHaveBeenCalledWith({ name: "db" }, "u1", "person.a@example.com");
+  it("records the new user with the court of the domain", async () => {
+    await after({ id: "u1", email: "person.a@example.com", court_code: "B2402" } as never, null);
     expect(logAudit).toHaveBeenCalledWith("user.created", {
       actorId: "u1",
       userId: "u1",

@@ -10,7 +10,6 @@ import { calendarDateFrom } from "~/core/domain/time/calendar-date";
 import { formatCalendarDate, formatTimeOfDay } from "~/core/domain/time/format";
 import { minutesBetween, parseTimeOfDay } from "~/core/domain/time/time-of-day";
 import { berlinDay, checkBerlinTime, type BerlinTimeKind } from "~/core/domain/time/time-zone";
-import { courtMessages } from "~/lib/web/court-form";
 
 export const MIN_SLOTS = 2;
 export const MAX_SLOTS = 20;
@@ -24,8 +23,6 @@ export const formatMinutes = (minutes: number) =>
 export const messages = {
   aktenzeichenRequired: "Geben Sie ein Aktenzeichen an.",
   aktenzeichenTooLong: `Das Aktenzeichen darf höchstens ${MAX_AKTENZEICHEN_LENGTH} Zeichen lang sein.`,
-  // A draft takes the court of its judge, so it only lacks one when the judge has none.
-  courtRequired: courtMessages.none,
   minDurationRequired: "Geben Sie eine Mindestdauer an.",
   minDurationInvalid: "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30.",
   minDurationTooLong: `Die Mindestdauer darf höchstens ${MAX_MIN_DURATION} Minuten betragen.`,
@@ -177,16 +174,12 @@ function createTerminSchema(now: Temporal.Instant, minDurationRequired: boolean)
         .min(1, messages.aktenzeichenRequired)
         .max(MAX_AKTENZEICHEN_LENGTH, messages.aktenzeichenTooLong),
       minDurationMinutes: z.number().int().min(1).max(MAX_MIN_DURATION).nullable(),
-      // Which codes may be picked is checked where the code is entered.
-      courtCode: z.string().min(1, messages.courtRequired).nullable(),
+      // The court of the judge, which the draft takes every time it is saved.
+      courtCode: z.string().nullable(),
       slots: z.array(SlotInputSchema),
       responseDeadline: z.instanceof(Temporal.PlainDate).nullable(),
     })
-    .superRefine(({ minDurationMinutes, courtCode, slots, responseDeadline }, ctx) => {
-      if (courtCode === null) {
-        ctx.addIssue({ code: "custom", path: ["courtCode"], message: messages.courtRequired });
-      }
-
+    .superRefine(({ minDurationMinutes, slots, responseDeadline }, ctx) => {
       // Today is allowed: the guests can still answer until 23:59.
       const deadlineProblem =
         responseDeadline === null
@@ -313,7 +306,6 @@ export type CreateTerminValues = {
 export type CreateTerminErrors = {
   aktenzeichen?: string;
   minDuration?: string;
-  court?: string;
   responseDeadline?: string;
   slots?: string;
   // Keyed by row index, then by the part of the row the message belongs to.
@@ -360,7 +352,6 @@ export function validateCreateTermin(
     const [first, index, group] = issue.path;
     if (first === "aktenzeichen") errors.aktenzeichen ??= issue.message;
     else if (first === "minDurationMinutes") errors.minDuration ??= issue.message;
-    else if (first === "courtCode") errors.court ??= issue.message;
     else if (first === "responseDeadline") errors.responseDeadline ??= issue.message;
     else if (first === "slots" && index === undefined) errors.slots ??= issue.message;
     else if (first === "slots" && typeof index === "number") {

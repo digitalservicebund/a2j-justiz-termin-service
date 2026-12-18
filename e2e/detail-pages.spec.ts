@@ -167,6 +167,7 @@ test("only the judge who owns the Terminanfrage sees the pages of its people and
   const owner = await users.create({ roles: ["richter"] });
   const other = await users.create({ roles: ["richter"] });
   const admin = await users.create({ roles: ["admin"] });
+  const adminJudge = await users.create({ roles: ["admin", "richter"] });
   const { id, first, personA } = await seed(db, owner.id);
   const pages = [
     `${BASE_PATH}/overview/${id}`,
@@ -193,9 +194,16 @@ test("only the judge who owns the Terminanfrage sees the pages of its people and
     ).status(),
   ).toBe(404);
 
-  // An administrator is no judge of it either.
+  // An administrator who is no judge sees no judge's page at all.
   await page.context().clearCookies();
-  await signIn(page, admin);
+  await signIn(page, admin, { landing: "/admin" });
+  for (const path of pages) {
+    expect((await page.request.get(path)).status(), path).toBe(403);
+  }
+
+  // An administrator who is a judge is no judge of this one either.
+  await page.context().clearCookies();
+  await signIn(page, adminJudge);
   for (const path of pages) {
     expect((await page.request.get(path)).status(), path).toBe(404);
   }

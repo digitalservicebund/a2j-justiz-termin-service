@@ -29,7 +29,7 @@ import { SidebarPage } from "~/components/shared/SidebarPage";
 import { AllowedDomainSchema } from "~/core/domain/allowed-domain";
 import { courtName, TESTGERICHT } from "~/core/domain/court/court";
 import { getDb } from "~/database/database";
-import { ADMIN_PATH, NEW_DOMAIN_PATH, newUserPath } from "~/lib/web/paths";
+import { ADMIN_PATH, editUserPath, NEW_DOMAIN_PATH, newUserPath } from "~/lib/web/paths";
 import { badRequest } from "~/lib/web/responses";
 
 import {
@@ -41,8 +41,9 @@ import {
   parseListOptions,
   ROLE_FILTER,
   roleFilterOptions,
-  roleOf,
+  rolesOf,
   roleLabels,
+  roleText,
   sortDomains,
   sortUsers,
   USER_SORT,
@@ -68,7 +69,7 @@ export async function loader({ request }: { request: Request }) {
     // Sorted by the name of the court, as shown, so the filter needs the code first.
     users: sortUsers(
       filterUsers(
-        users.map(({ roles, ...entry }) => ({ ...entry, role: roleOf(roles) })),
+        users.map(({ roles, ...entry }) => ({ ...entry, roles: rolesOf(roles) })),
         options,
         TESTGERICHT.code,
       ).map(({ courtCode, ...entry }) => ({ ...entry, court: courtName(courtCode) ?? null })),
@@ -121,9 +122,7 @@ export default function AdminRoute() {
                 <KernHeading size="large" level={2} id="personen" className="kern-m-none">
                   Personen
                 </KernHeading>
-                <KernBody className="kern-m-none">
-                  Die Rolle „Admin“ überschreibt die Rolle „Gericht“ der Domain.
-                </KernBody>
+                <KernBody className="kern-m-none">Personen können beide Rollen haben.</KernBody>
               </KernStack>
               <KernCluster gap="md">
                 <KernLinkButton to={newUserPath("richter")}>
@@ -205,9 +204,17 @@ export default function AdminRoute() {
                               : entry.name || "–"}
                           </KernCell>
                           <KernCell>{breakableAddress(entry.email)}</KernCell>
-                          <KernCell>{roleLabels[entry.role]}</KernCell>
+                          <KernCell>{roleText(entry.roles)}</KernCell>
                           <KernCell>{entry.court ?? "–"}</KernCell>
                           <KernCell variant="action">
+                            <KernLinkButton
+                              style="secondary"
+                              className="kern-btn--x-small"
+                              to={editUserPath(entry.id)}
+                              aria-label={`${entry.email} bearbeiten`}
+                            >
+                              <KernIcon name="edit" />
+                            </KernLinkButton>
                             {entry.id !== user.id && (
                               <ConfirmDeleteButton
                                 id={personDialogId(entry.id)}
@@ -234,7 +241,7 @@ export default function AdminRoute() {
                   Domains
                 </KernHeading>
                 <KernBody className="kern-m-none">
-                  Allen Domains wird automatisch die Rolle „Gericht“ zugewiesen.
+                  Allen Domains wird automatisch die Rolle „Richter:in“ zugewiesen.
                 </KernBody>
               </KernStack>
               <KernCluster gap="md">
@@ -284,7 +291,7 @@ export default function AdminRoute() {
                         <KernRow key={domain}>
                           <KernCell>{breakableAddress(domain)}</KernCell>
                           {/* Everyone who signs up through a domain becomes a judge. */}
-                          <KernCell>{roleLabels.gericht}</KernCell>
+                          <KernCell>{roleLabels.richter}</KernCell>
                           <KernCell>{court ?? "–"}</KernCell>
                           <KernCell variant="action">
                             <ConfirmDeleteButton

@@ -25,8 +25,26 @@ export type AuthUser = z.infer<typeof AuthUserSchema>;
 // Roles of users who sign up themselves through an allowed domain.
 export const SELF_SIGNUP_ROLES: UserRole[] = ["richter"];
 
+// The roles are independent: an administrator manages people and domains, a judge
+// ("richter") makes Terminanfragen. A user can have both, and an administrator is no judge
+// unless they also have that role.
 export function hasRole(user: AuthUser, role: UserRole): boolean {
-  return user.roles.includes("admin") || user.roles.includes(role);
+  return user.roles.includes(role);
+}
+
+// The roles that follow from the fields of the administration: a court makes a person a judge,
+// as a judge always has one and nobody else does.
+export function rolesFrom({
+  admin,
+  courtCode,
+}: {
+  admin: boolean;
+  courtCode: string | null;
+}): UserRole[] {
+  const roles: UserRole[] = [];
+  if (admin) roles.push("admin");
+  if (courtCode !== null) roles.push("richter");
+  return roles;
 }
 
 // The name is optional: without one it stays empty.

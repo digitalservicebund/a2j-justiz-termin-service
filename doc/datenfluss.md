@@ -9,7 +9,8 @@ wann sie gelöscht werden.
 ## Nutzergruppen
 
 - **Administrator:in:** gehört zum Betrieb der App, nicht zum Gericht. Meldet sich per Magic Link
-  an, verwaltet Nutzende und erlaubte Domains.
+  an, verwaltet Nutzende und erlaubte Domains. Ist nur dann auch Richter:in, wenn sie diese Rolle
+  zusätzlich hat; dann hat sie auch ein Gericht.
 - **Richter:in:** meldet sich per Magic Link an, erstellt Terminanfragen, lädt Verfahrensbeteiligte
   ein und wählt den Termin.
 - **Verfahrensbeteiligte (VB):** melden sich nicht an. Sie antworten über einen persönlichen
@@ -115,13 +116,16 @@ flowchart TB
     A0(["Administrator:in ist angemeldet<br>(siehe Login)"])
 
     A6["Seiten Person hinzufügen<br>(/admin/users/neu/richter, /admin/users/neu/admin):<br>Administrator:in legt Richter:innen<br>oder Administrator:innen an"]
-    A6D[("• Name (optional)<br>• E-Mail-Adresse<br>• Rolle (admin oder richter)<br>• Gericht (Pflicht bei Rolle richter,<br>Testgericht bei Rolle admin)")]:::data
+    A6D[("• Name (optional)<br>• E-Mail-Adresse<br>• Rollen (admin, richter oder beide)<br>• Gericht (genau dann, wenn die Person<br>Richter:in ist; bei Administrator:innen<br>optional)")]:::data
     A6DB["Gelöscht, wenn ein:e<br>Administrator:in das Konto löscht"]:::deletion
     A7["Seite Domain hinzufügen<br>(/admin/domains/neu):<br>Administrator:in gibt<br>eine Domain frei"]
     A7D[("• Domain<br>• Gericht der Domain")]:::data
     A7DB["Gelöscht, wenn ein:e<br>Administrator:in die Domain entfernt"]:::deletion
     A8["Seite Administration<br>(/admin):<br>Administrator:in löscht Personen<br>und Domains"]
     A8DB["Löscht auch Sessions, Magic Links,<br>Einstellungen und alle Terminanfragen<br>mit Verfahrensbeteiligten, Antworten<br>und Einladungen"]:::deletion
+    A9["Seite Person bearbeiten<br>(/admin/users/:id):<br>Administrator:in ändert Name,<br>Rolle admin und Gericht"]
+    A9D[("• Name (optional)<br>• Rollen<br>• Gericht")]:::data
+    A9DB["Ohne Gericht ist die Person keine<br>Richter:in mehr: Gericht gelöscht,<br>Einstellungen und Terminanfragen<br>bleiben bis zur Löschung des Kontos"]:::deletion
 
     A0 --> A6
     A6 -.- A6D -.- A6DB
@@ -129,6 +133,8 @@ flowchart TB
     A7 -.- A7D -.- A7DB
     A0 --> A8
     A8 -.- A8DB
+    A0 --> A9
+    A9 -.- A9D -.- A9DB
 ```
 
 ## Richter:in
