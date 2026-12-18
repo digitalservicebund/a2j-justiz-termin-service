@@ -32,7 +32,7 @@ env:
 
 jobs:
   scan:
-    name: Scan
+    name: trivy
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -61,7 +61,7 @@ jobs:
           # Specify multiple registries: try default GitHub registry, if too many requests, use the aws mirror.
           TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
         with:
-          # The loaded artifact has the local name without the registry, as the docker job tagged it.
+          # The loaded artifact has the local name without the registry, as build-image tagged it.
           image-ref: ${{ inputs.image-artifact != '' && format('{0}:{1}', env.CONTAINER_IMAGE_NAME, env.CONTAINER_IMAGE_VERSION) || format('{0}/{1}:{2}', env.CONTAINER_REGISTRY, env.CONTAINER_IMAGE_NAME, env.CONTAINER_IMAGE_VERSION) }}
           format: "sarif"
           # By default SARIF format enforces output of all vulnerabilities regardless of configured severities.
@@ -70,7 +70,7 @@ jobs:
           output: "trivy-results.sarif"
           severity: "CRITICAL,HIGH"
 
-      - name: Check trivy results
+      - name: Fail on HIGH or CRITICAL vulnerabilities
         run: |
           if grep -qE 'HIGH|CRITICAL' trivy-results.sarif; then
             echo "Vulnerabilities found:"
