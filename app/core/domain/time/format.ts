@@ -1,6 +1,6 @@
 import { toHoursAndMinutes } from "./time-of-day.ts";
 import type { TimeRange } from "./time-range.ts";
-import { berlinDay, TIME_ZONE } from "./time-zone.ts";
+import { berlinDay, inBerlin, TIME_ZONE } from "./time-zone.ts";
 
 // Everything shown to people is formatted here, in German and Berlin time. These use Intl only, so
 // they also work in the browser.
@@ -21,6 +21,7 @@ const dayWithWeekdayNumeric = intl({
   month: "2-digit",
   year: "numeric",
 });
+const dateNumeric = intl({ day: "2-digit", month: "2-digit", year: "numeric" });
 const time = intl({ hour: "2-digit", minute: "2-digit" });
 const weekday = intl({ weekday: "long" });
 const synchronizedAt = intl({
@@ -95,6 +96,18 @@ export const formatIsoWeekdays = (isoWeekday: number) => `${formatIsoWeekday(iso
 
 // "17. September 2026 um 09:00:00 MESZ"
 export const formatSynchronizedAt = (instant: Temporal.Instant) => synchronizedAt.format(instant);
+
+// "17.09.2026, 09:00 Uhr": a moment in a record, such as when a message went out.
+export const formatDateTime = (instant: Temporal.Instant) =>
+  `${dateNumeric.format(instant)}, ${time.format(instant)} Uhr`;
+
+const two = (value: number) => String(value).padStart(2, "0");
+
+// "2026-09-17-09-00" for a file name: sorts by time, and has no characters a file system rejects.
+export function formatFileTimestamp(instant: Temporal.Instant): string {
+  const { year, month, day, hour, minute } = inBerlin(instant);
+  return `${year}-${two(month)}-${two(day)}-${two(hour)}-${two(minute)}`;
+}
 
 const endsOnAnotherDay = ({ start, end }: TimeRange) => !berlinDay(start).equals(berlinDay(end));
 

@@ -364,7 +364,7 @@ describe("PersonAnswers", () => {
     renderPage("/overview/a1/verfahrensbeteiligte/u1/angaben");
 
     expect(await screen.findByRole("heading", { level: 1, name: "Person D" })).toBeVisible();
-    expect(screen.getByText("Hat über den allgemeinen Link geantwortet.")).toBeVisible();
+    expect(screen.getByText("Über den allgemeinen Link hinzugekommen.")).toBeVisible();
     expect(screen.queryByRole("heading", { name: "Einladung" })).toBeNull();
   });
 });

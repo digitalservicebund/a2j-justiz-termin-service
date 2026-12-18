@@ -110,7 +110,7 @@ export default function PersonAnswers() {
       title={who}
       subtitle={
         person.viaGeneralLink ? (
-          <KernBody className="kern-m-none">Hat über den allgemeinen Link geantwortet.</KernBody>
+          <KernBody className="kern-m-none">Über den allgemeinen Link hinzugekommen.</KernBody>
         ) : contact.length > 0 ? (
           <KernStack gap="xxs">
             {contact.map((line) => (

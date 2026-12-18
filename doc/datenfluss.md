@@ -207,6 +207,15 @@ flowchart TB
     R14 -.- R14S
     R13 --> R15
 
+    %% ===== Zusammenfassung =====
+    R16(["Seite der Terminanfrage:<br>Richter:in lädt die Zusammenfassung<br>als PDF herunter, als Vermerk<br>für die Akte (optional, ab der<br>Veröffentlichung)"])
+    R16S["Im PDF (zusammengestellt beim Download,<br>nicht gespeichert):<br>• Aktenzeichen, Gericht, Name der Richter:in,<br>Status, Termin, Rückmeldedatum,<br>Mindestdauer, Erstellungsdatum<br>• Zeitfenster mit der Antwort jeder VB<br>• Je VB: Name, E-Mail-Adresse, SAFE-ID<br>(soweit erfasst), Zeitpunkt der Antwort,<br>geteilte Abwesenheiten<br>• Je Einladung und Erinnerung:<br>Kanal, Zeitpunkt, Zustellstatus, Grund<br>einer gescheiterten Zustellung<br>Kein persönlicher Link, kein Universal-Link<br>Dateiname: Aktenzeichen und Zeitpunkt"]:::sent
+    R16DB["Die heruntergeladene Datei liegt<br>außerhalb der App (z. B. in der<br>E-Akte) und wird nicht von uns gelöscht"]:::deletion
+
+    R10 --> R16
+    R16 -.- R16S
+    R16S -.- R16DB
+
     %% ===== Löschung =====
     RDB["Keine automatische Löschung<br>Gelöscht mit dem Konto"]:::deletion
     RTODO["Gelöscht mit dem Konto<br>📋 TODO:<br>Automatische Löschung<br>30 Tage nach der<br>letzten Bearbeitung"]:::deletion

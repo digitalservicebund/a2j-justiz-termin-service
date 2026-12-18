@@ -113,7 +113,7 @@ export const personAnswersEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "needs-design",
         reason:
-          "Statt der Kontaktdaten „Hat über den allgemeinen Link geantwortet.“; keine Einladung",
+          "Statt der Kontaktdaten „Über den allgemeinen Link hinzugekommen.“; keine Einladung",
       },
       loaderData: { ...base, person: personD, invitations: null },
     },

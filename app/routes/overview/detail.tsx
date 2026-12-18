@@ -26,6 +26,7 @@ import { PUBLISHED, requireOwnAppointment } from "~/lib/auth/appointment-guard.s
 import {
   appointmentCalendarPath,
   appointmentPath,
+  appointmentSummaryPdfPath,
   confirmDraftPath,
   OVERVIEW_PATH,
   selectPath,
@@ -75,6 +76,7 @@ export async function loader({ request, params }: { request: Request } & Params)
       badge: describeStatus({ status: appointment.status, confirmedSlot }),
       termin: formatInstant(confirmedSlot.start),
       calendarPath: appointmentCalendarPath(id),
+      summaryPath: appointmentSummaryPdfPath(id),
       windows,
       people,
     };
@@ -98,6 +100,7 @@ export async function loader({ request, params }: { request: Request } & Params)
     }),
     selectUrl: selectPath(id),
     calendarPath: appointmentCalendarPath(id),
+    summaryPath: appointmentSummaryPdfPath(id),
     windows,
     people,
     surveyUrl: surveyUrl(origin, appointment.universalToken),
@@ -145,6 +148,17 @@ function Verhandlungsdaten({
   );
 }
 
+// The Zusammenfassung as a PDF, for the judge to file with the case.
+function SummaryDownload({ path }: Readonly<{ path: string }>) {
+  return (
+    // A file, not a page: the browser downloads it instead of the router navigating to it.
+    <KernLinkButton style="secondary" to={path} reloadDocument download>
+      <KernIcon name="download" />
+      <KernLabel>Zusammenfassung als PDF herunterladen</KernLabel>
+    </KernLinkButton>
+  );
+}
+
 function Zeitfenster({ windows }: Readonly<{ windows: TimeWindowRow[] }>) {
   return (
     <KernStack as="section" gap="sm" aria-labelledby="detail-zeitfenster" className="kern-w-full">
@@ -187,6 +201,7 @@ export default function OverviewDetail() {
               <Verhandlungsdaten {...facts} termin={detail.termin} />
               <People people={people} />
               <Zeitfenster windows={detail.windows} />
+              <SummaryDownload path={detail.summaryPath} />
               {!detail.past && (
                 <CalendarTeaser
                   audience="judge"
@@ -211,6 +226,7 @@ export default function OverviewDetail() {
               <Verhandlungsdaten {...facts} />
               <People people={people} notSent={result?.notSent} />
               <Zeitfenster windows={detail.windows} />
+              <SummaryDownload path={detail.summaryPath} />
               <CalendarTeaser
                 audience="judge"
                 dateSelected={false}

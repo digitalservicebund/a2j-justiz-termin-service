@@ -9,29 +9,12 @@ import { appointmentIdOf } from "~/lib/auth/appointment-guard.server";
 import { renderErvInvitationPdf } from "~/lib/erv/erv-invitation-pdf";
 import { requireEnv } from "~/lib/infra/env";
 import { logAudit } from "~/lib/infra/logging";
+import { fileName } from "~/lib/web/file-name";
 import { surveyUrl } from "~/lib/web/paths";
 import { badRequest, notFound } from "~/lib/web/responses";
 
-// "574 C 7/26" and "Person Ä" become "574-C-7-26" and "Person-Ae": a file name every system accepts.
-const UMLAUTS: Record<string, string> = {
-  ä: "ae",
-  ö: "oe",
-  ü: "ue",
-  Ä: "Ae",
-  Ö: "Oe",
-  Ü: "Ue",
-  ß: "ss",
-};
-const fileNamePart = (value: string) =>
-  value
-    .replaceAll(/[äöüÄÖÜß]/g, (umlaut) => UMLAUTS[umlaut] ?? "")
-    .normalize("NFD")
-    .replaceAll(/\p{M}/gu, "")
-    .replaceAll(/[^A-Za-z0-9]+/g, "-")
-    .replaceAll(/^-|-$/g, "");
-
 export const ervPdfFileName = (aktenzeichen: string, name: string | null) =>
-  `${["Einladung-Terminanfrage", aktenzeichen, name ?? ""].map(fileNamePart).filter(Boolean).join("-")}.pdf`;
+  fileName(["Einladung-Terminanfrage", aktenzeichen, name ?? ""], "pdf");
 
 // The invitation of one guest of the judge's own open Terminanfrage as a PDF, to send through the
 // ERV. It contains the guest's personal survey link, so it is never cached. Downloading it does not

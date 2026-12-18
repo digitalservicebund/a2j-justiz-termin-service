@@ -1,15 +1,11 @@
-import PDFDocument from "pdfkit";
 import QRCode from "qrcode";
 import SVGtoPDF from "svg-to-pdfkit";
 
 import logoSvg from "../../components/shared/bmjv-logo-light.svg?raw";
 import type { Slot } from "../../core/domain/availability.ts";
 import { formatRange, formatResponseDeadline } from "../../core/domain/time/format.ts";
+import { COLOR, createPdfDocument, MARGIN, MM, withLinkContents } from "../pdf/pdf-document.ts";
 import { PRODUCT_NAME } from "../web/page-meta.ts";
-// KERN's Fira Sans as TrueType: PDF cannot embed the WOFF2 files KERN ships (see fonts/OFL.txt).
-// Vite inlines them into the bundle as data URLs, so rendering does not read files at runtime.
-import fontRegular from "./fonts/FiraSans-Regular.ttf?inline";
-import fontBold from "./fonts/FiraSans-SemiBold.ttf?inline";
 
 export const TITLE = "Einladung zur Terminanfrage";
 export const REMINDER_TITLE = "Erinnerung an die Terminanfrage";
@@ -27,52 +23,6 @@ export const LOGO_ALT = "Bundesministerium der Justiz und für Verbraucherschutz
 export const QR_ALT = "QR-Code mit dem Link zur Terminanfrage";
 export const LINK_CONTENTS = "Link zur Terminanfrage";
 
-// Declares the document as PDF/UA-1. PDF/A-2 only allows the pdfuaid property in the XMP metadata
-// with an extension schema that describes it.
-const PDF_UA_METADATA = `
-<rdf:Description rdf:about="" xmlns:pdfaExtension="http://www.aiim.org/pdfa/ns/extension/" xmlns:pdfaSchema="http://www.aiim.org/pdfa/ns/schema#" xmlns:pdfaProperty="http://www.aiim.org/pdfa/ns/property#">
-  <pdfaExtension:schemas>
-    <rdf:Bag>
-      <rdf:li rdf:parseType="Resource">
-        <pdfaSchema:schema>PDF/UA Universal Accessibility Schema</pdfaSchema:schema>
-        <pdfaSchema:namespaceURI>http://www.aiim.org/pdfua/ns/id/</pdfaSchema:namespaceURI>
-        <pdfaSchema:prefix>pdfuaid</pdfaSchema:prefix>
-        <pdfaSchema:property>
-          <rdf:Seq>
-            <rdf:li rdf:parseType="Resource">
-              <pdfaProperty:name>part</pdfaProperty:name>
-              <pdfaProperty:valueType>Integer</pdfaProperty:valueType>
-              <pdfaProperty:category>internal</pdfaProperty:category>
-              <pdfaProperty:description>Indicates which part of ISO 14289 the document follows</pdfaProperty:description>
-            </rdf:li>
-          </rdf:Seq>
-        </pdfaSchema:property>
-      </rdf:li>
-    </rdf:Bag>
-  </pdfaExtension:schemas>
-</rdf:Description>
-<rdf:Description rdf:about="" xmlns:pdfuaid="http://www.aiim.org/pdfua/ns/id/">
-  <pdfuaid:part>1</pdfuaid:part>
-</rdf:Description>
-`;
-
-// Draws a text with `link` set, giving its link annotations (one per line) a description. pdfkit
-// leaves their Contents empty, which PDF/UA does not accept. A PDF text string must be a String
-// object: pdfkit writes a plain string as a PDF name.
-function withLinkContents(doc: PDFKit.PDFDocument, contents: string, draw: () => void) {
-  const link = doc.link;
-  doc.link = (x, y, w, h, url, options) =>
-    link.call(doc, x, y, w, h, url, {
-      ...options,
-      Contents: new String(contents) as unknown as string,
-    });
-  try {
-    draw();
-  } finally {
-    doc.link = link;
-  }
-}
-
 export type ErvInvitationPdf = {
   aktenzeichen: string;
   // The name of the court. Older Terminanfragen have none.
@@ -89,24 +39,9 @@ export type ErvInvitationPdf = {
   reminder?: boolean;
 };
 
-// KERN colours, as in the e-mails.
-const COLOR = {
-  text: "#131525",
-  muted: "#51577a",
-  action: "#2044aa",
-  border: "#c0c3d5",
-  noteBackground: "#f2f3f7",
-};
-
-// A4 in points, with 20 mm margins.
-const MARGIN = 57;
-const MM = 72 / 25.4;
 const LOGO_WIDTH = 50 * MM;
 const QR_SIZE = 40 * MM;
 const GAP = 16;
-
-const fontData = (dataUrl: string) =>
-  Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
 
 type Square = { x: number; y: number; size: number };
 
@@ -147,28 +82,7 @@ export function renderErvInvitationPdf({
 }: ErvInvitationPdf): Promise<Buffer> {
   const title = reminder ? REMINDER_TITLE : TITLE;
   const heading = reminder ? reminderHeading(court) : HEADING;
-  const doc = new PDFDocument({
-    size: "A4",
-    margin: MARGIN,
-    // No standard font: PDF/A requires every font to be embedded.
-    font: null as unknown as string,
-    subset: "PDF/A-2b",
-    pdfVersion: "1.7",
-    tagged: true,
-    displayTitle: true,
-    lang: "de-DE",
-    info: { Title: title, Subject: `Aktenzeichen ${aktenzeichen}`, Author: PRODUCT_NAME },
-  });
-  doc.appendXML(PDF_UA_METADATA);
-  doc.registerFont("regular", fontData(fontRegular));
-  doc.registerFont("bold", fontData(fontBold));
-
-  const chunks: Buffer[] = [];
-  doc.on("data", (chunk: Buffer) => chunks.push(chunk));
-  const done = new Promise<Buffer>((resolve, reject) => {
-    doc.on("end", () => resolve(Buffer.concat(chunks)));
-    doc.on("error", reject);
-  });
+  const { doc, done } = createPdfDocument({ title, subject: `Aktenzeichen ${aktenzeichen}` });
 
   const left = MARGIN;
   const width = doc.page.width - 2 * MARGIN;
