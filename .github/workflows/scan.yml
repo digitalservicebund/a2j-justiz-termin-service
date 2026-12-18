@@ -17,6 +17,13 @@ on:
         description: "Version of the container image to scan"
         type: string
         default: latest
+      image-artifact:
+        description: >
+          Name of an artifact of the calling run with the image as `image.tar.gz` (`docker save`).
+          If set, the job scans that image instead of pulling it from the registry, so it can run
+          before the image is pushed.
+        type: string
+        default: ""
 
 env:
   CONTAINER_REGISTRY: ghcr.io
@@ -25,7 +32,7 @@ env:
 
 jobs:
   scan:
-    name: Scan
+    name: trivy
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -36,6 +43,16 @@ jobs:
         with:
           fetch-depth: 0
 
+      - name: Download Docker image artifact
+        if: ${{ inputs.image-artifact != '' }}
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ inputs.image-artifact }}
+
+      - name: Load Docker image
+        if: ${{ inputs.image-artifact != '' }}
+        run: docker load --input image.tar.gz
+
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
@@ -44,7 +61,8 @@ jobs:
           # Specify multiple registries: try default GitHub registry, if too many requests, use the aws mirror.
           TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
         with:
-          image-ref: ${{ env.CONTAINER_REGISTRY }}/${{ env.CONTAINER_IMAGE_NAME }}:${{ env.CONTAINER_IMAGE_VERSION }}
+          # The loaded artifact has the local name without the registry, as build-image tagged it.
+          image-ref: ${{ inputs.image-artifact != '' && format('{0}:{1}', env.CONTAINER_IMAGE_NAME, env.CONTAINER_IMAGE_VERSION) || format('{0}/{1}:{2}', env.CONTAINER_REGISTRY, env.CONTAINER_IMAGE_NAME, env.CONTAINER_IMAGE_VERSION) }}
           format: "sarif"
           # By default SARIF format enforces output of all vulnerabilities regardless of configured severities.
           # To override this set limit-severities-for-sarif to true.
@@ -52,7 +70,7 @@ jobs:
           output: "trivy-results.sarif"
           severity: "CRITICAL,HIGH"
 
-      - name: Check trivy results
+      - name: Fail on HIGH or CRITICAL vulnerabilities
         run: |
           if grep -qE 'HIGH|CRITICAL' trivy-results.sarif; then
             echo "Vulnerabilities found:"

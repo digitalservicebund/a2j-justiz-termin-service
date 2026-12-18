@@ -20,7 +20,7 @@ env:
   CONTAINER_IMAGE_VERSION: ${{ github.sha }}
 
 jobs:
-  # The checks, the E2E shards and the Docker build run as parallel jobs, so the slowest of them
+  # The checks, the E2E shards and the image build run as parallel jobs, so the slowest of them
   # sets the duration instead of their sum.
   checks:
     runs-on: ubuntu-latest
@@ -30,19 +30,19 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
-      - name: Setup pnpm
+      - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - name: Setup Node
+      - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version-file: .tool-versions
           cache: pnpm
 
-      - name: Perform a clean install of node dependencies
+      - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
-      - name: Check build
+      - name: Build
         run: pnpm build
 
       - name: Typecheck
@@ -86,16 +86,16 @@ jobs:
       - name: Checkout code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 
-      - name: Setup pnpm
+      - name: Set up pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
-      - name: Setup Node
+      - name: Set up Node
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
         with:
           node-version-file: .tool-versions
           cache: pnpm
 
-      - name: Perform a clean install of node dependencies
+      - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: Run Playwright E2E tests
@@ -128,7 +128,7 @@ jobs:
       #          name: playwright-a11y-test-results
       #          path: tests/a11y/playwright-report
 
-  docker:
+  build-image:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -139,6 +139,10 @@ jobs:
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+        with:
+          # The hosted runner is discarded after the job. Removing the builder only cost time
+          # (about 12 s), and later jobs wait for this one.
+          cleanup: false
 
       # A new date makes the build run `apk upgrade` again instead of reusing the cached layer.
       - name: Get date for the Alpine upgrade
@@ -157,7 +161,7 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Save Docker image to artifact
+      - name: Save Docker image
         run: docker save ${{ env.IMAGE_NAME }}:${{ github.sha }} | gzip > image.tar.gz
 
       - name: Upload Docker image artifact
@@ -167,21 +171,21 @@ jobs:
           path: image.tar.gz
           retention-days: 1
 
-  build-and-push-image:
+  # After the checks, the E2E shards and build-image, three jobs run side by side: this one
+  # publishes and signs the image, vulnerability-scan checks the image artifact, and create-sbom
+  # starts as soon as the image is pushed. Staging waits for the first two only.
+  publish-image:
     runs-on: ubuntu-latest
     if: ${{ github.ref == 'refs/heads/main' }}
     needs:
       - checks
       - e2e
-      - docker
+      - build-image
     permissions:
       contents: read
       id-token: write
       packages: write
     steps:
-      - name: Checkout code
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
-
       - name: Download Docker image artifact
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
         with:
@@ -190,17 +194,11 @@ jobs:
       - name: Load Docker image
         run: docker load --input image.tar.gz
 
-      - name: Generate cosign vulnerability scan record
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        env:
-          TRIVY_USERNAME: ${{ github.actor }}
-          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
-          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
+      # The same Trivy version that aquasecurity/trivy-action v0.36.0 installs.
+      - name: Install Trivy
+        uses: aquasecurity/setup-trivy@3fb12ec12f41e471780db15c232d5dd185dcb514 # v0.2.6
         with:
-          image-ref: ${{ env.IMAGE_NAME }}:${{ github.sha }}
-          scanners: "vuln"
-          format: "cosign-vuln"
-          output: "vulnerabilities.json"
+          version: v0.70.0
 
       - name: Install cosign
         uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
@@ -212,29 +210,58 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Push image
+      # Trivy scans the loaded image in the background while the image is pushed and signed. The
+      # attestation then waits for its result. `wait` fails the step if Trivy failed.
+      - name: Push, sign and attest the image
+        env:
+          LOCAL_IMAGE: ${{ env.IMAGE_NAME }}:${{ github.sha }}
+          REMOTE_IMAGE: ghcr.io/${{ env.IMAGE_NAME }}
+          TRIVY_USERNAME: ${{ github.actor }}
+          TRIVY_PASSWORD: ${{ secrets.GITHUB_TOKEN }}
+          TRIVY_DB_REPOSITORY: ghcr.io/aquasecurity/trivy-db,public.ecr.aws/aquasecurity/trivy-db
         run: |
-          docker tag ${{ env.IMAGE_NAME }}:${{ github.sha }} ghcr.io/${{ env.IMAGE_NAME }}
-          docker tag ${{ env.IMAGE_NAME }}:${{ github.sha }} ghcr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}
-          docker push --all-tags ghcr.io/${{ env.IMAGE_NAME }}
+          trivy image --quiet --scanners vuln --format cosign-vuln --output vulnerabilities.json "$LOCAL_IMAGE" &
+          trivy_pid=$!
+
+          docker tag "$LOCAL_IMAGE" "$REMOTE_IMAGE"
+          docker tag "$LOCAL_IMAGE" "$REMOTE_IMAGE:$GITHUB_SHA"
+          docker push --all-tags "$REMOTE_IMAGE"
+          cosign sign --yes "$REMOTE_IMAGE:$GITHUB_SHA"
+
+          wait "$trivy_pid"
+          cosign attest --yes --replace --predicate vulnerabilities.json --type vuln "$REMOTE_IMAGE:$GITHUB_SHA"
+
+  # Nothing waits for the SBOM, so it is created next to the deployments.
+  create-sbom:
+    runs-on: ubuntu-latest
+    if: ${{ github.ref == 'refs/heads/main' }}
+    needs: [publish-image]
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Login to container registry
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: "ghcr.io"
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create SBOM
         uses: digitalservicebund/create-sbom@5365b07036309e607f32224b34fff7def9ef4d59 # main branch, latest full commit SHA
         with:
           image_name: ${{ env.IMAGE_NAME }}:${{ github.sha }}
 
-      - name: Sign the published Docker image
-        run: cosign sign --yes ghcr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}
-
-      - name: Attest the vulnerability scan
-        run: cosign attest --yes --replace --predicate vulnerabilities.json --type vuln ghcr.io/${{ env.IMAGE_NAME }}:${{ github.sha }}
-
+  # Scans the image artifact of the build-image job instead of the pushed image, so it runs next to
+  # publish-image instead of after it.
   vulnerability-scan:
-    name: Vulnerability Scan
-    needs: [build-and-push-image]
+    name: vulnerability-scan
+    if: ${{ github.ref == 'refs/heads/main' }}
+    needs: [build-image]
     uses: ./.github/workflows/scan.yml
     with:
       image-version: ${{ github.sha }}
+      image-artifact: docker-build
     secrets: inherit
     permissions:
       contents: read
@@ -247,9 +274,9 @@ jobs:
     concurrency:
       group: deploy-staging-${{ github.repository }}
       cancel-in-progress: false
-    needs: [build-and-push-image, vulnerability-scan]
+    needs: [publish-image, vulnerability-scan]
     steps:
-      - name: Deploy latest container image
+      - name: Deploy the image of this commit
         uses: digitalservicebund/argocd-deploy@355b2c4b9d9191a5048c8307f13e1cfc05150387 # v1.3.0
         with:
           environment: staging
@@ -272,7 +299,7 @@ jobs:
       cancel-in-progress: false
     needs: [deploy-staging]
     steps:
-      - name: Deploy latest container image
+      - name: Deploy the image of this commit
         uses: digitalservicebund/argocd-deploy@355b2c4b9d9191a5048c8307f13e1cfc05150387 # v1.3.0
         with:
           environment: production
@@ -297,16 +324,16 @@ jobs:
 #      - name: Checkout code
 #        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
 #
-#      - name: Setup pnpm
+#      - name: Set up pnpm
 #        uses: pnpm/action-setup@v4
 #
-#      - name: Setup Node
+#      - name: Set up Node
 #        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
 #        with:
 #          node-version-file: .tool-versions
 #          cache: pnpm
 #
-#      - name: Perform a clean install of node dependencies
+#      - name: Install dependencies
 #        run: pnpm install --frozen-lockfile --ignore-scripts
 #
 #      - name: Cache Playwright dependencies
@@ -339,7 +366,7 @@ jobs:
 #  send-pipeline-failure-to-slack:
 #    name: Send failure message to Slack
 #    needs:
-#      [build, build-and-push-image, deploy-staging-stackit, e2e-test-staging]
+#      [build, publish-image, deploy-staging-stackit, e2e-test-staging]
 #    if: always() && failure() && github.ref == 'refs/heads/main'
 #    runs-on: ubuntu-latest
 #    steps:
