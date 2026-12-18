@@ -107,7 +107,6 @@ export default function NewDomain() {
               hint="Personen, die sich über diese Domain neu anmelden, erhalten dieses Gericht."
               groups={groups}
               defaultValue={result?.courtCode || null}
-              emptyLabel="Bitte auswählen"
               error={result?.errors.court}
             />
           </FieldColumn>

@@ -150,15 +150,8 @@ describe("adding a person", () => {
     const alert = await screen.findByRole("alert");
     expect(alert).toHaveTextContent("Gericht der Domain vorausgewählt");
     expect(alert).toHaveTextContent("court-x.example.com");
-    // Once JavaScript runs, the court is a searchable list that shows the name and submits the code.
-    await vi.waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue(
-        "Amtsgericht Biberach an der Riß",
-      ),
-    );
-    expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue(
-      "Amtsgericht Biberach an der Riß",
-    );
+    // The court field shows the name of the court and submits its code.
+    expect(await screen.findByText("Amtsgericht Biberach an der Riß")).toBeInTheDocument();
     expect(document.querySelector('input[name="courtCode"]')).toHaveValue("B2402");
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Judge D");
   });
@@ -194,11 +187,9 @@ describe("editing a person", () => {
 
     expect(await screen.findByText("judge.b@example.com")).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Name" })).toHaveValue("Judge B");
-    await vi.waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue(
-        "Amtsgericht Biberach an der Riß",
-      ),
-    );
+    // The court field shows the name of the court and submits its code.
+    expect(await screen.findByText("Amtsgericht Biberach an der Riß")).toBeInTheDocument();
+    expect(document.querySelector('input[name="courtCode"]')).toHaveValue("B2402");
     expect(document.querySelector('input[name="courtCode"]')).toHaveValue("B2402");
     expect(screen.queryByRole("textbox", { name: "E‑Mail-Adresse" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Benutzer löschen" })).toBeVisible();
@@ -250,11 +241,9 @@ describe("domains", () => {
     vi.mocked(getAllowedDomain).mockResolvedValue({ domain: "example.com", courtCode: "B2402" });
     renderAt("/admin/domains/example.com");
 
-    await vi.waitFor(() =>
-      expect(screen.getByRole("combobox", { name: "Gericht" })).toHaveValue(
-        "Amtsgericht Biberach an der Riß",
-      ),
-    );
+    // The court field shows the name of the court and submits its code.
+    expect(await screen.findByText("Amtsgericht Biberach an der Riß")).toBeInTheDocument();
+    expect(document.querySelector('input[name="courtCode"]')).toHaveValue("B2402");
     expect(document.querySelector('input[name="courtCode"]')).toHaveValue("B2402");
   });
 });
