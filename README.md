@@ -75,6 +75,13 @@ the server only, so an e-mail keeps its entry next to its template as
 and [`app/routes/kitchen-sink/email-entries.server.ts`](app/routes/kitchen-sink/email-entries.server.ts)
 lists them.
 
+After the e-mails come the PDFs of the app, built the same way. A variant opens as the PDF itself in
+the browser (`/verhandlungstermin-finder/kitchen-sink/pdf/<pdf>/<variant>`). A PDF keeps its entry
+next to its renderer as `<renderer>.kitchen-sink.server.ts`, for example
+[`app/lib/pdf/terminanfrage-summary-pdf.kitchen-sink.server.ts`](app/lib/pdf/terminanfrage-summary-pdf.kitchen-sink.server.ts),
+and [`app/routes/kitchen-sink/pdf-entries.server.ts`](app/routes/kitchen-sink/pdf-entries.server.ts)
+lists them.
+
 The kitchen sink is available in every environment, production included. It shows fixture data
 only, never real data.
 
@@ -256,6 +263,7 @@ app/
 │   ├── auth/               # Better Auth setup and the route guards (uses adapters)
 │   ├── calendar/           # iCalendar files for mails and the calendar feed
 │   ├── email/              # Mail templates and delivery
+│   ├── pdf/                # PDF/A and PDF/UA documents: shared setup, fonts, the Zusammenfassung
 │   └── erv/                # ERV invitations: the PDF and sending through the Basisdienst: ERV Versand
 ├── components/             # Reusable UI components
 │   └── shared/             # AppShell, Breadcrumb, FlowPage, ReviewPage, NextSteps, ...
@@ -270,8 +278,8 @@ Keep `doc/datenfluss.md` up to date: update it in the same pull request whenever
 sends or deletes personal data, or changes how long it is kept.
 
 Imports point one way. `core` imports no other layer. `adapters` use `core`, `database` and
-`lib/infra`; the session adapter also uses `lib/auth`. `lib/calendar`, `lib/email` and `lib/erv`
-never import `adapters`: they take the types they need from `core`, and loaders pass them what
+`lib/infra`; the session adapter also uses `lib/auth`. `lib/calendar`, `lib/email`, `lib/erv` and
+`lib/pdf` never import `adapters`: they take the types they need from `core`, and loaders pass them what
 the adapters read. Only `lib/auth` calls adapters.
 
 Unit tests live next to their source as `*.test.ts(x)` (e.g. `components/shared/FlowPage.test.tsx`).
@@ -279,7 +287,7 @@ Shared test helpers live in `tests/` and are imported with `~tests/…`.
 
 Each layer has one import style, enforced by oxlint:
 
-- `adapters`, `core`, `database`, `lib`, `scripts` and `server.js`: relative imports with the `.ts` extension (`../database/database.ts`), never `~/`. Node loads this code directly and does not resolve `~/`. The exception is `lib/email`, which imports the mail logo with Vite's `?inline`, so it only runs inside the app bundle and Vitest.
+- `adapters`, `core`, `database`, `lib`, `scripts` and `server.js`: relative imports with the `.ts` extension (`../database/database.ts`), never `~/`. Node loads this code directly and does not resolve `~/`. The exceptions are `lib/email`, which imports the mail logo, and `lib/pdf`, which imports the fonts, with Vite's `?inline`, so they only run inside the app bundle and Vitest.
 - `routes`, `components` and the files in `app/` itself: `~/` for other folders (`~/lib/infra/env`), `./` for the same folder, no `../` and no `.ts` extension.
 
 ### Styling

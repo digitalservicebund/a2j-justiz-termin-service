@@ -16,19 +16,25 @@ import {
   KernTableBody,
   KernTableHead,
 } from "~/components/shared/kern/KernTable";
-import { kitchenSinkEmailPath, kitchenSinkStatePath } from "~/lib/web/paths";
+import { kitchenSinkEmailPath, kitchenSinkPdfPath, kitchenSinkStatePath } from "~/lib/web/paths";
 
 import { kitchenSinkEmailEntries } from "./email-entries.server";
 import { summarizeEmailEntry } from "./email-entry";
 import { kitchenSinkEntries } from "./entries";
 import { type DesignStatus, figmaNode } from "./entry";
 import { notBuiltScreens } from "./not-built";
+import { kitchenSinkPdfEntries } from "./pdf-entries.server";
+import { summarizePdfEntry } from "./pdf-entry";
 
 import "./kitchen-sink.css";
 
-// The e-mails render on the server only, so the page gets their titles, subjects and statuses here.
+// The e-mails and PDFs render on the server only, so the page gets their titles, subjects and
+// statuses here.
 export function loader() {
-  return { emails: kitchenSinkEmailEntries.map(summarizeEmailEntry) };
+  return {
+    emails: kitchenSinkEmailEntries.map(summarizeEmailEntry),
+    pdfs: kitchenSinkPdfEntries.map(summarizePdfEntry),
+  };
 }
 
 const statusBadges: Record<DesignStatus["kind"], { type: KernBadgeType; text: string }> = {
@@ -108,7 +114,7 @@ function StatesTable({ caption, rows }: Readonly<{ caption: string; rows: StateR
 }
 
 export default function KitchenSink() {
-  const { emails } = useLoaderData<typeof loader>();
+  const { emails, pdfs } = useLoaderData<typeof loader>();
   return (
     <AppShell breadcrumbs={[{ label: "Kitchen Sink" }]}>
       <DefaultPage width="wide">
@@ -160,6 +166,26 @@ export default function KitchenSink() {
                   detail: `Betreff: ${state.subject}`,
                   // The preview is a resource route with a document of its own.
                   link: { to: kitchenSinkEmailPath(email.id, state.id), reloadDocument: true },
+                  status: state.status,
+                  figma: state.figma,
+                }))}
+              />
+            </KernStack>
+          ))}
+
+          {pdfs.map((pdf) => (
+            <KernStack as="section" gap="sm" key={pdf.id} aria-labelledby={`pdf-${pdf.id}`}>
+              <KernHeading size="large" level={2} id={`pdf-${pdf.id}`}>
+                {pdf.title}
+              </KernHeading>
+              <KernBody className="kern-m-none">{pdf.madeWhen}</KernBody>
+              <StatesTable
+                caption={`Varianten: ${pdf.title}`}
+                rows={pdf.states.map((state) => ({
+                  id: state.id,
+                  title: state.title,
+                  // The preview is a PDF, not a page of the app.
+                  link: { to: kitchenSinkPdfPath(pdf.id, state.id), reloadDocument: true },
                   status: state.status,
                   figma: state.figma,
                 }))}

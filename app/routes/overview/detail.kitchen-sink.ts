@@ -1,5 +1,10 @@
 import { formatInstant } from "~/core/domain/time/format";
-import { appointmentCalendarPath, selectPath, surveyUrl } from "~/lib/web/paths";
+import {
+  appointmentCalendarPath,
+  appointmentSummaryPdfPath,
+  selectPath,
+  surveyUrl,
+} from "~/lib/web/paths";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
 import { deadlineDiffers, figma } from "~/routes/kitchen-sink/fixtures";
 
@@ -26,12 +31,14 @@ const base = {
 };
 
 const calendarPath = appointmentCalendarPath(id);
+const summaryPath = appointmentSummaryPdfPath(id);
 
 const open = {
   ...base,
   state: "open" as const,
   progress: "noAnswers" as const,
   calendarPath,
+  summaryPath,
   selectUrl: selectPath(id),
   surveyUrl: surveyUrl("https://example.com", "kitchen-sink-token"),
   people: peopleWithoutAnswers,
@@ -52,6 +59,7 @@ const common = [
   "Zeitfenster-Tabelle mit Wochentag im Datum",
   "Seitenleiste mit zusätzlichem Punkt „Kalender“",
   "„Keine Rückmeldung“ großgeschrieben",
+  "Button „Zusammenfassung als PDF herunterladen“ unter den Zeitfenstern (Figma hat ihn nicht)",
 ].join("; ");
 
 // The survey link sits below the banner in every open state but the first, where Figma has it in
@@ -135,6 +143,7 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
         ...base,
         state: "confirmed",
         calendarPath,
+        summaryPath,
         past: false,
         badge: describeStatus({ status: "confirmed", confirmedSlot: upcomingSlot }),
         termin: formatInstant(upcomingSlot.start),
@@ -149,6 +158,7 @@ export const overviewDetailEntry = kitchenSinkEntry<typeof route>({
         ...base,
         state: "confirmed",
         calendarPath,
+        summaryPath,
         past: true,
         badge: describeStatus({ status: "confirmed", confirmedSlot: pastSlot }),
         termin: formatInstant(pastSlot.start),

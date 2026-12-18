@@ -97,6 +97,9 @@ export const surveyAbsencePath = (
 // Calendar files to download: the judge's events of one Terminanfrage, and the windows a guest
 // said they are available in.
 export const appointmentCalendarPath = (id: string) => `${appointmentPath(id)}/terminanfrage.ics`;
+// The Zusammenfassung of one Terminanfrage, for the judge to file with the case.
+export const appointmentSummaryPdfPath = (id: string) =>
+  `${appointmentPath(id)}/zusammenfassung.pdf`;
 export const surveyCalendarPath = (token: string, participantId: string) =>
   `${surveyPath(token)}/terminblocker.ics?teilnehmer=${segment(participantId)}`;
 
@@ -115,6 +118,9 @@ export const kitchenSinkStatePath = (entryId: string, stateId: string) =>
 // The preview of an e-mail in one of its variants.
 export const kitchenSinkEmailPath = (entryId: string, stateId: string) =>
   `${KITCHEN_SINK_PATH}/e-mail/${segment(entryId)}/${segment(stateId)}`;
+// A PDF of the app in one of its variants.
+export const kitchenSinkPdfPath = (entryId: string, stateId: string) =>
+  `${KITCHEN_SINK_PATH}/pdf/${segment(entryId)}/${segment(stateId)}`;
 
 // The judge's settings, and the page of one Sitzungstag. NEW_ITEM stands for a new one.
 export const SETTINGS_PATH = "/einstellungen";

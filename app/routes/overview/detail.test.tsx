@@ -577,6 +577,28 @@ describe("OverviewDetail", () => {
     },
   );
 
+  // A draft never gets here: the loader sends it to its review.
+  it.each([
+    ["an open appointment", open],
+    ["a confirmed appointment", confirmed],
+    ["a past appointment", past],
+  ])(
+    "offers the Zusammenfassung of %s as a PDF after the time windows",
+    async (_name, appointment) => {
+      vi.mocked(getAppointment).mockResolvedValue(appointment);
+
+      renderDetail();
+
+      const link = await screen.findByRole("link", {
+        name: "Zusammenfassung als PDF herunterladen",
+      });
+      expect(link).toHaveAttribute("href", "/overview/a1/zusammenfassung.pdf");
+      expect(link).toHaveAttribute("download");
+      const windows = screen.getByRole("heading", { level: 2, name: "Zeitfenster" });
+      expect(windows.compareDocumentPosition(link)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
+    },
+  );
+
   it("offers no calendar file for a past appointment", async () => {
     vi.mocked(getAppointment).mockResolvedValue(past);
 

@@ -14,6 +14,8 @@ import {
   formatResponseDeadline,
   formatRangeLong,
   formatSynchronizedAt,
+  formatDateTime,
+  formatFileTimestamp,
   formatTime,
   formatWeekday,
   formatWeekdayOfCalendarDay,
@@ -156,5 +158,20 @@ describe("formatIsoWeekdays", () => {
       "Donnerstags",
       "Freitags",
     ]);
+  });
+});
+
+describe("formatDateTime and formatFileTimestamp", () => {
+  it.each([
+    // Summer time: UTC+2.
+    ["2026-09-17T07:05:00Z", "17.09.2026, 09:05 Uhr", "2026-09-17-09-05"],
+    // Winter time: UTC+1.
+    ["2026-12-18T13:30:00Z", "18.12.2026, 14:30 Uhr", "2026-12-18-14-30"],
+    // Shortly after midnight in Berlin, the UTC day is still the day before.
+    ["2026-12-31T23:15:00Z", "01.01.2027, 00:15 Uhr", "2027-01-01-00-15"],
+  ])("%s is %s, or %s in a file name", (iso, dateTime, fileTimestamp) => {
+    const instant = Temporal.Instant.from(iso);
+    expect(formatDateTime(instant)).toBe(dateTime);
+    expect(formatFileTimestamp(instant)).toBe(fileTimestamp);
   });
 });

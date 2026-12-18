@@ -30,6 +30,7 @@ export default [
     "routes/overview/erv-pdf.ts",
   ),
   route("overview/:appointmentId/terminanfrage.ics", "routes/overview/calendar-file.ts"),
+  route("overview/:appointmentId/zusammenfassung.pdf", "routes/overview/summary-pdf.ts"),
   route("overview/:appointmentId/confirm", "routes/draft/confirm.tsx"),
   route("overview/:appointmentId/created", "routes/draft/created.tsx"),
   route("einstellungen", "routes/settings/settings.tsx"),
@@ -54,6 +55,7 @@ export default [
   route("kitchen-sink", "routes/kitchen-sink/kitchen-sink.tsx"),
   route("kitchen-sink/:entryId/:stateId", "routes/kitchen-sink/state.tsx"),
   route("kitchen-sink/e-mail/:entryId/:stateId", "routes/kitchen-sink/email.ts"),
+  route("kitchen-sink/pdf/:entryId/:stateId", "routes/kitchen-sink/pdf.ts"),
   route("api/auth/*", "routes/auth.ts"),
 
   route("health", "routes/health/health.ts"),
