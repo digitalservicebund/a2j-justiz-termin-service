@@ -38,7 +38,7 @@ function sitzungstagWarning(
   date: string,
   sitzungstage: readonly SitzungstagEntry[],
 ) {
-  const weekdays = [...sitzungstage].sort(compareSitzungstage).map((entry) => entry.weekday);
+  const weekdays = sitzungstage.toSorted(compareSitzungstage).map((entry) => entry.weekday);
   const names = joinGerman(weekdays.map(formatIsoWeekday));
   const yours =
     weekdays.length === 1

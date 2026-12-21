@@ -86,6 +86,14 @@ const cells = (row: HTMLElement) =>
     .slice(0, 4)
     .map((cell) => cell.textContent);
 
+// A <search> landmark, by its name. Testing Library's aria-query does not give <search> its role
+// yet, so it is found by its label and checked to be the element.
+async function findSearch(name: string) {
+  const landmark = await screen.findByLabelText(name, { selector: "search" });
+  expect(landmark.tagName).toBe("SEARCH");
+  return landmark;
+}
+
 describe("the administration page", () => {
   it("has a hidden page heading and the sections Personen and Domains", async () => {
     renderAt("/admin");
@@ -167,8 +175,8 @@ describe("the administration page", () => {
   it("sorts and filters each table with a form that keeps the choice of the other", async () => {
     renderAt("/admin?sortierung=name-z-a&rolle=admin&gericht=testgericht&domain-sortierung=z-a");
 
-    const people = await screen.findByRole("form", { name: "Personen sortieren und filtern" });
-    expect(people).toHaveAttribute("method", "get");
+    const people = await findSearch("Personen sortieren und filtern");
+    expect(people.querySelector("form")).toHaveAttribute("method", "get");
     expect(within(people).getByRole("combobox", { name: "Sortieren" })).toHaveValue("name-z-a");
     expect(within(people).getByRole("combobox", { name: "Rolle" })).toHaveValue("admin");
     expect(within(people).getByRole("combobox", { name: "Gericht" })).toHaveValue("testgericht");
@@ -206,7 +214,7 @@ describe("the administration page", () => {
     ).toEqual(["Alle Gerichte", "Nur echte Gerichte", "Nur Testgericht"]);
     expect(people.querySelector("input[type=hidden]")).toHaveAttribute("value", "z-a");
 
-    const domains = screen.getByRole("form", { name: "Domains sortieren" });
+    const domains = await findSearch("Domains sortieren");
     expect(within(domains).getByRole("combobox", { name: "Sortieren" })).toHaveValue("z-a");
     expect(
       within(within(domains).getByRole("combobox", { name: "Sortieren" }))
@@ -229,7 +237,7 @@ describe("the administration page", () => {
     renderAt("/admin?domain-sortierung=z-a");
     const user = userEvent.setup();
 
-    const people = await screen.findByRole("form", { name: "Personen sortieren und filtern" });
+    const people = await findSearch("Personen sortieren und filtern");
     await user.selectOptions(within(people).getByRole("combobox", { name: "Rolle" }), "richter");
 
     await vi.waitFor(() =>

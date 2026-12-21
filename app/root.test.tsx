@@ -92,6 +92,18 @@ describe("root layout title", () => {
   });
 });
 
+describe("root layout head", () => {
+  it("names both colour schemes before the styles load, and follows the system text size", async () => {
+    renderLayout();
+    await screen.findByText("content");
+    expect(document.querySelector('meta[name="color-scheme"]')).toHaveAttribute(
+      "content",
+      "light dark",
+    );
+    expect(document.querySelector('meta[name="text-scale"]')).toHaveAttribute("content", "scale");
+  });
+});
+
 describe("root loader", () => {
   const args = {
     request: new Request("http://localhost:3000/"),

@@ -125,7 +125,7 @@ export const adminEntry = kitchenSinkEntry<typeof route>({
           domainSort: "z-a",
         },
         users: [team[3]!, team[2]!],
-        domains: [...domains].reverse(),
+        domains: domains.toReversed(),
       },
     },
     // The dialogs open from the trash icons; the link to the state opens one through its id.

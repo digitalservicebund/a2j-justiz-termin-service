@@ -21,3 +21,15 @@ body {
   color: var(--kern-color-layout-text-default-contextual);
   font-family: var(--kern-typography-font-family-default);
 }
+
+/* A modal dialog keeps scrolling to itself: neither scrolling inside it once it reaches its end nor
+   scrolling on the backdrop moves the page behind it. The backdrop needs overflow: hidden, else
+   overscroll-behavior does nothing there. */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  overflow: hidden;
+  overscroll-behavior: contain;
+}

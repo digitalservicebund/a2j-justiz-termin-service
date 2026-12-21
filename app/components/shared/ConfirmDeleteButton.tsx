@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef } from "react";
 import { Form, useNavigation } from "react-router";
 
+import { supportsInvokerCommands } from "~/lib/web/invoker-commands";
+
 import { KernButton } from "./kern/KernButton";
 import { KernIcon } from "./kern/KernIcon";
 
@@ -13,8 +15,10 @@ import "./ConfirmDeleteButton.css";
 // The changes: KERN markup and the danger colour instead of Tailwind, a small icon button that opens
 // it, German texts passed in, no error message (the actions here treat something already deleted as
 // done), and the dialog opens when the address names it (#id), so the kitchen sink can show it.
-// A native <dialog> opened with showModal(): the browser keeps the focus inside, Escape closes it
-// and the focus goes back to the icon. It needs JavaScript, which the administration expects.
+// A native modal <dialog>: the browser keeps the focus inside, Escape closes it and the focus goes
+// back to the icon. The buttons open and close it with invoker commands (command, commandfor), so
+// they work before the page hydrates; browsers without them get the same from the click handlers.
+// "Abbrechen", the safe choice, is its first button, so it takes the focus when the dialog opens.
 export function ConfirmDeleteButton({
   id,
   label,
@@ -50,7 +54,11 @@ export function ConfirmDeleteButton({
         className="kern-btn--x-small"
         aria-label={label}
         aria-haspopup="dialog"
-        onClick={() => dialogRef.current?.showModal()}
+        command="show-modal"
+        commandfor={id}
+        onClick={() => {
+          if (!supportsInvokerCommands()) dialogRef.current?.showModal();
+        }}
       >
         <KernIcon name="delete" />
       </KernButton>
@@ -73,7 +81,15 @@ export function ConfirmDeleteButton({
             <p className="kern-body">{message}</p>
           </section>
           <footer className="kern-dialog__footer">
-            <KernButton type="button" style="secondary" onClick={() => dialogRef.current?.close()}>
+            <KernButton
+              type="button"
+              style="secondary"
+              command="close"
+              commandfor={id}
+              onClick={() => {
+                if (!supportsInvokerCommands()) dialogRef.current?.close();
+              }}
+            >
               Abbrechen
             </KernButton>
             <KernButton type="submit" className="confirm-delete__confirm" disabled={deleting}>

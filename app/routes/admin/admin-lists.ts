@@ -122,7 +122,7 @@ export function sortUsers<
     "gericht-a-z": by(court, 1),
     "gericht-z-a": by(court, -1),
   };
-  return [...users].sort(comparators[sort]);
+  return users.toSorted(comparators[sort]);
 }
 
 // By domain, or by the name of the court; domains at the same court are in the order of their
@@ -142,5 +142,5 @@ export function sortDomains<T extends { domain: string; court: string | null }>(
     "gericht-a-z": byCourt(1),
     "gericht-z-a": byCourt(-1),
   };
-  return [...domains].sort(comparators[sort]);
+  return domains.toSorted(comparators[sort]);
 }

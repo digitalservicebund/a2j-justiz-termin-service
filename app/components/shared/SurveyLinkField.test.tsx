@@ -52,6 +52,23 @@ describe("SurveyLinkField", () => {
     expect(screen.getByRole("status")).toHaveTextContent("Link kopiert");
   });
 
+  it("changes the announcement on every copy, so screen readers announce a repeated copy", async () => {
+    const user = userEvent.setup();
+    vi.spyOn(navigator.clipboard, "writeText").mockResolvedValue();
+    render(<SurveyLinkField id="link" url={url} />);
+    const button = screen.getByRole("button", { name: "Link zur Terminanfrage kopieren" });
+
+    await user.click(button);
+    const first = screen.getByRole("status").textContent;
+    await user.click(button);
+    const second = screen.getByRole("status").textContent;
+    await user.click(button);
+
+    expect(second).not.toBe(first);
+    expect(second?.trim()).toBe("Link kopiert");
+    expect(screen.getByRole("status").textContent).toBe(first);
+  });
+
   it("falls back to the field with the link selected when copying fails", async () => {
     const user = userEvent.setup();
     vi.spyOn(navigator.clipboard, "writeText").mockRejectedValue(new Error("denied"));

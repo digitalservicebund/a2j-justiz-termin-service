@@ -123,7 +123,7 @@ const dayOfWeekday = (weekday: Weekday) =>
   Temporal.PlainDate.from({ year: 2024, month: 1, day: weekday });
 
 export function sitzungstageWithHours(schedule: HearingSchedule): SitzungstagHours[] {
-  return [...schedule.sitzungstage]
-    .sort(compareSitzungstage)
+  return schedule.sitzungstage
+    .toSorted(compareSitzungstage)
     .map(({ weekday }) => ({ weekday, hours: hearingHoursOn(dayOfWeekday(weekday), schedule) }));
 }

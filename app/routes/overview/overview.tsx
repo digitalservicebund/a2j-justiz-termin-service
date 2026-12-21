@@ -111,34 +111,37 @@ export default function Overview() {
             <KernLabel>Terminanfrage erstellen</KernLabel>
           </KernLinkButton>
 
-          {/* With JavaScript every change submits; the button applies the choice without it. */}
-          <Form
-            method="get"
-            className={classNames(
-              "overview__controls",
-              clusterClassName({ gap: "lg", align: "end" }),
-            )}
-            onChange={(event) => submit(event.currentTarget)}
-          >
-            <KernFormSelect id="sort" name="sort" label="Sortieren" defaultValue={query.sort}>
-              {Object.entries(sortLabels).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </KernFormSelect>
-            <KernFormSelect id="filter" name="filter" label="Filter" defaultValue={query.filter}>
-              <option value="none">Keine</option>
-              {overviewStateOrder.map((state) => (
-                <option key={state} value={state}>
-                  {overviewStateLabels[state]}
-                </option>
-              ))}
-            </KernFormSelect>
-            <KernButton type="submit" style="secondary">
-              <KernLabel>Anwenden</KernLabel>
-            </KernButton>
-          </Form>
+          {/* With JavaScript every change submits; the button applies the choice without it. The
+              page's only search landmark, so it needs no name. */}
+          <search>
+            <Form
+              method="get"
+              className={classNames(
+                "overview__controls",
+                clusterClassName({ gap: "lg", align: "end" }),
+              )}
+              onChange={(event) => submit(event.currentTarget)}
+            >
+              <KernFormSelect id="sort" name="sort" label="Sortieren" defaultValue={query.sort}>
+                {Object.entries(sortLabels).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </KernFormSelect>
+              <KernFormSelect id="filter" name="filter" label="Filter" defaultValue={query.filter}>
+                <option value="none">Keine</option>
+                {overviewStateOrder.map((state) => (
+                  <option key={state} value={state}>
+                    {overviewStateLabels[state]}
+                  </option>
+                ))}
+              </KernFormSelect>
+              <KernButton type="submit" style="secondary">
+                <KernLabel>Anwenden</KernLabel>
+              </KernButton>
+            </Form>
+          </search>
 
           {/* On a narrow screen the table scrolls inside its own region instead of widening the page. */}
           <section className="overview__table-scroll kern-w-full" aria-label="Terminanfragen">
