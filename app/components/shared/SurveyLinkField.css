@@ -3,6 +3,11 @@
   resize: none;
   font-family: var(--kern-typography-font-family-monospace, monospace);
   overflow-wrap: anywhere;
+  /* Grows with the link, which wraps onto more lines on a narrow screen: the whole link stays
+     visible. KERN fixes the height of inputs, so it is reset here; KERN's min-height for textareas
+     still applies, and where field-sizing is not supported the rows attribute sets the height. */
+  height: auto;
+  field-sizing: content;
 }
 
 /* The link contains a full UUID: it may break anywhere instead of widening the page. */
