@@ -386,8 +386,9 @@ test("a time slot with a problem is flagged in place and nothing is saved", asyn
 }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
   await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
-  const url = page.url();
   await fillSlotPage(page, { ...nextWeek[1]!, end: "10:00" });
+  // Read only on the slot page: the click does not wait for the navigation.
+  const url = page.url();
 
   await page.getByRole("button", { name: "Speichern" }).click();
 
@@ -689,11 +690,12 @@ test("the page of a person by e-mail flags what is wrong in place and saves noth
   db,
 }) => {
   await page.getByRole("button", { name: ADD_BY_EMAIL }).click();
-  const url = page.url();
   // One way to reach the person, which is required, and an optional name.
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Wie lautet die E-Mail-Adresse der Person?",
   );
+  // Read only on the person's page: the click does not wait for the navigation.
+  const url = page.url();
   await expect(page.getByRole("textbox")).toHaveCount(2);
   await expect(page.getByRole("textbox", { name: "Name - Optional" })).toHaveAccessibleDescription(
     "Ergänzen Sie den Namen, wenn Sie keine persönliche E-Mail-Adresse der Person haben.",
@@ -728,10 +730,11 @@ test("the page of a person by SAFE-ID flags what is wrong in place and saves not
   db,
 }) => {
   await page.getByRole("button", { name: ADD_BY_SAFE_ID }).click();
-  const url = page.url();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(
     "Wie lautet die SAFE-ID der Person?",
   );
+  // Read only on the person's page: the click does not wait for the navigation.
+  const url = page.url();
   await expect(page.getByRole("textbox")).toHaveCount(2);
   await expect(page.getByRole("textbox", { name: "Name - Optional" })).toHaveAccessibleDescription(
     "Ergänzen Sie den Namen, wenn Sie keine persönliche SAFE-ID der Person haben.",
