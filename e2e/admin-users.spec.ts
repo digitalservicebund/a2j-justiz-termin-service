@@ -133,10 +133,12 @@ test.describe("with JavaScript", () => {
       const pendingLink = await issueMagicLink(page.request, judgeEmail);
 
       // The trash icon asks first, with the focus on "Abbrechen", the safe choice; "Abbrechen"
-      // keeps the person and gives the focus back.
+      // keeps the person and gives the focus back. Opened with the keyboard, as only that focuses
+      // the button in every browser: Safari does not focus a button on a click.
       const trash = judgeRow.getByRole("button", { name: `${judgeEmail} entfernen` });
       const dialog = page.getByRole("dialog", { name: "Person löschen?" });
-      await trash.click();
+      await trash.focus();
+      await page.keyboard.press("Enter");
       await expect(dialog).toContainText(`${judgeEmail} verliert den Zugang.`);
       await expect(dialog.getByRole("button", { name: "Abbrechen" })).toBeFocused();
       await dialog.getByRole("button", { name: "Abbrechen" }).click();
