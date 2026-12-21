@@ -31,6 +31,19 @@ function findLocalChrome(): string | undefined {
 
 const chromePath = findLocalChrome();
 
+// The other browsers run every weekday morning (.github/workflows/e2e-browsers.yml), not on every
+// change. Each workflow job selects one of them with --project. WebKit stands in for Safari, and
+// the phones are emulated: viewport, touch and user agent, not the real mobile browsers.
+const otherBrowsers = process.env.E2E_ALL_BROWSERS
+  ? [
+      { name: "firefox", use: devices["Desktop Firefox"] },
+      { name: "webkit", use: devices["Desktop Safari"] },
+      { name: "edge", use: { ...devices["Desktop Edge"], channel: "msedge" } },
+      { name: "iphone", use: devices["iPhone 17"] },
+      { name: "pixel", use: devices["Pixel 9"] },
+    ]
+  : [];
+
 export default defineConfig({
   testDir: "./e2e",
   fullyParallel: true,
@@ -60,6 +73,7 @@ export default defineConfig({
         ...(chromePath ? { channel: "chrome", launchOptions: { executablePath: chromePath } } : {}),
       },
     },
+    ...otherBrowsers,
   ],
   webServer: {
     command: "node server.js",

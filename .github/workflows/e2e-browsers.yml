@@ -1,0 +1,100 @@
+name: E2E in other browsers
+
+# The pipeline runs the E2E tests in Chrome only. This workflow runs them in the other browsers
+# that playwright.config.ts adds with E2E_ALL_BROWSERS, on its own: it is no required check and
+# does not deploy.
+on:
+  workflow_dispatch: # Allow running this workflow manually.
+  # Cron runs in UTC: 05:55 UTC is 06:55 in Berlin in winter and 07:55 in summer. Not on the full
+  # hour, like the pipeline's schedule. Weekdays only, when someone reads the result.
+  schedule:
+    - cron: "55 5 * * 1-5"
+  # A pull request with the label e2e-all-browsers runs it when it gets the label and on each push.
+  pull_request:
+    types: [labeled, synchronize]
+
+permissions: {} # No permissions by default. Jobs that need any declare their own.
+
+jobs:
+  e2e:
+    name: e2e (${{ matrix.project }})
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'e2e-all-browsers') ||
+      (github.event.action == 'synchronize' &&
+      contains(github.event.pull_request.labels.*.name, 'e2e-all-browsers'))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    strategy:
+      # Let every browser finish, so one run reports all of them.
+      fail-fast: false
+      matrix:
+        # browser is what Playwright installs for the project: the phones are emulated on WebKit
+        # and Chromium.
+        include:
+          - project: firefox
+            browser: firefox
+          - project: webkit
+            browser: webkit
+          - project: edge
+            browser: msedge
+          - project: iphone
+            browser: webkit
+          - project: pixel
+            browser: chromium
+    env:
+      E2E_ALL_BROWSERS: "1"
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v6
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v6
+        with:
+          node-version-file: .tool-versions
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --ignore-scripts
+
+      - name: Install the browser
+        run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
+
+      # The accessibility specs barely depend on the browser engine; the pipeline runs them in
+      # Chrome. One retry, so a single flaky test is reported as flaky instead of failing the run.
+      - name: Run Playwright E2E tests
+        timeout-minutes: 20
+        run: >-
+          pnpm test:e2e --project=${{ matrix.project }} --grep-invert @accessibility --retries=1
+
+      - name: Upload Playwright report
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: playwright-results-${{ matrix.project }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 14
+
+  # Skipped until the repository has the secret SLACK_BOT_TOKEN (from 1Password) and
+  # SLACK_CHANNEL_ID. A pull request reports on itself, so only the other runs notify.
+  notify-failure:
+    name: Send failure message to Slack
+    needs: [e2e]
+    if: ${{ failure() && github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    permissions: {}
+    env:
+      SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+    steps:
+      - name: Send status to Slack
+        if: ${{ env.SLACK_BOT_TOKEN != '' }}
+        uses: digitalservicebund/notify-on-failure-gha@b8fdda76a38fa8e94cf623ebdd03e4570bc4ceb0 # v1.9.0
+        with:
+          SLACK_BOT_TOKEN: ${{ secrets.SLACK_BOT_TOKEN }}
+          SLACK_CHANNEL_ID: ${{ secrets.SLACK_CHANNEL_ID }}
