@@ -76,6 +76,8 @@ for (const { name, width } of WIDTHS) {
     test("the signed-in pages do not scroll sideways", async ({ page, users, db }) => {
       const judge = await users.create({ roles: ["richter"] });
       const { id } = await seedOpenTerminanfrage(db, judge.id);
+      // A Sitzungstag fills the settings' table, with its column of buttons.
+      await db.insertInto("sitzungstag").values({ user_id: judge.id, weekday: 2 }).execute();
       await signIn(page, judge);
       await useWidth(page, width);
 
@@ -85,6 +87,7 @@ for (const { name, width } of WIDTHS) {
         `/overview/${id}/select`,
         "/overview/new",
         "/kalender-abonnieren",
+        "/einstellungen",
       ]) {
         await page.goto(`${BASE_PATH}${path}`);
         await expectNoHorizontalScroll(page, path);

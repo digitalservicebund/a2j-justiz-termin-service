@@ -163,53 +163,60 @@ export function SitzungstageTable({
         <KernIcon name="add" />
         <KernLabel>Sitzungstag hinzufügen</KernLabel>
       </KernLinkButton>
-      <KernTable caption="Sitzungstage" hideCaption className="hearing-schedule__table kern-w-full">
-        <KernTableHead>
-          <KernRow>
-            <KernColumn>Sitzungstag</KernColumn>
-            <KernColumn>Abweichende Verhandlungszeiten</KernColumn>
-            <KernColumn variant="action">Aktionen</KernColumn>
-          </KernRow>
-        </KernTableHead>
-        <KernTableBody>
-          {rows.length === 0 ? (
+      {/* On a narrow screen the table scrolls inside its own box instead of widening the page. */}
+      <div className="hearing-schedule__table-scroll kern-w-full">
+        <KernTable
+          caption="Sitzungstage"
+          hideCaption
+          className="hearing-schedule__table kern-w-full"
+        >
+          <KernTableHead>
             <KernRow>
-              <KernCell colSpan={3} className="hearing-schedule__empty">
-                Sie haben keine Sitzungstage hinzugefügt.
-              </KernCell>
+              <KernColumn>Sitzungstag</KernColumn>
+              <KernColumn>Abweichende Verhandlungszeiten</KernColumn>
+              <KernColumn variant="action">Aktionen</KernColumn>
             </KernRow>
-          ) : (
-            rows.map(({ id, weekday, hours }) => (
-              <KernRow key={id}>
-                <KernCell>{weekday}</KernCell>
-                <KernCell className="hearing-schedule__times">{hours}</KernCell>
-                <KernCell variant="action">
-                  <KernCluster wrap={false} gap="sm" justify="end">
-                    <KernLinkButton
-                      style="tertiary"
-                      to={editPath(id)}
-                      aria-label={`Sitzungstag ${weekday} bearbeiten`}
-                    >
-                      <KernIcon name="edit" />
-                    </KernLinkButton>
-                    <KernButton
-                      type="submit"
-                      form={DELETE_FORM}
-                      name={INTENT}
-                      value={`${DELETE}${id}`}
-                      style="tertiary"
-                      disabled={pending}
-                      aria-label={`Sitzungstag ${weekday} löschen`}
-                    >
-                      <KernIcon name="delete" />
-                    </KernButton>
-                  </KernCluster>
+          </KernTableHead>
+          <KernTableBody>
+            {rows.length === 0 ? (
+              <KernRow>
+                <KernCell colSpan={3} className="hearing-schedule__empty">
+                  Sie haben keine Sitzungstage hinzugefügt.
                 </KernCell>
               </KernRow>
-            ))
-          )}
-        </KernTableBody>
-      </KernTable>
+            ) : (
+              rows.map(({ id, weekday, hours }) => (
+                <KernRow key={id}>
+                  <KernCell>{weekday}</KernCell>
+                  <KernCell className="hearing-schedule__times">{hours}</KernCell>
+                  <KernCell variant="action">
+                    <KernCluster wrap={false} gap="sm" justify="end">
+                      <KernLinkButton
+                        style="tertiary"
+                        to={editPath(id)}
+                        aria-label={`Sitzungstag ${weekday} bearbeiten`}
+                      >
+                        <KernIcon name="edit" />
+                      </KernLinkButton>
+                      <KernButton
+                        type="submit"
+                        form={DELETE_FORM}
+                        name={INTENT}
+                        value={`${DELETE}${id}`}
+                        style="tertiary"
+                        disabled={pending}
+                        aria-label={`Sitzungstag ${weekday} löschen`}
+                      >
+                        <KernIcon name="delete" />
+                      </KernButton>
+                    </KernCluster>
+                  </KernCell>
+                </KernRow>
+              ))
+            )}
+          </KernTableBody>
+        </KernTable>
+      </div>
     </KernStack>
   );
 }

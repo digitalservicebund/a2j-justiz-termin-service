@@ -10,6 +10,14 @@
   padding-bottom: var(--kern-metric-space-small);
 }
 
+/* The weekday, the times and the actions do not fit side by side on a phone, so the table scrolls in
+   its box. The containment keeps the table's width from widening the stacks around it, which
+   are only as wide as their content. */
+.hearing-schedule__table-scroll {
+  overflow-x: auto;
+  contain: inline-size;
+}
+
 /* The action column is only as wide as its buttons, which sit at its right edge with its title. */
 .hearing-schedule__table .kern-table__header--action,
 .hearing-schedule__table .kern-table__cell--action {
