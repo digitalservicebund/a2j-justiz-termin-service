@@ -234,7 +234,7 @@ describe("Overview", () => {
     });
   });
 
-  it("names the court under the Aktenzeichen, when the Terminanfrage has one", async () => {
+  it("shows only the Aktenzeichen, without the court", async () => {
     vi.mocked(listAppointments).mockResolvedValue([
       {
         id: "a",
@@ -260,10 +260,8 @@ describe("Overview", () => {
 
     renderPage();
 
-    expect(
-      await screen.findByRole("cell", { name: "574 C 1/26 Amtsgericht Biberach an der Riß" }),
-    ).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "574 C 2/26" })).toBeInTheDocument();
+    expect(await screen.findByRole("cell", { name: "574 C 1/26" })).toBeInTheDocument();
+    expect(screen.queryByText(/Amtsgericht Biberach/)).not.toBeInTheDocument();
   });
 
   it("renders a striped table with an action column and one open button per row", async () => {
