@@ -94,6 +94,12 @@ export const log: Logger = await createAppLogger();
 // Actions of users, administrators and the system, as the audit trail. Query them in Loki with
 // `| json | audit="true"`.
 export type AuditEvent =
+  | "auth.magic-link-sent"
+  | "auth.magic-link-refused"
+  | "auth.signed-in"
+  | "auth.sign-in-failed"
+  | "auth.signed-out"
+  | "auth.access-denied"
   | "appointment.created"
   | "appointment.published"
   | "appointment.confirmed"
@@ -121,6 +127,9 @@ export type AuditEvent =
 // Who acted: a user id, a participant id, or one of these for actions without a person.
 export const SYSTEM_ACTOR = "system";
 export const CLI_ACTOR = "cli";
+// Someone who is not signed in and has no account the action can be tied to, such as a sign-in
+// attempt with an expired link or for an address that may not sign in.
+export const ANONYMOUS_ACTOR = "anonymous";
 
 type AuditFields = { actorId: string } & Record<string, string | number | boolean>;
 

@@ -15,6 +15,7 @@ export function loggingMock() {
     logAudit: vi.fn(),
     SYSTEM_ACTOR: "system",
     CLI_ACTOR: "cli",
+    ANONYMOUS_ACTOR: "anonymous",
   };
 }
 

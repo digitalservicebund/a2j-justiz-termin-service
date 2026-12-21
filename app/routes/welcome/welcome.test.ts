@@ -2,6 +2,8 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { callAction } from "~tests/route";
 
+import { logAudit } from "~/lib/infra/logging";
+
 import { action } from "./welcome";
 
 const { handler, canSignIn } = vi.hoisted(() => ({ handler: vi.fn(), canSignIn: vi.fn() }));
@@ -55,6 +57,7 @@ describe("login action", () => {
     });
     expect(canSignIn).toHaveBeenCalledWith({}, "person@example.com");
     expect(handler).not.toHaveBeenCalled();
+    expect(logAudit).toHaveBeenCalledWith("auth.magic-link-refused", { actorId: "anonymous" });
   });
 
   it("forwards normalized email and origin through the HTTP handler", async () => {
