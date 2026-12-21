@@ -10,6 +10,7 @@ describe("connectRabbitMq", () => {
     vi.stubEnv("SECRETS_FILE_PATH", "");
     vi.stubEnv("RABBITMQ_USER", "user");
     vi.stubEnv("RABBITMQ_PASSWORD", "pass");
+    vi.stubEnv("RABBITMQ_URI", "amqps://broker.example.com:5671/client-vhost");
   });
 
   afterEach(() => {
@@ -17,105 +18,76 @@ describe("connectRabbitMq", () => {
     vi.clearAllMocks();
   });
 
-  describe("outside production", () => {
-    beforeEach(() => {
-      vi.stubEnv("DEPLOYMENT_ENVIRONMENT", "staging");
-      vi.stubEnv("RABBITMQ_URI", "amqps://broker.example.com:5671/client-vhost");
-    });
+  it("connects with the URI and the separate credentials", async () => {
+    await connectRabbitMq();
+    expect(connect).toHaveBeenLastCalledWith(
+      "amqps://user:pass@broker.example.com:5671/client-vhost",
+      { timeout: 5000 },
+    );
+  });
 
-    it("connects with the URI and the separate credentials", async () => {
+  it.each(["production", "staging", ""])(
+    "uses the URI when DEPLOYMENT_ENVIRONMENT is %j",
+    async (environment) => {
+      vi.stubEnv("DEPLOYMENT_ENVIRONMENT", environment);
       await connectRabbitMq();
       expect(connect).toHaveBeenLastCalledWith(
         "amqps://user:pass@broker.example.com:5671/client-vhost",
         { timeout: 5000 },
       );
-    });
+    },
+  );
 
-    it("uses the URI when no environment is set", async () => {
-      vi.stubEnv("DEPLOYMENT_ENVIRONMENT", "");
-      vi.stubEnv("RABBITMQ_URI", "amqp://localhost:5673");
-      await connectRabbitMq();
-      expect(connect).toHaveBeenLastCalledWith("amqp://user:pass@localhost:5673", {
-        timeout: 5000,
-      });
-    });
-
-    it("replaces credentials in the URI and encodes special characters", async () => {
-      vi.stubEnv("RABBITMQ_URI", "amqps://old:old@broker.example.com/client-vhost");
-      vi.stubEnv("RABBITMQ_PASSWORD", "p@ss:w/rd");
-      await connectRabbitMq();
-      expect(connect).toHaveBeenLastCalledWith(
-        "amqps://user:p%40ss%3Aw%2Frd@broker.example.com/client-vhost",
-        expect.anything(),
-      );
-    });
-
-    it("ignores the separate host, port and vhost", async () => {
-      vi.stubEnv("RABBITMQ_HOST", "other.example.com");
-      await connectRabbitMq();
-      expect(connect).toHaveBeenLastCalledWith(
-        expect.stringContaining("@broker.example.com:5671/"),
-        expect.anything(),
-      );
-    });
-
-    it("throws when the URI is missing", () => {
-      vi.stubEnv("RABBITMQ_URI", "");
-      expect(() => connectRabbitMq()).toThrow('"RABBITMQ_URI"');
-    });
-
-    it("throws without repeating an invalid URI", () => {
-      vi.stubEnv("RABBITMQ_URI", "not a url with secret-value");
-      let thrown: unknown;
-      try {
-        connectRabbitMq();
-      } catch (error) {
-        thrown = error;
-      }
-      expect(thrown).toBeInstanceOf(Error);
-      expect((thrown as Error).message).toBe("RABBITMQ_URI is not a valid URL");
-      expect((thrown as Error).cause).toBeUndefined();
-    });
-
-    it("throws when the password is missing", () => {
-      vi.stubEnv("RABBITMQ_PASSWORD", "");
-      expect(() => connectRabbitMq()).toThrow('"RABBITMQ_PASSWORD"');
+  it("connects to a local broker without TLS", async () => {
+    vi.stubEnv("RABBITMQ_URI", "amqp://localhost:5673");
+    await connectRabbitMq();
+    expect(connect).toHaveBeenLastCalledWith("amqp://user:pass@localhost:5673", {
+      timeout: 5000,
     });
   });
 
-  describe("in production", () => {
-    beforeEach(() => {
-      vi.stubEnv("DEPLOYMENT_ENVIRONMENT", "production");
-      vi.stubEnv("RABBITMQ_HOST", "localhost");
-      vi.stubEnv("RABBITMQ_PORT", "5671");
-      vi.stubEnv("RABBITMQ_VHOST", "/");
-    });
+  it("replaces credentials in the URI and encodes special characters", async () => {
+    vi.stubEnv("RABBITMQ_URI", "amqps://old:old@broker.example.com/client-vhost");
+    vi.stubEnv("RABBITMQ_PASSWORD", "p@ss:w/rd");
+    await connectRabbitMq();
+    expect(connect).toHaveBeenLastCalledWith(
+      "amqps://user:p%40ss%3Aw%2Frd@broker.example.com/client-vhost",
+      expect.anything(),
+    );
+  });
 
-    it("connects over TLS with the separate host, port and vhost", async () => {
-      vi.stubEnv("RABBITMQ_URI", "amqp://ignored.example.com");
-      await connectRabbitMq();
-      expect(connect).toHaveBeenLastCalledWith(
-        {
-          protocol: "amqps",
-          hostname: "localhost",
-          port: 5671,
-          vhost: "/",
-          username: "user",
-          password: "pass",
-        },
-        { timeout: 5000 },
-      );
-    });
+  it("ignores a separate host, port and vhost", async () => {
+    vi.stubEnv("RABBITMQ_HOST", "other.example.com");
+    vi.stubEnv("RABBITMQ_PORT", "1234");
+    vi.stubEnv("RABBITMQ_VHOST", "other-vhost");
+    await connectRabbitMq();
+    expect(connect).toHaveBeenLastCalledWith(
+      "amqps://user:pass@broker.example.com:5671/client-vhost",
+      expect.anything(),
+    );
+  });
 
-    it("throws when the host is missing", () => {
-      vi.stubEnv("RABBITMQ_HOST", "");
-      expect(() => connectRabbitMq()).toThrow('"RABBITMQ_HOST"');
-    });
+  it("throws when the URI is missing", () => {
+    vi.stubEnv("RABBITMQ_URI", "");
+    expect(() => connectRabbitMq()).toThrow('"RABBITMQ_URI"');
+  });
 
-    it("throws when the password is missing", () => {
-      vi.stubEnv("RABBITMQ_PASSWORD", "");
-      expect(() => connectRabbitMq()).toThrow('"RABBITMQ_PASSWORD"');
-    });
+  it("throws without repeating an invalid URI", () => {
+    vi.stubEnv("RABBITMQ_URI", "not a url with secret-value");
+    let thrown: unknown;
+    try {
+      connectRabbitMq();
+    } catch (error) {
+      thrown = error;
+    }
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).message).toBe("RABBITMQ_URI is not a valid URL");
+    expect((thrown as Error).cause).toBeUndefined();
+  });
+
+  it("throws when the password is missing", () => {
+    vi.stubEnv("RABBITMQ_PASSWORD", "");
+    expect(() => connectRabbitMq()).toThrow('"RABBITMQ_PASSWORD"');
   });
 });
 
@@ -129,20 +101,19 @@ describe("rabbitMqVhost", () => {
   });
 
   it("takes the vhost from the decoded path of the URI, without the rest of it", () => {
-    vi.stubEnv("DEPLOYMENT_ENVIRONMENT", "staging");
     vi.stubEnv("RABBITMQ_URI", "amqps://user:secret@broker.example.com:5671/client%2Fvhost");
     expect(rabbitMqVhost()).toBe("client/vhost");
   });
 
   it("names the default vhost for a URI without a path, as amqplib does", () => {
-    vi.stubEnv("DEPLOYMENT_ENVIRONMENT", "");
     vi.stubEnv("RABBITMQ_URI", "amqp://localhost:5673");
     expect(rabbitMqVhost()).toBe("/");
   });
 
-  it("takes the separate vhost in production", () => {
+  it("takes the vhost from the URI in production too", () => {
     vi.stubEnv("DEPLOYMENT_ENVIRONMENT", "production");
-    vi.stubEnv("RABBITMQ_VHOST", "prod-vhost");
-    expect(rabbitMqVhost()).toBe("prod-vhost");
+    vi.stubEnv("RABBITMQ_VHOST", "other-vhost");
+    vi.stubEnv("RABBITMQ_URI", "amqps://broker.example.com:5671/client-vhost");
+    expect(rabbitMqVhost()).toBe("client-vhost");
   });
 });
