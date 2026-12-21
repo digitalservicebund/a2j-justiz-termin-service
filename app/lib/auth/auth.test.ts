@@ -2,14 +2,15 @@
 import { betterAuth } from "better-auth";
 import { magicLink } from "better-auth/plugins";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { allLogged } from "~tests/logging";
 
 import { requireEnv } from "../infra/env.ts";
 import { log, logAudit } from "../infra/logging.ts";
 import { getAuth } from "./auth.server.ts";
 
-const { canSignIn, userExists, signupCourtOf, sendMail, close } = vi.hoisted(() => ({
+const { canSignIn, findUserIdByEmail, signupCourtOf, sendMail, close } = vi.hoisted(() => ({
   canSignIn: vi.fn(),
-  userExists: vi.fn(),
+  findUserIdByEmail: vi.fn(),
   signupCourtOf: vi.fn(),
   sendMail: vi.fn(),
   close: vi.fn(),
@@ -20,7 +21,7 @@ vi.mock("better-auth/plugins", () => ({
   magicLink: vi.fn(() => ({ id: "magic-link" })),
 }));
 vi.mock("../../database/database.ts", () => ({ getDb: () => ({ name: "db" }) }));
-vi.mock("../../adapters/users/users.server.ts", () => ({ canSignIn, userExists }));
+vi.mock("../../adapters/users/users.server.ts", () => ({ canSignIn, findUserIdByEmail }));
 vi.mock("../../adapters/users/allowed-domains.server.ts", () => ({
   signupCourtOf,
 }));
@@ -70,11 +71,12 @@ describe("magic-link configuration", () => {
       token: "test",
     });
     expect(sendMail).not.toHaveBeenCalled();
+    expect(logAudit).toHaveBeenCalledWith("auth.magic-link-refused", { actorId: "anonymous" });
   });
 
   it("normalizes the address and emails it when sign-in is allowed", async () => {
     canSignIn.mockResolvedValue(true);
-    userExists.mockResolvedValue(true);
+    findUserIdByEmail.mockResolvedValue("user-1");
     await plugin.sendMagicLink({
       email: "Known@Example.com",
       url: "http://localhost/link",
@@ -91,11 +93,15 @@ describe("magic-link configuration", () => {
       }),
     );
     expect(close).toHaveBeenCalledOnce();
+    expect(logAudit).toHaveBeenCalledWith("auth.magic-link-sent", {
+      actorId: "user-1",
+      variant: "login",
+    });
   });
 
   it("sends the verification mail to an address without an account", async () => {
     canSignIn.mockResolvedValue(true);
-    userExists.mockResolvedValue(false);
+    findUserIdByEmail.mockResolvedValue(undefined);
     await plugin.sendMagicLink({
       email: "new@example.com",
       url: "http://localhost/link",
@@ -104,6 +110,10 @@ describe("magic-link configuration", () => {
     expect(sendMail).toHaveBeenCalledWith(
       expect.objectContaining({ subject: "Verifizieren Sie Ihre E-Mail-Adresse" }),
     );
+    expect(logAudit).toHaveBeenCalledWith("auth.magic-link-sent", {
+      actorId: "anonymous",
+      variant: "signup",
+    });
   });
 
   it("surfaces mail delivery failures and closes the transport", async () => {
@@ -116,6 +126,7 @@ describe("magic-link configuration", () => {
         token: "test",
       }),
     ).rejects.toThrow("SMTP unavailable");
+    expect(logAudit).not.toHaveBeenCalled();
     expect(log.error).toHaveBeenCalledWith(
       { err: expect.any(Error) },
       "failed to send magic-link email",
@@ -163,5 +174,30 @@ describe("self sign-up", () => {
       selfSignup: true,
       courtCode: "B2402",
     });
+  });
+});
+
+describe("sign-in and sign-out", () => {
+  const created = options.databaseHooks!.session!.create!.after!;
+  const deleted = options.databaseHooks!.session!.delete!.after!;
+  const session = { id: "s1", userId: "u1", token: "secret-token" } as never;
+
+  beforeEach(() => vi.clearAllMocks());
+
+  it("records a sign-in when a session is created, without its token", async () => {
+    await created(session, null);
+    expect(logAudit).toHaveBeenCalledWith("auth.signed-in", { actorId: "u1" });
+    expect(allLogged(log, logAudit)).not.toContain("secret-token");
+  });
+
+  it("records a sign-out when the sign-out endpoint deletes the session", async () => {
+    await deleted(session, { path: "/sign-out" } as never);
+    expect(logAudit).toHaveBeenCalledWith("auth.signed-out", { actorId: "u1" });
+  });
+
+  it("does not take an expired session that is cleaned up for a sign-out", async () => {
+    await deleted(session, { path: "/get-session" } as never);
+    await deleted(session, null);
+    expect(logAudit).not.toHaveBeenCalled();
   });
 });

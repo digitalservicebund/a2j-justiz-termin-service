@@ -120,20 +120,25 @@ export async function insertUser(
   return result;
 }
 
-export async function userExists(db: Kysely<Database>, email: string) {
+// The id of the account with this address, or undefined if there is none.
+export async function findUserIdByEmail(
+  db: Kysely<Database>,
+  email: string,
+): Promise<string | undefined> {
   const user = await db
     .selectFrom("user")
     .select("id")
     .where("email", "=", email.trim().toLowerCase())
     .executeTakeFirst();
-  return user !== undefined;
+  return user?.id;
 }
 
 // Provisioned users and addresses on a domain that new users can sign up through may request a
 // login link. A domain without a court lets nobody sign up, so it is treated like any other domain.
 export async function canSignIn(db: Kysely<Database>, email: string) {
   return (
-    (await userExists(db, email)) || (await signupCourtOf(db, email.trim().toLowerCase())) !== null
+    (await findUserIdByEmail(db, email)) !== undefined ||
+    (await signupCourtOf(db, email.trim().toLowerCase())) !== null
   );
 }
 

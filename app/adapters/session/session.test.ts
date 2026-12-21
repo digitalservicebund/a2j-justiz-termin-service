@@ -1,6 +1,7 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { logAudit } from "../../lib/infra/logging.ts";
 import { getSessionUser, requireAdmin, requireRole } from "./session.ts";
 
 const { getSession, findUser } = vi.hoisted(() => ({
@@ -8,6 +9,7 @@ const { getSession, findUser } = vi.hoisted(() => ({
   findUser: vi.fn(),
 }));
 
+vi.mock("../../lib/infra/logging.ts", async () => (await import("~tests/logging")).loggingMock());
 vi.mock("../../lib/auth/auth.server.ts", () => ({ getAuth: () => ({ api: { getSession } }) }));
 vi.mock("../../database/database.ts", () => ({
   getDb: () => ({
@@ -71,5 +73,25 @@ describe("session access checks", () => {
     expect(await requireRole(request, "richter")).toBeDefined();
     await expect(requireRole(request, "admin")).rejects.toMatchObject({ status: 403 });
     await expect(requireAdmin(request)).rejects.toMatchObject({ status: 403 });
+  });
+
+  it("records a denied role check with the user and the role the page needs", async () => {
+    findUser.mockResolvedValue({ ...user, roles: ["richter"] });
+    await expect(requireAdmin(request)).rejects.toMatchObject({ status: 403 });
+    await expect(requireRole(request, "admin")).rejects.toMatchObject({ status: 403 });
+    expect(logAudit).toHaveBeenCalledTimes(2);
+    expect(logAudit).toHaveBeenCalledWith("auth.access-denied", {
+      actorId: "user-1",
+      requiredRole: "admin",
+    });
+  });
+
+  it("records nothing when the role check passes or nobody is signed in", async () => {
+    findUser.mockResolvedValue({ ...user, roles: ["admin", "richter"] });
+    await requireAdmin(request);
+    await requireRole(request, "richter");
+    getSession.mockResolvedValue(null);
+    await expect(requireRole(request, "richter")).rejects.toMatchObject({ status: 302 });
+    expect(logAudit).not.toHaveBeenCalled();
   });
 });

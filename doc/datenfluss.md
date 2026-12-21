@@ -435,8 +435,8 @@ flowchart TB
 
     L1["Jede Anfrage"]
     L1D[("Access-Log:<br>• Request-ID<br>• Methode<br>• Routen-Muster (ohne Token und Query)<br>• Status, Antwortzeit, Größe")]:::data
-    L2["Jede Aktion von Administrator:in,<br>Richter:in, VB oder System"]
-    L2D[("Audit-Log:<br>• Ereignis (z. B. appointment.confirmed)<br>• Actor-ID (Nutzer-ID, Teilnehmenden-ID,<br>system oder cli)<br>• Betroffene IDs: Nutzer-ID,<br>Terminanfrage-ID, Teilnehmenden-ID<br>• Domain, Gerichtscode (neu und vorher)<br>• Einladungskanal, Grund der Absage<br>• Art und Status jeder versendeten<br>E-Mail (ohne Adresse, außer Magic Links)<br>und jeder übergebenen ERV-Erinnerung<br>• Unzustellbare E-Mails (nur IDs)<br>• Geänderte Einstellung mit<br>altem und neuem Wert<br>• Selbstregistrierung ja/nein,<br>Anzahl verschobener Entwürfe")]:::data
+    L2["Jede Aktion von Administrator:in,<br>Richter:in, VB oder System<br>sowie jeder Anmeldeversuch"]
+    L2D[("Audit-Log:<br>• Ereignis (z. B. appointment.confirmed)<br>• Actor-ID (Nutzer-ID, Teilnehmenden-ID,<br>system, cli oder anonymous)<br>• Betroffene IDs: Nutzer-ID,<br>Terminanfrage-ID, Teilnehmenden-ID<br>• Domain, Gerichtscode (neu und vorher)<br>• Einladungskanal, Grund der Absage<br>• Art und Status jeder versendeten<br>E-Mail (ohne Adresse, außer Magic Links)<br>und jeder übergebenen ERV-Erinnerung<br>• Unzustellbare E-Mails (nur IDs)<br>• Geänderte Einstellung mit<br>altem und neuem Wert<br>• Selbstregistrierung ja/nein,<br>Anzahl verschobener Entwürfe<br>• An- und Abmeldung (Nutzer-ID),<br>angeforderter Magic Link (Nutzer-ID<br>oder anonymous, Login oder Registrierung),<br>abgelehnter Magic Link und<br>fehlgeschlagene Anmeldung (anonymous,<br>Fehlercode wie INVALID_TOKEN)<br>• Verweigerter Zugriff (Nutzer-ID,<br>benötigte Rolle)")]:::data
     L3["Jeder Fehler"]
     L3D[("Fehler-Log:<br>• Fehlertyp, Meldung, Code, Stacktrace<br>(E-Mail-Adressen ersetzt)<br>• IDs")]:::data
     L4["stdout → Loki"]

@@ -16,7 +16,8 @@ type Message = {
   render: (context: { from: string }) => Rendered;
 };
 
-// Which mail the app sent, for the audit log. The magic link for signing in is not audited.
+// Which mail the app sent, for the audit log. The magic link for signing in is recorded as
+// auth.magic-link-sent instead (auth.server.ts).
 export type EmailKind =
   | "invitation"
   | "termin-created"

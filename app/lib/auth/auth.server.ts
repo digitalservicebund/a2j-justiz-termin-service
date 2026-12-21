@@ -2,12 +2,12 @@ import { betterAuth } from "better-auth";
 import { magicLink } from "better-auth/plugins";
 
 import { signupCourtOf } from "../../adapters/users/allowed-domains.server.ts";
-import { canSignIn, userExists } from "../../adapters/users/users.server.ts";
+import { canSignIn, findUserIdByEmail } from "../../adapters/users/users.server.ts";
 import { SELF_SIGNUP_ROLES } from "../../core/domain/user.ts";
 import { getDb } from "../../database/database.ts";
 import { sendMagicLinkEmail } from "../email/send-magic-link-email.ts";
 import { requireEnv } from "../infra/env.ts";
-import { logAudit } from "../infra/logging.ts";
+import { ANONYMOUS_ACTOR, logAudit } from "../infra/logging.ts";
 import { AUTH_BASE_PATH, BASE_PATH } from "../web/base-path.ts";
 import { getAuthSecret } from "./auth-secret.ts";
 
@@ -37,6 +37,21 @@ function createAuth() {
     },
     rateLimit: { enabled: false },
     databaseHooks: {
+      // Sign-in and sign-out for the audit trail. Every session is created by a verified magic link.
+      session: {
+        create: {
+          async after(session) {
+            logAudit("auth.signed-in", { actorId: session.userId });
+          },
+        },
+        delete: {
+          // Sessions are also deleted when they expire; only the sign-out endpoint is a sign-out.
+          async after(session, context) {
+            if (context?.path !== "/sign-out") return;
+            logAudit("auth.signed-out", { actorId: session.userId });
+          },
+        },
+      },
       user: {
         create: {
           // Only reached when a verified magic link belongs to an address without an
@@ -79,11 +94,16 @@ function createAuth() {
           // Check here too: callers of the public Better Auth endpoint must not
           // be able to send login mail to addresses outside the user list and
           // the allowed domains.
-          if (!(await canSignIn(getDb(), email))) return;
+          if (!(await canSignIn(getDb(), email))) {
+            logAudit("auth.magic-link-refused", { actorId: ANONYMOUS_ACTOR });
+            return;
+          }
 
           // An address without an account is being verified for self sign-up.
-          const variant = (await userExists(getDb(), email)) ? "login" : "signup";
+          const userId = await findUserIdByEmail(getDb(), email);
+          const variant = userId ? "login" : "signup";
           await sendMagicLinkEmail({ to: email, variant, url });
+          logAudit("auth.magic-link-sent", { actorId: userId ?? ANONYMOUS_ACTOR, variant });
         },
       }),
     ],

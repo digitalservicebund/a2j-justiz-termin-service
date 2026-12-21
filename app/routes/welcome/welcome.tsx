@@ -16,7 +16,7 @@ import { LoginForm } from "~/components/shared/LoginForm";
 import { Step } from "~/components/shared/NextSteps";
 import { getDb } from "~/database/database";
 import { getAuth } from "~/lib/auth/auth.server";
-import { log } from "~/lib/infra/logging";
+import { ANONYMOUS_ACTOR, log, logAudit } from "~/lib/infra/logging";
 import { AUTH_BASE_PATH, BASE_PATH } from "~/lib/web/base-path";
 import { OVERVIEW_PATH } from "~/lib/web/paths";
 
@@ -45,6 +45,7 @@ export async function action({ request }: { request: Request }) {
   const result = z.string().trim().toLowerCase().pipe(z.email()).safeParse(submitted);
   if (!result.success) return data({ invalidEmail: true, email: submitted }, { status: 400 });
   if (!(await canSignIn(getDb(), result.data))) {
+    logAudit("auth.magic-link-refused", { actorId: ANONYMOUS_ACTOR });
     return data({ notAllowed: true, email: submitted }, { status: 403 });
   }
   const headers = new Headers(request.headers);
