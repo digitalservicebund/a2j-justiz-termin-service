@@ -97,7 +97,7 @@ describe("GET /health/rabbitmq", () => {
 
   it("returns 503 when the configuration is missing", async () => {
     vi.mocked(connectRabbitMq).mockImplementation(() => {
-      throw new Error('Missing required environment variable "RABBITMQ_HOST"');
+      throw new Error('Missing required environment variable "RABBITMQ_URI"');
     });
 
     const response = await loader();
