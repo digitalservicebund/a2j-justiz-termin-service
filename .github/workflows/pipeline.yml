@@ -22,6 +22,8 @@ env:
 jobs:
   # The checks, the E2E shards and the image build run as parallel jobs, so the slowest of them
   # sets the duration instead of their sum.
+  # The names of `checks`, `build-image` and the e2e shards are required status checks on main
+  # (ADR 14). When you rename one of these jobs or change the shards, update the branch protection.
   checks:
     runs-on: ubuntu-latest
     permissions:
