@@ -248,6 +248,40 @@ test.describe("with JavaScript", () => {
 });
 
 // The selects apply as soon as one changes, which needs JavaScript.
+// The buttons open and close the dialog with invoker commands, so asking before deleting works
+// without JavaScript too, as long as the page has not hydrated yet.
+test("without JavaScript the trash icon still asks before it deletes a domain", async ({
+  page,
+  users,
+  db,
+}) => {
+  const admin = await users.createAdmin();
+  const domain = `e2e-${randomUUID()}.example.com`;
+  users.domains.add(domain);
+  await db.insertInto("allowed_domain").values({ domain, court_code: "B2402" }).execute();
+  const stored = () =>
+    db.selectFrom("allowed_domain").select("domain").where("domain", "=", domain).execute();
+  await signIn(page, admin);
+  await page.goto(`${BASE_PATH}/admin`);
+
+  const trash = page
+    .getByRole("row")
+    .filter({ hasText: domain })
+    .getByRole("button", { name: `${domain} entfernen` });
+  const dialog = page.getByRole("dialog", { name: "Domain löschen?" });
+  await trash.click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Abbrechen" })).toBeFocused();
+  await dialog.getByRole("button", { name: "Abbrechen" }).click();
+  await expect(dialog).toBeHidden();
+  expect(await stored()).toEqual([{ domain }]);
+
+  await trash.click();
+  await dialog.getByRole("button", { name: "Endgültig löschen" }).click();
+  await expect(page.getByRole("row").filter({ hasText: domain })).toHaveCount(0);
+  expect(await stored()).toEqual([]);
+});
+
 test.describe("with JavaScript", () => {
   test.use({ javaScriptEnabled: true });
 

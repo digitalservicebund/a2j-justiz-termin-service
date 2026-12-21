@@ -23,6 +23,9 @@ const ANNOUNCEMENT: Record<CopyState, string> = {
 export function SurveyLinkField({ id, url }: Readonly<{ id: string; url: string }>) {
   const hydrated = useHydrated();
   const [state, setState] = useState<CopyState>("idle");
+  // How often the link was copied. Each copy changes the announcement a little, so screen readers
+  // announce a repeated copy too: they ignore a live region whose text stays the same.
+  const [copies, setCopies] = useState(0);
   const field = useRef<HTMLTextAreaElement>(null);
 
   // Copying failed: the field takes the focus with the link selected, ready to copy by hand.
@@ -37,6 +40,7 @@ export function SurveyLinkField({ id, url }: Readonly<{ id: string; url: string 
       // Without the Clipboard API (an insecure origin, an old browser) this throws as well.
       await navigator.clipboard.writeText(url);
       setState("copied");
+      setCopies((count) => count + 1);
     } catch {
       setState("failed");
     }
@@ -65,7 +69,10 @@ export function SurveyLinkField({ id, url }: Readonly<{ id: string; url: string 
         <LinkField id={id} url={url} ref={field} />
       )}
       {/* Always in the page, so that screen readers notice when its text changes. */}
-      <output className="kern-hint">{ANNOUNCEMENT[state]}</output>
+      <output className="kern-hint">
+        {ANNOUNCEMENT[state]}
+        {state === "copied" && copies % 2 === 0 && "\u00A0"}
+      </output>
     </KernStack>
   );
 }

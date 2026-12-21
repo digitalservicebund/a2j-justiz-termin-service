@@ -76,6 +76,12 @@ export function Layout({ children }: Readonly<{ children: ReactNode }>) {
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
+        {/* The page has a light and a dark scheme (app.css). Said here too, the browser paints the
+            right background before the styles arrive, without a white flash in dark mode. */}
+        <meta name="color-scheme" content="light dark" />
+        {/* Text follows the text size set in the operating system, on phones too. KERN sizes text
+            in rem, so it scales with it. */}
+        <meta name="text-scale" content="scale" />
         <Meta />
         <Links />
         <title>{notFound ? NOT_FOUND_TITLE : PAGE_TITLE}</title>

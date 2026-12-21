@@ -319,7 +319,8 @@ export default function AdminRoute() {
 // The selects of one table, which apply as soon as one changes. A GET form, so the choice stays in
 // the address; it carries the choice of the other table along. The administration expects
 // JavaScript, so there is no button to apply them. The table updates in place and the focus stays
-// on the select, so the change is no change of context.
+// on the select, so the change is no change of context. It is a search landmark, named by the
+// label, so screen readers find the options of each table.
 function ListOptionsForm({
   label,
   options,
@@ -333,18 +334,21 @@ function ListOptionsForm({
 }>) {
   const submit = useSubmit();
   return (
-    <Form
-      method="get"
-      aria-label={label}
-      className="admin__list-options"
-      preventScrollReset
-      onChange={(event) => submit(event.currentTarget, { preventScrollReset: true, replace: true })}
-    >
-      {keep.map((param) => (
-        <input key={param} type="hidden" name={param} value={listParams[param](options)} />
-      ))}
-      {children}
-    </Form>
+    <search aria-label={label}>
+      <Form
+        method="get"
+        className="admin__list-options"
+        preventScrollReset
+        onChange={(event) =>
+          submit(event.currentTarget, { preventScrollReset: true, replace: true })
+        }
+      >
+        {keep.map((param) => (
+          <input key={param} type="hidden" name={param} value={listParams[param](options)} />
+        ))}
+        {children}
+      </Form>
+    </search>
   );
 }
 

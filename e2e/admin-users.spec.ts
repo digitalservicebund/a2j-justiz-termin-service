@@ -132,11 +132,13 @@ test.describe("with JavaScript", () => {
       await signIn(otherPage, judge, { landing: "/einrichtung" });
       const pendingLink = await issueMagicLink(page.request, judgeEmail);
 
-      // The trash icon asks first; "Abbrechen" keeps the person and gives the focus back.
+      // The trash icon asks first, with the focus on "Abbrechen", the safe choice; "Abbrechen"
+      // keeps the person and gives the focus back.
       const trash = judgeRow.getByRole("button", { name: `${judgeEmail} entfernen` });
       const dialog = page.getByRole("dialog", { name: "Person löschen?" });
       await trash.click();
       await expect(dialog).toContainText(`${judgeEmail} verliert den Zugang.`);
+      await expect(dialog.getByRole("button", { name: "Abbrechen" })).toBeFocused();
       await dialog.getByRole("button", { name: "Abbrechen" }).click();
       await expect(dialog).toBeHidden();
       await expect(trash).toBeFocused();

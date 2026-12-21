@@ -49,6 +49,23 @@ describe("ConfirmDeleteButton", () => {
     await vi.waitFor(() => expect(action).toHaveBeenCalledWith({ intent: "delete", id: "x" }));
   });
 
+  it("opens and closes with invoker commands, so it works before the page hydrates", async () => {
+    renderButton();
+    await screen.findByRole("button", { name: "Court X entfernen" });
+
+    expect(screen.getByRole("button", { name: "Court X entfernen" })).toHaveAttribute(
+      "command",
+      "show-modal",
+    );
+    expect(screen.getByRole("button", { name: "Court X entfernen" })).toHaveAttribute(
+      "commandfor",
+      "loeschen-x",
+    );
+    const cancel = dialogElement()?.querySelector("button[command=close]");
+    expect(cancel).toHaveTextContent("Abbrechen");
+    expect(cancel).toHaveAttribute("commandfor", "loeschen-x");
+  });
+
   it("closes without deleting on Abbrechen", async () => {
     const action = renderButton();
     const user = userEvent.setup();

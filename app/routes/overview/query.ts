@@ -27,11 +27,11 @@ export function applyOverviewQuery<T extends { aktenzeichen: string; state: Over
 ): T[] {
   const filtered = filter === "none" ? entries : entries.filter(({ state }) => state === filter);
   if (sort === "aktenzeichen") {
-    return [...filtered].sort((a, b) =>
+    return filtered.toSorted((a, b) =>
       a.aktenzeichen.localeCompare(b.aktenzeichen, "de", { numeric: true }),
     );
   }
-  return [...filtered].sort(
+  return filtered.toSorted(
     (a, b) => overviewStateOrder.indexOf(a.state) - overviewStateOrder.indexOf(b.state),
   );
 }

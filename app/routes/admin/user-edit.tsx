@@ -13,6 +13,7 @@ import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
 import { courtGroups } from "~/core/domain/court/court";
 import { getDb } from "~/database/database";
 import { COURT_FIELD } from "~/lib/web/court-form";
+import { supportsInvokerCommands } from "~/lib/web/invoker-commands";
 import { ADMIN_PATH } from "~/lib/web/paths";
 
 import { ADMIN_FIELD, UserFields, userFormHeadings, type UserFormValues } from "./user-form";
@@ -120,19 +121,22 @@ export default function EditUser() {
 }
 
 // Asks before the role of a judge goes. It opens as soon as the action asks for it and sends the
-// same changes again, confirmed. "Abbrechen" closes it and leaves the form as it was typed.
+// same changes again, confirmed. "Abbrechen", the safe choice, is its first button, so it takes
+// the focus; it closes the dialog and leaves the form as it was typed.
 function RemoveJudgeDialog({
   values,
   pending,
 }: Readonly<{ values: UserFormValues; pending: boolean }>) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+  const dialogId = useId();
   useEffect(() => {
     dialogRef.current?.showModal();
   }, []);
   return (
     <dialog
       ref={dialogRef}
+      id={dialogId}
       className="kern-dialog confirm-delete__dialog"
       aria-labelledby={titleId}
     >
@@ -153,7 +157,15 @@ function RemoveJudgeDialog({
           </p>
         </section>
         <footer className="kern-dialog__footer">
-          <KernButton type="button" style="secondary" onClick={() => dialogRef.current?.close()}>
+          <KernButton
+            type="button"
+            style="secondary"
+            command="close"
+            commandfor={dialogId}
+            onClick={() => {
+              if (!supportsInvokerCommands()) dialogRef.current?.close();
+            }}
+          >
             Abbrechen
           </KernButton>
           <KernButton type="submit" disabled={pending}>
