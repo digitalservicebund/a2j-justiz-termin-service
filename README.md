@@ -1,7 +1,5 @@
 # Justiz Termin Service (JTS)
 
-**This application is currently a prototype/proof of concept and not meant for production.**
-
 - **Richter** (judge): signs in, creates a Terminanfrage with time slots and a list of
   participants, shares the survey links, and confirms the final slot.
 - **Participants** (Kläger, Beklagter and other Verfahrensbeteiligte): do not sign in. They
