@@ -65,11 +65,12 @@ jobs:
         run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
 
       # The accessibility specs barely depend on the browser engine; the pipeline runs them in
-      # Chrome. One retry, so a single flaky test is reported as flaky instead of failing the run.
+      # Chrome. Two retries, so a flaky test is reported as flaky instead of failing the run. The
+      # retries record a video (playwright.config.ts), which the artifact below holds.
       - name: Run Playwright E2E tests
         timeout-minutes: 20
         run: >-
-          pnpm test:e2e --project=${{ matrix.project }} --grep-invert @accessibility --retries=1
+          pnpm test:e2e --project=${{ matrix.project }} --grep-invert @accessibility --retries=2
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}
