@@ -250,7 +250,7 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Create SBOM
-        uses: digitalservicebund/create-sbom@5365b07036309e607f32224b34fff7def9ef4d59 # main branch, latest full commit SHA
+        uses: digitalservicebund/create-sbom@71bfbd7efd7987ce38e6ec2968ee327dbc7d4684 # main branch, latest full commit SHA
         with:
           image_name: ${{ env.IMAGE_NAME }}:${{ github.sha }}
 
