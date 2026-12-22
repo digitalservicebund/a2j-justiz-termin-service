@@ -165,7 +165,7 @@ test("a judge narrows the windows down, picks a Startzeit and confirms the Termi
   // A start before the window is rejected and the entry stays in place.
   await startTime(page).fill("15:00");
   await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(page.getByText("Die Startzeit muss zwischen 15:30 und 18:00 liegen.")).toBeVisible();
+  await expect(page.getByText("Die Startzeit muss zwischen 15:30 und 18:00 liegen")).toBeVisible();
   await expect(startTime(page)).toHaveValue("15:00");
 
   // 17:00 suits the ticked people, though not Person A.
@@ -244,7 +244,7 @@ test("the windows say when no window is left, and the Mindestdauer limits the St
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(
     page.getByText(
-      "Die Startzeit darf nicht nach 16:30 liegen, damit mindestens 60 Minuten bleiben.",
+      "Die Startzeit darf nicht nach 16:30 liegen, damit mindestens 60 Minuten bleiben",
     ),
   ).toBeVisible();
 });

@@ -1,6 +1,7 @@
 import { data, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 
 import { AppShell } from "~/components/shared/AppShell";
+import { combineMessages } from "~/components/shared/combine-messages";
 import { readTimeField, type TimeFieldNames } from "~/components/shared/date-time-field";
 import { TimeField } from "~/components/shared/DateTimeField";
 import { ErrorMessage } from "~/components/shared/ErrorMessage";
@@ -111,7 +112,8 @@ export async function action({ request, params }: { request: Request } & Params)
 }
 
 const errorGroups = ["start", "end", "range"] as const;
-const errorId = (group: keyof WindowErrors) => `zeitfenster-${group}-error`;
+// The one message that names every problem of the times.
+const ERROR_ID = "zeitfenster-error";
 
 export default function SurveyWindow() {
   const {
@@ -128,7 +130,7 @@ export default function SurveyWindow() {
   // What the guest just submitted wins over the prefilled times.
   const fields = result?.fields ?? saved;
   const errors: WindowErrors = result?.errors ?? {};
-  const groups = errorGroups.filter((group) => errors[group]);
+  const message = combineMessages(errorGroups.map((group) => errors[group]));
 
   const time = (label: string, group: "start" | "end") => (
     <TimeField
@@ -136,12 +138,7 @@ export default function SurveyWindow() {
       names={timeNames[group]}
       value={{ hour: fields[`${group}Hour`], minute: fields[`${group}Minute`] }}
       invalid={Boolean(errors[group] || errors.range)}
-      describedBy={
-        [group, "range" as const]
-          .filter((name) => errors[name])
-          .map(errorId)
-          .join(" ") || undefined
-      }
+      describedBy={errors[group] || errors.range ? ERROR_ID : undefined}
     />
   );
 
@@ -172,24 +169,20 @@ export default function SurveyWindow() {
                   {offer}
                 </KernHeading>
 
-                <KernStack as="fieldset" gap="sm">
+                <KernStack
+                  as="fieldset"
+                  gap="sm"
+                  // KERN's error border marks the times and the message under them.
+                  className={message ? "kern-fieldset--error" : undefined}
+                >
                   <legend className="kern-label">Kleineres Zeitfenster</legend>
                   <KernCluster gap="sm" align="end" className="create-termin-slot__fields">
                     {time("Beginn", "start")}
                     <span className="kern-body create-termin-slot__word">bis</span>
                     {time("Ende", "end")}
                   </KernCluster>
+                  {message && <ErrorMessage id={ERROR_ID}>{message}</ErrorMessage>}
                 </KernStack>
-
-                {groups.length > 0 && (
-                  <KernStack gap="sm">
-                    {groups.map((group) => (
-                      <ErrorMessage id={errorId(group)} key={group}>
-                        {errors[group]}
-                      </ErrorMessage>
-                    ))}
-                  </KernStack>
-                )}
               </KernStack>
 
               <FormActions>

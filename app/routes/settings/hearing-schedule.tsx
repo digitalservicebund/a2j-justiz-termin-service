@@ -1,7 +1,9 @@
 import type { ReactNode } from "react";
 import { Form } from "react-router";
 
+import { combineMessages } from "~/components/shared/combine-messages";
 import { TimeField } from "~/components/shared/DateTimeField";
+import { EmptyState } from "~/components/shared/EmptyState";
 import { ErrorMessage } from "~/components/shared/ErrorMessage";
 import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernButton } from "~/components/shared/kern/KernButton";
@@ -56,7 +58,11 @@ export function deleteIntentId(intent: FormDataEntryValue | null): string | unde
   return intent.slice(DELETE.length);
 }
 
-// "Verhandlungszeiten - Optional", as KERN marks optional fields.
+// The general Verhandlungszeiten, with what they are for.
+export const USUAL_HOURS_LABEL = "Übliche Verhandlungszeiten";
+export const USUAL_HOURS_HINT = "Ihre Eingabe wird standardmäßig für Terminanfragen übernommen.";
+
+// "Übliche Verhandlungszeiten - Optional", as KERN marks optional fields.
 export function OptionalLabel({ children }: Readonly<{ children: ReactNode }>) {
   return (
     <>
@@ -72,6 +78,8 @@ type HoursFieldsetProps = {
   // Prefix of the ids of the error messages.
   id: string;
   legend: ReactNode;
+  // Explains the times, under the legend.
+  hint?: string;
   values: HoursInput;
   errors: HoursErrors;
   // A message about the whole entry, shown after the ones about the times.
@@ -82,17 +90,16 @@ type HoursFieldsetProps = {
 export function HoursFieldset({
   id,
   legend,
+  hint,
   values,
   errors,
   extraError,
 }: Readonly<HoursFieldsetProps>) {
-  const shown = [
-    ...timeGroups
-      .filter((group) => errors[group])
-      .map((group) => ({ key: group, text: errors[group] })),
-    ...(extraError ? [{ key: "extra", text: extraError }] : []),
-  ];
-  const errorId = (key: string) => `${id}-${key}-error`;
+  // Every problem of the times in one message.
+  const message = combineMessages([...timeGroups.map((group) => errors[group]), extraError]);
+  const errorId = `${id}-error`;
+  const hintId = `${id}-hint`;
+  const describedBy = [hint && hintId, message && errorId].filter(Boolean).join(" ");
 
   // The messages describe the fieldset, so the times are only marked invalid.
   const timeInput = (label: string, group: "start" | "end") => (
@@ -107,10 +114,15 @@ export function HoursFieldset({
   return (
     <fieldset
       id={id}
-      className={classNames("kern-fieldset", shown.length > 0 && "kern-fieldset--error")}
-      aria-describedby={shown.map(({ key }) => errorId(key)).join(" ") || undefined}
+      className={classNames("kern-fieldset", message && "kern-fieldset--error")}
+      aria-describedby={describedBy || undefined}
     >
       <legend className="kern-label">{legend}</legend>
+      {hint && (
+        <p className="kern-hint" id={hintId}>
+          {hint}
+        </p>
+      )}
       <div className="kern-fieldset__body">
         <KernCluster gap="sm" align="end">
           {timeInput("Beginn", "start")}
@@ -118,11 +130,7 @@ export function HoursFieldset({
           {timeInput("Ende", "end")}
         </KernCluster>
       </div>
-      {shown.map(({ key, text }) => (
-        <ErrorMessage id={errorId(key)} key={key}>
-          {text}
-        </ErrorMessage>
-      ))}
+      {message && <ErrorMessage id={errorId}>{message}</ErrorMessage>}
     </fieldset>
   );
 }
@@ -163,36 +171,33 @@ export function SitzungstageTable({
         <KernIcon name="add" />
         <KernLabel>Sitzungstag hinzufügen</KernLabel>
       </KernLinkButton>
-      {/* On a narrow screen the table scrolls inside its own box instead of widening the page. */}
-      <div className="hearing-schedule__table-scroll kern-w-full">
-        <KernTable
-          caption="Sitzungstage"
-          hideCaption
-          className="hearing-schedule__table kern-w-full"
-        >
-          <KernTableHead>
-            <KernRow>
-              <KernColumn>Sitzungstag</KernColumn>
-              <KernColumn>Abweichende Verhandlungszeiten</KernColumn>
-              <KernColumn variant="action">Aktionen</KernColumn>
-            </KernRow>
-          </KernTableHead>
-          <KernTableBody>
-            {rows.length === 0 ? (
+      {rows.length === 0 ? (
+        <EmptyState>Sie haben keine Sitzungstage hinzugefügt.</EmptyState>
+      ) : (
+        /* On a narrow screen the table scrolls inside its own box instead of widening the page. */
+        <div className="hearing-schedule__table-scroll kern-w-full">
+          <KernTable
+            caption="Sitzungstage"
+            hideCaption
+            className="hearing-schedule__table kern-w-full"
+          >
+            <KernTableHead>
               <KernRow>
-                <KernCell colSpan={3} className="hearing-schedule__empty">
-                  Sie haben keine Sitzungstage hinzugefügt.
-                </KernCell>
+                <KernColumn>Sitzungstag</KernColumn>
+                <KernColumn>Abweichende Verhandlungszeiten</KernColumn>
+                <KernColumn variant="action">Aktionen</KernColumn>
               </KernRow>
-            ) : (
-              rows.map(({ id, weekday, hours }) => (
+            </KernTableHead>
+            <KernTableBody>
+              {rows.map(({ id, weekday, hours }) => (
                 <KernRow key={id}>
                   <KernCell>{weekday}</KernCell>
                   <KernCell className="hearing-schedule__times">{hours}</KernCell>
                   <KernCell variant="action">
                     <KernCluster wrap={false} gap="sm" justify="end">
                       <KernLinkButton
-                        style="tertiary"
+                        style="secondary"
+                        className="kern-btn--x-small"
                         to={editPath(id)}
                         aria-label={`Sitzungstag ${weekday} bearbeiten`}
                       >
@@ -203,7 +208,8 @@ export function SitzungstageTable({
                         form={DELETE_FORM}
                         name={INTENT}
                         value={`${DELETE}${id}`}
-                        style="tertiary"
+                        style="secondary"
+                        className="kern-btn--x-small"
                         disabled={pending}
                         aria-label={`Sitzungstag ${weekday} löschen`}
                       >
@@ -212,11 +218,11 @@ export function SitzungstageTable({
                     </KernCluster>
                   </KernCell>
                 </KernRow>
-              ))
-            )}
-          </KernTableBody>
-        </KernTable>
-      </div>
+              ))}
+            </KernTableBody>
+          </KernTable>
+        </div>
+      )}
     </KernStack>
   );
 }

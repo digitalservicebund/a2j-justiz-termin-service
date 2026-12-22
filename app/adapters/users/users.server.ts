@@ -28,13 +28,13 @@ type CourtInput = { courtCode?: string | null };
 // and requests that bypass the form.
 function checkCourt(roles: readonly UserRole[], courtCode: string | null) {
   if (courtCode !== null && !isPickableCourt(courtCode)) {
-    throw new UserManagementError("Dieses Gericht gibt es nicht.");
+    throw new UserManagementError("Dieses Gericht gibt es nicht");
   }
   if (courtCode === null && roles.includes("richter")) {
-    throw new UserManagementError("Personen mit der Rolle Richter brauchen ein Gericht.");
+    throw new UserManagementError("Personen mit der Rolle Richter brauchen ein Gericht");
   }
   if (courtCode !== null && !roles.includes("richter")) {
-    throw new UserManagementError("Nur Personen mit der Rolle Richter haben ein Gericht.");
+    throw new UserManagementError("Nur Personen mit der Rolle Richter haben ein Gericht");
   }
 }
 
@@ -51,10 +51,10 @@ export async function updateUser(db: Kysely<Database>, actorId: string, changes:
   const name = NewUserSchema.shape.name.parse(changes.name);
   const roles = rolesFrom({ admin, courtCode });
   if (id === actorId && !admin) {
-    throw new UserManagementError("Sie können sich die Rolle Admin nicht selbst entziehen.");
+    throw new UserManagementError("Sie können sich die Rolle Admin nicht selbst entziehen");
   }
   if (roles.length === 0) {
-    throw new UserManagementError("Eine Person braucht ein Gericht oder die Rolle Admin.");
+    throw new UserManagementError("Eine Person braucht ein Gericht oder die Rolle Admin");
   }
   checkCourt(roles, courtCode);
   const court = await db.transaction().execute(async (trx) => {
@@ -64,7 +64,7 @@ export async function updateUser(db: Kysely<Database>, actorId: string, changes:
       .where("id", "=", id)
       .forUpdate()
       .executeTakeFirst();
-    if (!before) throw new UserManagementError("Benutzer nicht gefunden.");
+    if (!before) throw new UserManagementError("Benutzer nicht gefunden");
     // Roles and court change in one statement, as the check on the row allows no step between.
     await trx
       .updateTable("user")
@@ -152,14 +152,14 @@ export function listUsers() {
 
 export async function deleteUser(db: Kysely<Database>, actorId: string, id: string) {
   if (id === actorId) {
-    throw new UserManagementError("Sie können Ihren eigenen Benutzer nicht löschen.");
+    throw new UserManagementError("Sie können Ihren eigenen Benutzer nicht löschen");
   }
   const user = await db
     .deleteFrom("user")
     .where("id", "=", id)
     .returning("email")
     .executeTakeFirst();
-  if (!user) throw new UserManagementError("Benutzer nicht gefunden.");
+  if (!user) throw new UserManagementError("Benutzer nicht gefunden");
   // Pending links belong to an email address, not a user ID. Remove them so
   // re-adding the same address cannot reactivate a previously issued link.
   await db

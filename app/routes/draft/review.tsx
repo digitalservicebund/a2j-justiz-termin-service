@@ -11,7 +11,7 @@ import { dayFromWire } from "~/core/domain/time/wire";
 
 import { BeforeDeadlineAlert, BeforeDeadlineNote } from "./deadline-note";
 import { HolidayAlert, HolidayNote } from "./holiday-note";
-import { formatMinutes, type CreateTerminValues } from "./schema";
+import type { CreateTerminValues } from "./schema";
 import { dayKey, groupSlotsByDay } from "./slot-days";
 
 import "./draft.css";
@@ -59,11 +59,6 @@ export function CreateTerminReview({
                 {values.aktenzeichen}
               </KernDescriptionListItem>
               {court && <KernDescriptionListItem label="Gericht">{court}</KernDescriptionListItem>}
-              {values.minDurationMinutes !== null && (
-                <KernDescriptionListItem label="Mindestdauer">
-                  {formatMinutes(values.minDurationMinutes)}
-                </KernDescriptionListItem>
-              )}
               <ResponseDeadlineItem day={values.responseDeadline} />
             </KernDescriptionList>
           ),

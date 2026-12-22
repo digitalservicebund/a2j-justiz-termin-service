@@ -26,30 +26,20 @@
   background-color: var(--kern-color-layout-background-hued);
 }
 
-/* An empty table says so on a grey surface, as in the design. KERN draws the line under a row as
-   a shadow, and stripes only tables that have rows. */
-.settings__table .kern-table__row .kern-table__cell.settings__empty {
-  padding-block: var(--kern-metric-space-4x-large);
-  background-color: var(--kern-color-layout-background-hued);
-  box-shadow: none;
-  color: var(--kern-color-layout-text-muted);
-  text-align: center;
-}
-
 /* The times line up from row to row. */
 .settings__times {
   font-variant-numeric: tabular-nums;
 }
 
-/* The explanation of a checkbox lines up with its label, right of the checkbox. */
-.settings__checks .kern-hint {
-  margin-block: var(--kern-metric-space-x-small) 0;
-  padding-inline: calc(var(--kern-metric-dimension-large) + var(--kern-metric-space-default))
-    var(--kern-metric-space-default);
+/* Speichern of a section, only there without JavaScript, and "Gespeichert" next to it after it
+   saved. */
+.auto-save__footer {
+  margin-block-start: var(--kern-metric-space-default);
 }
 
-/* The consequence of switching a notification off stands out from its explanation. */
-.settings__checks .settings__off {
-  color: var(--kern-color-layout-text-default);
-  font-weight: var(--kern-typography-font-weight-semi);
+.auto-save__status {
+  display: flex;
+  align-items: center;
+  gap: var(--kern-metric-space-small);
+  margin: 0;
 }

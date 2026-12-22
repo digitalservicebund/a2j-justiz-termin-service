@@ -2,7 +2,7 @@
 // an e-mail would go out, so a change also applies to Terminanfragen that are already running.
 
 export type NotificationSettings = {
-  // An e-mail when a Terminanfrage is finished: every invited guest answered, or no window is left.
+  // An e-mail when a Terminanfrage is finished: every invited guest answered.
   onFinished: boolean;
   // An e-mail for every answer, except the one that finished the Terminanfrage.
   onEachAnswer: boolean;
@@ -15,10 +15,11 @@ export type NotificationSetting = keyof NotificationSettings;
 
 // The settings of a judge who has not chosen. The columns of the richter table have the same
 // defaults (migrations 0021 and 0022).
+// In the order the settings page lists them.
 export const DEFAULT_NOTIFICATION_SETTINGS: Readonly<NotificationSettings> = {
+  onDeadlineReached: true,
   onFinished: true,
   onEachAnswer: false,
-  onDeadlineReached: true,
 };
 
 export type NotificationRow = {

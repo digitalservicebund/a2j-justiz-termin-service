@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { EmptyState } from "~/components/shared/EmptyState";
 import { ErrorMessage } from "~/components/shared/ErrorMessage";
 import { KernButton } from "~/components/shared/kern/KernButton";
 import { KernCluster } from "~/components/shared/kern/KernCluster";
@@ -22,22 +23,28 @@ import { INTENT, intent, type DraftIntent } from "./intent";
 type RowAction = { intent: DraftIntent; icon: KernIconName; label: string };
 
 type DraftTableProps<Row extends { id: string }> = {
+  // The heading of the section, with any text that introduces it.
+  heading: ReactNode;
   caption: string;
   columns: readonly string[];
   rows: readonly Row[];
-  // What the table says when it has no rows.
+  // Said in a grey block in place of the table while it has no rows.
   empty: string;
   // The data cells of a row, one per column.
   renderCells: (row: Row, index: number) => ReactNode;
   actions: (row: Row) => readonly RowAction[];
   add: AddButtonsProps;
-  // A problem with the table as a whole, shown under it.
+  // A problem with the table as a whole, shown under the add buttons.
   error?: { id: string; message: string };
 };
 
 // A table of what the draft holds so far (participants or slots), with the buttons to change each
-// row and buttons above to add one. Every button submits the page's form with its intent.
+// row and buttons above to add one. Every button submits the page's form with its intent. A problem
+// with the table as a whole marks the heading and the add buttons with KERN's error border and is
+// named right under the buttons, as in the design; the table stays outside the border. Without
+// rows a grey block says so in place of the table, so a screen reader meets no empty table.
 export function DraftTable<Row extends { id: string }>({
+  heading,
   caption,
   columns,
   rows,
@@ -48,31 +55,33 @@ export function DraftTable<Row extends { id: string }>({
   error,
 }: Readonly<DraftTableProps<Row>>) {
   return (
-    <KernStack
-      gap="md"
-      align="start"
-      className={classNames("create-termin__windows", error && "kern-fieldset--error")}
-    >
-      <AddButtons {...add} />
-      <KernTable
-        caption={caption}
-        hideCaption
-        striped={rows.length > 0}
-        className="create-termin__table kern-w-full"
-      >
-        <KernTableHead>
-          <KernRow>
-            {columns.map((column) => (
-              <KernColumn key={column}>{column}</KernColumn>
-            ))}
-            <KernColumn variant="action">Aktionen</KernColumn>
-          </KernRow>
-        </KernTableHead>
-        <KernTableBody>
-          {rows.length === 0 ? (
-            <EmptyRow columns={columns.length + 1}>{empty}</EmptyRow>
-          ) : (
-            rows.map((row, index) => (
+    <KernStack gap="md" align="start">
+      <div className={classNames("create-termin__error-group", error && "kern-fieldset--error")}>
+        <KernStack gap="md" align="start">
+          {heading}
+          <AddButtons {...add} />
+        </KernStack>
+        {error && <ErrorMessage id={error.id}>{error.message}</ErrorMessage>}
+      </div>
+      {rows.length === 0 ? (
+        <EmptyState>{empty}</EmptyState>
+      ) : (
+        <KernTable
+          caption={caption}
+          hideCaption
+          striped
+          className="create-termin__table kern-w-full"
+        >
+          <KernTableHead>
+            <KernRow>
+              {columns.map((column) => (
+                <KernColumn key={column}>{column}</KernColumn>
+              ))}
+              <KernColumn variant="action">Aktionen</KernColumn>
+            </KernRow>
+          </KernTableHead>
+          <KernTableBody>
+            {rows.map((row, index) => (
               <KernRow key={row.id}>
                 {renderCells(row, index)}
                 <KernCell variant="action">
@@ -83,23 +92,11 @@ export function DraftTable<Row extends { id: string }>({
                   </KernCluster>
                 </KernCell>
               </KernRow>
-            ))
-          )}
-        </KernTableBody>
-      </KernTable>
-      {error && <ErrorMessage id={error.id}>{error.message}</ErrorMessage>}
+            ))}
+          </KernTableBody>
+        </KernTable>
+      )}
     </KernStack>
-  );
-}
-
-// The table keeps its header when it is empty and says so in a white row that spans every column.
-function EmptyRow({ columns, children }: Readonly<{ columns: number; children: string }>) {
-  return (
-    <KernRow>
-      <KernCell colSpan={columns} className="create-termin__empty">
-        {children}
-      </KernCell>
-    </KernRow>
   );
 }
 
@@ -109,7 +106,8 @@ function RowButton({ intent: value, icon, label }: Readonly<RowAction>) {
       type="submit"
       name={INTENT}
       value={intent(value)}
-      style="tertiary"
+      style="secondary"
+      className="kern-btn--x-small"
       aria-label={label}
     >
       <KernIcon name={icon} />
@@ -120,13 +118,12 @@ function RowButton({ intent: value, icon, label }: Readonly<RowAction>) {
 type AddButtonsProps = {
   // One button for each kind of row the table can get, side by side.
   buttons: ReadonlyArray<{ intent: DraftIntent; label: string }>;
-  // The table is full, so the buttons are disabled and the hint says why.
-  limit: boolean;
-  hint: string;
-  hintId: string;
+  // When the table can be full: then the buttons are disabled and the hint says why.
+  limit?: { reached: boolean; hint: string; hintId: string };
 };
 
-function AddButtons({ buttons, limit, hint, hintId }: Readonly<AddButtonsProps>) {
+function AddButtons({ buttons, limit }: Readonly<AddButtonsProps>) {
+  const full = limit?.reached === true;
   return (
     <>
       <KernCluster gap="md">
@@ -137,17 +134,17 @@ function AddButtons({ buttons, limit, hint, hintId }: Readonly<AddButtonsProps>)
             name={INTENT}
             value={intent(value)}
             style="secondary"
-            disabled={limit}
-            aria-describedby={limit ? hintId : undefined}
+            disabled={full}
+            aria-describedby={full ? limit.hintId : undefined}
           >
             <KernIcon name="add" />
             <KernLabel>{label}</KernLabel>
           </KernButton>
         ))}
       </KernCluster>
-      {limit && (
-        <p className="kern-hint" id={hintId}>
-          {hint}
+      {full && (
+        <p className="kern-hint" id={limit.hintId}>
+          {limit.hint}
         </p>
       )}
     </>

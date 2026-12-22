@@ -296,17 +296,16 @@ describe("survey absence page", () => {
     ).toEqual(["22", "10"]);
   });
 
-  it("shows what is wrong next to the date", async () => {
+  it("names every problem of the dates in one message under them", async () => {
     renderPage("/anfrage/t1/abwesenheiten/neu?teilnehmer=p1&art=zeitraum");
     await screen.findByRole("heading", { level: 1 });
 
     fireEvent.click(screen.getByRole("button", { name: "Speichern" }));
 
-    expect(await screen.findByText(absenceMessages.startDate)).toBeVisible();
-    expect(screen.getByText(absenceMessages.endDate)).toBeVisible();
-    expect(screen.getByRole("group", { name: "Startdatum" })).toHaveAccessibleDescription(
-      absenceMessages.startDate,
-    );
+    const message = "Geben Sie ein gültiges Startdatum und Enddatum an";
+    expect(await screen.findByText(message)).toBeVisible();
+    expect(screen.getByRole("group", { name: "Startdatum" })).toHaveAccessibleDescription(message);
+    expect(screen.getByRole("group", { name: "Enddatum" })).toHaveAccessibleDescription(message);
   });
 
   it("says when the guest has too many Abwesenheiten", async () => {

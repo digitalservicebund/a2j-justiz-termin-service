@@ -17,7 +17,7 @@ export const userFormMessages = {
   emailRequired: "Geben Sie eine E‑Mail-Adresse an",
   emailInvalid: "Geben Sie eine gültige E‑Mail-Adresse an",
   noRole: "Wählen Sie ein Gericht aus oder machen Sie die Person zum Admin",
-  ownAdmin: "Sie können sich die Rolle Admin nicht selbst entziehen.",
+  ownAdmin: "Sie können sich die Rolle Admin nicht selbst entziehen",
 };
 
 export const userFormHeadings: Record<NewUserKind | "edit", string> = {

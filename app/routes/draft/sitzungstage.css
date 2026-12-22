@@ -1,0 +1,24 @@
+/* The days of a month, one per line, as in the design. The month's heading names the group. */
+.sitzungstage__days {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kern-metric-space-default);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+/* The reasons of the warning, one per line, as on the page of a single time slot. */
+.sitzungstage__warnings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--kern-metric-space-x-small);
+  margin: 0;
+  padding-left: var(--kern-metric-space-large);
+}
+
+/* Takes the focus after a submit only so reading goes on from the message; it is no control. */
+.sitzungstage__top:focus {
+  outline: none;
+}

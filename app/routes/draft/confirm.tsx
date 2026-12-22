@@ -1,14 +1,8 @@
 import { redirect, useLoaderData } from "react-router";
 
-import {
-  getAppointment,
-  type Appointment,
-  nextCalendarSequence,
-  publishAppointment,
-} from "~/adapters/appointments/appointments.server";
+import { type Appointment, publishAppointment } from "~/adapters/appointments/appointments.server";
 import { listParticipants } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
-import { isPilotFeatureEnabled } from "~/adapters/users/pilot-features.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { courtName } from "~/core/domain/court/court";
 import { holidayAt, type Holiday } from "~/core/domain/court/holidays.server";
@@ -19,7 +13,6 @@ import {
   getOwnAppointment,
   requireOwnAppointment,
 } from "~/lib/auth/appointment-guard.server";
-import { sendTerminCreatedEmail } from "~/lib/email/send-termin-created-email";
 import { createdPath, draftPath, OVERVIEW_PATH } from "~/lib/web/paths";
 import { badRequest, notFound } from "~/lib/web/responses";
 import { inviteAllGuests } from "~/routes/overview/invite.server";
@@ -34,18 +27,13 @@ type Params = { params: { appointmentId?: string } };
 
 const draftValues = (appointment: Appointment): CreateTerminValues => ({
   aktenzeichen: appointment.aktenzeichen,
-  minDurationMinutes: appointment.minDurationMinutes ?? null,
   courtCode: appointment.courtCode ?? null,
   slots: appointment.slots.map(rangeToSlot),
   responseDeadline: appointment.responseDeadline ?? null,
 });
 
-// Complete as the draft page asks for it: with a minimum duration only for judges who switched on
-// the pilot feature.
-async function isComplete(userId: string, values: CreateTerminValues) {
-  const minDurationRequired = await isPilotFeatureEnabled(getDb(), userId, "min-duration");
-  return validateCreateTermin(values, { minDurationRequired }).success;
-}
+// Complete as the draft page asks for it.
+const isComplete = (values: CreateTerminValues) => validateCreateTermin(values).success;
 
 export async function loader({ request, params }: { request: Request } & Params) {
   // Only drafts are reviewed; a published appointment has nothing left to confirm.
@@ -56,7 +44,7 @@ export async function loader({ request, params }: { request: Request } & Params)
 
   // A draft can be saved half-finished, so it is only reviewed once it is complete.
   const values = draftValues(appointment);
-  if (!(await isComplete(user.id, values))) throw redirect(draftPath(appointment.id));
+  if (!isComplete(values)) throw redirect(draftPath(appointment.id));
   return {
     user,
     values: { ...values, responseDeadline: dayToWire(values.responseDeadline) },
@@ -76,22 +64,6 @@ function holidaysOf({ courtCode, slots }: CreateTerminValues): Record<string, Ho
   );
 }
 
-// Tells the judge that the Terminanfrage is open. The appointment is published either way.
-async function notifyJudge(userId: string, email: string, id: string) {
-  const appointment = await getAppointment(getDb(), userId, id);
-  const sequence = await nextCalendarSequence(getDb(), id);
-  if (!appointment || sequence === undefined) return;
-  await sendTerminCreatedEmail({
-    to: email,
-    appointmentId: appointment.id,
-    actorId: userId,
-    aktenzeichen: appointment.aktenzeichen,
-    court: courtName(appointment.courtCode) ?? null,
-    slots: appointment.slots,
-    sequence,
-  });
-}
-
 export async function action({ request, params }: { request: Request } & Params) {
   const user = await requireRole(request, "richter");
   const id = appointmentIdOf(params);
@@ -104,13 +76,13 @@ export async function action({ request, params }: { request: Request } & Params)
     // The draft may have changed since it was reviewed, so it is checked again before publishing.
     const appointment = await getOwnAppointment(user.id, id);
     const values = draftValues(appointment);
-    if (appointment.status === "draft" && !(await isComplete(user.id, values))) {
+    if (appointment.status === "draft" && !isComplete(values)) {
       return redirect(draftPath(id));
     }
     if (!(await publishAppointment(getDb(), user.id, id))) throw notFound();
     // Invitations that fail are recorded and shown on the next page; they never undo publishing.
+    // The judge gets no e-mail about it: they just created it and see it in the overview.
     await inviteAllGuests(user.id, id);
-    await notifyJudge(user.id, user.email, id);
     return redirect(createdPath(id));
   }
   throw badRequest();

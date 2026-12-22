@@ -13,6 +13,11 @@ function close(this: HTMLDialogElement) {
   this.dispatchEvent(new Event("close"));
 }
 
+// jsdom has no layout, so it does not scroll either; tests that care spy on this.
+if (typeof Element !== "undefined" && !Element.prototype.scrollIntoView) {
+  Element.prototype.scrollIntoView = () => {};
+}
+
 if (typeof HTMLDialogElement !== "undefined" && !HTMLDialogElement.prototype.showModal) {
   HTMLDialogElement.prototype.showModal = showModal;
   HTMLDialogElement.prototype.close = close;

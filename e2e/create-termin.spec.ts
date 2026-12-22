@@ -9,6 +9,7 @@ import {
   BASE_PATH,
   readErvMessage,
   expect,
+  mailsWithSubject,
   notifyOnEachAnswer,
   readMail,
   saveSlot,
@@ -17,7 +18,7 @@ import {
   test,
 } from "./fixtures.ts";
 
-const TOO_FEW = "Geben Sie mindestens zwei Zeitfenster an.";
+const TOO_FEW = "Geben Sie mindestens ein Zeitfenster an";
 
 // The court of the judge in these tests.
 const COURT_CODE = "B2402";
@@ -78,13 +79,12 @@ test.beforeEach(async ({ page, users }) => {
   await signIn(page, judge);
   await page.goto(`${BASE_PATH}/overview/new`);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Geben Sie die Verhandlungsdaten an" }),
+    page.getByRole("heading", {
+      level: 1,
+      name: "Geben Sie die Verhandlungsdaten für die Terminanfrage an",
+    }),
   ).toBeVisible();
 });
-
-// Only asked for with the pilot feature "min-duration", which is switched off in code.
-const minDuration = (page: Page) =>
-  page.getByRole("textbox", { name: "Mindestdauer der Verhandlung in Minuten" });
 
 // A native date or time input of the slot page.
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
@@ -98,7 +98,7 @@ async function fillSlotPage(page: Page, window: Window) {
 
 // Adds a time slot the way a user does without JavaScript: through the page of its own.
 async function addSlot(page: Page, window: Window) {
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
   await expect(page).toHaveURL(/\/zeitfenster\/neu$/);
   await fillSlotPage(page, window);
   await saveSlot(page);
@@ -144,7 +144,6 @@ async function seedDraft(db: Kysely<Database>, aktenzeichen: string, slots: numb
     .values({
       user_id: judgeId,
       aktenzeichen,
-      min_duration_minutes: 60,
       court_code: COURT_CODE,
       response_deadline: inDays(14),
       status: "draft",
@@ -170,9 +169,8 @@ async function seedDraft(db: Kysely<Database>, aktenzeichen: string, slots: numb
 }
 
 test("a richter creates a Terminanfrage with four time slots next week", async ({ page, db }) => {
-  // Both tables start empty and say so.
-  await expect(personRows(page)).toHaveText(["Sie haben keine Verfahrensbeteiligten hinzugefügt."]);
-  await expect(slotRows(page)).toHaveText(["Sie haben keine Zeitfenster hinzugefügt."]);
+  // Without entries there are no tables yet.
+  await expect(page.getByRole("table")).toHaveCount(0);
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
 
   // Every slot has a page of its own, and what was typed survives the trips there and back.
@@ -193,7 +191,7 @@ test("a richter creates a Terminanfrage with four time slots next week", async (
     .executeTakeFirstOrThrow();
   expect(draft).toEqual({
     aktenzeichen: "574 C 65412/26",
-    // Without the pilot feature the judge is not asked for a minimum duration.
+    // The judge is not asked for a minimum duration.
     min_duration_minutes: null,
     status: "draft",
     user_id: judgeId,
@@ -235,21 +233,6 @@ test("a richter creates a Terminanfrage with four time slots next week", async (
   );
   // Copying by button needs JavaScript; without it the link is there to select by hand.
   await expect(page.getByRole("button", { name: /kopieren/ })).toHaveCount(0);
-
-  // The judge is told by e-mail, with the windows as tentative calendar events and a link back.
-  const mail = await readMail(
-    page.request,
-    judgeEmail,
-    "Terminanfrage erstellt: Wir warten auf Rückmeldungen",
-  );
-  const terminUrl = new URL(`${BASE_PATH}/overview/${id}`, page.url()).href;
-  expect(mail.text).toContain(terminUrl);
-  const calendar = mail.attachments["terminanfrage.ics"]!;
-  expect(calendar.match(/BEGIN:VEVENT/g)).toHaveLength(4);
-  expect(calendar).toContain("STATUS:TENTATIVE");
-  expect(calendar).toContain("SEQUENCE:1");
-  expect(calendar).toContain('ORGANIZER;CN="Verhandlungstermin-Finder":mailto:jts@example.com');
-  expect(calendar.replace(/\r\n /g, "")).toContain(terminUrl);
 
   await page.getByRole("link", { name: "Zur Übersicht" }).click();
   await expect(page).toHaveURL(/\/overview$/);
@@ -321,7 +304,8 @@ test("a draft is only visible to the richter who created it", async ({ page, use
 test("the form shows what is missing and keeps what was typed", async ({ page }) => {
   await page.getByRole("button", { name: "Weiter" }).click();
 
-  await expect(page.getByText("Geben Sie ein Aktenzeichen an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie ein Aktenzeichen an")).toBeVisible();
+  await expect(page.getByText(TOO_FEW)).toBeVisible();
   await expect(page).toHaveURL(/\/overview\/new$/);
 
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
@@ -329,54 +313,15 @@ test("the form shows what is missing and keeps what was typed", async ({ page })
 
   await expect(page.getByText(TOO_FEW)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("574 C 65412/26");
-  await expect(page.getByText("Geben Sie ein Aktenzeichen an.")).toBeHidden();
+  await expect(page.getByText("Geben Sie ein Aktenzeichen an")).toBeHidden();
 });
 
-test("without the pilot feature the form does not ask for a minimum duration, but a stored one applies", async ({
-  page,
-  db,
-}) => {
-  await expect(minDuration(page)).toHaveCount(0);
-
-  const id = await seedDraft(db, "574 C 65412/26", 0);
-  await db
-    .updateTable("appointment")
-    .set({ min_duration_minutes: 90 })
-    .where("id", "=", id)
-    .execute();
-  await page.goto(`${BASE_PATH}/overview/new?entwurf=${id}`);
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
-  await expect(page.getByText("Mindestdauer der Verhandlung: 90 Minuten")).toBeVisible();
-  await fillSlotPage(page, nextWeek[1]!);
-  await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(
-    page.getByText("Das Zeitfenster muss mindestens 90 Minuten lang sein."),
-  ).toBeVisible();
-
-  // Saving the form keeps the stored minimum duration.
-  await page.getByRole("link", { name: "Abbrechen" }).click();
-  await page.getByRole("button", { name: ADD_BY_EMAIL }).click();
-  await expect(page).toHaveURL(/\/verfahrensbeteiligte\/neu\?mit=e-mail$/);
-  const { min_duration_minutes } = await db
-    .selectFrom("appointment")
-    .select("min_duration_minutes")
-    .where("id", "=", id)
-    .executeTakeFirstOrThrow();
-  expect(min_duration_minutes).toBe(90);
-});
-
-test("one time slot is not enough", async ({ page }) => {
+test("one time slot is enough", async ({ page }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
   await addSlot(page, nextWeek[0]!);
 
   await page.getByRole("button", { name: "Weiter" }).click();
 
-  await expect(page.getByText(TOO_FEW)).toBeVisible();
-  await expect(slotRows(page)).toHaveCount(1);
-
-  // A second valid window resolves it.
-  await addSlot(page, nextWeek[1]!);
-  await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page).toHaveURL(/\/confirm$/);
 });
 
@@ -385,13 +330,13 @@ test("a time slot with a problem is flagged in place and nothing is saved", asyn
   db,
 }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
   const url = page.url();
   await fillSlotPage(page, { ...nextWeek[1]!, end: "10:00" });
 
   await page.getByRole("button", { name: "Speichern" }).click();
 
-  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen.")).toBeVisible();
+  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen")).toBeVisible();
   await expect(page).toHaveURL(url);
   await expect(field(page, "Beginn")).toHaveValue("11:00");
   await expect(field(page, "Ende")).toHaveValue("10:00");
@@ -405,25 +350,26 @@ test("a time slot with a problem is flagged in place and nothing is saved", asyn
 });
 
 test("an empty time slot is not saved", async ({ page }) => {
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
 
   await page.getByRole("button", { name: "Speichern" }).click();
 
-  await expect(page.getByText("Geben Sie ein gültiges Datum an.")).toBeVisible();
-  await expect(page.getByText("Geben Sie eine gültige Startzeit an.")).toBeVisible();
-  await expect(page.getByText("Geben Sie eine gültige Endzeit an.")).toBeVisible();
+  // One message names every problem, as in the design.
+  await expect(
+    page.getByText("Geben Sie ein gültiges Datum, eine gültige Startzeit und Endzeit an"),
+  ).toBeVisible();
 });
 
 test("a time slot that overlaps another names it, and one that only touches is fine", async ({
   page,
 }) => {
   await addSlot(page, nextWeek[0]!);
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
 
   await fillSlotPage(page, { ...nextWeek[0]!, start: "10:00", end: "11:00" });
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(
-    page.getByText(/überschneidet sich mit dem Zeitfenster am .*09:00 bis 10:30\./),
+    page.getByText(/überschneidet sich mit dem Zeitfenster am .*09:00 bis 10:30$/),
   ).toBeVisible();
 
   await field(page, "Beginn").fill("10:30");
@@ -472,16 +418,15 @@ test("a time slot can be edited, copied and deleted", async ({ page, db }) => {
   expect(await slotCount(db, id)).toBe(2);
 });
 
-test("a slot can be deleted below two, but then the form cannot continue", async ({ page }) => {
+test("the last slot can be deleted, but then the form cannot continue", async ({ page }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
   await addSlot(page, nextWeek[0]!);
-  await addSlot(page, nextWeek[1]!);
 
   await slotRows(page)
     .first()
     .getByRole("button", { name: /löschen$/ })
     .click();
-  await expect(slotRows(page)).toHaveCount(1);
+  await expect(page.getByRole("table", { name: "Zeitfenster" })).toHaveCount(0);
   await page.getByRole("button", { name: "Weiter" }).click();
 
   await expect(page.getByText(TOO_FEW)).toBeVisible();
@@ -539,46 +484,152 @@ test("the rows of the tables alternate between white and the grey of the page", 
   expect(await paint(page.locator(".flow-page"))).toBe("243,244,247,255");
 });
 
-test("the form stops offering time slots at twenty", async ({ page, db }) => {
-  const id = await seedDraft(db, "574 C 65412/26", 20);
+test("the form keeps offering time slots beyond twenty", async ({ page, db }) => {
+  const id = await seedDraft(db, "574 C 65412/26", 21);
 
   await page.goto(`${BASE_PATH}/overview/new?entwurf=${id}`);
 
-  await expect(slotRows(page)).toHaveCount(20);
-  await expect(page.getByRole("button", { name: "Zeitfenster hinzufügen" })).toBeDisabled();
-  await expect(page.getByText("Sie können höchstens 20 Zeitfenster angeben.")).toBeVisible();
+  await expect(slotRows(page)).toHaveCount(21);
+  await expect(page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" })).toBeEnabled();
+  await expect(page.getByText(/höchstens \d+ Zeitfenster/)).toHaveCount(0);
 });
 
-test("giving up removes a draft that is still empty and keeps one with content", async ({
+test("giving up keeps a Terminanfrage with content, also one started in this visit", async ({
   page,
   db,
 }) => {
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
+  await addSlot(page, nextWeek[0]!);
   const id = appointmentId(page);
   expect(await draftExists(db, id)).toBe(true);
 
   // The slot page has no draft to lose: its "Abbrechen" only goes back.
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
   await page.getByRole("link", { name: "Abbrechen" }).click();
-  await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));
+  await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}#zeitfenster$`));
   expect(await draftExists(db, id)).toBe(true);
 
   await page.getByRole("button", { name: "Abbrechen" }).click();
   await expect(page).toHaveURL(/\/overview$/);
-  expect(await draftExists(db, id)).toBe(false);
+  expect(await draftExists(db, id)).toBe(true);
+});
 
-  // With an Aktenzeichen, the draft stays, and the overview offers to continue it.
-  await page.goto(`${BASE_PATH}/overview/new`);
-  await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
-  const kept = appointmentId(page);
-  await page.getByRole("link", { name: "Abbrechen" }).click();
-  await page.getByRole("button", { name: "Abbrechen" }).click();
-  await expect(page).toHaveURL(/\/overview$/);
-  expect(await draftExists(db, kept)).toBe(true);
+test("giving up keeps a draft opened from the overview", async ({ page, db }) => {
+  const id = await seedDraft(db, "574 C 65412/26", 1);
+
+  await page.goto(`${BASE_PATH}/overview`);
   await expect(page.locator("tbody").getByText("Entwurf", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Terminanfrage 574 C 65412/26 öffnen" }).click();
-  await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${kept}$`));
-  await expect(page.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("574 C 65412/26");
+  await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));
+  await page.getByRole("button", { name: "Abbrechen" }).click();
+
+  await expect(page).toHaveURL(/\/overview$/);
+  expect(await draftExists(db, id)).toBe(true);
+});
+
+test.describe("with JavaScript", () => {
+  test.use({ javaScriptEnabled: true });
+
+  test("the page saves the Terminanfrage while the judge types", async ({ page, db }) => {
+    await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
+
+    // The first save starts the draft and puts it into the address, without leaving the page.
+    await expect(page).toHaveURL(/\/overview\/new\?entwurf=/);
+    const id = appointmentId(page);
+    await expect
+      .poll(async () => {
+        const row = await db
+          .selectFrom("appointment")
+          .select("aktenzeichen")
+          .where("id", "=", id)
+          .executeTakeFirst();
+        return row?.aktenzeichen;
+      })
+      .toBe("574 C 65412/26");
+
+    // A later change is saved into the same draft, also when the judge leaves by a link.
+    await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 1/26");
+    await page
+      .getByRole("navigation", { name: "Brotkrumen" })
+      .getByRole("link", { name: "Übersicht" })
+      .click();
+    await expect(page).toHaveURL(/\/overview$/);
+    await expect(page.getByRole("link", { name: "Terminanfrage 574 C 1/26 öffnen" })).toBeVisible();
+  });
+});
+
+test("Weiter saves what was typed, also when something is missing", async ({ page, db }) => {
+  await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
+  await page.getByRole("textbox", { name: "Aktenzeichen" }).press("Enter");
+
+  await expect(page.getByText("Geben Sie mindestens ein Zeitfenster an")).toBeVisible();
+  const drafts = await db
+    .selectFrom("appointment")
+    .select(["aktenzeichen", "status"])
+    .where("user_id", "=", judgeId)
+    .execute();
+  expect(drafts).toEqual([{ aktenzeichen: "574 C 65412/26", status: "draft" }]);
+});
+
+test("time slots can be picked from the Sitzungstage", async ({ page, db }) => {
+  // Without Sitzungstage there is nothing to pick.
+  await expect(page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Zeitfenster aus Sitzungstagen wählen" }),
+  ).toBeHidden();
+
+  // Every weekday is a Sitzungstag from 10:00 to 12:00, so the test holds on any day.
+  await db
+    .insertInto("sitzungstag")
+    .values(
+      [1, 2, 3, 4, 5].map((weekday) => ({
+        user_id: judgeId,
+        weekday,
+        start_time: "10:00",
+        end_time: "12:00",
+      })),
+    )
+    .execute();
+  await page.reload();
+  await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
+  await page.getByRole("button", { name: "Zeitfenster aus Sitzungstagen wählen" }).click();
+
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText(
+    "Wählen Sie Ihre Zeitfenster aus",
+  );
+  const id = appointmentId(page);
+  expect(await draftExists(db, id)).toBe(true);
+  // The second day, so that its hours cannot have passed already today.
+  const day = page.getByRole("checkbox").nth(1);
+  const label = await page.locator(`label[for="${await day.getAttribute("id")}"]`).innerText();
+  await day.check();
+  await page.getByRole("button", { name: "Speichern" }).click();
+  // The day comes before the proposed Rückmeldedatum ends: the page says so first.
+  await expect(page.getByRole("alert")).toContainText(
+    "Bitte überprüfen Sie die ausgewählten Tage.",
+  );
+  await expect(day).toBeChecked();
+  await page.getByRole("button", { name: "Trotzdem speichern" }).click();
+
+  await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}#zeitfenster$`));
+  await expect(page.getByRole("heading", { name: "Zeitfenster anbieten" })).toBeInViewport();
+  const slots = page.getByRole("table", { name: "Zeitfenster" });
+  await expect(slots).toContainText(label.split(" (")[0]!);
+  await expect(slots).toContainText("10:00 bis 12:00");
+
+  // The day now names its time slot, and the judge can still pick it for another one.
+  await page.getByRole("button", { name: "Zeitfenster aus Sitzungstagen wählen" }).click();
+  const again = page.getByRole("checkbox").nth(1);
+  await expect(page.locator(`label[for="${await again.getAttribute("id")}"]`)).toContainText(
+    "(bereits hinzugefügt: 10:00 bis 12:00)",
+  );
+  await expect(again).toBeEnabled();
+});
+
+test("the breadcrumb leads back to the overview", async ({ page }) => {
+  const breadcrumb = page.getByRole("navigation", { name: "Brotkrumen" });
+  await expect(breadcrumb.getByRole("link", { name: "Übersicht" })).toBeVisible();
+  await expect(breadcrumb).toContainText("Erstellen der Terminanfrage");
 });
 
 test("a draft without an Aktenzeichen is still named in the overview", async ({ page, db }) => {
@@ -591,7 +642,7 @@ test("a draft without an Aktenzeichen is still named in the overview", async ({ 
 });
 
 test("an incomplete draft cannot be reviewed or published", async ({ page, db }) => {
-  const id = await seedDraft(db, "574 C 65412/26", 1);
+  const id = await seedDraft(db, "574 C 65412/26", 0);
 
   await page.goto(`${BASE_PATH}/overview/${id}/confirm`);
   await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));
@@ -655,13 +706,13 @@ test("people can be added, edited and deleted on pages of their own", async ({ p
     .execute();
   expect(edited).toEqual({ email: "person.d@example.com", name: null, token: stored!.token });
 
-  // Delete: gone at once, back to the empty state.
+  // Delete: gone at once, back to the state without a table.
   await personRows(page)
     .first()
     .getByRole("button", { name: /löschen$/ })
     .click();
   await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));
-  await expect(personRows(page)).toHaveText(["Sie haben keine Verfahrensbeteiligten hinzugefügt."]);
+  await expect(page.getByRole("table", { name: "Verfahrensbeteiligte" })).toHaveCount(0);
   expect(
     await db.selectFrom("participant").select("id").where("appointment_id", "=", id).execute(),
   ).toEqual([]);
@@ -702,7 +753,7 @@ test("the page of a person by e-mail flags what is wrong in place and saves noth
   // A name alone is not enough.
   await page.getByRole("textbox", { name: /^Name/ }).fill("Person A");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Geben Sie eine E-Mail-Adresse an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine E-Mail-Adresse an")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "E-Mail-Adresse" })).toHaveAttribute(
     "aria-invalid",
     "true",
@@ -711,7 +762,7 @@ test("the page of a person by e-mail flags what is wrong in place and saves noth
 
   await page.getByRole("textbox", { name: "E-Mail-Adresse" }).fill("person.a");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Geben Sie eine gültige E-Mail-Adresse an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine gültige E-Mail-Adresse an")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "E-Mail-Adresse" })).toHaveValue("person.a");
   await expect(page.getByRole("textbox", { name: /^Name/ })).toHaveValue("Person A");
   expect(
@@ -738,7 +789,7 @@ test("the page of a person by SAFE-ID flags what is wrong in place and saves not
   );
 
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Geben Sie eine SAFE-ID an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine SAFE-ID an")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "SAFE-ID" })).toHaveAttribute(
     "aria-invalid",
     "true",
@@ -749,13 +800,13 @@ test("the page of a person by SAFE-ID flags what is wrong in place and saves not
   await page.getByRole("textbox", { name: "SAFE-ID" }).fill("DE.Example.a1");
   await page.getByRole("textbox", { name: /^Name/ }).fill("Person A");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Geben Sie eine gültige SAFE-ID an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine gültige SAFE-ID an")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "SAFE-ID" })).toHaveValue("DE.Example.a1");
   await expect(page.getByRole("textbox", { name: /^Name/ })).toHaveValue("Person A");
 
   await page.getByRole("textbox", { name: "SAFE-ID" }).fill("a".repeat(256));
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Die SAFE-ID darf höchstens 255 Zeichen lang sein.")).toBeVisible();
+  await expect(page.getByText("Die SAFE-ID darf höchstens 255 Zeichen lang sein")).toBeVisible();
   expect(
     await db
       .selectFrom("participant")
@@ -873,7 +924,7 @@ test("people added with both ways or only a name keep working", async ({ page, d
   await expect(page.getByRole("textbox", { name: "E-Mail-Adresse" })).toHaveValue("");
   await expect(page.getByRole("textbox", { name: /^Name/ })).toHaveValue("Person B");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Geben Sie eine E-Mail-Adresse an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine E-Mail-Adresse an")).toBeVisible();
   await page.getByRole("textbox", { name: "E-Mail-Adresse" }).fill("person.b@example.com");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(personRows(page).nth(1)).toContainText("person.b@example.com");
@@ -959,9 +1010,16 @@ test("the people are reviewed, published with personal links and invited right a
   ]);
   expect(new Set(stored.map(({ token }) => token)).size).toBe(3);
 
-  // The judge is told, and each person gets their personal link: by e-mail or through the ERV.
-  await readMail(page.request, judgeEmail, "Terminanfrage erstellt: Wir warten auf Rückmeldungen");
+  // Each person gets their personal link: by e-mail or through the ERV. The judge gets no e-mail
+  // about it, they just created it.
   const invitation = await readMail(page.request, personEmail, "Einladung zur Terminanfrage");
+  expect(
+    await mailsWithSubject(
+      page.request,
+      judgeEmail,
+      "Terminanfrage erstellt: Wir warten auf Rückmeldungen",
+    ),
+  ).toHaveLength(0);
   expect(invitation.text).toContain(`/anfrage/${stored[0]!.token}`);
   const erv = await readErvMessage(page.request, safeId);
   expect(erv.reply).toBe("de.justiz.basisdienst.erv.egvp-message-sent.v1");

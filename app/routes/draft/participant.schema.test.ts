@@ -35,7 +35,7 @@ describe("validateParticipant with an e-mail address", () => {
   });
 
   it("asks for the address when there is none, also next to a name", () => {
-    expect(errorsOf(email(""))).toEqual({ contact: "Geben Sie eine E-Mail-Adresse an." });
+    expect(errorsOf(email(""))).toEqual({ contact: "Geben Sie eine E-Mail-Adresse an" });
     expect(errorsOf(email("   ", "Person A"))).toEqual({
       contact: participantMessages.emailRequired,
     });
@@ -45,7 +45,7 @@ describe("validateParticipant with an e-mail address", () => {
     "rejects %s",
     (address) => {
       expect(errorsOf(email(address, "Person A"))).toEqual({
-        contact: "Geben Sie eine gültige E-Mail-Adresse an.",
+        contact: "Geben Sie eine gültige E-Mail-Adresse an",
       });
     },
   );
@@ -72,7 +72,7 @@ describe("validateParticipant with a SAFE-ID", () => {
   });
 
   it("asks for the SAFE-ID when there is none, also next to a name", () => {
-    expect(errorsOf(safeId(""))).toEqual({ contact: "Geben Sie eine SAFE-ID an." });
+    expect(errorsOf(safeId(""))).toEqual({ contact: "Geben Sie eine SAFE-ID an" });
     expect(errorsOf(safeId("   ", "Person A"))).toEqual({
       contact: participantMessages.safeIdRequired,
     });
@@ -84,7 +84,7 @@ describe("validateParticipant with a SAFE-ID", () => {
     "Example.00000000-0000-4000-8000-000000000001.00a1",
     `${SAFE_ID}.x`,
   ])("rejects %s, which the ERV would not accept", (value) => {
-    expect(errorsOf(safeId(value))).toEqual({ contact: "Geben Sie eine gültige SAFE-ID an." });
+    expect(errorsOf(safeId(value))).toEqual({ contact: "Geben Sie eine gültige SAFE-ID an" });
   });
 
   it("names the length before the shape of a SAFE-ID that is too long", () => {

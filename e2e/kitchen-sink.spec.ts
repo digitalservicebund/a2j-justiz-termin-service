@@ -44,3 +44,26 @@ test("an unknown state answers 404", async ({ page }) => {
   const response = await page.goto(`${BASE_PATH}/kitchen-sink/startseite/gibt-es-nicht`);
   expect(response?.status()).toBe(404);
 });
+
+// The kitchen sink holds every page in each of its states, so it can check them all. E-mails and
+// PDFs are no pages of the app.
+test("every page has exactly one level-1 heading", async ({ page }) => {
+  test.slow();
+  await page.goto(`${BASE_PATH}/kitchen-sink`);
+  const states = await page
+    .getByRole("main")
+    .getByRole("link")
+    .evaluateAll((links) =>
+      links
+        .map((link) => link.getAttribute("href") ?? "")
+        .filter(
+          (href) => /\/kitchen-sink\/[^/]+\/[^/]+$/.test(href) && !/\/(e-mail|pdf)\//.test(href),
+        ),
+    );
+  expect(states.length).toBeGreaterThan(100);
+
+  for (const href of new Set(states)) {
+    await page.goto(href);
+    await expect(page.getByRole("heading", { level: 1 }), href).toHaveCount(1);
+  }
+});

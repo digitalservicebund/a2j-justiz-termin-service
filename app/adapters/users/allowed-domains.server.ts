@@ -16,7 +16,7 @@ export class DuplicateDomainError extends AllowedDomainError {
 
 // The pages check the court first, so this message is for the CLI and requests that bypass the form.
 function checkCourt(courtCode: string) {
-  if (!isPickableCourt(courtCode)) throw new AllowedDomainError("Dieses Gericht gibt es nicht.");
+  if (!isPickableCourt(courtCode)) throw new AllowedDomainError("Dieses Gericht gibt es nicht");
 }
 
 export function listAllowedDomains(db: Kysely<Database>) {
@@ -52,7 +52,7 @@ export async function deleteAllowedDomain(db: Kysely<Database>, actorId: string,
     .where("domain", "=", domain)
     .returning("domain")
     .executeTakeFirst();
-  if (!result) throw new AllowedDomainError("Domain nicht gefunden.");
+  if (!result) throw new AllowedDomainError("Domain nicht gefunden");
   logAudit("allowed-domain.removed", { actorId, domain });
 }
 

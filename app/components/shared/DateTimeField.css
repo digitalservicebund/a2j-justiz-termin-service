@@ -14,3 +14,158 @@
   width: auto;
   align-self: flex-start;
 }
+
+/* Safari's time field as text: as wide as "09:30" with the padding. A digit is 1ch wide in the
+   tabular figures. */
+.kern-form-input__input.date-time-field__typed {
+  font-variant-numeric: tabular-nums slashed-zero;
+  /* A little room after every character, so the cursor stands clear of the narrow colon. The mask
+     over it has the same. */
+  letter-spacing: var(--date-time-field-typed-spacing);
+}
+
+.kern-form-input__input.date-time-field__typed--time {
+  width: calc(
+    4ch + 0.4em + 5 * var(--date-time-field-typed-spacing) + 2 *
+      var(--kern-metric-space-default, 16px)
+  );
+}
+
+.date-time-field__typed,
+.date-time-field__typed + .date-time-field__mask {
+  --date-time-field-typed-spacing: 0.1em;
+}
+
+.date-time-field__typed + .date-time-field__mask {
+  letter-spacing: var(--date-time-field-typed-spacing);
+}
+
+.date-time-field__typed + .date-time-field__mask .date-time-field__mask-digit {
+  width: calc(1ch + var(--date-time-field-typed-spacing));
+}
+
+/* The input and the rest of its mask share one cell. */
+.kern-form-input__control {
+  display: inline-grid;
+  align-self: flex-start;
+}
+
+.kern-form-input__control > * {
+  grid-area: 1 / 1;
+}
+
+/* What is not typed yet, as "--", right after what is: the typed part takes its place unseen, set
+   like the input's text. */
+.date-time-field__mask {
+  align-self: center;
+  justify-self: start;
+  margin-inline-start: var(--kern-metric-space-default, 16px);
+  font-size: var(--kern-typography-font-size-medium-static, 18px);
+  font-variant-numeric: tabular-nums slashed-zero;
+  line-height: var(--kern-typography-line-height-medium-static, 24px);
+  color: var(--kern-color-layout-text-muted);
+  white-space: pre;
+  pointer-events: none;
+}
+
+.date-time-field__mask-typed {
+  visibility: hidden;
+}
+
+/* A line of the mask takes exactly the place of the digit typed there. */
+.date-time-field__mask-digit {
+  display: inline-block;
+  width: 1ch;
+  text-align: center;
+}
+
+/* The lines over an empty date field show in Safari only: Chrome and Firefox write their own
+   placeholder. */
+.date-time-field__mask--blank {
+  display: none;
+  /* Safari's parts start a pixel after the input's padding, measured in WebKit. */
+  margin-inline-start: calc(var(--kern-metric-space-default, 16px) + 1px);
+}
+
+/* Only Safari knows the system font keyword. While its date field is empty, the grey date it puts
+   there and its dots are hidden and "--.--.----" shows in their place. Its parts are then exactly
+   as wide as the lines over them, so Safari's blue box behind the part being typed fits them.
+   Safari sets the widths of its parts itself, so ours need !important. One rule per part, as Safari drops a whole
+   selector list that names a part it does not know. */
+@supports (font: -apple-system-body) {
+  .date-time-field__native[data-blank="true"] + .date-time-field__mask--blank {
+    display: inline;
+  }
+
+  .date-time-field__native[data-blank="true"]::-webkit-datetime-edit-text {
+    display: inline-block;
+    width: var(--date-time-field-separator) !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    /* Safari keeps a part as wide as its hidden date; this folds that text away. */
+    letter-spacing: -1em !important;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .date-time-field__native[data-blank="true"]::-webkit-datetime-edit-day-field {
+    display: inline-block;
+    width: 2ch !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    /* Safari keeps a part as wide as its hidden date; this folds that text away. */
+    letter-spacing: -1em !important;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .date-time-field__native[data-blank="true"]::-webkit-datetime-edit-month-field {
+    display: inline-block;
+    width: 2ch !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    /* Safari keeps a part as wide as its hidden date; this folds that text away. */
+    letter-spacing: -1em !important;
+    -webkit-text-fill-color: transparent;
+  }
+
+  .date-time-field__native[data-blank="true"]::-webkit-datetime-edit-year-field {
+    display: inline-block;
+    width: 4ch !important;
+    min-width: 0 !important;
+    padding: 0 !important;
+    /* Safari keeps a part as wide as its hidden date; this folds that text away. */
+    letter-spacing: -1em !important;
+    -webkit-text-fill-color: transparent;
+  }
+}
+
+.date-time-field__native,
+.date-time-field__mask {
+  /* The width of a dot between day, month and year, in the mask and in Safari's empty field. */
+  --date-time-field-separator: 0.3em;
+}
+
+/* The dots of the mask take the same place as Safari's. */
+.date-time-field__mask-separator {
+  display: inline-block;
+  width: var(--date-time-field-separator);
+  text-align: center;
+}
+
+/* Safari draws a light frame around the part being typed, besides its blue box. Only the box
+   stays, as in the other browsers. One rule per part, as above. */
+@supports (font: -apple-system-body) {
+  .date-time-field__native::-webkit-datetime-edit-day-field:focus {
+    outline: none;
+    box-shadow: none;
+  }
+
+  .date-time-field__native::-webkit-datetime-edit-month-field:focus {
+    outline: none;
+    box-shadow: none;
+  }
+
+  .date-time-field__native::-webkit-datetime-edit-year-field:focus {
+    outline: none;
+    box-shadow: none;
+  }
+}

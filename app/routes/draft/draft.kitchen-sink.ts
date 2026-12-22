@@ -1,5 +1,4 @@
-import type { Holiday } from "~/core/domain/court/holidays.server";
-import { formatCalendarDate } from "~/core/domain/time/format";
+import { formatSlotDate } from "~/core/domain/time/format";
 import { kitchenSinkEntry } from "~/routes/kitchen-sink/entry";
 import { figma, judge } from "~/routes/kitchen-sink/fixtures";
 
@@ -41,14 +40,9 @@ export const draftSlotInputs: SlotInput[] = [
 export const draftResponseDeadline = Temporal.PlainDate.from("2099-01-12");
 
 // A row of the table of time slots, as the loader describes it.
-const slotRow = (
-  input: SlotInput,
-  index: number,
-  holiday: Holiday | null = null,
-  beforeDeadline = false,
-) => ({
+const slotRow = (input: SlotInput, index: number) => ({
   id: `s${index + 1}`,
-  date: formatCalendarDate(
+  date: formatSlotDate(
     Temporal.PlainDate.from({
       year: Number(input.year),
       month: Number(input.month),
@@ -56,24 +50,21 @@ const slotRow = (
     }),
   ),
   time: `${input.startHour}:${input.startMinute} bis ${input.endHour}:${input.endMinute}`,
-  holiday,
-  beforeDeadline,
   input,
 });
 
 const draft = {
   id: "kitchen-sink-draft",
   aktenzeichen: "574 C 2/99",
-  minDurationMinutes: 30,
   participants: draftParticipants,
   slots: draftSlotInputs.map((input, index) => slotRow(input, index)),
 };
 
-// The pilot feature "min-duration" is off for everyone, so the form has no field for it. The court
-// is not shown.
+// The court is not shown.
 const empty = {
   user: judge,
-  minDurationEnabled: false,
+  // Tuesday and Thursday are Sitzungstage, so the page offers to pick from them.
+  sitzungstage: true,
   draft: null,
   responseDeadline: toDateInput(draftResponseDeadline),
   note: null,
@@ -93,7 +84,8 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2929-134961"),
       status: {
         kind: "differs",
-        reason: "Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum",
+        reason:
+          "graue Blöcke „Sie haben keine … hinzugefügt.“ statt nichts, solange eine Tabelle leer ist",
       },
       loaderData: empty,
     },
@@ -102,54 +94,9 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2972-159228"),
       status: {
         kind: "differs",
-        reason: "Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Datum mit Wochentag",
+        reason: "Datum mit dem Wochentag am Ende",
       },
       loaderData: filled,
-    },
-    "mit-mindestdauer": {
-      title: "Mit Pilotfunktion Mindestdauer (derzeit nicht erreichbar)",
-      figma: figma("2929-134961"),
-      status: {
-        kind: "differs",
-        reason:
-          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“: Die Mindestdauer ist eine Pilotfunktion, die im Code ausgeschaltet ist; Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum",
-      },
-      loaderData: { ...empty, minDurationEnabled: true },
-    },
-    feiertag: {
-      title: "Zeitfenster an einem Feiertag",
-      status: { kind: "needs-design" },
-      loaderData: {
-        ...filled,
-        draft: {
-          ...draft,
-          slots: [
-            slotRow(slotInput("2099-01-01", "10:00", "12:00"), 0, {
-              name: "Neujahr",
-              certain: true,
-            }),
-            ...draft.slots.slice(1).map((slot, index) => ({ ...slot, id: `s${index + 2}` })),
-          ],
-        },
-      },
-    },
-    "rueckmeldedatum-vor-zeitfenstern": {
-      title: "Zeitfenster vor dem Ende des Rückmeldedatums",
-      status: {
-        kind: "needs-design",
-        reason:
-          "Warnung über den Zeitfenstern im Stil der Feiertagswarnung und Hinweis unter dem Datum jedes Zeitfensters, das vor dem Ende des Rückmeldedatums beginnt",
-      },
-      loaderData: {
-        ...filled,
-        responseDeadline: toDateInput(Temporal.PlainDate.from("2099-01-19")),
-        draft: {
-          ...draft,
-          slots: draftSlotInputs.map((input, index) =>
-            slotRow(input, index, null, input.day <= "19"),
-          ),
-        },
-      },
     },
     "rueckmeldedatum-wochenende": {
       title: "Rückmeldedatum an einem Wochenende",
@@ -181,12 +128,12 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Figma zeigt den Fehler zusammen mit den Fehlern zu Aktenzeichen und Zeitfenstern eines leeren Formulars, hier bei sonst ausgefülltem Formular; Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum",
+          "Figma zeigt den Fehler zusammen mit den Fehlern zu Aktenzeichen und Zeitfenstern eines leeren Formulars, hier bei sonst ausgefülltem Formular",
       },
       loaderData: filled,
       actionData: {
+        draftId: null,
         aktenzeichen: "574 C 2/99",
-        minDuration: "30",
         responseDeadline: toDateInput(Temporal.PlainDate.from("2020-01-13")),
         errors: { responseDeadline: messages.responseDeadlinePast, rows: {} },
       },
@@ -196,8 +143,8 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: { kind: "needs-design" },
       loaderData: filled,
       actionData: {
+        draftId: null,
         aktenzeichen: "574 C 2/99",
-        minDuration: "30",
         responseDeadline: { day: "31", month: "2", year: "2099" },
         errors: { responseDeadline: messages.date, rows: {} },
       },
@@ -207,8 +154,8 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: { kind: "needs-design" },
       loaderData: filled,
       actionData: {
+        draftId: null,
         aktenzeichen: "574 C 2/99",
-        minDuration: "30",
         responseDeadline: { day: "", month: "", year: "" },
         errors: { responseDeadline: messages.responseDeadlineRequired, rows: {} },
       },
@@ -234,28 +181,33 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       },
     },
     "ohne-aktenzeichen": {
-      title: "Fehler: Aktenzeichen fehlt",
-      figma: figma("2570-100513"),
+      title: "Fehler: Nichts eingegeben, Rückmeldedatum in der Vergangenheit",
+      figma: figma("2972-158806"),
       status: {
         kind: "differs",
         reason:
-          "Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Fehler zu fehlenden Zeitfenstern erscheint erst, wenn das Aktenzeichen ausgefüllt ist, und dann unter der Tabelle mit „mindestens zwei Zeitfenster“ statt „mindestens ein Zeitfenster“",
+          "graue Blöcke „Sie haben keine … hinzugefügt.“ statt nichts, solange eine Tabelle leer ist",
       },
       loaderData: empty,
       actionData: {
+        draftId: null,
         aktenzeichen: "",
-        minDuration: "30",
-        responseDeadline: toDateInput(draftResponseDeadline),
-        errors: { aktenzeichen: messages.aktenzeichenRequired, rows: {} },
+        responseDeadline: { day: "14", month: "12", year: "2020" },
+        errors: {
+          aktenzeichen: messages.aktenzeichenRequired,
+          slots: messages.tooFewSlots,
+          responseDeadline: messages.responseDeadlinePast,
+          rows: {},
+        },
       },
     },
     "zu-wenige-zeitfenster": {
       title: "Fehler: Zu wenige Zeitfenster",
       status: { kind: "needs-design" },
-      loaderData: { ...filled, draft: { ...draft, slots: draft.slots.slice(0, 1) } },
+      loaderData: { ...filled, draft: { ...draft, slots: [] } },
       actionData: {
+        draftId: null,
         aktenzeichen: "574 C 2/99",
-        minDuration: "30",
         responseDeadline: toDateInput(draftResponseDeadline),
         errors: { slots: messages.tooFewSlots, rows: {} },
       },
@@ -267,22 +219,21 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
         ...filled,
         draft: {
           ...draft,
-          minDurationMinutes: 180,
           slots: [
             slotRow(slotInput("2099-01-14", "10:00", "14:00"), 0),
             slotRow(slotInput("2099-01-14", "12:00", "16:00"), 1),
-            slotRow(slotInput("2099-01-21", "15:30", "17:00"), 2),
+            slotRow(slotInput("2099-01-21", "17:00", "15:30"), 2),
           ],
         },
       },
       actionData: {
+        draftId: null,
         aktenzeichen: "574 C 2/99",
-        minDuration: "180",
         responseDeadline: toDateInput(draftResponseDeadline),
         errors: {
           rows: {
             1: { overlap: messages.overlap(1) },
-            2: { range: messages.tooShort(180) },
+            2: { range: messages.range },
           },
         },
       },

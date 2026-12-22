@@ -210,9 +210,9 @@ describe("the administration page", () => {
   });
 
   it("shows the page again when someone else deleted the entry first", async () => {
-    vi.mocked(deleteUser).mockRejectedValue(new UserManagementError("Benutzer nicht gefunden."));
+    vi.mocked(deleteUser).mockRejectedValue(new UserManagementError("Benutzer nicht gefunden"));
     vi.mocked(deleteAllowedDomain).mockRejectedValue(
-      new AllowedDomainError("Domain nicht gefunden."),
+      new AllowedDomainError("Domain nicht gefunden"),
     );
     expect(await post({ intent: "delete-user", userId: "u9" })).toMatchObject({ status: 302 });
     expect(await post({ intent: "delete-domain", domain: "gone.example.com" })).toMatchObject({

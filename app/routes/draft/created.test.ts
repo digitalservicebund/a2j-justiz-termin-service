@@ -65,8 +65,8 @@ describe("create-termin created route", () => {
 
     expect(getAppointment).toHaveBeenCalledWith({ db: true }, "1", "a1");
     expect(result.windows.map(({ date, time }) => [date, time])).toEqual([
-      ["Donnerstag, 17. September 2026", "10:00 bis 11:00"],
-      ["Donnerstag, 24. September 2026", "14:00 bis 15:00"],
+      ["17. September 2026, Donnerstag", "10:00 bis 11:00"],
+      ["24. September 2026, Donnerstag", "14:00 bis 15:00"],
     ]);
     expect(result.responseDeadline).toBe("2026-09-10");
     expect(result.surveyUrl).toBe("http://localhost:3000/verhandlungstermin-finder/anfrage/tok1");

@@ -1,4 +1,4 @@
-import { formatCalendarDate } from "~/core/domain/time/format";
+import { formatSlotDate } from "~/core/domain/time/format";
 import type { TimeRange } from "~/core/domain/time/time-range";
 import { berlinDay, berlinInstant, inBerlin } from "~/core/domain/time/time-zone";
 
@@ -38,7 +38,7 @@ export type SlotDescription = { date: string; time: string };
 export function describeSlot(range: TimeRange): SlotDescription {
   const slot = rangeToSlot(range);
   return {
-    date: formatCalendarDate(berlinDay(range.start)),
+    date: formatSlotDate(berlinDay(range.start)),
     time: `${slot.startHour}:${slot.startMinute} bis ${slot.endHour}:${slot.endMinute}`,
   };
 }

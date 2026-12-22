@@ -147,12 +147,18 @@ test("overview lists the user's termin surveys with their status, grouped by sta
   await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${draftId}$`));
 });
 
-test("overview tells a user without appointments that there are none", async ({ page, users }) => {
+test("overview offers only the button to create one to a user without appointments", async ({
+  page,
+  users,
+}) => {
   await signIn(page, await users.create());
   await page.goto(`${BASE_PATH}/overview`);
 
+  await expect(page.getByRole("link", { name: "Terminanfrage erstellen" })).toBeVisible();
   await expect(page.getByText("Sie haben keine Terminanfrage.")).toBeVisible();
-  await expect(page.getByRole("columnheader")).toHaveCount(3);
+  await expect(page.getByRole("table")).toHaveCount(0);
+  await expect(page.getByLabel("Sortieren")).toHaveCount(0);
+  await expect(page.getByLabel("Status", { exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Problem mit dieser Seite melden" })).toBeVisible();
 });
 
@@ -173,14 +179,17 @@ test("overview sorts and filters the termin surveys", async ({ page, users, db }
   await expect(page).toHaveURL(/sort=aktenzeichen/);
   await expect(aktenzeichen).toHaveText(["574 C 2/26", "574 C 3/26", "574 C 10/26"]);
 
-  await page.getByLabel("Filter").selectOption("open");
+  await page.getByLabel("Status", { exact: true }).selectOption("open");
   await page.getByRole("button", { name: "Anwenden" }).click();
   await expect(page).toHaveURL(/filter=open/);
   await expect(aktenzeichen).toHaveText(["574 C 2/26", "574 C 10/26"]);
 
-  await page.getByLabel("Filter").selectOption("past");
+  await page.getByLabel("Status", { exact: true }).selectOption("past");
   await page.getByRole("button", { name: "Anwenden" }).click();
   await expect(page.getByText("Keine Terminanfragen für diesen Filter.")).toBeVisible();
+  await expect(page.getByRole("table")).toHaveCount(0);
+  // The filter stays, so it can be changed back.
+  await expect(page.getByLabel("Status", { exact: true })).toHaveValue("past");
 });
 
 test("overview ignores an invalid sort and filter", async ({ page, users, db }) => {
@@ -192,7 +201,7 @@ test("overview ignores an invalid sort and filter", async ({ page, users, db }) 
 
   await expect(page.getByRole("cell", { name: "574 C 1/26", exact: true })).toBeVisible();
   await expect(page.getByLabel("Sortieren")).toHaveValue("status");
-  await expect(page.getByLabel("Filter")).toHaveValue("none");
+  await expect(page.getByLabel("Status", { exact: true })).toHaveValue("none");
 });
 
 test("overview shows a judge the sidebar with the overview, the calendars and the settings linked", async ({

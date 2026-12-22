@@ -9,16 +9,17 @@ type Row = { id: string; name: string };
 
 function renderTable({
   rows = [],
-  limit = false,
+  limit,
   error,
 }: { rows?: Row[]; limit?: boolean; error?: { id: string; message: string } } = {}) {
   return render(
     <form>
       <DraftTable
+        heading={<h2>Personen einladen</h2>}
         caption="Personen"
         columns={["Name"]}
         rows={rows}
-        empty="Keine Personen."
+        empty="Sie haben keine Personen hinzugefügt."
         renderCells={({ name }) => <KernCell>{name}</KernCell>}
         actions={({ id, name }) => [
           { intent: { command: "edit-person", id }, icon: "edit", label: `${name} bearbeiten` },
@@ -32,9 +33,11 @@ function renderTable({
               label: "Person mit E-Mail-Adresse hinzufügen",
             },
           ],
-          limit,
-          hint: "Höchstens zwei Personen.",
-          hintId: "add-hint",
+          // Without a value, the table has no limit at all.
+          limit:
+            limit === undefined
+              ? undefined
+              : { reached: limit, hint: "Höchstens zwei Personen.", hintId: "add-hint" },
         }}
         error={error}
       />
@@ -43,14 +46,21 @@ function renderTable({
 }
 
 describe("DraftTable", () => {
-  it("keeps the header and says so when it has no rows", () => {
+  it("says it is empty instead of showing a table without rows", () => {
     renderTable();
+
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByText("Sie haben keine Personen hinzugefügt.")).toBeVisible();
+    expect(screen.getByRole("heading", { name: "Personen einladen" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Person mit SAFE-ID hinzufügen" })).toBeEnabled();
+  });
+
+  it("names its columns once it has rows", () => {
+    renderTable({ rows: [{ id: "p1", name: "Person A" }] });
 
     const table = screen.getByRole("table", { name: "Personen" });
     expect(within(table).getByRole("columnheader", { name: "Name" })).toBeInTheDocument();
     expect(within(table).getByRole("columnheader", { name: "Aktionen" })).toBeInTheDocument();
-    const empty = within(table).getByRole("cell", { name: "Keine Personen." });
-    expect(empty).toHaveAttribute("colspan", "2");
   });
 
   it("renders a row per entry with buttons that submit the row's intent", () => {
@@ -73,8 +83,11 @@ describe("DraftTable", () => {
     expect(remove).toHaveAttribute("type", "submit");
   });
 
-  it("offers each add button while the table has room", () => {
-    renderTable();
+  it.each([
+    ["without a limit", undefined],
+    ["while the table has room", false],
+  ])("offers each add button %s", (_case, limit) => {
+    renderTable({ limit });
 
     const safeId = screen.getByRole("button", { name: "Person mit SAFE-ID hinzufügen" });
     expect(safeId).toBeEnabled();
@@ -98,21 +111,33 @@ describe("DraftTable", () => {
     expect(screen.getAllByText("Höchstens zwei Personen.")).toHaveLength(1);
   });
 
-  it("shows a problem with the whole table under it and marks the group", () => {
+  it("shows a problem with the whole table under the add buttons and marks them with the heading", () => {
     const { container } = renderTable({
-      error: { id: "people-error", message: "Geben Sie eine Person an." },
+      rows: [{ id: "p1", name: "Person A" }],
+      error: { id: "people-error", message: "Geben Sie eine Person an" },
     });
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Geben Sie eine Person an.");
-    expect(container.querySelector("#people-error")).toBeInTheDocument();
-    expect(container.querySelector(".create-termin__windows")).toHaveClass("kern-fieldset--error");
+    const message = screen.getByRole("alert");
+    expect(message).toHaveTextContent("Geben Sie eine Person an");
+    expect(message).toHaveAttribute("id", "people-error");
+    const group = container.querySelector(".create-termin__error-group");
+    expect(group).toHaveClass("kern-fieldset--error");
+    expect(group).toContainElement(screen.getByRole("heading", { name: "Personen einladen" }));
+    expect(group).toContainElement(
+      screen.getByRole("button", { name: "Person mit E-Mail-Adresse hinzufügen" }),
+    );
+    expect(group).toContainElement(message);
+    // The table stays outside the error border, below the message.
+    const table = screen.getByRole("table", { name: "Personen" });
+    expect(group).not.toContainElement(table);
+    expect(message.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("leaves the group unmarked without a problem", () => {
     const { container } = renderTable();
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(container.querySelector(".create-termin__windows")).not.toHaveClass(
+    expect(container.querySelector(".create-termin__error-group")).not.toHaveClass(
       "kern-fieldset--error",
     );
   });

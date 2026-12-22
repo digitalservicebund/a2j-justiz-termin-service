@@ -1,9 +1,14 @@
-/* The windows group of the form: a table, its add button and a group-level error. A group with a
-   problem gets KERN's error border. */
-.create-termin__windows.kern-fieldset--error {
+/* A part of the form with a problem of its own under it: the heading and add buttons of a table
+   (the table below stays outside), or the Rückmeldedatum. With a problem it gets KERN's error
+   border. */
+.create-termin__error-group.kern-fieldset--error {
   border-left: var(--kern-metric-border-width-bold) solid
     var(--kern-color-feedback-danger-contextual);
   padding-left: var(--kern-metric-space-default);
+}
+
+.create-termin__error-group .kern-error {
+  padding-top: var(--kern-metric-space-small);
 }
 
 /* The column title and the buttons are centered on each other, as in the design. */
@@ -11,20 +16,6 @@
 .create-termin__table .kern-table__cell--action {
   width: 1%;
   white-space: nowrap;
-}
-
-.create-termin__table .kern-table__header--action {
-  text-align: center;
-}
-
-/* An empty table says so on a white surface, as in the design. KERN draws the line under a row
-   as a shadow, and stripes only tables that have rows. */
-.create-termin__table .kern-table__row .kern-table__cell.create-termin__empty {
-  padding-block: var(--kern-metric-space-4x-large);
-  background-color: var(--kern-color-layout-background-default);
-  box-shadow: none;
-  color: var(--kern-color-layout-text-muted);
-  text-align: center;
 }
 
 /* The hint sits right under the label it explains. */

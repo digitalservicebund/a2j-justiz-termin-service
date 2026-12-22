@@ -12,7 +12,7 @@ test("a new judge goes through the setup after signing in, once", async ({ page,
       name: "Optional: Geben Sie Ihre Verhandlungszeiten und Sitzungstage an",
     }),
   ).toBeVisible();
-  const hours = page.getByRole("group", { name: "Verhandlungszeiten - Optional" });
+  const hours = page.getByRole("group", { name: "Übliche Verhandlungszeiten - Optional" });
   await hours.getByLabel("Beginn", { exact: true }).fill("08:30");
   await hours.getByLabel("Ende", { exact: true }).fill("17:00");
 
@@ -37,7 +37,9 @@ test("a new judge goes through the setup after signing in, once", async ({ page,
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page).toHaveURL(`${baseURL}/einrichtung/rueckmeldedatum`);
 
-  const days = page.getByRole("spinbutton", { name: "Gewünschte Rückmeldung in Werktagen" });
+  const days = page.getByRole("spinbutton", {
+    name: "Gewünschte Rückmeldung in Arbeitstagen (Montag bis Freitag)",
+  });
   await expect(days).toHaveValue("3");
   await days.fill("4");
   await page.getByRole("button", { name: "Weiter" }).click();
@@ -77,11 +79,13 @@ test("a new judge goes through the setup after signing in, once", async ({ page,
   await page.goto(`${BASE_PATH}/einstellungen`);
   await expect(
     page
-      .getByRole("group", { name: "Verhandlungszeiten - Optional" })
+      .getByRole("group", { name: "Übliche Verhandlungszeiten - Optional" })
       .getByLabel("Beginn", { exact: true }),
   ).toHaveValue("08:30");
   await expect(
-    page.getByRole("spinbutton", { name: "Gewünschte Rückmeldung in Werktagen" }),
+    page.getByRole("spinbutton", {
+      name: "Gewünschte Rückmeldung in Arbeitstagen (Montag bis Freitag)",
+    }),
   ).toHaveValue("4");
 });
 
@@ -91,7 +95,11 @@ test("both steps can be skipped with empty fields", async ({ page, users, db }) 
 
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page).toHaveURL(`${baseURL}/einrichtung/rueckmeldedatum`);
-  await page.getByRole("spinbutton", { name: "Gewünschte Rückmeldung in Werktagen" }).fill("");
+  await page
+    .getByRole("spinbutton", {
+      name: "Gewünschte Rückmeldung in Arbeitstagen (Montag bis Freitag)",
+    })
+    .fill("");
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page).toHaveURL(`${baseURL}/einrichtung/abgeschlossen`);
 
@@ -110,17 +118,21 @@ test("the setup shows what is wrong and does not finish", async ({ page, users, 
   const judge = await users.create({ roles: ["richter"], setupCompleted: false });
   await signIn(page, judge, { landing: "/einrichtung" });
 
-  const hours = page.getByRole("group", { name: "Verhandlungszeiten - Optional" });
+  const hours = page.getByRole("group", { name: "Übliche Verhandlungszeiten - Optional" });
   await hours.getByLabel("Beginn", { exact: true }).fill("17:00");
   await hours.getByLabel("Ende", { exact: true }).fill("08:30");
   await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen.")).toBeVisible();
+  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen")).toBeVisible();
   await expect(page).toHaveURL(`${baseURL}/einrichtung`);
 
   await page.goto(`${SETUP}/rueckmeldedatum`);
-  await page.getByRole("spinbutton", { name: "Gewünschte Rückmeldung in Werktagen" }).fill("61");
+  await page
+    .getByRole("spinbutton", {
+      name: "Gewünschte Rückmeldung in Arbeitstagen (Montag bis Freitag)",
+    })
+    .fill("61");
   await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(page.getByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein.")).toBeVisible();
+  await expect(page.getByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein")).toBeVisible();
 
   // Until it is finished, the overview sends the judge back to the setup.
   await page.goto(`${BASE_PATH}/overview`);

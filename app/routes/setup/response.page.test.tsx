@@ -21,7 +21,7 @@ vi.mock("~/adapters/users/richter.server", () => ({
 vi.mock("~/lib/infra/logging", async () => (await import("~tests/logging")).loggingMock());
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
-const LABEL = "Gewünschte Rückmeldung in Werktagen";
+const LABEL = "Gewünschte Rückmeldung in Arbeitstagen (Montag bis Freitag)";
 
 const renderPage = () => {
   const Stub = createRoutesStub([
@@ -88,7 +88,7 @@ describe("SetupResponseDeadline", () => {
     await userEvent.click(screen.getByRole("button", { name: "Weiter" }));
 
     expect(
-      await screen.findByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein."),
+      await screen.findByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein"),
     ).toBeVisible();
     expect(screen.getByRole("spinbutton", { name: LABEL })).toHaveValue(61);
     expect(screen.getByRole("spinbutton", { name: LABEL })).toBeInvalid();

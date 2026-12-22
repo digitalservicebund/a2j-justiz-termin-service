@@ -7,11 +7,9 @@ import type * as route from "./slot";
 import CreateTerminSlot from "./slot";
 import { slotWarnings, type SlotHoliday } from "./slot-warnings";
 
-// The pilot feature "min-duration" is off for everyone, so a new Terminanfrage has no Mindestdauer.
 const page = {
   user: judge,
   cancelHref: "/overview/new?entwurf=kitchen-sink-draft",
-  minDurationMinutes: null,
 };
 const add = { ...page, isNew: true, values: emptySlot };
 
@@ -33,7 +31,7 @@ const warned = (day: Temporal.PlainDate, warnings: string[]) => ({
 
 // The heading and the inputs differ in every state.
 const common =
-  "Überschrift „Geben Sie Ihr verfügbares Zeitfenster an“ statt „Geben Sie ein Zeitfenster an“; Datum und Uhrzeit als native Eingabefelder statt getrennter Felder für Tag, Monat, Jahr, Stunde und Minute; Beschriftungen „Beginn“ und „Ende“; Uhrzeit nicht „Optional“; Fehler ohne roten Balken links";
+  "Überschrift „Geben Sie Ihr verfügbares Zeitfenster an“ statt „Geben Sie ein Zeitfenster an“; Datum und Uhrzeit als native Eingabefelder statt getrennter Felder für Tag, Monat, Jahr, Stunde und Minute; Beschriftungen „Beginn“ und „Ende“; Uhrzeit nicht „Optional“";
 
 const warningDiffers = `${common}; der Feiertag heißt in unseren Daten „1. Weihnachtstag“ statt „1. Weihnachtsfeiertag“; keine Hinweise auf Abwesenheiten von Beteiligten und Schulferien (offene Fragen an das Design)`;
 
@@ -107,7 +105,7 @@ export const slotEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2486-251207"),
       status: {
         kind: "differs",
-        reason: `${common}; drei einzelne Fehlermeldungen statt einer gemeinsamen „Geben Sie ein gültiges Datum, Startzeit und Endzeit an.“`,
+        reason: `${common}; die gemeinsame Meldung lautet „Geben Sie ein gültiges Datum, eine gültige Startzeit und Endzeit an“`,
       },
       loaderData: add,
       actionData: {
@@ -120,7 +118,7 @@ export const slotEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2570-119676"),
       status: {
         kind: "differs",
-        reason: `${common}; zwei einzelne Fehlermeldungen statt einer gemeinsamen Zeile`,
+        reason: common,
       },
       loaderData: add,
       actionData: {
@@ -148,20 +146,6 @@ export const slotEntry = kitchenSinkEntry<typeof route>({
         errors: { overlap: messages.overlapWith("am 14. Januar 2099, 10:00 bis 14:00") },
       },
     },
-    "zu-kurz": {
-      title:
-        "Fehler: Kürzer als die Mindestdauer (nur bei einer früher gespeicherten Mindestdauer)",
-      status: {
-        kind: "needs-design",
-        reason:
-          "Die Mindestdauer ist eine Pilotfunktion, die im Code ausgeschaltet ist: Nur eine Terminanfrage, die sie schon hat, zeigt den Hinweis „Mindestdauer der Verhandlung“ und prüft sie",
-      },
-      loaderData: { ...add, minDurationMinutes: 30 },
-      actionData: {
-        values: slotInput("2099-01-14", "10:00", "10:15"),
-        errors: { range: messages.tooShort(30) },
-      },
-    },
     zeitumstellung: {
       title: "Fehler: Uhrzeit fällt in die Zeitumstellung",
       status: { kind: "needs-design" },
@@ -169,15 +153,6 @@ export const slotEntry = kitchenSinkEntry<typeof route>({
       actionData: {
         values: slotInput("2099-03-29", "02:30", "04:00"),
         errors: { start: messages.skippedTime },
-      },
-    },
-    "zu-viele": {
-      title: "Fehler: Höchstzahl erreicht",
-      status: { kind: "needs-design" },
-      loaderData: add,
-      actionData: {
-        values: slotInput("2099-01-14", "10:00", "12:00"),
-        errors: { overlap: messages.tooManySlots },
       },
     },
   },

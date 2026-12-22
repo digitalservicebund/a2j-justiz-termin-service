@@ -17,7 +17,7 @@ const slot = (day: string, month: string, start: [string, string], end: [string,
 describe("groupSlotsByDay", () => {
   it("formats the date in German and pads the times", () => {
     expect(groupSlotsByDay([slot("7", "9", ["9", "5"], ["10", "0"])])).toEqual([
-      { key: "2026-09-07", label: "Montag, 7. September 2026", times: ["09:05 bis 10:00"] },
+      { key: "2026-09-07", label: "7. September 2026, Montag", times: ["09:05 bis 10:00"] },
     ]);
   });
 
@@ -30,9 +30,9 @@ describe("groupSlotsByDay", () => {
     ]);
 
     expect(days.map(({ label, times }) => [label, times])).toEqual([
-      ["Donnerstag, 17. September 2026", ["10:00 bis 11:00"]],
-      ["Montag, 21. September 2026", ["09:00 bis 10:00", "15:30 bis 16:00"]],
-      ["Samstag, 3. Oktober 2026", ["08:00 bis 09:00"]],
+      ["17. September 2026, Donnerstag", ["10:00 bis 11:00"]],
+      ["21. September 2026, Montag", ["09:00 bis 10:00", "15:30 bis 16:00"]],
+      ["3. Oktober 2026, Samstag", ["08:00 bis 09:00"]],
     ]);
   });
 
@@ -53,9 +53,9 @@ describe("slotWindows", () => {
     ]);
 
     expect(rows.map(({ date, time }) => [date, time])).toEqual([
-      ["Donnerstag, 17. September 2026", "10:00 bis 11:00"],
-      ["Montag, 21. September 2026", "09:00 bis 10:00"],
-      ["Montag, 21. September 2026", "15:30 bis 16:00"],
+      ["17. September 2026, Donnerstag", "10:00 bis 11:00"],
+      ["21. September 2026, Montag", "09:00 bis 10:00"],
+      ["21. September 2026, Montag", "15:30 bis 16:00"],
     ]);
     expect(new Set(rows.map(({ key }) => key)).size).toBe(3);
   });

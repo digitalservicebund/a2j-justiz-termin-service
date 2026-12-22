@@ -9,9 +9,9 @@ export const messages = {
   range: slotMessages.range,
   tooShort: slotMessages.tooShort,
   notExactlyOnce:
-    "Diese Uhrzeit gibt es wegen der Zeitumstellung nicht oder zweimal. Wählen Sie eine andere.",
+    "Diese Uhrzeit gibt es wegen der Zeitumstellung nicht oder zweimal. Wählen Sie eine andere",
   outside: (from: string, to: string) =>
-    `Das kleinere Zeitfenster muss zwischen ${from} und ${to} liegen.`,
+    `Das kleinere Zeitfenster muss zwischen ${from} und ${to} liegen`,
 };
 
 export type WindowValues = {

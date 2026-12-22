@@ -23,12 +23,19 @@ export const appointmentPath = (id: string) => `${OVERVIEW_PATH}/${segment(id)}`
 // A draft continues in the form, which reads it by its id.
 export const draftPath = (id: string) => `${NEW_APPOINTMENT_PATH}?entwurf=${segment(id)}`;
 
+// The draft at its section "Zeitfenster anbieten", where the judge comes back to from a time slot.
+export const draftSlotsPath = (id: string) => `${draftPath(id)}#zeitfenster`;
+
 // A new slot can start as a copy of an existing one.
 export const slotPath = (id: string, slotId: string, copyOf?: string) =>
   withSearch(
     `${appointmentPath(id)}/zeitfenster/${segment(slotId)}`,
     copyOf ? `kopie=${segment(copyOf)}` : undefined,
   );
+
+// Where the judge picks time slots from their Sitzungstage.
+export const sitzungstageSlotsPath = (id: string) =>
+  `${appointmentPath(id)}/zeitfenster/sitzungstage`;
 
 export const participantPath = (id: string, participantId: string) =>
   `${appointmentPath(id)}/verfahrensbeteiligte/${segment(participantId)}`;

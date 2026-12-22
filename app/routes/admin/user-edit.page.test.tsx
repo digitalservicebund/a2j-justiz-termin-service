@@ -79,7 +79,7 @@ describe("the page that edits a person", () => {
     expect(checkbox).toBeChecked();
     expect(checkbox).toBeDisabled();
     expect(checkbox).toHaveAccessibleDescription(
-      "Sie können sich die Rolle Admin nicht selbst entziehen.",
+      "Sie können sich die Rolle Admin nicht selbst entziehen",
     );
   });
 

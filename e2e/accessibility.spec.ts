@@ -207,7 +207,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 
       // The survey with an error: no name and no answer.
       await page.getByRole("button", { name: "Weiter" }).click();
-      await expect(page.getByText("Geben Sie Ihren Namen an.")).toBeVisible();
+      await expect(page.getByText("Geben Sie Ihren Namen an")).toBeVisible();
       await expectAccessible(page, colorScheme, "the survey with errors");
 
       await page.goto(
@@ -242,7 +242,9 @@ for (const colorScheme of ["light", "dark"] as const) {
         `${BASE_PATH}/anfrage/${token}/abwesenheiten/neu?teilnehmer=${guestId}&art=zeitraum`,
       );
       await page.getByRole("button", { name: "Speichern" }).click();
-      await expect(page.getByText("Geben Sie ein gültiges Enddatum an.")).toBeVisible();
+      await expect(
+        page.getByText("Geben Sie ein gültiges Startdatum und Enddatum an"),
+      ).toBeVisible();
       await expectAccessible(page, colorScheme, "a new Abwesenheit with errors");
 
       await page.goto(`${BASE_PATH}/anfrage/${token}/zusammenfassung?name=Guest+C&keines=1`);
@@ -297,7 +299,9 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expectAccessible(page, colorScheme, "the setup with errors");
 
       await page.goto(`${BASE_PATH}/einrichtung/rueckmeldedatum`);
-      await page.getByLabel("Gewünschte Rückmeldung in Werktagen").fill("61");
+      await page
+        .getByLabel("Gewünschte Rückmeldung in Arbeitstagen (Montag bis Freitag)")
+        .fill("61");
       await page.getByRole("button", { name: "Weiter" }).click();
       await expect(page.getByRole("alert").first()).toBeVisible();
       await expectAccessible(page, colorScheme, "the setup of the Rückmeldedatum with errors");

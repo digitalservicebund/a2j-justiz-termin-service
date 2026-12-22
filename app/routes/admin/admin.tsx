@@ -9,6 +9,7 @@ import {
 import { deleteUser, listUsers, UserManagementError } from "~/adapters/users/users.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { ConfirmDeleteButton } from "~/components/shared/ConfirmDeleteButton";
+import { EmptyState } from "~/components/shared/EmptyState";
 import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernCluster } from "~/components/shared/kern/KernCluster";
 import { KernFormSelect } from "~/components/shared/kern/KernFormSelect";
@@ -66,6 +67,8 @@ export async function loader({ request }: { request: Request }) {
   return {
     user,
     options,
+    // Without anyone at all the page offers no filter, sorting or table, only the buttons to add.
+    hasUsers: users.length > 0,
     // Sorted by the name of the court, as shown, so the filter needs the code first.
     users: sortUsers(
       filterUsers(
@@ -110,7 +113,7 @@ export async function action({ request }: { request: Request }) {
 }
 
 export default function AdminRoute() {
-  const { user, options, users, domains } = useLoaderData<typeof loader>();
+  const { user, options, hasUsers, users, domains } = useLoaderData<typeof loader>();
   return (
     <AppShell breadcrumbs={[{ label: "Administration" }]} user={user}>
       <SidebarPage current="admin" user={user} spacing="roomy">
@@ -134,103 +137,112 @@ export default function AdminRoute() {
                   <KernLabel>Admin hinzufügen</KernLabel>
                 </KernLinkButton>
               </KernCluster>
-              <ListOptionsForm
-                label="Personen sortieren und filtern"
-                options={options}
-                keep={[DOMAIN_SORT]}
-              >
-                <KernFormSelect
-                  id="personen-rolle"
-                  label="Rolle"
-                  name={ROLE_FILTER}
-                  defaultValue={options.role}
-                >
-                  {roleFilterOptions.map(({ value, label }) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </KernFormSelect>
-                <KernFormSelect
-                  id="personen-gericht"
-                  label="Gericht"
-                  name={COURT_FILTER}
-                  defaultValue={options.court}
-                >
-                  {courtFilterOptions.map(({ value, label }) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </KernFormSelect>
-                <KernFormSelect
-                  id="personen-sortieren"
-                  label="Sortieren"
-                  name={USER_SORT}
-                  defaultValue={options.userSort}
-                >
-                  {userSortOptions.map(({ value, label }) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </KernFormSelect>
-              </ListOptionsForm>
-              <div className="admin-table-scroll">
-                <KernTable
-                  caption="Personen"
-                  hideCaption
-                  striped
-                  className="admin-table kern-w-full"
-                >
-                  <KernTableHead>
-                    <KernRow>
-                      <KernColumn>Name</KernColumn>
-                      <KernColumn>E‑Mail-Adresse</KernColumn>
-                      <KernColumn>Rolle</KernColumn>
-                      <KernColumn>Gericht</KernColumn>
-                      <KernColumn variant="action">Aktionen</KernColumn>
-                    </KernRow>
-                  </KernTableHead>
-                  <KernTableBody>
-                    {users.length === 0 ? (
-                      <EmptyRow columns={5}>Keine Person mit dieser Rolle gefunden.</EmptyRow>
-                    ) : (
-                      users.map((entry) => (
-                        <KernRow key={entry.id}>
-                          <KernCell>
-                            {entry.id === user.id
-                              ? [entry.name, "(Sie)"].filter(Boolean).join(" ")
-                              : entry.name || "–"}
-                          </KernCell>
-                          <KernCell>{breakableAddress(entry.email)}</KernCell>
-                          <KernCell>{roleText(entry.roles)}</KernCell>
-                          <KernCell>{entry.court ?? "–"}</KernCell>
-                          <KernCell variant="action">
-                            <KernLinkButton
-                              style="secondary"
-                              className="kern-btn--x-small"
-                              to={editUserPath(entry.id)}
-                              aria-label={`${entry.email} bearbeiten`}
-                            >
-                              <KernIcon name="edit" />
-                            </KernLinkButton>
-                            {entry.id !== user.id && (
-                              <ConfirmDeleteButton
-                                id={personDialogId(entry.id)}
-                                label={`${entry.email} entfernen`}
-                                title="Person löschen?"
-                                message={`${entry.email} verliert den Zugang. Die Terminanfragen der Person werden ebenfalls gelöscht. Dies kann nicht rückgängig gemacht werden.`}
-                                fields={{ [INTENT]: DELETE_USER, userId: entry.id }}
-                              />
-                            )}
-                          </KernCell>
-                        </KernRow>
-                      ))
-                    )}
-                  </KernTableBody>
-                </KernTable>
-              </div>
+              {/* Without anyone at all there is nothing to filter or sort: a grey block says so in
+                  place of the table. When the filter matches no one, the filter stays so it can be
+                  changed, and the block stands in for the table. */}
+              {hasUsers ? (
+                <>
+                  <ListOptionsForm
+                    label="Personen sortieren und filtern"
+                    options={options}
+                    keep={[DOMAIN_SORT]}
+                  >
+                    <KernFormSelect
+                      id="personen-rolle"
+                      label="Rolle"
+                      name={ROLE_FILTER}
+                      defaultValue={options.role}
+                    >
+                      {roleFilterOptions.map(({ value, label }) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </KernFormSelect>
+                    <KernFormSelect
+                      id="personen-gericht"
+                      label="Gericht"
+                      name={COURT_FILTER}
+                      defaultValue={options.court}
+                    >
+                      {courtFilterOptions.map(({ value, label }) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </KernFormSelect>
+                    <KernFormSelect
+                      id="personen-sortieren"
+                      label="Sortieren"
+                      name={USER_SORT}
+                      defaultValue={options.userSort}
+                    >
+                      {userSortOptions.map(({ value, label }) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </KernFormSelect>
+                  </ListOptionsForm>
+                  {users.length === 0 ? (
+                    <EmptyState>Keine Person für diese Auswahl gefunden.</EmptyState>
+                  ) : (
+                    <div className="admin-table-scroll">
+                      <KernTable
+                        caption="Personen"
+                        hideCaption
+                        striped
+                        className="admin-table kern-w-full"
+                      >
+                        <KernTableHead>
+                          <KernRow>
+                            <KernColumn>Name</KernColumn>
+                            <KernColumn>E‑Mail-Adresse</KernColumn>
+                            <KernColumn>Rolle</KernColumn>
+                            <KernColumn>Gericht</KernColumn>
+                            <KernColumn variant="action">Aktionen</KernColumn>
+                          </KernRow>
+                        </KernTableHead>
+                        <KernTableBody>
+                          {users.map((entry) => (
+                            <KernRow key={entry.id}>
+                              <KernCell>
+                                {entry.id === user.id
+                                  ? [entry.name, "(Sie)"].filter(Boolean).join(" ")
+                                  : entry.name || "–"}
+                              </KernCell>
+                              <KernCell>{breakableAddress(entry.email)}</KernCell>
+                              <KernCell>{roleText(entry.roles)}</KernCell>
+                              <KernCell>{entry.court ?? "–"}</KernCell>
+                              <KernCell variant="action">
+                                <KernLinkButton
+                                  style="secondary"
+                                  className="kern-btn--x-small"
+                                  to={editUserPath(entry.id)}
+                                  aria-label={`${entry.email} bearbeiten`}
+                                >
+                                  <KernIcon name="edit" />
+                                </KernLinkButton>
+                                {entry.id !== user.id && (
+                                  <ConfirmDeleteButton
+                                    id={personDialogId(entry.id)}
+                                    label={`${entry.email} entfernen`}
+                                    title="Person löschen?"
+                                    message={`${entry.email} verliert den Zugang. Die Terminanfragen der Person werden ebenfalls gelöscht. Dies kann nicht rückgängig gemacht werden.`}
+                                    fields={{ [INTENT]: DELETE_USER, userId: entry.id }}
+                                  />
+                                )}
+                              </KernCell>
+                            </KernRow>
+                          ))}
+                        </KernTableBody>
+                      </KernTable>
+                    </div>
+                  )}
+                </>
+              ) : (
+                <EmptyState>Sie haben keine Personen hinzugefügt.</EmptyState>
+              )}
             </KernStack>
           </section>
 
@@ -250,64 +262,68 @@ export default function AdminRoute() {
                   <KernLabel>Domain hinzufügen</KernLabel>
                 </KernLinkButton>
               </KernCluster>
-              <ListOptionsForm
-                label="Domains sortieren"
-                options={options}
-                keep={[USER_SORT, ROLE_FILTER, COURT_FILTER]}
-              >
-                <KernFormSelect
-                  id="domains-sortieren"
-                  label="Sortieren"
-                  name={DOMAIN_SORT}
-                  defaultValue={options.domainSort}
-                >
-                  {domainSortOptions.map(({ value, label }) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </KernFormSelect>
-              </ListOptionsForm>
-              <div className="admin-table-scroll">
-                <KernTable
-                  caption="Domains"
-                  hideCaption
-                  striped
-                  className="admin-table kern-w-full"
-                >
-                  <KernTableHead>
-                    <KernRow>
-                      <KernColumn>Domain</KernColumn>
-                      <KernColumn>Rolle</KernColumn>
-                      <KernColumn>Gericht</KernColumn>
-                      <KernColumn variant="action">Aktionen</KernColumn>
-                    </KernRow>
-                  </KernTableHead>
-                  <KernTableBody>
-                    {domains.length === 0 ? (
-                      <EmptyRow columns={4}>Sie haben keine Domains hinzugefügt.</EmptyRow>
-                    ) : (
-                      domains.map(({ domain, court }) => (
-                        <KernRow key={domain}>
-                          <KernCell>{breakableAddress(domain)}</KernCell>
-                          {/* Everyone who signs up through a domain becomes a judge. */}
-                          <KernCell>{roleLabels.richter}</KernCell>
-                          <KernCell>{court ?? "–"}</KernCell>
-                          <KernCell variant="action">
-                            <ConfirmDeleteButton
-                              id={domainDialogId(domain)}
-                              label={`${domain} entfernen`}
-                              title="Domain löschen?"
-                              message={`Personen mit einer E‑Mail-Adresse bei ${domain} können sich nicht mehr neu anmelden. Bestehende Zugänge bleiben erhalten.`}
-                              fields={{ [INTENT]: DELETE_DOMAIN, domain }}
-                            />
-                          </KernCell>
+              {/* Without domains there is nothing to sort: a grey block says so in place of the
+                  table. */}
+              {domains.length > 0 ? (
+                <>
+                  <ListOptionsForm
+                    label="Domains sortieren"
+                    options={options}
+                    keep={[USER_SORT, ROLE_FILTER, COURT_FILTER]}
+                  >
+                    <KernFormSelect
+                      id="domains-sortieren"
+                      label="Sortieren"
+                      name={DOMAIN_SORT}
+                      defaultValue={options.domainSort}
+                    >
+                      {domainSortOptions.map(({ value, label }) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
+                    </KernFormSelect>
+                  </ListOptionsForm>
+                  <div className="admin-table-scroll">
+                    <KernTable
+                      caption="Domains"
+                      hideCaption
+                      striped
+                      className="admin-table kern-w-full"
+                    >
+                      <KernTableHead>
+                        <KernRow>
+                          <KernColumn>Domain</KernColumn>
+                          <KernColumn>Rolle</KernColumn>
+                          <KernColumn>Gericht</KernColumn>
+                          <KernColumn variant="action">Aktionen</KernColumn>
                         </KernRow>
-                      ))
-                    )}
-                  </KernTableBody>
-                </KernTable>
-              </div>
+                      </KernTableHead>
+                      <KernTableBody>
+                        {domains.map(({ domain, court }) => (
+                          <KernRow key={domain}>
+                            <KernCell>{breakableAddress(domain)}</KernCell>
+                            {/* Everyone who signs up through a domain becomes a judge. */}
+                            <KernCell>{roleLabels.richter}</KernCell>
+                            <KernCell>{court ?? "–"}</KernCell>
+                            <KernCell variant="action">
+                              <ConfirmDeleteButton
+                                id={domainDialogId(domain)}
+                                label={`${domain} entfernen`}
+                                title="Domain löschen?"
+                                message={`Personen mit einer E‑Mail-Adresse bei ${domain} können sich nicht mehr neu anmelden. Bestehende Zugänge bleiben erhalten.`}
+                                fields={{ [INTENT]: DELETE_DOMAIN, domain }}
+                              />
+                            </KernCell>
+                          </KernRow>
+                        ))}
+                      </KernTableBody>
+                    </KernTable>
+                  </div>
+                </>
+              ) : (
+                <EmptyState>Sie haben keine Domains hinzugefügt.</EmptyState>
+              )}
             </KernStack>
           </section>
         </KernStack>
@@ -358,13 +374,3 @@ const listParams = {
   [COURT_FILTER]: (options: ListOptions) => options.court,
   [DOMAIN_SORT]: (options: ListOptions) => options.domainSort,
 };
-
-function EmptyRow({ columns, children }: Readonly<{ columns: number; children: string }>) {
-  return (
-    <KernRow>
-      <KernCell colSpan={columns} className="admin-table__empty">
-        {children}
-      </KernCell>
-    </KernRow>
-  );
-}

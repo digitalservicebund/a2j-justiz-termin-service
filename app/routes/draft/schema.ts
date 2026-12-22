@@ -7,43 +7,37 @@ import {
   type TimeFieldNames,
 } from "~/components/shared/date-time-field";
 import { calendarDateFrom } from "~/core/domain/time/calendar-date";
-import { formatCalendarDate, formatTimeOfDay } from "~/core/domain/time/format";
+import { formatSlotDate, formatTimeOfDay } from "~/core/domain/time/format";
 import { minutesBetween, parseTimeOfDay } from "~/core/domain/time/time-of-day";
 import { berlinDay, checkBerlinTime, type BerlinTimeKind } from "~/core/domain/time/time-zone";
 
-export const MIN_SLOTS = 2;
-export const MAX_SLOTS = 20;
+export const MIN_SLOTS = 1;
 const MAX_AKTENZEICHEN_LENGTH = 50;
-// A time slot lies within one day, so it is at most 23 hours and 59 minutes long.
-export const MAX_MIN_DURATION = 23 * 60 + 59;
 
 export const formatMinutes = (minutes: number) =>
   minutes === 1 ? "1 Minute" : `${minutes} Minuten`;
 
 export const messages = {
-  aktenzeichenRequired: "Geben Sie ein Aktenzeichen an.",
-  aktenzeichenTooLong: `Das Aktenzeichen darf höchstens ${MAX_AKTENZEICHEN_LENGTH} Zeichen lang sein.`,
-  minDurationRequired: "Geben Sie eine Mindestdauer an.",
-  minDurationInvalid: "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30.",
-  minDurationTooLong: `Die Mindestdauer darf höchstens ${MAX_MIN_DURATION} Minuten betragen.`,
-  date: "Geben Sie ein gültiges Datum an.",
-  pastDate: "Das Datum darf nicht in der Vergangenheit liegen.",
-  start: "Geben Sie eine gültige Startzeit an.",
-  end: "Geben Sie eine gültige Endzeit an.",
-  range: "Die Endzeit muss nach der Startzeit liegen.",
+  aktenzeichenRequired: "Geben Sie ein Aktenzeichen an",
+  aktenzeichenTooLong: `Das Aktenzeichen darf höchstens ${MAX_AKTENZEICHEN_LENGTH} Zeichen lang sein`,
+  date: "Geben Sie ein gültiges Datum an",
+  pastDate: "Das Datum darf nicht in der Vergangenheit liegen",
+  start: "Geben Sie eine gültige Startzeit an",
+  end: "Geben Sie eine gültige Endzeit an",
+  range: "Die Endzeit muss nach der Startzeit liegen",
+  // A guest's time window is checked against a minimum duration stored with the Terminanfrage.
   tooShort: (minDurationMinutes: number) =>
-    `Das Zeitfenster muss mindestens ${formatMinutes(minDurationMinutes)} lang sein.`,
-  skippedTime: "Diese Uhrzeit gibt es wegen der Zeitumstellung nicht. Wählen Sie eine andere.",
-  repeatedTime: "Diese Uhrzeit kommt wegen der Zeitumstellung zweimal vor. Wählen Sie eine andere.",
+    `Das Zeitfenster muss mindestens ${formatMinutes(minDurationMinutes)} lang sein`,
+  skippedTime: "Diese Uhrzeit gibt es wegen der Zeitumstellung nicht. Wählen Sie eine andere",
+  repeatedTime: "Diese Uhrzeit kommt wegen der Zeitumstellung zweimal vor. Wählen Sie eine andere",
   overlap: (otherRow: number) =>
-    `Dieses Zeitfenster überschneidet sich mit Zeitfenster ${otherRow}.`,
+    `Dieses Zeitfenster überschneidet sich mit Zeitfenster ${otherRow}`,
   // On the page of a single time slot there is no row number to point to.
   overlapWith: (when: string) =>
-    `Dieses Zeitfenster überschneidet sich mit dem Zeitfenster ${when}.`,
-  tooFewSlots: "Geben Sie mindestens zwei Zeitfenster an.",
-  tooManySlots: `Geben Sie höchstens ${MAX_SLOTS} Zeitfenster an.`,
-  responseDeadlineRequired: "Geben Sie ein Rückmeldedatum an.",
-  responseDeadlinePast: "Das Rückmeldedatum darf nicht in der Vergangenheit liegen.",
+    `Dieses Zeitfenster überschneidet sich mit dem Zeitfenster ${when}`,
+  tooFewSlots: "Geben Sie mindestens ein Zeitfenster an",
+  responseDeadlineRequired: "Geben Sie ein Rückmeldedatum an",
+  responseDeadlinePast: "Das Rückmeldedatum darf nicht in der Vergangenheit liegen",
 };
 
 const slotFields = [
@@ -61,7 +55,8 @@ export type SlotInput = Record<SlotField, string>;
 
 // Part of a row an error belongs to. "range" covers the start/end pair, including a slot that is
 // shorter than the minimum duration, and "overlap" the whole row.
-export type SlotErrorGroup = "date" | "start" | "end" | "range" | "overlap";
+export const SLOT_ERROR_GROUPS = ["date", "start", "end", "range", "overlap"] as const;
+export type SlotErrorGroup = (typeof SLOT_ERROR_GROUPS)[number];
 
 export const emptySlot: SlotInput = {
   day: "",
@@ -120,12 +115,11 @@ type CompleteSlot = {
 
 type SlotIssue = { group: SlotErrorGroup; message: string };
 
-// Everything that is wrong with one filled-in slot, and its parsed parts when nothing is. Without a
-// minimum duration, any slot that ends after it starts is long enough.
+// Everything that is wrong with one filled-in slot, and its parsed parts when nothing is. Any slot
+// that ends after it starts is long enough.
 function checkSlot(
   slot: SlotInput,
   now: Temporal.Instant,
-  minDurationMinutes: number | null = null,
 ): { issues: SlotIssue[]; parsed?: Omit<CompleteSlot, "index"> } {
   const issues: SlotIssue[] = [];
   const add = (group: SlotErrorGroup, message: string) => issues.push({ group, message });
@@ -146,12 +140,8 @@ function checkSlot(
     const problem = timeProblem(date, end);
     if (problem) add("end", problem);
   }
-  if (start !== null && end !== null) {
-    const minutes = minutesBetween(start, end);
-    if (minutes <= 0) add("range", messages.range);
-    else if (minDurationMinutes !== null && minutes < minDurationMinutes) {
-      add("range", messages.tooShort(minDurationMinutes));
-    }
+  if (start !== null && end !== null && minutesBetween(start, end) <= 0) {
+    add("range", messages.range);
   }
 
   if (issues.length === 0 && date !== null && start !== null && end !== null) {
@@ -165,7 +155,7 @@ const overlaps = (a: Omit<CompleteSlot, "index">, b: Omit<CompleteSlot, "index">
   Temporal.PlainTime.compare(a.start, b.end) < 0 &&
   Temporal.PlainTime.compare(b.start, a.end) < 0;
 
-function createTerminSchema(now: Temporal.Instant, minDurationRequired: boolean) {
+function createTerminSchema(now: Temporal.Instant) {
   return z
     .object({
       aktenzeichen: z
@@ -173,13 +163,12 @@ function createTerminSchema(now: Temporal.Instant, minDurationRequired: boolean)
         .trim()
         .min(1, messages.aktenzeichenRequired)
         .max(MAX_AKTENZEICHEN_LENGTH, messages.aktenzeichenTooLong),
-      minDurationMinutes: z.number().int().min(1).max(MAX_MIN_DURATION).nullable(),
       // The court of the judge, which the draft takes every time it is saved.
       courtCode: z.string().nullable(),
       slots: z.array(SlotInputSchema),
       responseDeadline: z.instanceof(Temporal.PlainDate).nullable(),
     })
-    .superRefine(({ minDurationMinutes, slots, responseDeadline }, ctx) => {
+    .superRefine(({ slots, responseDeadline }, ctx) => {
       // Today is allowed: the guests can still answer until 23:59.
       const deadlineProblem =
         responseDeadline === null
@@ -191,19 +180,11 @@ function createTerminSchema(now: Temporal.Instant, minDurationRequired: boolean)
         ctx.addIssue({ code: "custom", path: ["responseDeadline"], message: deadlineProblem });
       }
 
-      if (minDurationRequired && minDurationMinutes === null) {
-        ctx.addIssue({
-          code: "custom",
-          path: ["minDurationMinutes"],
-          message: messages.minDurationRequired,
-        });
-      }
-
       let rowErrors = 0;
       const complete: CompleteSlot[] = [];
       slots.forEach((slot, index) => {
         if (isEmptySlot(slot)) return;
-        const { issues, parsed } = checkSlot(slot, now, minDurationMinutes);
+        const { issues, parsed } = checkSlot(slot, now);
         for (const { group, message } of issues) {
           rowErrors += 1;
           ctx.addIssue({ code: "custom", path: ["slots", index, group], message });
@@ -224,9 +205,7 @@ function createTerminSchema(now: Temporal.Instant, minDurationRequired: boolean)
         }
       });
 
-      if (slots.length > MAX_SLOTS) {
-        ctx.addIssue({ code: "custom", path: ["slots"], message: messages.tooManySlots });
-      } else if (rowErrors === 0 && complete.length < MIN_SLOTS) {
+      if (rowErrors === 0 && complete.length < MIN_SLOTS) {
         // Row errors come first; the count only matters once every filled row is valid.
         ctx.addIssue({ code: "custom", path: ["slots"], message: messages.tooFewSlots });
       }
@@ -275,27 +254,8 @@ export function toDateInput(day: Temporal.PlainDate): DateInput {
   return { day: date, month, year };
 }
 
-// Reads the minimum duration as typed into the form. Saving a draft accepts an empty field;
-// "Weiter" needs it to be filled in.
-export function parseMinDuration(
-  value: string,
-  { required }: { required: boolean },
-): { minutes: number | null; problem?: undefined } | { problem: string } {
-  const trimmed = value.trim();
-  if (trimmed === "") {
-    return required ? { problem: messages.minDurationRequired } : { minutes: null };
-  }
-  if (!/^\d+$/.test(trimmed) || Number(trimmed) < 1) {
-    return { problem: messages.minDurationInvalid };
-  }
-  const minutes = Number(trimmed);
-  if (minutes > MAX_MIN_DURATION) return { problem: messages.minDurationTooLong };
-  return { minutes };
-}
-
 export type CreateTerminValues = {
   aktenzeichen: string;
-  minDurationMinutes: number | null;
   // The code of the court in GDS.Gerichte.
   courtCode: string | null;
   slots: SlotInput[];
@@ -305,7 +265,6 @@ export type CreateTerminValues = {
 
 export type CreateTerminErrors = {
   aktenzeichen?: string;
-  minDuration?: string;
   responseDeadline?: string;
   slots?: string;
   // Keyed by row index, then by the part of the row the message belongs to.
@@ -335,23 +294,17 @@ export function parseSlotForm(form: FormData): SlotInput {
   };
 }
 
-// Without the pilot feature "min-duration" the judge is not asked for a minimum duration, so it is
-// not required. One that is stored still applies to the slots.
 export function validateCreateTermin(
   values: CreateTerminValues,
-  {
-    now = Temporal.Now.instant(),
-    minDurationRequired = true,
-  }: { now?: Temporal.Instant; minDurationRequired?: boolean } = {},
+  { now = Temporal.Now.instant() }: { now?: Temporal.Instant } = {},
 ): { success: true } | { success: false; errors: CreateTerminErrors } {
-  const result = createTerminSchema(now, minDurationRequired).safeParse(values);
+  const result = createTerminSchema(now).safeParse(values);
   if (result.success) return { success: true };
 
   const errors: CreateTerminErrors = { rows: {} };
   for (const issue of result.error.issues) {
     const [first, index, group] = issue.path;
     if (first === "aktenzeichen") errors.aktenzeichen ??= issue.message;
-    else if (first === "minDurationMinutes") errors.minDuration ??= issue.message;
     else if (first === "responseDeadline") errors.responseDeadline ??= issue.message;
     else if (first === "slots" && index === undefined) errors.slots ??= issue.message;
     else if (first === "slots" && typeof index === "number") {
@@ -376,18 +329,16 @@ export function readSlot(
 
 // "am 17. September 2026, 10:00 bis 14:00"
 function describeComplete({ date, start, end }: Omit<CompleteSlot, "index">): string {
-  return `am ${formatCalendarDate(date)}, ${formatTimeOfDay(start)} bis ${formatTimeOfDay(end)}`;
+  return `am ${formatSlotDate(date)}, ${formatTimeOfDay(start)} bis ${formatTimeOfDay(end)}`;
 }
 
-// Checks the one slot that is being added or changed, against the other slots of the draft and
-// against the minimum duration, when the draft has one.
+// Checks the one slot that is being added or changed, against the other slots of the draft.
 export function validateSlot(
   slot: SlotInput,
   others: SlotInput[],
   now: Temporal.Instant = Temporal.Now.instant(),
-  minDurationMinutes: number | null = null,
 ): { success: true } | { success: false; errors: SlotErrors } {
-  const { issues, parsed } = checkSlot(slot, now, minDurationMinutes);
+  const { issues, parsed } = checkSlot(slot, now);
   const errors: SlotErrors = {};
   for (const { group, message } of issues) errors[group] ??= message;
 

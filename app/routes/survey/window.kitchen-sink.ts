@@ -69,7 +69,7 @@ export const surveyWindowEntry = kitchenSinkEntry<typeof route>({
       loaderData: page,
       actionData: {
         fields: { startHour: "09", startMinute: "00", endHour: "11", endMinute: "00" },
-        errors: { range: "Das kleinere Zeitfenster muss zwischen 10:00 und 14:00 liegen." },
+        errors: { range: "Das kleinere Zeitfenster muss zwischen 10:00 und 14:00 liegen" },
       },
     },
     "zu-kurz": {

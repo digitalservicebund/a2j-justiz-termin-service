@@ -297,16 +297,16 @@ describe("Overview", () => {
     expect(within(row).getAllByRole("link")).toHaveLength(1);
   });
 
-  it("keeps the table header and shows a message row when there are no appointments", async () => {
+  it("says there are none, without table, sorting or filter, when there are no appointments", async () => {
     vi.mocked(listAppointments).mockResolvedValue([]);
 
     renderPage();
 
-    expect(
-      await screen.findByRole("cell", { name: "Sie haben keine Terminanfrage." }),
-    ).toHaveAttribute("colspan", "3");
-    expect(screen.getAllByRole("columnheader")).toHaveLength(3);
-    expect(screen.getByRole("link", { name: "Terminanfrage erstellen" })).toBeVisible();
+    expect(await screen.findByRole("link", { name: "Terminanfrage erstellen" })).toBeVisible();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Sortieren")).not.toBeInTheDocument();
+    expect(screen.getByText("Sie haben keine Terminanfrage.")).toBeVisible();
   });
 
   it("shows a different message when the filter matches nothing", async () => {
@@ -325,10 +325,10 @@ describe("Overview", () => {
 
     renderPage("/overview?filter=draft");
 
-    expect(
-      await screen.findByRole("cell", { name: "Keine Terminanfragen für diesen Filter." }),
-    ).toBeVisible();
-    expect(screen.queryByRole("cell", { name: "574 C 1/26" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Keine Terminanfragen für diesen Filter.")).toBeVisible();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    // The filter stays, so it can be changed.
+    expect(screen.getByLabelText("Status")).toHaveValue("draft");
   });
 
   it("sorts by status by default", async () => {
@@ -406,17 +406,28 @@ describe("Overview", () => {
   });
 
   it("offers the filter options in the order of the status sort", async () => {
-    vi.mocked(listAppointments).mockResolvedValue([]);
+    vi.mocked(listAppointments).mockResolvedValue([
+      {
+        id: "a",
+        aktenzeichen: "574 C 1/26",
+        courtCode: null,
+        responseDeadline: null,
+        status: "open",
+        confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
+      },
+    ]);
 
     renderPage();
 
-    const filter = await screen.findByLabelText("Filter");
+    const filter = await screen.findByLabelText("Status");
     expect(
       within(filter)
         .getAllByRole("option")
         .map((option) => option.textContent),
     ).toEqual([
-      "Keine",
+      "Alle Status",
       "Alle haben ihre Verfügbarkeiten angegeben",
       "Rückmeldedatum erreicht",
       "Offen für Rückmeldungen",
@@ -465,7 +476,7 @@ describe("Overview", () => {
     const cells = await screen.findAllByRole("cell", { name: /^574 C/ });
     expect(cells.map((cell) => cell.textContent)).toEqual(["574 C 2/26", "574 C 10/26"]);
     expect(screen.getByLabelText("Sortieren")).toHaveValue("aktenzeichen");
-    expect(screen.getByLabelText("Filter")).toHaveValue("open");
+    expect(screen.getByLabelText("Status")).toHaveValue("open");
   });
 
   it("ignores unknown sort and filter values", async () => {
@@ -486,7 +497,7 @@ describe("Overview", () => {
 
     expect(await screen.findByRole("cell", { name: "574 C 1/26" })).toBeVisible();
     expect(screen.getByLabelText("Sortieren")).toHaveValue("status");
-    expect(screen.getByLabelText("Filter")).toHaveValue("none");
+    expect(screen.getByLabelText("Status")).toHaveValue("none");
   });
 
   it("applies a changed select right away", async () => {
@@ -514,7 +525,7 @@ describe("Overview", () => {
     ]);
 
     renderPage();
-    await userEvent.selectOptions(await screen.findByLabelText("Filter"), "draft");
+    await userEvent.selectOptions(await screen.findByLabelText("Status"), "draft");
 
     expect(await screen.findByRole("cell", { name: "574 C 2/26" })).toBeVisible();
     expect(screen.queryByRole("cell", { name: "574 C 1/26" })).not.toBeInTheDocument();

@@ -1,4 +1,11 @@
-import { data, Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
+import {
+  data,
+  redirect,
+  useActionData,
+  useFetcher,
+  useLoaderData,
+  useNavigation,
+} from "react-router";
 
 import { requireRole } from "~/adapters/session/session";
 import {
@@ -7,9 +14,7 @@ import {
   setNotificationSettings,
 } from "~/adapters/users/richter.server";
 import { AppShell } from "~/components/shared/AppShell";
-import { KernAlert } from "~/components/shared/kern/KernAlert";
 import { KernBody } from "~/components/shared/kern/KernBody";
-import { KernButton } from "~/components/shared/kern/KernButton";
 import { KernFormCheck } from "~/components/shared/kern/KernFormCheck";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernStack } from "~/components/shared/kern/KernStack";
@@ -24,6 +29,7 @@ import { logAudit } from "~/lib/infra/logging";
 import { SETTINGS_PATH, sitzungstagPath } from "~/lib/web/paths";
 import { badRequest } from "~/lib/web/responses";
 
+import { AUTOSAVE, AutoSaveForm, numberReady, timesReady } from "./auto-save-form";
 import { settingsBreadcrumbs } from "./breadcrumbs";
 import {
   deleteIntentId,
@@ -33,6 +39,8 @@ import {
   OptionalLabel,
   ScheduleIntro,
   SitzungstageTable,
+  USUAL_HOURS_HINT,
+  USUAL_HOURS_LABEL,
 } from "./hearing-schedule";
 import {
   loadHearingSchedule,
@@ -58,9 +66,9 @@ export async function loader({ request }: { request: Request }) {
   };
 }
 
-// The delete buttons of the rows submit "delete:<id>", the button of the Verhandlungszeiten
-// "verhandlungszeiten", the one of the e-mail notifications "notifications" and the one of the
-// Rückmeldedatum "rueckmeldung". It works without JavaScript.
+// The delete buttons of the rows submit "delete:<id>". Each section names itself in the same field:
+// "verhandlungszeiten", "notifications" or "rueckmeldung". A section saves itself while the judge
+// changes it; without JavaScript its Speichern button saves it and reloads the page.
 const HOURS = "verhandlungszeiten";
 // Set after the Verhandlungszeiten were saved, so the page can say so.
 const HOURS_SAVED = "verhandlungszeiten-gespeichert";
@@ -80,18 +88,10 @@ const notificationValues: Record<NotificationSetting, string> = {
   onDeadlineReached: "rueckmeldedatum-erreicht",
 };
 
-// offHint: shown while the saved setting is off.
-const notificationTexts: Record<
-  NotificationSetting,
-  { label: string; hint?: string; offHint?: string }
-> = {
-  onFinished: {
-    label: "E-Mail, wenn eine Terminanfrage abgeschlossen ist",
-    hint: "Alle Beteiligten haben geantwortet oder es gibt kein gemeinsames Zeitfenster mehr.",
-    offHint: "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.",
-  },
-  onEachAnswer: { label: "E-Mail bei jeder Antwort einer beteiligten Person" },
-  onDeadlineReached: { label: "Benachrichtigung, wenn das Rückmeldedatum erreicht wurde" },
+const notificationLabels: Record<NotificationSetting, string> = {
+  onFinished: "Wenn alle Verfahrensbeteiligten geantwortet haben",
+  onEachAnswer: "Bei jeder Antwort der Verfahrensbeteiligten",
+  onDeadlineReached: "Wenn das Rückmeldedatum erreicht wurde",
 };
 
 // The name of each notification in the audit log.
@@ -133,25 +133,44 @@ export async function action({ request }: { request: Request }) {
   const user = await requireRole(request, "richter");
   const formData = await request.formData();
   const value = formData.get(INTENT);
+  // A save the page made by itself stays on the page; Speichern reloads it, saying what was saved.
+  const done = (flag: string) =>
+    formData.has(AUTOSAVE) ? data({ saved: true }) : redirect(`${SETTINGS_PATH}?${flag}`);
   if (value === HOURS) {
     const rejected = await saveHearingHours(user.id, formData);
     if (rejected) return data({ hours: rejected }, { status: 400 });
-    return redirect(`${SETTINGS_PATH}?${HOURS_SAVED}`);
+    return done(HOURS_SAVED);
   }
   if (value === NOTIFICATIONS) {
     await saveNotifications(user.id, formData);
-    return redirect(`${SETTINGS_PATH}?${NOTIFICATIONS_SAVED}`);
+    return done(NOTIFICATIONS_SAVED);
   }
   if (value === RESPONSE) {
     const rejected = await saveResponseWorkingDays(user.id, formData);
     if (rejected) return data({ responseWorkingDays: rejected }, { status: 400 });
-    return redirect(`${SETTINGS_PATH}?${RESPONSE_SAVED}`);
+    return done(RESPONSE_SAVED);
   }
   const id = deleteIntentId(value);
   if (id === undefined) throw badRequest();
   await removeSitzungstag(user.id, id);
   return redirect(SETTINGS_PATH);
 }
+
+// After the Rückmeldedatum saved itself the page stays as it is: reloading would put the stepper back
+// together and take the focus from its plus or minus button.
+export function shouldRevalidate({
+  formData,
+  defaultShouldRevalidate,
+}: {
+  formData?: FormData;
+  defaultShouldRevalidate: boolean;
+}) {
+  return formData?.has(AUTOSAVE) && formData.get(INTENT) === RESPONSE
+    ? false
+    : defaultShouldRevalidate;
+}
+
+const fetcherKey = (section: string) => `einstellungen-${section}`;
 
 export default function Settings() {
   const {
@@ -166,10 +185,19 @@ export default function Settings() {
   } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const pending = useNavigation().state !== "idle";
-  // What the judge just typed wins over what is saved.
+  const hoursSave = useFetcher<typeof action>({ key: fetcherKey(HOURS) });
+  const responseSave = useFetcher<typeof action>({ key: fetcherKey(RESPONSE) });
+  const notificationsSave = useFetcher<typeof action>({ key: fetcherKey(NOTIFICATIONS) });
+  // Without JavaScript, what the judge just typed comes back and wins over what is saved.
   const rejected =
     result && "responseWorkingDays" in result ? result.responseWorkingDays : undefined;
-  const rejectedHours = result && "hours" in result ? result.hours : undefined;
+  const autoRejected =
+    responseSave.data && "responseWorkingDays" in responseSave.data
+      ? responseSave.data.responseWorkingDays
+      : undefined;
+  const latestHours = hoursSave.data ?? result;
+  const rejectedHours = latestHours && "hours" in latestHours ? latestHours.hours : undefined;
+  const responseProblem = autoRejected?.problem ?? rejected?.problem;
   return (
     <AppShell user={user} breadcrumbs={settingsBreadcrumbs}>
       <SidebarPage current="settings" user={user} spacing="roomy" tone="form">
@@ -182,22 +210,22 @@ export default function Settings() {
               Verhandlungszeiten und Sitzungstage
             </KernHeading>
             <ScheduleIntro />
-            {hoursSaved && !rejectedHours && (
-              <KernAlert type="success" title="Ihre Verhandlungszeiten wurden gespeichert." />
-            )}
-            <Form method="post" className="kern-w-full" noValidate>
-              <KernStack gap="md" align="start">
-                <HoursFieldset
-                  id="verhandlungszeiten-felder"
-                  legend={<OptionalLabel>Verhandlungszeiten</OptionalLabel>}
-                  values={rejectedHours?.values ?? hours}
-                  errors={rejectedHours?.errors ?? {}}
-                />
-                <KernButton type="submit" name={INTENT} value={HOURS} disabled={pending}>
-                  Speichern
-                </KernButton>
-              </KernStack>
-            </Form>
+            <AutoSaveForm
+              fetcher={hoursSave}
+              intent={HOURS}
+              savedAfterReload={hoursSaved}
+              problem={Boolean(rejectedHours)}
+              ready={timesReady}
+              pending={pending}
+            >
+              <HoursFieldset
+                id="verhandlungszeiten-felder"
+                legend={<OptionalLabel>{USUAL_HOURS_LABEL}</OptionalLabel>}
+                hint={USUAL_HOURS_HINT}
+                values={rejectedHours?.values ?? hours}
+                errors={rejectedHours?.errors ?? {}}
+              />
+            </AutoSaveForm>
             <SitzungstageTable
               rows={rows}
               editPath={sitzungstagPath}
@@ -206,14 +234,18 @@ export default function Settings() {
             />
             <DeleteSitzungstagForm />
           </KernStack>
-          <Form method="post" className="kern-w-full" noValidate>
+          <AutoSaveForm
+            fetcher={responseSave}
+            intent={RESPONSE}
+            savedAfterReload={responseWorkingDaysSaved}
+            problem={Boolean(responseProblem)}
+            ready={numberReady}
+            pending={pending}
+          >
             <KernStack gap="md" align="start">
               <KernHeading size="medium" level={2} id="rueckmeldedatum">
                 Rückmeldedatum
               </KernHeading>
-              {responseWorkingDaysSaved && !rejected && (
-                <KernAlert type="success" title="Ihr Rückmeldedatum wurde gespeichert." />
-              )}
               <KernBody className="kern-m-none">
                 Verfahrensbeteiligte werden am letzten Tag daran erinnert, ihre Verfügbarkeiten zu
                 teilen.
@@ -227,26 +259,24 @@ export default function Settings() {
                 Bei der Erstellung der Terminanfrage können Sie das Rückmeldedatum auch individuell
                 anpassen.
               </KernBody>
+              {/* A problem found while saving by itself leaves the field as typed. */}
               <ResponseWorkingDaysStepper
-                error={rejected?.problem}
+                error={responseProblem}
                 value={rejected?.value ?? String(responseWorkingDays)}
               />
-              <KernButton type="submit" name={INTENT} value={RESPONSE} disabled={pending}>
-                Speichern
-              </KernButton>
             </KernStack>
-          </Form>
-          <Form method="post" className="kern-w-full" noValidate>
+          </AutoSaveForm>
+          <AutoSaveForm
+            fetcher={notificationsSave}
+            intent={NOTIFICATIONS}
+            savedAfterReload={notificationsSaved}
+            problem={false}
+            pending={pending}
+          >
             <KernStack gap="md" align="start">
               <KernHeading size="medium" level={2} id="benachrichtigungen">
                 E-Mail-Benachrichtigungen
               </KernHeading>
-              {notificationsSaved && (
-                <KernAlert
-                  type="success"
-                  title="Ihre E-Mail-Benachrichtigungen wurden gespeichert."
-                />
-              )}
               <KernBody className="kern-m-none">
                 Wählen Sie, wann wir Ihnen zu Ihren Terminanfragen eine E-Mail schicken. Das gilt
                 auch für Terminanfragen, die schon laufen.
@@ -255,43 +285,23 @@ export default function Settings() {
                 <legend className="kern-sr-only">E-Mail-Benachrichtigungen</legend>
                 <KernStack gap="md" className="kern-fieldset__body">
                   {NOTIFICATION_SETTINGS.map((setting) => {
-                    const { label, hint, offHint } = notificationTexts[setting];
                     const id = `benachrichtigung-${notificationValues[setting]}`;
-                    const off = offHint && !notifications[setting] ? offHint : undefined;
-                    const describedBy = [hint && `${id}-hint`, off && `${id}-aus`]
-                      .filter(Boolean)
-                      .join(" ");
                     return (
-                      <div key={setting}>
-                        <KernFormCheck
-                          id={id}
-                          type="checkbox"
-                          name={NOTIFICATION_FIELD}
-                          value={notificationValues[setting]}
-                          label={label}
-                          defaultChecked={notifications[setting]}
-                          aria-describedby={describedBy || undefined}
-                        />
-                        {hint && (
-                          <p className="kern-hint" id={`${id}-hint`}>
-                            {hint}
-                          </p>
-                        )}
-                        {off && (
-                          <p className="kern-hint settings__off" id={`${id}-aus`}>
-                            {off}
-                          </p>
-                        )}
-                      </div>
+                      <KernFormCheck
+                        key={setting}
+                        id={id}
+                        type="checkbox"
+                        name={NOTIFICATION_FIELD}
+                        value={notificationValues[setting]}
+                        label={notificationLabels[setting]}
+                        defaultChecked={notifications[setting]}
+                      />
                     );
                   })}
                 </KernStack>
               </fieldset>
-              <KernButton type="submit" name={INTENT} value={NOTIFICATIONS} disabled={pending}>
-                Speichern
-              </KernButton>
             </KernStack>
-          </Form>
+          </AutoSaveForm>
         </KernStack>
       </SidebarPage>
     </AppShell>

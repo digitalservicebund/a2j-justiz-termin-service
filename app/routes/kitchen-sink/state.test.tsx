@@ -57,8 +57,8 @@ describe("kitchen-sink state", () => {
   });
 
   it("renders the page with the state's loader data", async () => {
-    await renderState("uebersicht", "leer");
-    expect(screen.getByRole("cell", { name: "Sie haben keine Terminanfrage." })).toBeVisible();
+    await renderState("uebersicht", "liste");
+    expect(screen.getByRole("cell", { name: /^574 C 2\/99/ })).toBeVisible();
   });
 
   it("renders the page with the state's action data", async () => {
@@ -68,7 +68,7 @@ describe("kitchen-sink state", () => {
 
   it("renders a validation error from the state's action data", async () => {
     await renderState("startseite", "ungueltige-adresse");
-    expect(screen.getByText("Bitte geben Sie eine gültige E‑Mail-Adresse ein.")).toBeVisible();
+    expect(screen.getByText("Bitte geben Sie eine gültige E‑Mail-Adresse ein")).toBeVisible();
   });
 
   it("renders the page without action data when the state has none", async () => {

@@ -20,6 +20,7 @@ type Message = {
 // auth.magic-link-sent instead (auth.server.ts).
 export type EmailKind =
   | "invitation"
+  // No longer sent: the judge got it on creating a Terminanfrage. Older audit entries keep it.
   | "termin-created"
   | "answer-received"
   | "survey-finished"

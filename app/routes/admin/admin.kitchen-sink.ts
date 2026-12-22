@@ -95,22 +95,33 @@ export const adminEntry = kitchenSinkEntry<typeof route>({
     liste: {
       title: "Personen und Domains",
       status: { kind: "differs", reason: columns },
-      loaderData: { user: admin, options: defaults, users: team, domains },
+      loaderData: { user: admin, options: defaults, hasUsers: true, users: team, domains },
     },
     leer: {
-      title: "Kein Treffer für den Filter, keine Domains",
+      title: "Keine Personen, keine Domains",
       figma: figma("2833-291977"),
       status: {
         kind: "differs",
         reason:
           "Einleitung „Personen können beide Rollen haben.“ statt „Die Rolle „Admin“ überschreibt …“; " +
-          "Rolle „Richter:in“ statt „Gericht“ im Filter und bei den Domains",
+          "Rolle „Richter:in“ statt „Gericht“ bei den Domains; " +
+          "graue Blöcke „Sie haben keine … hinzugefügt.“, wo Figma nichts zeigt",
+      },
+      loaderData: { user: admin, options: defaults, hasUsers: false, users: [], domains: [] },
+    },
+    "filter-leer": {
+      title: "Kein Treffer für den Filter",
+      status: {
+        kind: "needs-design",
+        reason:
+          "Der Filter bleibt, damit er sich ändern lässt; ein grauer Block statt der leeren Tabelle",
       },
       loaderData: {
         user: admin,
         options: { ...defaults, role: "richter" },
+        hasUsers: true,
         users: [],
-        domains: [],
+        domains,
       },
     },
     sortiert: {
@@ -124,6 +135,7 @@ export const adminEntry = kitchenSinkEntry<typeof route>({
           court: "echte",
           domainSort: "z-a",
         },
+        hasUsers: true,
         users: [team[3]!, team[2]!],
         domains: domains.toReversed(),
       },
@@ -136,7 +148,7 @@ export const adminEntry = kitchenSinkEntry<typeof route>({
         reason: "KERN-Dialog nach dem Muster der a2j-kommunikationsplattform",
       },
       fragment: personDialogId(judge.id),
-      loaderData: { user: admin, options: defaults, users: team, domains },
+      loaderData: { user: admin, options: defaults, hasUsers: true, users: team, domains },
     },
     "domain-loeschen": {
       title: "Domain löschen? (Dialog)",
@@ -145,7 +157,7 @@ export const adminEntry = kitchenSinkEntry<typeof route>({
         reason: "KERN-Dialog nach dem Muster der a2j-kommunikationsplattform",
       },
       fragment: domainDialogId(domains[0]!.domain),
-      loaderData: { user: admin, options: defaults, users: team, domains },
+      loaderData: { user: admin, options: defaults, hasUsers: true, users: team, domains },
     },
   },
 });

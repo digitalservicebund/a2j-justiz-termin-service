@@ -118,7 +118,7 @@ test("invalid addresses are rejected with an error and keep what was typed", asy
   await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill("person@host");
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page.locator("#login-email-error")).toHaveText(
-    "Bitte geben Sie eine gültige E‑Mail-Adresse ein.",
+    "Bitte geben Sie eine gültige E‑Mail-Adresse ein",
   );
   await expect(page.getByRole("textbox", { name: "E‑Mail-Adresse" })).toHaveValue("person@host");
   await expect(page.getByRole("textbox", { name: "E‑Mail-Adresse" })).toHaveAttribute(

@@ -17,6 +17,8 @@ import {
   HoursFieldset,
   INTENT,
   OptionalLabel,
+  USUAL_HOURS_HINT,
+  USUAL_HOURS_LABEL,
   ScheduleIntro,
   SitzungstageTable,
 } from "~/routes/settings/hearing-schedule";
@@ -75,7 +77,8 @@ export default function SetupSchedule() {
           <Form method="post" id={FORM_ID} noValidate>
             <HoursFieldset
               id="verhandlungszeiten-felder"
-              legend={<OptionalLabel>Verhandlungszeiten</OptionalLabel>}
+              legend={<OptionalLabel>{USUAL_HOURS_LABEL}</OptionalLabel>}
+              hint={USUAL_HOURS_HINT}
               values={rejected?.values ?? hours}
               errors={rejected?.errors ?? {}}
             />

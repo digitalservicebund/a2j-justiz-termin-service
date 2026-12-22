@@ -34,7 +34,10 @@ export const surveyAbsencesEntry = kitchenSinkEntry<typeof route>({
     leer: {
       title: "Keine Abwesenheiten",
       figma: figma("2680-115692"),
-      status: { kind: "differs", reason: differs },
+      status: {
+        kind: "differs",
+        reason: `Leere Liste als grauer Block ohne Tabellenkopf; ${differs}`,
+      },
       loaderData: page,
     },
     gefuellt: {

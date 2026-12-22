@@ -258,7 +258,7 @@ export async function saveSlot(page: Page) {
     .filter({ hasText: "Bitte überprüfen Sie das Zeitfenster." });
   const draft = page.getByRole("heading", {
     level: 1,
-    name: "Geben Sie die Verhandlungsdaten an",
+    name: "Geben Sie die Verhandlungsdaten für die Terminanfrage an",
   });
   await expect(warning.or(draft)).toBeVisible();
   if (await warning.isVisible()) {

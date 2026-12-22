@@ -6,7 +6,10 @@
 const FORM_COMMANDS = [
   "next",
   "cancel",
+  // Sent by the page itself while the judge types, not by a button.
+  "autosave",
   "add-slot",
+  "pick-sitzungstage",
   "add-person-safe-id",
   "add-person-email",
 ] as const;

@@ -39,12 +39,6 @@
   margin-inline-start: var(--kern-metric-space-x-small);
 }
 
-/* An empty table says so in the middle of its one row. */
-.admin-table .admin-table__empty {
-  padding-block: var(--kern-metric-space-large);
-  text-align: center;
-}
-
 /* "- Optional" after the label of an optional field on the pages that add or edit a person. */
 .admin__optional {
   color: var(--kern-color-layout-text-muted);

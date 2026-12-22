@@ -11,11 +11,6 @@
   width: 100%;
 }
 
-.review-windows__empty {
-  padding-block: var(--kern-metric-space-x-large);
-  text-align: center;
-}
-
 /* The colon between hours and minutes of the Mindestdauer sits at the middle of the 48px inputs. */
 .overview-select__colon {
   height: 3rem;

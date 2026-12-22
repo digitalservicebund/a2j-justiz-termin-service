@@ -172,11 +172,11 @@ describe("saving a person", () => {
   });
 
   it("shows what the database refuses under the court field", async () => {
-    vi.mocked(updateUser).mockRejectedValue(new UserManagementError("Benutzer nicht gefunden."));
+    vi.mocked(updateUser).mockRejectedValue(new UserManagementError("Benutzer nicht gefunden"));
     const outcome = await submit("u1", { name: "Judge B", courtCode: "B2402" });
     expect(outcome).toMatchObject({
       status: 400,
-      data: { errors: { court: "Benutzer nicht gefunden." } },
+      data: { errors: { court: "Benutzer nicht gefunden" } },
     });
   });
 });

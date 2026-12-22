@@ -3,11 +3,9 @@ import { describe, expect, it } from "vitest";
 
 import {
   emptySlot,
-  MAX_SLOTS,
   messages,
   parseSlotForm,
   aktenzeichenProblem,
-  parseMinDuration,
   validateSlot,
   validateCreateTermin,
   parseResponseDeadline,
@@ -31,16 +29,10 @@ const slotOn = (overrides: Partial<SlotInput> = {}): SlotInput => ({
 // Two valid, non-overlapping windows: the smallest input that passes.
 const validSlots = () => [slotOn(), slotOn({ day: "10" })];
 
-// A minimum of one minute lets every window through that ends after it starts.
-const validate = (
-  slots: SlotInput[],
-  aktenzeichen = "574 C 65412/26",
-  minDurationMinutes: number | null = 1,
-) =>
+const validate = (slots: SlotInput[], aktenzeichen = "574 C 65412/26") =>
   validateCreateTermin(
     {
       aktenzeichen,
-      minDurationMinutes,
       courtCode: "B2402",
       responseDeadline: Temporal.PlainDate.from("2026-10-30"),
       slots,
@@ -57,7 +49,6 @@ const withDeadline = (responseDeadline: Temporal.PlainDate | null, at = now) =>
   validateCreateTermin(
     {
       aktenzeichen: "A",
-      minDurationMinutes: 1,
       courtCode: "B2402",
       responseDeadline,
       slots: validSlots(),
@@ -74,14 +65,12 @@ describe("validateCreateTermin", () => {
 
   describe("Rückmeldedatum", () => {
     it("requires a value", () => {
-      expect(errorsOf(withDeadline(null)).responseDeadline).toBe(
-        "Geben Sie ein Rückmeldedatum an.",
-      );
+      expect(errorsOf(withDeadline(null)).responseDeadline).toBe("Geben Sie ein Rückmeldedatum an");
     });
 
     it("rejects a day in the past", () => {
       expect(errorsOf(withDeadline(Temporal.PlainDate.from("2026-10-20"))).responseDeadline).toBe(
-        "Das Rückmeldedatum darf nicht in der Vergangenheit liegen.",
+        "Das Rückmeldedatum darf nicht in der Vergangenheit liegen",
       );
     });
 
@@ -103,81 +92,16 @@ describe("validateCreateTermin", () => {
     });
   });
 
-  describe("minimum duration", () => {
-    it("requires a value", () => {
-      expect(errorsOf(validate(validSlots(), "A", null)).minDuration).toBe(
-        "Geben Sie eine Mindestdauer an.",
-      );
-    });
-
-    it("does not require a value when the judge is not asked for one", () => {
-      const values = {
-        aktenzeichen: "A",
-        minDurationMinutes: null,
-        courtCode: "B2402",
-        responseDeadline: Temporal.PlainDate.from("2026-10-30"),
-      };
-      expect(
-        validateCreateTermin(
-          { ...values, slots: validSlots() },
-          { now, minDurationRequired: false },
-        ),
-      ).toEqual({ success: true });
-    });
-
-    it("still applies a stored value when the judge is not asked for one", () => {
-      const values = {
-        aktenzeichen: "A",
-        minDurationMinutes: 31,
-        courtCode: "B2402",
-        responseDeadline: Temporal.PlainDate.from("2026-10-30"),
-      };
-      expect(
-        errorsOf(
-          validateCreateTermin(
-            { ...values, slots: validSlots() },
-            { now, minDurationRequired: false },
-          ),
-        ).rows[0],
-      ).toEqual({ range: "Das Zeitfenster muss mindestens 31 Minuten lang sein." });
-    });
-
-    it("accepts windows that are exactly as long", () => {
-      expect(validate(validSlots(), "A", 30)).toEqual({ success: true });
-    });
-
-    it("flags every window that is shorter, on its row", () => {
-      const long = slotOn({ day: "10", endHour: "17" });
-      expect(errorsOf(validate([slotOn(), long, slotOn({ day: "11" })], "A", 31))).toEqual({
-        rows: {
-          0: { range: "Das Zeitfenster muss mindestens 31 Minuten lang sein." },
-          2: { range: "Das Zeitfenster muss mindestens 31 Minuten lang sein." },
-        },
-      });
-    });
-
-    it("reports an end before the start as that, not as too short", () => {
-      const { rows } = errorsOf(
-        validate([slotOn({ endHour: "15", endMinute: "00" }), slotOn()], "A", 30),
-      );
-      expect(rows[0]).toEqual({ range: messages.range });
-    });
-
-    it("does not hold windows to a length while the minimum is missing", () => {
-      expect(errorsOf(validate(validSlots(), "A", null)).rows).toEqual({});
-    });
-  });
-
   describe("Aktenzeichen", () => {
     it.each(["", "   "])("requires a value (%j)", (aktenzeichen) => {
       expect(errorsOf(validate(validSlots(), aktenzeichen)).aktenzeichen).toBe(
-        "Geben Sie ein Aktenzeichen an.",
+        "Geben Sie ein Aktenzeichen an",
       );
     });
 
     it("rejects more than 50 characters but accepts exactly 50", () => {
       expect(errorsOf(validate(validSlots(), "A".repeat(51))).aktenzeichen).toBe(
-        "Das Aktenzeichen darf höchstens 50 Zeichen lang sein.",
+        "Das Aktenzeichen darf höchstens 50 Zeichen lang sein",
       );
       expect(validate(validSlots(), "A".repeat(50)).success).toBe(true);
     });
@@ -191,29 +115,15 @@ describe("validateCreateTermin", () => {
     it.each([
       ["no rows at all", []],
       ["only empty rows", [{ ...emptySlot }, { ...emptySlot }, { ...emptySlot }]],
-      ["a single valid row", [slotOn(), { ...emptySlot }]],
-    ])("requires at least two windows (%s)", (_name, slots) => {
+    ])("requires at least one window (%s)", (_name, slots) => {
       const errors = errorsOf(validate(slots));
-      expect(errors.slots).toBe("Geben Sie mindestens zwei Zeitfenster an.");
+      expect(errors.slots).toBe("Geben Sie mindestens ein Zeitfenster an");
       expect(errors.rows).toEqual({});
     });
 
-    it("accepts exactly the maximum number of windows", () => {
-      const slots = Array.from({ length: MAX_SLOTS }, (_, i) => slotOn({ day: String(i + 1) }));
+    it("accepts any number of windows", () => {
+      const slots = Array.from({ length: 25 }, (_, i) => slotOn({ day: String(i + 1) }));
       expect(validate(slots).success).toBe(true);
-    });
-
-    it("rejects more than the maximum number of windows", () => {
-      const slots = Array.from({ length: MAX_SLOTS + 1 }, (_, i) => slotOn({ day: String(i + 1) }));
-      expect(errorsOf(validate(slots)).slots).toBe("Geben Sie höchstens 20 Zeitfenster an.");
-    });
-
-    it("counts empty rows towards the maximum", () => {
-      const slots = [
-        ...validSlots(),
-        ...Array.from({ length: MAX_SLOTS }, () => ({ ...emptySlot })),
-      ];
-      expect(errorsOf(validate(slots)).slots).toBe("Geben Sie höchstens 20 Zeitfenster an.");
     });
 
     it("reports row errors instead of the count while a row is invalid", () => {
@@ -241,7 +151,7 @@ describe("validateCreateTermin", () => {
       ["a missing month", { day: "1", month: "", year: "2027" }],
     ])("rejects an invalid date: %s", (_name, date) => {
       const { rows } = errorsOf(validate([slotOn(date), slotOn({ day: "10" })]));
-      expect(rows[0]?.date).toBe("Geben Sie ein gültiges Datum an.");
+      expect(rows[0]?.date).toBe("Geben Sie ein gültiges Datum an");
     });
 
     it("accepts 29 February in a leap year", () => {
@@ -262,8 +172,8 @@ describe("validateCreateTermin", () => {
       const { rows } = errorsOf(validate([slotOn(overrides), slotOn({ day: "10" })]));
       expect(rows[0]?.[group]).toBe(
         group === "start"
-          ? "Geben Sie eine gültige Startzeit an."
-          : "Geben Sie eine gültige Endzeit an.",
+          ? "Geben Sie eine gültige Startzeit an"
+          : "Geben Sie eine gültige Endzeit an",
       );
     });
 
@@ -271,8 +181,8 @@ describe("validateCreateTermin", () => {
       const { rows } = errorsOf(
         validate([slotOn({ startHour: "24", endMinute: "60" }), slotOn({ day: "10" })]),
       );
-      expect(rows[0]?.start).toBe("Geben Sie eine gültige Startzeit an.");
-      expect(rows[0]?.end).toBe("Geben Sie eine gültige Endzeit an.");
+      expect(rows[0]?.start).toBe("Geben Sie eine gültige Startzeit an");
+      expect(rows[0]?.end).toBe("Geben Sie eine gültige Endzeit an");
     });
 
     it.each([
@@ -281,7 +191,7 @@ describe("validateCreateTermin", () => {
       ["one minute before", { endHour: "15", endMinute: "29" }],
     ])("rejects an end time that is %s the start time", (_name, end) => {
       const { rows } = errorsOf(validate([slotOn(end), slotOn({ day: "10" })]));
-      expect(rows[0]?.range).toBe("Die Endzeit muss nach der Startzeit liegen.");
+      expect(rows[0]?.range).toBe("Die Endzeit muss nach der Startzeit liegen");
     });
 
     it("does not compare times when one of them is invalid", () => {
@@ -292,7 +202,7 @@ describe("validateCreateTermin", () => {
     it("rejects a date in the past", () => {
       const past = slotOn({ day: "20", month: "10" });
       const { rows } = errorsOf(validate([past, slotOn()]));
-      expect(rows[0]?.date).toBe("Das Datum darf nicht in der Vergangenheit liegen.");
+      expect(rows[0]?.date).toBe("Das Datum darf nicht in der Vergangenheit liegen");
     });
 
     it("accepts today even if the time has already passed", () => {
@@ -308,7 +218,6 @@ describe("validateCreateTermin", () => {
         validateCreateTermin(
           {
             aktenzeichen: "A",
-            minDurationMinutes: 30,
             courtCode: "B2402",
             responseDeadline: Temporal.PlainDate.from("2026-10-30"),
             slots: [yesterdayInBerlin, slotOn()],
@@ -316,7 +225,7 @@ describe("validateCreateTermin", () => {
           { now: lateNow },
         ),
       );
-      expect(rows[0]?.date).toBe("Das Datum darf nicht in der Vergangenheit liegen.");
+      expect(rows[0]?.date).toBe("Das Datum darf nicht in der Vergangenheit liegen");
     });
 
     it("keeps errors per row so each one can be shown in place", () => {
@@ -387,7 +296,6 @@ describe("validateCreateTermin", () => {
         validateCreateTermin(
           {
             aktenzeichen: "A",
-            minDurationMinutes: 30,
             courtCode: "B2402",
             responseDeadline: Temporal.PlainDate.from("2026-10-30"),
             slots,
@@ -402,7 +310,6 @@ describe("validateCreateTermin", () => {
           validateCreateTermin(
             {
               aktenzeichen: "A",
-              minDurationMinutes: 30,
               courtCode: "B2402",
               responseDeadline: Temporal.PlainDate.from("2026-10-30"),
               slots: [slotOn({ day: "21", month: "10" }), ...slots],
@@ -418,7 +325,7 @@ describe("validateCreateTermin", () => {
     it("rejects an identical window on the later row", () => {
       const { rows } = errorsOf(validate([slotOn(), slotOn()]));
       expect(rows).toEqual({
-        1: { overlap: "Dieses Zeitfenster überschneidet sich mit Zeitfenster 1." },
+        1: { overlap: "Dieses Zeitfenster überschneidet sich mit Zeitfenster 1" },
       });
     });
 
@@ -437,13 +344,13 @@ describe("validateCreateTermin", () => {
       ],
     ])("rejects a window that is %s", (_name, times) => {
       const { rows } = errorsOf(validate([slotOn(), slotOn(times)]));
-      expect(rows[1]?.overlap).toBe("Dieses Zeitfenster überschneidet sich mit Zeitfenster 1.");
+      expect(rows[1]?.overlap).toBe("Dieses Zeitfenster überschneidet sich mit Zeitfenster 1");
       expect(rows[0]).toBeUndefined();
     });
 
     it("points at the earlier row when empty rows sit in between", () => {
       const { rows } = errorsOf(validate([slotOn(), { ...emptySlot }, slotOn()]));
-      expect(rows[2]?.overlap).toBe("Dieses Zeitfenster überschneidet sich mit Zeitfenster 1.");
+      expect(rows[2]?.overlap).toBe("Dieses Zeitfenster überschneidet sich mit Zeitfenster 1");
     });
 
     it("allows windows that only touch", () => {
@@ -459,7 +366,11 @@ describe("validateCreateTermin", () => {
       const { rows } = errorsOf(validate([slotOn(), slotOn({ endHour: "10" }), slotOn()]));
       expect(rows[1]?.range).toBeDefined();
       expect(rows[1]?.overlap).toBeUndefined();
-      expect(rows[2]?.overlap).toBe("Dieses Zeitfenster überschneidet sich mit Zeitfenster 1.");
+      expect(rows[2]?.overlap).toBe("Dieses Zeitfenster überschneidet sich mit Zeitfenster 1");
+    });
+
+    it("accepts a single valid window", () => {
+      expect(validate([slotOn(), { ...emptySlot }]).success).toBe(true);
     });
 
     it("suppresses the count error because the overlap is reported instead", () => {
@@ -470,14 +381,14 @@ describe("validateCreateTermin", () => {
 
   it("reports the Aktenzeichen and row problems together", () => {
     const errors = errorsOf(validate([slotOn({ day: "40" }), slotOn({ day: "10" })], ""));
-    expect(errors.aktenzeichen).toBe("Geben Sie ein Aktenzeichen an.");
-    expect(errors.rows[0]?.date).toBe("Geben Sie ein gültiges Datum an.");
+    expect(errors.aktenzeichen).toBe("Geben Sie ein Aktenzeichen an");
+    expect(errors.rows[0]?.date).toBe("Geben Sie ein gültiges Datum an");
   });
 
   it("reports the Aktenzeichen together with a missing window count", () => {
     const errors = errorsOf(validate([], ""));
-    expect(errors.aktenzeichen).toBe("Geben Sie ein Aktenzeichen an.");
-    expect(errors.slots).toBe("Geben Sie mindestens zwei Zeitfenster an.");
+    expect(errors.aktenzeichen).toBe("Geben Sie ein Aktenzeichen an");
+    expect(errors.slots).toBe("Geben Sie mindestens ein Zeitfenster an");
   });
 });
 
@@ -538,45 +449,7 @@ describe("aktenzeichenProblem", () => {
   });
 });
 
-describe("parseMinDuration", () => {
-  it.each([
-    ["15", 15],
-    [" 120 ", 120],
-    ["1", 1],
-    ["090", 90],
-    ["1439", 1439],
-  ])("reads %j as minutes", (typed, minutes) => {
-    expect(parseMinDuration(typed, { required: true })).toEqual({ minutes });
-  });
-
-  it("only asks for one when it is required", () => {
-    expect(parseMinDuration("  ", { required: true })).toEqual({
-      problem: messages.minDurationRequired,
-    });
-    expect(parseMinDuration("  ", { required: false })).toEqual({ minutes: null });
-  });
-
-  it.each(["0", "-30", "1,5", "1.5", "30 min", "eine Stunde", "1e2"])(
-    "rejects %j, which is not a whole number of minutes",
-    (typed) => {
-      expect(parseMinDuration(typed, { required: false })).toEqual({
-        problem: messages.minDurationInvalid,
-      });
-    },
-  );
-
-  it("rejects more minutes than a window within one day can have", () => {
-    expect(parseMinDuration("1440", { required: false })).toEqual({
-      problem: "Die Mindestdauer darf höchstens 1439 Minuten betragen.",
-    });
-  });
-});
-
-const check = (
-  slot: SlotInput,
-  others: SlotInput[] = [],
-  minDurationMinutes: number | null = null,
-) => validateSlot(slot, others, now, minDurationMinutes);
+const check = (slot: SlotInput, others: SlotInput[] = []) => validateSlot(slot, others, now);
 
 function slotErrors(result: ReturnType<typeof check>) {
   if (result.success) throw new Error("expected validation to fail");
@@ -607,22 +480,8 @@ describe("validateSlot", () => {
     );
   });
 
-  it("flags a slot that is shorter than the minimum duration", () => {
-    expect(slotErrors(check(slotOn(), [], 31))).toEqual({
-      range: "Das Zeitfenster muss mindestens 31 Minuten lang sein.",
-    });
-    expect(slotErrors(check(slotOn({ endHour: "15", endMinute: "31" }), [], 1 + 1)).range).toBe(
-      "Das Zeitfenster muss mindestens 2 Minuten lang sein.",
-    );
-  });
-
-  it("accepts a slot that is exactly as long as the minimum duration, or longer", () => {
-    expect(check(slotOn(), [], 30)).toEqual({ success: true });
-    expect(check(slotOn({ endHour: "18" }), [], 120)).toEqual({ success: true });
-  });
-
   it("names a minimum of one minute in the singular", () => {
-    expect(messages.tooShort(1)).toBe("Das Zeitfenster muss mindestens 1 Minute lang sein.");
+    expect(messages.tooShort(1)).toBe("Das Zeitfenster muss mindestens 1 Minute lang sein");
   });
 
   it("flags times the clock change skips or repeats", () => {
@@ -636,7 +495,7 @@ describe("validateSlot", () => {
     const errors = slotErrors(check(slotOn({ startHour: "15", startMinute: "45" }), [slotOn()]));
 
     expect(errors.overlap).toBe(
-      messages.overlapWith("am Montag, 9. November 2026, 15:30 bis 16:00"),
+      messages.overlapWith("am 9. November 2026, Montag, 15:30 bis 16:00"),
     );
   });
 

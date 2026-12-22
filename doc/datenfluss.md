@@ -158,14 +158,12 @@ flowchart TB
 
     %% ===== Terminanfrage =====
     R8["Seite Erstellen der Terminanfrage<br>(/overview/new):<br>Richter:in legt eine<br>Terminanfrage an"]
-    R8D[("• Aktenzeichen<br>• Mindestdauer (nur mit Pilotfunktion)<br>• Zeitfenster (Beginn, Ende)<br>• Rückmeldedatum<br>• Gericht (vom Konto übernommen)")]:::data
+    R8D[("• Aktenzeichen<br>• Zeitfenster (Beginn, Ende)<br>• Rückmeldedatum<br>• Gericht (vom Konto übernommen)<br>Schon beim Tippen als Entwurf gespeichert;<br>Abbrechen löscht nur einen leeren Entwurf")]:::data
     R9["Richter:in erfasst<br>Verfahrensbeteiligte<br>(Optional; max. 20)"]
     R9D[("Mindestens eins von:<br>• E-Mail-Adresse (optional)<br>• SAFE-ID (optional)<br>• Name (optional)<br>+ Persönliches Link-Token")]:::data
     R9DB["Richter:in kann VB<br>im Entwurf entfernen"]:::deletion
     R10["Richter:in veröffentlicht<br>die Terminanfrage"]
     R10D[("+ Universal-Link-Token")]:::data
-    R10M["📧 Richter:in bekommt eine<br>Bestätigung mit Kalenderdatei<br>per E-Mail"]
-    R10MS["An den Mailserver:<br>• E-Mail-Adresse der Richter:in<br>• Aktenzeichen, Gericht, Zeitfenster<br>(auch in der Kalenderdatei)<br>• Link zur Terminanfrage"]:::sent
 
     R0 --> R8
     R8 -.- R8D
@@ -174,8 +172,6 @@ flowchart TB
     R9D -.- R9DB
     R9 --> R10
     R10 -.- R10D
-    R10 --> R10M
-    R10M -.- R10MS
 
     %% ===== Einladen =====
     R11{"Wie wird eingeladen?"}

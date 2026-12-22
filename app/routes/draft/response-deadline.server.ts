@@ -1,3 +1,4 @@
+import { getResponseWorkingDays } from "~/adapters/users/richter.server";
 import { holidayAt } from "~/core/domain/court/holidays.server";
 import { formatWeekdayOfCalendarDay } from "~/core/domain/time/format";
 import {
@@ -6,6 +7,7 @@ import {
   startsBeforeDeadlineEnds,
 } from "~/core/domain/time/response-deadline";
 import { berlinDay } from "~/core/domain/time/time-zone";
+import { getDb } from "~/database/database";
 
 import type { DeadlineDay } from "./deadline-note";
 
@@ -41,3 +43,19 @@ export function deadlineDayOf(
 // answered.
 export const beforeDeadline = (start: Temporal.Instant, deadline: Temporal.PlainDate | null) =>
   deadline !== null && startsBeforeDeadlineEnds(start, deadline);
+
+// The Rückmeldedatum of a draft: the one it has, else the one the draft page proposes.
+export async function draftDeadlineDay(
+  userId: string,
+  courtCode: string | null | undefined,
+  stored: Temporal.PlainDate | null | undefined,
+): Promise<Temporal.PlainDate> {
+  return (
+    stored ??
+    proposeResponseDeadline(
+      courtCode,
+      await getResponseWorkingDays(getDb(), userId),
+      Temporal.Now.instant(),
+    )
+  );
+}

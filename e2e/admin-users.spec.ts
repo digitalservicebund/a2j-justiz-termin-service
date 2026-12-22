@@ -479,7 +479,7 @@ test.describe("editing with JavaScript", () => {
     await expect(checkbox).toBeChecked();
     await expect(checkbox).toBeDisabled();
     await expect(
-      page.getByText("Sie können sich die Rolle Admin nicht selbst entziehen."),
+      page.getByText("Sie können sich die Rolle Admin nicht selbst entziehen"),
     ).toBeVisible();
 
     // A request that bypasses the form keeps the role too.

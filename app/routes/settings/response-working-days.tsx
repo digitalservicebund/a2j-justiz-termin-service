@@ -9,7 +9,7 @@ import {
 // The field of the number.
 export const RESPONSE_FIELD = "werktage";
 
-// "Gewünschte Rückmeldung in Werktagen" with a minus and a plus button.
+// "Gewünschte Rückmeldung in Arbeitstagen (Montag bis Freitag)" with a minus and a plus button.
 export function ResponseWorkingDaysStepper({
   value,
   error,
@@ -18,7 +18,7 @@ export function ResponseWorkingDaysStepper({
     <NumberStepper
       id={RESPONSE_FIELD}
       name={RESPONSE_FIELD}
-      label="Gewünschte Rückmeldung in Werktagen"
+      label="Gewünschte Rückmeldung in Arbeitstagen (Montag bis Freitag)"
       defaultValue={value}
       // Remounts when a rejected submit brings back what was typed.
       key={value}

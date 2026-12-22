@@ -333,10 +333,10 @@ test("the form needs a name and an answer", async ({ page, users, db }) => {
 
   await page.goto(`${BASE_PATH}/anfrage/${token}`);
   await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(page.getByText("Geben Sie Ihren Namen an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie Ihren Namen an")).toBeVisible();
   await expect(
     page.getByText(
-      "Wählen Sie mindestens ein Zeitfenster aus oder geben Sie an, dass kein Zeitfenster passt.",
+      "Wählen Sie mindestens ein Zeitfenster aus oder geben Sie an, dass kein Zeitfenster passt",
     ),
   ).toBeVisible();
 
@@ -347,7 +347,7 @@ test("the form needs a name and an answer", async ({ page, users, db }) => {
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(
     page.getByText(
-      "Sie können nicht zugleich Zeitfenster auswählen und angeben, dass keines passt.",
+      "Sie können nicht zugleich Zeitfenster auswählen und angeben, dass keines passt",
     ),
   ).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Ihr Name" })).toHaveValue("Guest C");
@@ -667,7 +667,7 @@ test("a guest adds, changes and removes smaller windows and finishes with them",
   await fill("16:00", "16:30");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(
-    page.getByText("Das Zeitfenster muss mindestens 60 Minuten lang sein."),
+    page.getByText("Das Zeitfenster muss mindestens 60 Minuten lang sein"),
   ).toBeVisible();
 
   await fill("16:00", "17:15");
@@ -827,7 +827,7 @@ test("a guest shares Abwesenheiten after answering, and the judge sees them", as
   await page.getByLabel("Startdatum").fill("2099-12-22");
   await page.getByLabel("Enddatum").fill("2099-12-20");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Das Enddatum darf nicht vor dem Startdatum liegen.")).toBeVisible();
+  await expect(page.getByText("Das Enddatum darf nicht vor dem Startdatum liegen")).toBeVisible();
   await expect(page.getByLabel("Startdatum")).toHaveValue("2099-12-22");
   await page.getByLabel("Enddatum").fill("2100-01-10");
   await page.getByRole("button", { name: "Speichern" }).click();
@@ -904,7 +904,7 @@ test("Abwesenheiten belong to the guest who answered", async ({ page, users, db 
   await page.getByRole("link", { name: "Tag hinzufügen" }).click();
   await page.getByLabel("Datum").fill("2001-01-01");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Das Datum darf nicht in der Vergangenheit liegen.")).toBeVisible();
+  await expect(page.getByText("Das Datum darf nicht in der Vergangenheit liegen")).toBeVisible();
 
   // Someone else's Abwesenheit is not found, also when the address names its owner.
   const { id: otherId } = await db

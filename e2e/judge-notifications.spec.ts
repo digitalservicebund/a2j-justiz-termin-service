@@ -20,9 +20,8 @@ const AKTENZEICHEN = "574 C 65412/26";
 const ANSWER_SUBJECT = "Neue Antwort auf Ihre Terminanfrage";
 const FINISHED_SUBJECT = `Alle Verfahrensbeteiligten haben ihre Verfügbarkeiten angegeben. ${AKTENZEICHEN}.`;
 
-const FINISHED_LABEL = "E-Mail, wenn eine Terminanfrage abgeschlossen ist";
-const EACH_ANSWER_LABEL = "E-Mail bei jeder Antwort einer beteiligten Person";
-const OFF_HINT = "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.";
+const FINISHED_LABEL = "Wenn alle Verfahrensbeteiligten geantwortet haben";
+const EACH_ANSWER_LABEL = "Bei jeder Antwort der Verfahrensbeteiligten";
 
 // 15:30 to 18:00 and 09:00 to 13:00 Berlin time in November are 14:30 to 17:00 and 08:00 to 12:00
 // UTC.
@@ -169,14 +168,12 @@ test("a judge switches the finished mail off and on in the settings, and gets no
     .filter({ has: page.getByRole("checkbox", { name: FINISHED_LABEL }) });
   await expect(section.getByRole("checkbox", { name: FINISHED_LABEL })).toBeChecked();
   await expect(section.getByRole("checkbox", { name: EACH_ANSWER_LABEL })).not.toBeChecked();
-  await expect(page.getByText(OFF_HINT)).toHaveCount(0);
 
   await section.getByRole("checkbox", { name: FINISHED_LABEL }).uncheck();
   await section.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Ihre E-Mail-Benachrichtigungen wurden gespeichert.")).toBeVisible();
+  await expect(page.getByText("Gespeichert", { exact: true })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: FINISHED_LABEL })).not.toBeChecked();
   await expect(page.getByRole("checkbox", { name: EACH_ANSWER_LABEL })).not.toBeChecked();
-  await expect(page.getByText(OFF_HINT)).toBeVisible();
   // The court stays as the administration set it.
   expect(
     await db
@@ -198,7 +195,7 @@ test("a judge switches the finished mail off and on in the settings, and gets no
   await page.goto(`${BASE_PATH}/einstellungen`);
   await section.getByRole("checkbox", { name: FINISHED_LABEL }).check();
   await section.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Ihre E-Mail-Benachrichtigungen wurden gespeichert.")).toBeVisible();
+  await expect(page.getByText("Gespeichert", { exact: true })).toBeVisible();
   await expect(page.getByRole("checkbox", { name: FINISHED_LABEL })).toBeChecked();
   const late = await invite(db, id, "Guest E");
   await answer(page, late, [FIRST]);

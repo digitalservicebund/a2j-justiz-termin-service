@@ -21,6 +21,8 @@ const dayWithWeekdayNumeric = intl({
   month: "2-digit",
   year: "numeric",
 });
+const monthLong = intl({ month: "long" });
+const monthWithYear = intl({ month: "long", year: "numeric" });
 const dateNumeric = intl({ day: "2-digit", month: "2-digit", year: "numeric" });
 const time = intl({ hour: "2-digit", minute: "2-digit" });
 const weekday = intl({ weekday: "long" });
@@ -34,6 +36,20 @@ const synchronizedAt = intl({
   hourCycle: "h23",
   timeZoneName: "short",
 });
+
+// "Dezember 2026"
+export const formatMonth = (month: Temporal.PlainYearMonth) =>
+  monthWithYear.format(month.toPlainDate({ day: 1 }));
+
+// "Mai bis Dezember 2027", or "August 2027 bis März 2028" across the turn of a year, or "2028".
+export function formatMonthSpan(first: Temporal.PlainYearMonth, last: Temporal.PlainYearMonth) {
+  if (first.equals(last)) return formatMonth(first);
+  // A whole year is just its number, "2028".
+  if (first.year === last.year && first.month === 1 && last.month === 12) return String(first.year);
+  const from =
+    first.year === last.year ? monthLong.format(first.toPlainDate({ day: 1 })) : formatMonth(first);
+  return `${from} bis ${formatMonth(last)}`;
+}
 
 // "Montag" for 1 to "Sonntag" for 7, the ISO numbering. 1 January 2024 was a Monday.
 export const formatIsoWeekday = (isoWeekday: number) =>
@@ -62,6 +78,10 @@ export const formatInstant = (instant: Temporal.Instant) =>
 // "Donnerstag, 17. September 2026" for a calendar day, such as one typed into a form or a
 // Rückmeldedatum.
 export const formatCalendarDate = (day: Temporal.PlainDate) => dayWithWeekdayLong.format(day);
+
+// "17. September 2026, Donnerstag": the date of a time slot, with the weekday at the end.
+export const formatSlotDate = (day: Temporal.PlainDate) =>
+  `${dayLong.format(day)}, ${weekday.format(day)}`;
 
 // "25. Dezember 2026". Only where the weekday is not needed or is named separately.
 export const formatCalendarDay = (day: Temporal.PlainDate) => dayLong.format(day);

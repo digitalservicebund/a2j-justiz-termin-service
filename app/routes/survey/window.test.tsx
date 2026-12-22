@@ -232,7 +232,7 @@ describe("survey window route", () => {
       status: 400,
       data: {
         fields: tooShort,
-        errors: { range: "Das Zeitfenster muss mindestens 60 Minuten lang sein." },
+        errors: { range: "Das Zeitfenster muss mindestens 60 Minuten lang sein" },
       },
     });
 
@@ -243,7 +243,7 @@ describe("survey window route", () => {
       }),
     ).toMatchObject({
       status: 400,
-      data: { errors: { range: "Das kleinere Zeitfenster muss zwischen 14:00 und 17:00 liegen." } },
+      data: { errors: { range: "Das kleinere Zeitfenster muss zwischen 14:00 und 17:00 liegen" } },
     });
   });
 });
