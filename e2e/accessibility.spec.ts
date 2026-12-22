@@ -202,6 +202,14 @@ for (const colorScheme of ["light", "dark"] as const) {
       await page.goto(`${BASE_PATH}/gibt-es-nicht`);
       await expectAccessible(page, colorScheme, "the not-found page");
 
+      await page.goto(`${BASE_PATH}/cookie-einstellungen`);
+      await expectAccessible(page, colorScheme, "the cookie settings");
+
+      // The cookie settings with an error: saved without an answer.
+      await page.getByRole("button", { name: "Speichern" }).click();
+      await expect(page.locator(".kern-fieldset--error")).toBeVisible();
+      await expectAccessible(page, colorScheme, "the cookie settings with an error");
+
       await page.goto(`${BASE_PATH}/anfrage/${token}`);
       await expectAccessible(page, colorScheme, "the survey");
 

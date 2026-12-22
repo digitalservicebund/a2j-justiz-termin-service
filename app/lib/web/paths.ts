@@ -144,6 +144,11 @@ export const newUserPath = (kind: NewUserKind) => `${ADMIN_USERS_PATH}/${NEW_ITE
 export const editUserPath = (id: string) => `${ADMIN_USERS_PATH}/${segment(id)}`;
 export const NEW_DOMAIN_PATH = `${ADMIN_DOMAINS_PATH}/${NEW_ITEM}`;
 
+// Where a person agrees to or declines the analysis of their usage, and changes that later. The
+// parameter is set after saving, so the page can say so.
+export const COOKIE_SETTINGS_PATH = "/cookie-einstellungen";
+export const COOKIE_SETTINGS_SAVED_PARAM = "gespeichert";
+
 // Full URLs, for links that leave the app: copied survey links, e-mails and calendar events.
 export const appointmentUrl = (origin: string, id: string) =>
   `${origin}${BASE_PATH}${appointmentPath(id)}`;

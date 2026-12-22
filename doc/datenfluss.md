@@ -423,6 +423,28 @@ flowchart TB
 versucht der Job es am nächsten Tag erneut. Das Audit-Log vermerkt die E-Mail als `email.sent` mit
 der Art `delivery-failed`, nur mit IDs. Die Logs nennen keine Namen, Adressen oder SAFE-IDs.
 
+## Cookie-Einstellungen (alle Nutzergruppen)
+
+Jede Person kann auf der Seite „Cookie-Einstellungen“ zustimmen oder ablehnen, dass ihre Nutzung
+analysiert wird, ob angemeldet oder nicht (siehe [ADR 0015](adr/0015-measure-usage-with-posthog.md)).
+
+```mermaid
+flowchart TB
+    classDef data fill:#eeeeee,stroke:#777777,color:#000
+    classDef deletion fill:#fff8d6,stroke:#b8a000,color:#000
+
+    C1(["Person öffnet die Cookie-Einstellungen<br>und wählt Ja oder Nein"])
+    C1C[("Cookie im Browser (jts.analytics-consent):<br>• Zustimmung zur Nutzungsanalyse (ja/nein)")]:::data
+    C1CB["Läuft nach einem Jahr ab,<br>bei jeder neuen Wahl überschrieben"]:::deletion
+
+    C1 -.- C1C -.- C1CB
+```
+
+Die Antwort liegt nur im Cookie. Sie enthält keine ID und nichts, das auf die Person schließen
+lässt, und wird weder in der Datenbank noch im Log gespeichert. Das Cookie gilt nur für den Pfad der
+App und ist für Skripte nicht lesbar. Daten an PostHog sendet die App noch nicht (siehe „Offene
+Themen“).
+
 ## Logs
 
 Logs entstehen bei allen Nutzergruppen.
@@ -458,7 +480,8 @@ Die App schreibt die Logs als JSON nach stdout und verschickt sie nicht selbst (
 
 Dokumentation erfolgt, sobald diese Themen implementiert sind.
 
-- **Tracking:** PostHog
+- **Tracking:** PostHog. Bisher gibt es nur die Cookie-Einstellungen; Daten an PostHog sendet die
+  App noch nicht.
 - **Fehlerüberwachung:** Sentry
 
 ## Betrieb (hier nicht behandelt)
