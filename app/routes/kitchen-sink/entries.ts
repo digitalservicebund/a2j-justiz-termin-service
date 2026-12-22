@@ -5,6 +5,7 @@ import { editUserEntry } from "~/routes/admin/user-edit.kitchen-sink";
 import { newUserEntry } from "~/routes/admin/user-new.kitchen-sink";
 import { agendaEntry } from "~/routes/calendar/agenda.kitchen-sink";
 import { calendarSubscribeEntry } from "~/routes/calendar/subscribe.kitchen-sink";
+import { cookieSettingsEntry } from "~/routes/cookies/cookie-settings.kitchen-sink";
 import { confirmEntry } from "~/routes/draft/confirm.kitchen-sink";
 import { createdEntry } from "~/routes/draft/created.kitchen-sink";
 import { draftEntry } from "~/routes/draft/draft.kitchen-sink";
@@ -76,6 +77,7 @@ export const kitchenSinkEntries: readonly KitchenSinkEntry[] = [
   newUserEntry,
   editUserEntry,
   newDomainEntry,
+  cookieSettingsEntry,
   notFoundEntry,
 ];
 
