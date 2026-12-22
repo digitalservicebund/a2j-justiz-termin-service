@@ -55,6 +55,7 @@ export default [
   route("admin/users", "routes/admin/to-admin.ts", { id: "admin-users-list-redirect" }),
   route("admin/domains/*", "routes/admin/to-admin.ts", { id: "admin-domains-redirect" }),
   route("admin/domains", "routes/admin/to-admin.ts", { id: "admin-domains-list-redirect" }),
+  route("cookie-einstellungen", "routes/cookies/cookie-settings.tsx"),
   route("kitchen-sink", "routes/kitchen-sink/kitchen-sink.tsx"),
   route("kitchen-sink/:entryId/:stateId", "routes/kitchen-sink/state.tsx"),
   route("kitchen-sink/e-mail/:entryId/:stateId", "routes/kitchen-sink/email.ts"),
