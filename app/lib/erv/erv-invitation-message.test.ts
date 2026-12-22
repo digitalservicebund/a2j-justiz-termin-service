@@ -125,6 +125,129 @@ describe("ervInvitationMessage", () => {
     );
   });
 
+  // The whole message, so a change to its structure shows in the diff.
+  it("sends the invitation as this XML", () => {
+    expect(ervInvitationMessage(message)).toMatchInlineSnapshot(`
+      "<?xml version="1.0" encoding="UTF-8"?>
+      <tns:nachricht.gds.uebermittlungSchriftgutobjekte.0005005 xmlns:tns="http://www.xjustiz.de">
+        <tns:nachrichtenkopf xjustizVersion="3.6.2">
+          <tns:erstellungszeitpunkt>2026-11-25T23:30:00.000Z</tns:erstellungszeitpunkt>
+          <tns:absender>
+            <tns:informationen>
+              <tns:auswahl_kommunikationspartner>
+                <tns:gericht listVersionID="3.8"><code>B2402</code></tns:gericht>
+              </tns:auswahl_kommunikationspartner>
+            </tns:informationen>
+            <tns:eigeneNachrichtenID>00000000-0000-4000-8000-0000000000a1</tns:eigeneNachrichtenID>
+          </tns:absender>
+          <tns:empfaenger>
+            <tns:informationen>
+              <tns:auswahl_kommunikationspartner>
+                <tns:sonstige>Person A</tns:sonstige>
+              </tns:auswahl_kommunikationspartner>
+            </tns:informationen>
+            <tns:auswahl_aktenzeichen>
+              <tns:aktenzeichen.unbekannt>true</tns:aktenzeichen.unbekannt>
+            </tns:auswahl_aktenzeichen>
+          </tns:empfaenger>
+          <tns:herstellerinformation>
+            <tns:nameDesProdukts>Verhandlungstermin-Finder</tns:nameDesProdukts>
+            <tns:herstellerDesProdukts>DigitalService GmbH des Bundes</tns:herstellerDesProdukts>
+            <tns:version>0123abc</tns:version>
+          </tns:herstellerinformation>
+        </tns:nachrichtenkopf>
+        <tns:grunddaten>
+          <tns:verfahrensdaten>
+            <tns:instanzdaten>
+              <tns:auswahl_instanzbehoerde>
+                <tns:gericht listVersionID="3.8"><code>B2402</code></tns:gericht>
+              </tns:auswahl_instanzbehoerde>
+              <tns:kurzrubrum>Terminanfrage zum Aktenzeichen 574 C 7/26</tns:kurzrubrum>
+            </tns:instanzdaten>
+          </tns:verfahrensdaten>
+        </tns:grunddaten>
+        <tns:schriftgutobjekte>
+          <tns:dokument>
+            <tns:identifikation>
+              <tns:id>00000000-0000-4000-8000-0000000000d1</tns:id>
+              <tns:nummerImUebergeordnetenContainer>1</tns:nummerImUebergeordnetenContainer>
+            </tns:identifikation>
+            <tns:xjustiz.fachspezifischeDaten>
+              <tns:dokumentklasse listVersionID="1.3"><code>001</code></tns:dokumentklasse>
+              <tns:anzeigename>Nachrichtentext.pdf</tns:anzeigename>
+              <tns:datei>
+                <tns:dateiname>Nachrichtentext.pdf</tns:dateiname>
+                <tns:bestandteil listVersionID="2.5"><code>001</code></tns:bestandteil>
+              </tns:datei>
+            </tns:xjustiz.fachspezifischeDaten>
+          </tns:dokument>
+        </tns:schriftgutobjekte>
+      </tns:nachricht.gds.uebermittlungSchriftgutobjekte.0005005>
+      "
+    `);
+  });
+
+  it("sends the reminder as this XML", () => {
+    expect(ervInvitationMessage({ ...message, reminder: true })).toMatchInlineSnapshot(`
+      "<?xml version="1.0" encoding="UTF-8"?>
+      <tns:nachricht.gds.uebermittlungSchriftgutobjekte.0005005 xmlns:tns="http://www.xjustiz.de">
+        <tns:nachrichtenkopf xjustizVersion="3.6.2">
+          <tns:erstellungszeitpunkt>2026-11-25T23:30:00.000Z</tns:erstellungszeitpunkt>
+          <tns:absender>
+            <tns:informationen>
+              <tns:auswahl_kommunikationspartner>
+                <tns:gericht listVersionID="3.8"><code>B2402</code></tns:gericht>
+              </tns:auswahl_kommunikationspartner>
+            </tns:informationen>
+            <tns:eigeneNachrichtenID>00000000-0000-4000-8000-0000000000a1</tns:eigeneNachrichtenID>
+          </tns:absender>
+          <tns:empfaenger>
+            <tns:informationen>
+              <tns:auswahl_kommunikationspartner>
+                <tns:sonstige>Person A</tns:sonstige>
+              </tns:auswahl_kommunikationspartner>
+            </tns:informationen>
+            <tns:auswahl_aktenzeichen>
+              <tns:aktenzeichen.unbekannt>true</tns:aktenzeichen.unbekannt>
+            </tns:auswahl_aktenzeichen>
+          </tns:empfaenger>
+          <tns:herstellerinformation>
+            <tns:nameDesProdukts>Verhandlungstermin-Finder</tns:nameDesProdukts>
+            <tns:herstellerDesProdukts>DigitalService GmbH des Bundes</tns:herstellerDesProdukts>
+            <tns:version>0123abc</tns:version>
+          </tns:herstellerinformation>
+        </tns:nachrichtenkopf>
+        <tns:grunddaten>
+          <tns:verfahrensdaten>
+            <tns:instanzdaten>
+              <tns:auswahl_instanzbehoerde>
+                <tns:gericht listVersionID="3.8"><code>B2402</code></tns:gericht>
+              </tns:auswahl_instanzbehoerde>
+              <tns:kurzrubrum>Erinnerung: Terminanfrage zum Aktenzeichen 574 C 7/26</tns:kurzrubrum>
+            </tns:instanzdaten>
+          </tns:verfahrensdaten>
+        </tns:grunddaten>
+        <tns:schriftgutobjekte>
+          <tns:dokument>
+            <tns:identifikation>
+              <tns:id>00000000-0000-4000-8000-0000000000d1</tns:id>
+              <tns:nummerImUebergeordnetenContainer>1</tns:nummerImUebergeordnetenContainer>
+            </tns:identifikation>
+            <tns:xjustiz.fachspezifischeDaten>
+              <tns:dokumentklasse listVersionID="1.3"><code>001</code></tns:dokumentklasse>
+              <tns:anzeigename>Nachrichtentext.pdf</tns:anzeigename>
+              <tns:datei>
+                <tns:dateiname>Nachrichtentext.pdf</tns:dateiname>
+                <tns:bestandteil listVersionID="2.5"><code>001</code></tns:bestandteil>
+              </tns:datei>
+            </tns:xjustiz.fachspezifischeDaten>
+          </tns:dokument>
+        </tns:schriftgutobjekte>
+      </tns:nachricht.gds.uebermittlungSchriftgutobjekte.0005005>
+      "
+    `);
+  });
+
   it("is rejected by the schema when an ID is not a UUID", async () => {
     const errors = await xjustizErrors(ervInvitationMessage({ ...message, messageId: "m1" }));
 
