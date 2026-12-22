@@ -61,15 +61,59 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile --ignore-scripts
 
+      # Installing a browser is slow because apt downloads its system libraries from the Ubuntu
+      # mirror: for WebKit that once took over 15 minutes. The cache keeps the browser and the
+      # downloaded packages, so a later run only unpacks them. Its key changes with the runner
+      # image and the Playwright version, which brings the packages up to date.
+      - name: Name the browser cache
+        id: browser-cache
+        run: >-
+          echo "key=playwright-$ImageOS-$ImageVersion-${{ matrix.browser }}-$(pnpm exec playwright
+          --version | cut -d ' ' -f 2)" >> "$GITHUB_OUTPUT"
+
+      - name: Restore the browser cache
+        id: restore-browser
+        uses: actions/cache/restore@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/apt-archives
+          key: ${{ steps.browser-cache.outputs.key }}
+
+      # apt uses the packages in its archive folder instead of downloading them again.
+      - name: Hand the cached packages to apt
+        run: |
+          echo 'APT::Keep-Downloaded-Packages "true";' | sudo tee /etc/apt/apt.conf.d/99keep-downloads
+          if [ -d ~/.cache/apt-archives ]; then
+            sudo find ~/.cache/apt-archives -name '*.deb' -exec cp -t /var/cache/apt/archives/ {} +
+          fi
+
       - name: Install the browser
         run: pnpm exec playwright install --with-deps ${{ matrix.browser }}
 
+      - name: Keep the downloaded packages for the cache
+        if: steps.restore-browser.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ~/.cache/apt-archives
+          find /var/cache/apt/archives -maxdepth 1 -name '*.deb' -exec cp -t ~/.cache/apt-archives/ {} +
+
+      # The jobs of iPhone and WebKit share a key; the second one to save it gets a warning only.
+      - name: Save the browser cache
+        if: steps.restore-browser.outputs.cache-hit != 'true'
+        uses: actions/cache/save@668228422ae6a00e4ad889ee87cd7109ec5666a7 # v5
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/apt-archives
+          key: ${{ steps.browser-cache.outputs.key }}
+
       # The accessibility specs barely depend on the browser engine; the pipeline runs them in
-      # Chrome. One retry, so a single flaky test is reported as flaky instead of failing the run.
+      # Chrome. Two retries, so a flaky test is reported as flaky instead of failing the run. The
+      # retries record a video (playwright.config.ts), which the artifact below holds.
       - name: Run Playwright E2E tests
         timeout-minutes: 20
         run: >-
-          pnpm test:e2e --project=${{ matrix.project }} --grep-invert @accessibility --retries=1
+          pnpm test:e2e --project=${{ matrix.project }} --grep-invert @accessibility --retries=2
 
       - name: Upload Playwright report
         if: ${{ !cancelled() }}

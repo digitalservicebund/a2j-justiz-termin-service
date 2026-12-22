@@ -62,7 +62,10 @@ export default defineConfig({
     // The app has to work without JavaScript, so every spec runs with it switched off.
     javaScriptEnabled: false,
     trace: "retain-on-failure",
+    // A screenshot of every failed attempt, retries included, and a video of every retry, to see
+    // what a flaky test did. Only retries are recorded, so a run without retries pays nothing.
     screenshot: "only-on-failure",
+    video: "on-all-retries",
     extraHTTPHeaders: { Origin: baseURL, "X-Forwarded-For": "198.18.0.1" },
   },
   projects: [
