@@ -86,10 +86,10 @@ describe("CreateTerminParticipant", () => {
   });
 
   it.each<[ContactMethod, string, string, string]>([
-    ["e-mail", "E-Mail-Adresse", "person.b@", "Geben Sie eine gültige E-Mail-Adresse an."],
-    ["e-mail", "E-Mail-Adresse", "", "Geben Sie eine E-Mail-Adresse an."],
-    ["safe-id", "SAFE-ID", "DE.Example.a1", "Geben Sie eine gültige SAFE-ID an."],
-    ["safe-id", "SAFE-ID", "", "Geben Sie eine SAFE-ID an."],
+    ["e-mail", "E-Mail-Adresse", "person.b@", "Geben Sie eine gültige E-Mail-Adresse an"],
+    ["e-mail", "E-Mail-Adresse", "", "Geben Sie eine E-Mail-Adresse an"],
+    ["safe-id", "SAFE-ID", "DE.Example.a1", "Geben Sie eine gültige SAFE-ID an"],
+    ["safe-id", "SAFE-ID", "", "Geben Sie eine SAFE-ID an"],
   ])(
     "flags the field of the %s page and keeps what was typed",
     async (method, label, typed, message) => {
@@ -112,12 +112,12 @@ describe("CreateTerminParticipant", () => {
   it("flags a name that is too long", async () => {
     renderPage("safe-id", emptyParticipant, {
       values: { contact: "", name: "A".repeat(101) },
-      errors: { name: "Der Name darf höchstens 100 Zeichen lang sein." },
+      errors: { name: "Der Name darf höchstens 100 Zeichen lang sein" },
     });
 
     await userEvent.click(await screen.findByRole("button", { name: "Speichern" }));
 
-    expect(await screen.findByText("Der Name darf höchstens 100 Zeichen lang sein.")).toBeVisible();
+    expect(await screen.findByText("Der Name darf höchstens 100 Zeichen lang sein")).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Name - Optional" })).toHaveAttribute(
       "aria-invalid",
       "true",

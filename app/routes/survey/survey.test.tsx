@@ -161,7 +161,7 @@ describe("survey route", () => {
     expect(response.status).toBe(400);
     expect(response.data).toEqual({
       values: { name: "", available: [k1], none: false },
-      errors: { name: "Geben Sie Ihren Namen an." },
+      errors: { name: "Geben Sie Ihren Namen an" },
     });
   });
 
@@ -175,7 +175,7 @@ describe("survey route", () => {
 
     expect(response.status).toBe(400);
     expect(response.data).toHaveProperty("errors", {
-      slots: "Mindestens ein Zeitfenster steht nicht mehr zur Auswahl.",
+      slots: "Mindestens ein Zeitfenster steht nicht mehr zur Auswahl",
     });
   });
 
@@ -414,7 +414,7 @@ describe("smaller windows on the survey", () => {
     // The answer is checked as for "Weiter": nothing is ticked yet.
     expect(
       await screen.findByText(
-        "Wählen Sie mindestens ein Zeitfenster aus oder geben Sie an, dass kein Zeitfenster passt.",
+        "Wählen Sie mindestens ein Zeitfenster aus oder geben Sie an, dass kein Zeitfenster passt",
       ),
     ).toBeVisible();
   });

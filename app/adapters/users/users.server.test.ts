@@ -19,13 +19,13 @@ describe("updateUser", () => {
 
   it("does not let administrators take the role admin from themselves", async () => {
     await expect(updateUser(db, "u1", { ...judge, admin: false })).rejects.toThrow(
-      "Sie können sich die Rolle Admin nicht selbst entziehen.",
+      "Sie können sich die Rolle Admin nicht selbst entziehen",
     );
   });
 
   it("refuses a person without a court and without the role admin", async () => {
     await expect(updateUser(db, "admin-1", { ...judge, courtCode: null })).rejects.toThrow(
-      "Eine Person braucht ein Gericht oder die Rolle Admin.",
+      "Eine Person braucht ein Gericht oder die Rolle Admin",
     );
   });
 
@@ -42,9 +42,9 @@ describe("insertUser", () => {
   it("refuses a judge without a court and a court without a judge", async () => {
     await expect(
       insertUser(db, "admin-1", { ...person, roles: ["richter"], courtCode: null }),
-    ).rejects.toThrow("Personen mit der Rolle Richter brauchen ein Gericht.");
+    ).rejects.toThrow("Personen mit der Rolle Richter brauchen ein Gericht");
     await expect(
       insertUser(db, "admin-1", { ...person, roles: ["admin"], courtCode: "B2402" }),
-    ).rejects.toThrow("Nur Personen mit der Rolle Richter haben ein Gericht.");
+    ).rejects.toThrow("Nur Personen mit der Rolle Richter haben ein Gericht");
   });
 });

@@ -28,6 +28,7 @@ import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { KernCell } from "~/components/shared/kern/KernTable";
+import { classNames } from "~/components/shared/kern/layout";
 import { useScrollToFirstError } from "~/components/shared/use-scroll-to-first-error";
 import { holidayAt } from "~/core/domain/court/holidays.server";
 import { berlinDay } from "~/core/domain/time/time-zone";
@@ -310,7 +311,7 @@ export default function CreateTermin() {
           {draft && <input type="hidden" name="appointmentId" value={draft.id} />}
           <KernStack as="section" gap="md" aria-labelledby="verhandlungsdaten">
             <KernHeading size="large" level={1} id="verhandlungsdaten">
-              Geben Sie die Verhandlungsdaten an
+              Geben Sie die Verhandlungsdaten für die Terminanfrage an
             </KernHeading>
             <FieldColumn size="small">
               <KernFormInput
@@ -344,22 +345,25 @@ export default function CreateTermin() {
             )}
           </KernStack>
 
-          <KernStack as="section" gap="md" aria-labelledby="verfahrensbeteiligte">
-            <KernStack gap="xs">
-              <KernHeading
-                className="kern-m-none"
-                size="medium"
-                level={2}
-                id="verfahrensbeteiligte"
-              >
-                Optional: Verfahrensbeteiligte
-              </KernHeading>
-              <KernBody className="kern-m-none">
-                Alternativ zur SAFE-ID oder E-Mail-Adresse können Sie den Link zur Terminanfrage
-                später selbst versenden.
-              </KernBody>
-            </KernStack>
+          <section aria-labelledby="verfahrensbeteiligte">
             <DraftTable
+              heading={
+                <KernStack gap="xs">
+                  <KernHeading
+                    className="kern-m-none"
+                    size="medium"
+                    level={2}
+                    id="verfahrensbeteiligte"
+                  >
+                    Optional: Verfahrensbeteiligte einladen
+                  </KernHeading>
+                  <KernBody className="kern-m-none">
+                    Verfahrensbeteiligte, die Sie hinzufügen, erhalten eine Terminanfrage vom
+                    Verhandlungstermin-Finder. Alternativ zur direkten Einladung können Sie einen
+                    Link zur Umfrage kopieren. Den Link erhalten Sie im letzten Schritt.
+                  </KernBody>
+                </KernStack>
+              }
               caption="Verfahrensbeteiligte"
               columns={["SAFE-ID / E-Mail-Adresse", "Name"]}
               rows={participants}
@@ -404,17 +408,19 @@ export default function CreateTermin() {
                 hintId: "add-person-hint",
               }}
             />
-          </KernStack>
+          </section>
 
-          <KernStack as="section" gap="md" aria-labelledby="zeitfenster">
-            <KernHeading size="medium" level={2} id="zeitfenster">
-              Zeitfenster
-            </KernHeading>
-
-            <HolidayAlert holidays={slots.map(({ holiday }) => holiday)} />
-            <BeforeDeadlineAlert count={slots.filter((slot) => slot.beforeDeadline).length} />
-
+          <section aria-labelledby="zeitfenster">
             <DraftTable
+              heading={
+                <>
+                  <KernHeading className="kern-m-none" size="medium" level={2} id="zeitfenster">
+                    Zeitfenster anbieten
+                  </KernHeading>
+                  <HolidayAlert holidays={slots.map(({ holiday }) => holiday)} />
+                  <BeforeDeadlineAlert count={slots.filter((slot) => slot.beforeDeadline).length} />
+                </>
+              }
               caption="Zeitfenster"
               columns={["Datum", "Uhrzeit"]}
               rows={slots}
@@ -457,14 +463,16 @@ export default function CreateTermin() {
                 ];
               }}
               add={{
-                buttons: [{ intent: { command: "add-slot" }, label: "Zeitfenster hinzufügen" }],
+                buttons: [
+                  { intent: { command: "add-slot" }, label: "Zeitfenster manuell hinzufügen" },
+                ],
                 limit: slots.length >= MAX_SLOTS,
                 hint: `Sie können höchstens ${MAX_SLOTS} Zeitfenster angeben.`,
                 hintId: "add-hint",
               }}
               error={errors?.slots ? { id: "slots-error", message: errors.slots } : undefined}
             />
-          </KernStack>
+          </section>
 
           <ResponseDeadlineSection
             value={responseDeadline}
@@ -498,7 +506,7 @@ export default function CreateTermin() {
 
 const DEADLINE_QUESTION =
   "An welchem Tag sollen die Verfahrensbeteiligten spätestens ihre Verfügbarkeiten angeben?";
-const DEADLINE_HINT = "Verfahrensbeteiligte können bis 23:59 Uhr an diesem Tag antworten.";
+const DEADLINE_HINT = "Verfahrensbeteiligte können an diesem Tag bis 23:59 Uhr antworten.";
 
 // The Rückmeldedatum: the last day the guests are asked to answer by. It ends at 23:59, which the
 // hint says. A weekend or holiday is allowed but pointed out.
@@ -516,9 +524,15 @@ function ResponseDeadlineSection({
     .filter(Boolean)
     .join(" ");
   return (
-    <KernStack as="section" gap="md" aria-labelledby="rueckmeldedatum">
+    <KernStack
+      as="section"
+      gap="md"
+      aria-labelledby="rueckmeldedatum"
+      // A problem marks the whole section with KERN's error border, as in the design.
+      className={classNames("create-termin__error-group", error && "kern-fieldset--error")}
+    >
       <KernHeading className="kern-m-none" size="medium" level={2} id="rueckmeldedatum">
-        Rückmeldedatum
+        Gewünschtes Rückmeldedatum
       </KernHeading>
       <KernStack gap="xs">
         <KernBody className="kern-m-none" bold id="rueckmeldedatum-frage">

@@ -8,7 +8,7 @@ export const DEFAULT_RESPONSE_WORKING_DAYS = 3;
 export const MIN_RESPONSE_WORKING_DAYS = 1;
 export const MAX_RESPONSE_WORKING_DAYS = 60;
 
-export const responseWorkingDaysMessage = `Bitte geben Sie eine Zahl zwischen ${MIN_RESPONSE_WORKING_DAYS} und ${MAX_RESPONSE_WORKING_DAYS} ein.`;
+export const responseWorkingDaysMessage = `Bitte geben Sie eine Zahl zwischen ${MIN_RESPONSE_WORKING_DAYS} und ${MAX_RESPONSE_WORKING_DAYS} ein`;
 
 // The number stored in a richter row, or the default without one.
 export const responseWorkingDays = (row: { response_working_days: number } | undefined): number =>

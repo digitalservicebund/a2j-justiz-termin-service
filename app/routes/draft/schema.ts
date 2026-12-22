@@ -21,29 +21,29 @@ export const formatMinutes = (minutes: number) =>
   minutes === 1 ? "1 Minute" : `${minutes} Minuten`;
 
 export const messages = {
-  aktenzeichenRequired: "Geben Sie ein Aktenzeichen an.",
-  aktenzeichenTooLong: `Das Aktenzeichen darf höchstens ${MAX_AKTENZEICHEN_LENGTH} Zeichen lang sein.`,
-  minDurationRequired: "Geben Sie eine Mindestdauer an.",
-  minDurationInvalid: "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30.",
-  minDurationTooLong: `Die Mindestdauer darf höchstens ${MAX_MIN_DURATION} Minuten betragen.`,
-  date: "Geben Sie ein gültiges Datum an.",
-  pastDate: "Das Datum darf nicht in der Vergangenheit liegen.",
-  start: "Geben Sie eine gültige Startzeit an.",
-  end: "Geben Sie eine gültige Endzeit an.",
-  range: "Die Endzeit muss nach der Startzeit liegen.",
+  aktenzeichenRequired: "Geben Sie ein Aktenzeichen an",
+  aktenzeichenTooLong: `Das Aktenzeichen darf höchstens ${MAX_AKTENZEICHEN_LENGTH} Zeichen lang sein`,
+  minDurationRequired: "Geben Sie eine Mindestdauer an",
+  minDurationInvalid: "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30",
+  minDurationTooLong: `Die Mindestdauer darf höchstens ${MAX_MIN_DURATION} Minuten betragen`,
+  date: "Geben Sie ein gültiges Datum an",
+  pastDate: "Das Datum darf nicht in der Vergangenheit liegen",
+  start: "Geben Sie eine gültige Startzeit an",
+  end: "Geben Sie eine gültige Endzeit an",
+  range: "Die Endzeit muss nach der Startzeit liegen",
   tooShort: (minDurationMinutes: number) =>
-    `Das Zeitfenster muss mindestens ${formatMinutes(minDurationMinutes)} lang sein.`,
-  skippedTime: "Diese Uhrzeit gibt es wegen der Zeitumstellung nicht. Wählen Sie eine andere.",
-  repeatedTime: "Diese Uhrzeit kommt wegen der Zeitumstellung zweimal vor. Wählen Sie eine andere.",
+    `Das Zeitfenster muss mindestens ${formatMinutes(minDurationMinutes)} lang sein`,
+  skippedTime: "Diese Uhrzeit gibt es wegen der Zeitumstellung nicht. Wählen Sie eine andere",
+  repeatedTime: "Diese Uhrzeit kommt wegen der Zeitumstellung zweimal vor. Wählen Sie eine andere",
   overlap: (otherRow: number) =>
-    `Dieses Zeitfenster überschneidet sich mit Zeitfenster ${otherRow}.`,
+    `Dieses Zeitfenster überschneidet sich mit Zeitfenster ${otherRow}`,
   // On the page of a single time slot there is no row number to point to.
   overlapWith: (when: string) =>
-    `Dieses Zeitfenster überschneidet sich mit dem Zeitfenster ${when}.`,
-  tooFewSlots: "Geben Sie mindestens ein Zeitfenster an.",
-  tooManySlots: `Geben Sie höchstens ${MAX_SLOTS} Zeitfenster an.`,
-  responseDeadlineRequired: "Geben Sie ein Rückmeldedatum an.",
-  responseDeadlinePast: "Das Rückmeldedatum darf nicht in der Vergangenheit liegen.",
+    `Dieses Zeitfenster überschneidet sich mit dem Zeitfenster ${when}`,
+  tooFewSlots: "Geben Sie mindestens ein Zeitfenster an",
+  tooManySlots: `Geben Sie höchstens ${MAX_SLOTS} Zeitfenster an`,
+  responseDeadlineRequired: "Geben Sie ein Rückmeldedatum an",
+  responseDeadlinePast: "Das Rückmeldedatum darf nicht in der Vergangenheit liegen",
 };
 
 const slotFields = [

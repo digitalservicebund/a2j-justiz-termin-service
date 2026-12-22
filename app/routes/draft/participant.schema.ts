@@ -10,14 +10,14 @@ const MAX_SAFE_ID_LENGTH = 255;
 const MAX_NAME_LENGTH = 100;
 
 export const participantMessages = {
-  emailRequired: "Geben Sie eine E-Mail-Adresse an.",
-  emailInvalid: "Geben Sie eine gültige E-Mail-Adresse an.",
-  emailTooLong: `Die E-Mail-Adresse darf höchstens ${MAX_EMAIL_LENGTH} Zeichen lang sein.`,
-  safeIdRequired: "Geben Sie eine SAFE-ID an.",
-  safeIdInvalid: "Geben Sie eine gültige SAFE-ID an.",
-  safeIdTooLong: `Die SAFE-ID darf höchstens ${MAX_SAFE_ID_LENGTH} Zeichen lang sein.`,
-  nameTooLong: `Der Name darf höchstens ${MAX_NAME_LENGTH} Zeichen lang sein.`,
-  tooManyParticipants: `Sie können höchstens ${MAX_PARTICIPANTS} Personen angeben.`,
+  emailRequired: "Geben Sie eine E-Mail-Adresse an",
+  emailInvalid: "Geben Sie eine gültige E-Mail-Adresse an",
+  emailTooLong: `Die E-Mail-Adresse darf höchstens ${MAX_EMAIL_LENGTH} Zeichen lang sein`,
+  safeIdRequired: "Geben Sie eine SAFE-ID an",
+  safeIdInvalid: "Geben Sie eine gültige SAFE-ID an",
+  safeIdTooLong: `Die SAFE-ID darf höchstens ${MAX_SAFE_ID_LENGTH} Zeichen lang sein`,
+  nameTooLong: `Der Name darf höchstens ${MAX_NAME_LENGTH} Zeichen lang sein`,
+  tooManyParticipants: `Sie können höchstens ${MAX_PARTICIPANTS} Personen angeben`,
 };
 
 // The page of a person asks for one way to reach them, the SAFE-ID or the e-mail address, and for

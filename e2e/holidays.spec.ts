@@ -9,7 +9,7 @@ const warning = (page: Page) =>
 // Adds a slot from 09:00 to 11:00 on a day "YYYY-MM-DD", through the native date and time inputs.
 // On a holiday the first "Speichern" only warns, and the second, with the same values, saves.
 async function addSlot(page: Page, day: string, warned?: string) {
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
   await field(page, "Datum").fill(day);
   await field(page, "Beginn").fill("09:00");
   await field(page, "Ende").fill("11:00");
@@ -71,7 +71,7 @@ test("the warning comes back when the judge changes the date after it", async ({
   await page.goto(`${BASE_PATH}/overview/new`);
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 2/99");
 
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
   await field(page, "Datum").fill("2099-12-25");
   await field(page, "Beginn").fill("09:00");
   await field(page, "Ende").fill("11:00");
@@ -91,7 +91,7 @@ test("the warning comes back when the judge changes the date after it", async ({
   // Errors come before warnings.
   await field(page, "Ende").fill("08:00");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen.")).toBeVisible();
+  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen")).toBeVisible();
   await expect(warning(page)).toHaveCount(0);
 
   // Corrected, it warns once more, and the second "Speichern" saves.

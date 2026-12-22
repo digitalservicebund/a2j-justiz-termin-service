@@ -15,6 +15,7 @@ function renderTable({
   return render(
     <form>
       <DraftTable
+        heading={<h2>Personen einladen</h2>}
         caption="Personen"
         columns={["Name"]}
         rows={rows}
@@ -98,21 +99,32 @@ describe("DraftTable", () => {
     expect(screen.getAllByText("Höchstens zwei Personen.")).toHaveLength(1);
   });
 
-  it("shows a problem with the whole table under it and marks the group", () => {
+  it("shows a problem with the whole table under the add buttons and marks them with the heading", () => {
     const { container } = renderTable({
-      error: { id: "people-error", message: "Geben Sie eine Person an." },
+      error: { id: "people-error", message: "Geben Sie eine Person an" },
     });
 
-    expect(screen.getByRole("alert")).toHaveTextContent("Geben Sie eine Person an.");
-    expect(container.querySelector("#people-error")).toBeInTheDocument();
-    expect(container.querySelector(".create-termin__windows")).toHaveClass("kern-fieldset--error");
+    const message = screen.getByRole("alert");
+    expect(message).toHaveTextContent("Geben Sie eine Person an");
+    expect(message).toHaveAttribute("id", "people-error");
+    const group = container.querySelector(".create-termin__error-group");
+    expect(group).toHaveClass("kern-fieldset--error");
+    expect(group).toContainElement(screen.getByRole("heading", { name: "Personen einladen" }));
+    expect(group).toContainElement(
+      screen.getByRole("button", { name: "Person mit E-Mail-Adresse hinzufügen" }),
+    );
+    expect(group).toContainElement(message);
+    // The table stays outside the error border, below the message.
+    const table = screen.getByRole("table", { name: "Personen" });
+    expect(group).not.toContainElement(table);
+    expect(message.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it("leaves the group unmarked without a problem", () => {
     const { container } = renderTable();
 
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();
-    expect(container.querySelector(".create-termin__windows")).not.toHaveClass(
+    expect(container.querySelector(".create-termin__error-group")).not.toHaveClass(
       "kern-fieldset--error",
     );
   });

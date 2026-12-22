@@ -149,7 +149,7 @@ describe("Startzeit action", () => {
   it("rejects a start outside the window or one that leaves less than the Mindestdauer", async () => {
     expect(await post(`fenster=${K_NARROWED}`, { stunde: "12", minute: "00" })).toMatchObject({
       status: 400,
-      data: { errors: { start: "Die Startzeit muss zwischen 10:00 und 11:30 liegen." } },
+      data: { errors: { start: "Die Startzeit muss zwischen 10:00 und 11:30 liegen" } },
     });
     expect(
       await post(`fenster=${K_NARROWED}&stunden=1`, { stunde: "10", minute: "45" }),
@@ -158,13 +158,13 @@ describe("Startzeit action", () => {
       data: {
         values: { slot: K_NARROWED, hour: "10", minute: "45" },
         errors: {
-          start: "Die Startzeit darf nicht nach 10:30 liegen, damit mindestens 60 Minuten bleiben.",
+          start: "Die Startzeit darf nicht nach 10:30 liegen, damit mindestens 60 Minuten bleiben",
         },
       },
     });
     expect(await post(`fenster=${K_NARROWED}`, { stunde: "", minute: "" })).toMatchObject({
       status: 400,
-      data: { errors: { start: "Geben Sie eine gültige Startzeit an." } },
+      data: { errors: { start: "Geben Sie eine gültige Startzeit an" } },
     });
   });
 
@@ -219,7 +219,7 @@ describe("StartTime", () => {
     await user.click(screen.getByRole("button", { name: "Weiter" }));
 
     expect(
-      await screen.findByText("Die Startzeit muss zwischen 10:00 und 11:30 liegen."),
+      await screen.findByText("Die Startzeit muss zwischen 10:00 und 11:30 liegen"),
     ).toBeVisible();
     expect(screen.getByRole("textbox", { name: "Stunde" })).toBeInvalid();
     expect(screen.getByRole("textbox", { name: "Stunde" })).toHaveValue("13");

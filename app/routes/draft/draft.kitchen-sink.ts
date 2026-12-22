@@ -234,21 +234,22 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       },
     },
     "ohne-aktenzeichen": {
-      title: "Fehler: Aktenzeichen fehlt",
-      figma: figma("2570-100513"),
+      title: "Fehler: Nichts eingegeben, Rückmeldedatum in der Vergangenheit",
+      figma: figma("2972-158806"),
       status: {
         kind: "differs",
         reason:
-          "Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; der Fehler zu fehlenden Zeitfenstern steht unter der Tabelle",
+          "Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Schaltfläche „Zeitfenster aus Sitzungstagen wählen“ fehlt noch",
       },
       loaderData: empty,
       actionData: {
         aktenzeichen: "",
         minDuration: "30",
-        responseDeadline: toDateInput(draftResponseDeadline),
+        responseDeadline: { day: "14", month: "12", year: "2020" },
         errors: {
           aktenzeichen: messages.aktenzeichenRequired,
           slots: messages.tooFewSlots,
+          responseDeadline: messages.responseDeadlinePast,
           rows: {},
         },
       },

@@ -27,7 +27,7 @@ test("a new time slot starts with the judge's Verhandlungszeiten and warns outsi
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 3/99");
 
   // The general Verhandlungszeiten, not those of a Sitzungstag, and no date.
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
   await expect(field(page, "Datum")).toHaveValue("");
   await expect(field(page, "Beginn")).toHaveValue("08:30");
   await expect(field(page, "Ende")).toHaveValue("16:00");
@@ -43,7 +43,7 @@ test("a new time slot starts with the judge's Verhandlungszeiten and warns outsi
   await expect(page).toHaveURL(/\/overview\/new\?entwurf=/);
 
   // A Thursday is saved at once. (6 January would be a holiday at the default court in Bayern.)
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
   await field(page, "Datum").fill("2099-01-08");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(page).toHaveURL(/\/overview\/new\?entwurf=/);

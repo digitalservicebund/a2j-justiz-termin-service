@@ -10,12 +10,12 @@ import { formatIsoWeekday, formatTimeOfDay } from "~/core/domain/time/format";
 import { parseTimeOfDay } from "~/core/domain/time/time-of-day";
 
 export const messages = {
-  weekday: "Wählen Sie einen Sitzungstag aus.",
-  start: "Geben Sie eine gültige Startzeit an.",
-  end: "Geben Sie eine gültige Endzeit an.",
-  range: "Die Endzeit muss nach der Startzeit liegen.",
+  weekday: "Wählen Sie einen Sitzungstag aus",
+  start: "Geben Sie eine gültige Startzeit an",
+  end: "Geben Sie eine gültige Endzeit an",
+  range: "Die Endzeit muss nach der Startzeit liegen",
   sameWeekday: (weekday: string) =>
-    `${weekday} ist schon ein Sitzungstag. Ändern Sie seine Verhandlungszeiten in der Tabelle.`,
+    `${weekday} ist schon ein Sitzungstag. Ändern Sie seine Verhandlungszeiten in der Tabelle`,
 };
 
 // The hearing hours as typed: both empty, or both filled in.

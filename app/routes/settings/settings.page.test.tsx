@@ -170,8 +170,8 @@ describe("Settings", () => {
       await userEvent.type(startMinute!, "30");
       await userEvent.click(saveButtonOf(fieldset()));
 
-      expect(await screen.findByText("Geben Sie eine gültige Endzeit an.")).toBeVisible();
-      expect(fieldset()).toHaveAccessibleDescription("Geben Sie eine gültige Endzeit an.");
+      expect(await screen.findByText("Geben Sie eine gültige Endzeit an")).toBeVisible();
+      expect(fieldset()).toHaveAccessibleDescription("Geben Sie eine gültige Endzeit an");
       expect(within(fieldset()).getAllByRole("textbox")[0]).toHaveValue("08");
       expect(setHearingHours).not.toHaveBeenCalled();
     });
@@ -339,7 +339,7 @@ describe("Settings", () => {
       await userEvent.click(saveButtonOf(field));
 
       expect(
-        await screen.findByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein."),
+        await screen.findByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein"),
       ).toBeVisible();
       const again = screen.getByRole("spinbutton", { name: WORKING_DAYS_LABEL });
       expect(again).toHaveValue(61);

@@ -259,7 +259,7 @@ describe("create-termin route", () => {
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { aktenzeichen: "Das Aktenzeichen darf höchstens 50 Zeichen lang sein." } },
+        data: { errors: { aktenzeichen: "Das Aktenzeichen darf höchstens 50 Zeichen lang sein" } },
       });
       expect(createDraftAppointment).not.toHaveBeenCalled();
     });
@@ -406,7 +406,7 @@ describe("create-termin route", () => {
 
       expect(response).toMatchObject({
         status: 400,
-        data: { aktenzeichen: "  ", errors: { aktenzeichen: "Geben Sie ein Aktenzeichen an." } },
+        data: { aktenzeichen: "  ", errors: { aktenzeichen: "Geben Sie ein Aktenzeichen an" } },
       });
       expect(updateDraftDetails).not.toHaveBeenCalled();
     });
@@ -430,7 +430,7 @@ describe("create-termin route", () => {
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { slots: "Geben Sie mindestens ein Zeitfenster an." } },
+        data: { errors: { slots: "Geben Sie mindestens ein Zeitfenster an" } },
       });
     });
 
@@ -441,7 +441,7 @@ describe("create-termin route", () => {
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { slots: "Geben Sie mindestens ein Zeitfenster an." } },
+        data: { errors: { slots: "Geben Sie mindestens ein Zeitfenster an" } },
       });
       expect(createDraftAppointment).not.toHaveBeenCalled();
       expect(getAppointment).not.toHaveBeenCalled();
@@ -463,10 +463,10 @@ describe("create-termin route", () => {
         status: 400,
         data: {
           errors: {
-            aktenzeichen: "Geben Sie ein Aktenzeichen an.",
-            minDuration: "Geben Sie eine Mindestdauer an.",
-            slots: "Geben Sie mindestens ein Zeitfenster an.",
-            responseDeadline: "Geben Sie ein Rückmeldedatum an.",
+            aktenzeichen: "Geben Sie ein Aktenzeichen an",
+            minDuration: "Geben Sie eine Mindestdauer an",
+            slots: "Geben Sie mindestens ein Zeitfenster an",
+            responseDeadline: "Geben Sie ein Rückmeldedatum an",
           },
         },
       });
@@ -495,10 +495,10 @@ describe("create-termin route", () => {
         status: 400,
         data: {
           errors: {
-            aktenzeichen: "Geben Sie ein Aktenzeichen an.",
-            minDuration: "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30.",
-            slots: "Geben Sie mindestens ein Zeitfenster an.",
-            responseDeadline: "Geben Sie ein gültiges Datum an.",
+            aktenzeichen: "Geben Sie ein Aktenzeichen an",
+            minDuration: "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30",
+            slots: "Geben Sie mindestens ein Zeitfenster an",
+            responseDeadline: "Geben Sie ein gültiges Datum an",
           },
         },
       });
@@ -532,7 +532,7 @@ describe("create-termin route", () => {
       expect(response).toMatchObject({
         status: 400,
         data: {
-          errors: { rows: { 0: { date: "Das Datum darf nicht in der Vergangenheit liegen." } } },
+          errors: { rows: { 0: { date: "Das Datum darf nicht in der Vergangenheit liegen" } } },
         },
       });
     });
@@ -583,9 +583,9 @@ describe("create-termin route", () => {
     });
 
     it.each([
-      ["abc", "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30."],
-      ["0", "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30."],
-      ["1440", "Die Mindestdauer darf höchstens 1439 Minuten betragen."],
+      ["abc", "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30"],
+      ["0", "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30"],
+      ["1440", "Die Mindestdauer darf höchstens 1439 Minuten betragen"],
     ])("refuses %j without saving or leaving, and keeps what was typed", async (typed, message) => {
       const response = await callAction(action, {
         request: post({
@@ -612,8 +612,8 @@ describe("create-termin route", () => {
         status: 400,
         data: {
           errors: {
-            aktenzeichen: "Geben Sie ein Aktenzeichen an.",
-            minDuration: "Geben Sie eine Mindestdauer an.",
+            aktenzeichen: "Geben Sie ein Aktenzeichen an",
+            minDuration: "Geben Sie eine Mindestdauer an",
           },
         },
       });
@@ -632,8 +632,8 @@ describe("create-termin route", () => {
 
       expect(response).toMatchObject({ status: 400, data: { minDuration: "61" } });
       expect(response.data).toHaveProperty("errors.rows", {
-        0: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein." },
-        1: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein." },
+        0: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein" },
+        1: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein" },
       });
     });
 
@@ -719,8 +719,8 @@ describe("create-termin route", () => {
         });
 
         expect(response.data).toHaveProperty("errors.rows", {
-          0: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein." },
-          1: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein." },
+          0: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein" },
+          1: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein" },
         });
       });
     });
@@ -891,7 +891,7 @@ describe("create-termin route", () => {
               month: typed.responseDeadlineMonth,
               year: typed.responseDeadlineYear,
             },
-            errors: { responseDeadline: "Geben Sie ein gültiges Datum an." },
+            errors: { responseDeadline: "Geben Sie ein gültiges Datum an" },
           },
         });
         expect(updateDraftDetails).not.toHaveBeenCalled();
@@ -915,9 +915,9 @@ describe("create-termin route", () => {
           status: 400,
           data: {
             errors: {
-              aktenzeichen: "Geben Sie ein Aktenzeichen an.",
-              minDuration: "Geben Sie eine Mindestdauer an.",
-              responseDeadline: "Geben Sie ein Rückmeldedatum an.",
+              aktenzeichen: "Geben Sie ein Aktenzeichen an",
+              minDuration: "Geben Sie eine Mindestdauer an",
+              responseDeadline: "Geben Sie ein Rückmeldedatum an",
             },
           },
         });
@@ -973,7 +973,7 @@ describe("create-termin route", () => {
           status: 400,
           data: {
             responseDeadline: { day: "", month: "", year: "" },
-            errors: { responseDeadline: "Geben Sie ein Rückmeldedatum an." },
+            errors: { responseDeadline: "Geben Sie ein Rückmeldedatum an" },
           },
         });
       });
@@ -986,7 +986,7 @@ describe("create-termin route", () => {
           data: {
             responseDeadline: { day: "6", month: "12", year: "2026" },
             errors: {
-              responseDeadline: "Das Rückmeldedatum darf nicht in der Vergangenheit liegen.",
+              responseDeadline: "Das Rückmeldedatum darf nicht in der Vergangenheit liegen",
             },
           },
         });
@@ -1014,7 +1014,7 @@ describe("create-termin route", () => {
           status: 400,
           data: {
             errors: {
-              responseDeadline: "Das Rückmeldedatum darf nicht in der Vergangenheit liegen.",
+              responseDeadline: "Das Rückmeldedatum darf nicht in der Vergangenheit liegen",
             },
           },
         });

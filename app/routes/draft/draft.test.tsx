@@ -272,7 +272,10 @@ describe("CreateTermin form", () => {
     renderPage();
 
     expect(
-      await screen.findByRole("heading", { level: 1, name: "Geben Sie die Verhandlungsdaten an" }),
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Geben Sie die Verhandlungsdaten für die Terminanfrage an",
+      }),
     ).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("");
     const minDuration = screen.getByRole("textbox", { name: MIN_DURATION });
@@ -281,14 +284,16 @@ describe("CreateTermin form", () => {
       "Zum Beispiel 15, 30, 60, 90 oder 120. Kein Zeitfenster darf kürzer sein.",
     );
     expect(
-      screen.getByRole("heading", { name: "Optional: Verfahrensbeteiligte" }),
+      screen.getByRole("heading", { name: "Optional: Verfahrensbeteiligte einladen" }),
     ).toBeInTheDocument();
     expect(
       screen.getByText(
-        "Alternativ zur SAFE-ID oder E-Mail-Adresse können Sie den Link zur Terminanfrage später selbst versenden.",
+        "Verfahrensbeteiligte, die Sie hinzufügen, erhalten eine Terminanfrage vom Verhandlungstermin-Finder. Alternativ zur direkten Einladung können Sie einen Link zur Umfrage kopieren. Den Link erhalten Sie im letzten Schritt.",
       ),
     ).toBeVisible();
-    expect(screen.getByRole("heading", { level: 2, name: "Zeitfenster" })).toBeInTheDocument();
+    expect(
+      screen.getByRole("heading", { level: 2, name: "Zeitfenster anbieten" }),
+    ).toBeInTheDocument();
     expect(personRows().map((row) => row.textContent)).toEqual([
       "Sie haben keine Verfahrensbeteiligten hinzugefügt.",
     ]);
@@ -308,7 +313,7 @@ describe("CreateTermin form", () => {
       screen.getByRole("button", { name: "Person mit E-Mail-Adresse hinzufügen" }),
     ).toBeEnabled();
     expect(screen.queryByRole("button", { name: "Person hinzufügen" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Zeitfenster hinzufügen" })).toBeEnabled();
+    expect(screen.getByRole("button", { name: "Zeitfenster manuell hinzufügen" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Abbrechen" })).toBeInTheDocument();
   });
 
@@ -320,7 +325,7 @@ describe("CreateTermin form", () => {
     await screen.findByRole("textbox", { name: "Aktenzeichen" });
     await user().click(screen.getByRole("button", { name: "Weiter" }));
 
-    expect(await screen.findByText("Geben Sie mindestens ein Zeitfenster an.")).toBeVisible();
+    expect(await screen.findByText("Geben Sie mindestens ein Zeitfenster an")).toBeVisible();
     const aktenzeichen = screen.getByRole("textbox", { name: "Aktenzeichen" });
     expect(aktenzeichen).toHaveFocus();
     expect(scroll.mock.contexts).toEqual([aktenzeichen]);
@@ -335,7 +340,7 @@ describe("CreateTermin form", () => {
     await screen.findByRole("textbox", { name: "Aktenzeichen" });
     await user().click(screen.getByRole("button", { name: "Weiter" }));
 
-    const message = await screen.findByText("Geben Sie mindestens ein Zeitfenster an.");
+    const message = await screen.findByText("Geben Sie mindestens ein Zeitfenster an");
     expect(scroll.mock.contexts).toEqual([message.closest(".kern-error")]);
   });
 
@@ -742,12 +747,14 @@ describe("CreateTermin Rückmeldedatum", () => {
     vi.setSystemTime(new Date("2026-12-07T10:00:00+01:00"));
     renderPage();
 
-    expect(await screen.findByRole("heading", { level: 2, name: "Rückmeldedatum" })).toBeVisible();
+    expect(
+      await screen.findByRole("heading", { level: 2, name: "Gewünschtes Rückmeldedatum" }),
+    ).toBeVisible();
     expect(part("Tag")).toHaveValue("09");
     expect(part("Monat")).toHaveValue("12");
     expect(part("Jahr")).toHaveValue("2026");
     expect(deadlineGroup()).toHaveAccessibleDescription(
-      expect.stringContaining("Verfahrensbeteiligte können bis 23:59 Uhr an diesem Tag antworten."),
+      expect.stringContaining("Verfahrensbeteiligte können an diesem Tag bis 23:59 Uhr antworten."),
     );
     expect(screen.queryByText(/Das Rückmeldedatum ist/)).not.toBeInTheDocument();
   });
@@ -824,13 +831,13 @@ describe("CreateTermin Rückmeldedatum", () => {
     await typeDeadline("", "", "");
     await user().click(screen.getByRole("button", { name: "Weiter" }));
 
-    expect(await screen.findByText("Geben Sie ein Rückmeldedatum an.")).toBeVisible();
+    expect(await screen.findByText("Geben Sie ein Rückmeldedatum an")).toBeVisible();
     expect(part("Tag")).toHaveValue("");
     expect(deadlineGroup()).toHaveAccessibleDescription(
-      expect.stringContaining("Geben Sie ein Rückmeldedatum an."),
+      expect.stringContaining("Geben Sie ein Rückmeldedatum an"),
     );
     expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
-      "Geben Sie die Verhandlungsdaten an",
+      "Geben Sie die Verhandlungsdaten für die Terminanfrage an",
     );
   });
 
@@ -843,9 +850,13 @@ describe("CreateTermin Rückmeldedatum", () => {
     await user().click(screen.getByRole("button", { name: "Weiter" }));
 
     expect(
-      await screen.findByText("Das Rückmeldedatum darf nicht in der Vergangenheit liegen."),
+      await screen.findByText("Das Rückmeldedatum darf nicht in der Vergangenheit liegen"),
     ).toBeVisible();
     expect(part("Jahr")).toHaveValue("2020");
+    // The whole section gets the error border, as in the design.
+    expect(screen.getByRole("region", { name: "Gewünschtes Rückmeldedatum" })).toHaveClass(
+      "kern-fieldset--error",
+    );
   });
 
   it("refuses a date that does not exist, also when only saving the draft", async () => {
@@ -854,9 +865,9 @@ describe("CreateTermin Rückmeldedatum", () => {
 
     await screen.findByRole("group", { name: "Rückmeldedatum" });
     await typeDeadline("31", "2", "2099");
-    await user().click(screen.getByRole("button", { name: "Zeitfenster hinzufügen" }));
+    await user().click(screen.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }));
 
-    expect(await screen.findByText("Geben Sie ein gültiges Datum an.")).toBeVisible();
+    expect(await screen.findByText("Geben Sie ein gültiges Datum an")).toBeVisible();
     expect(part("Tag")).toHaveValue("31");
     // Nothing was saved, and the page of the slot was not opened.
     expect(drafts.get("abc")?.responseDeadline).toEqual(Temporal.PlainDate.from("2098-12-30"));

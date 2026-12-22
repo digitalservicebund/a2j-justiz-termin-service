@@ -88,7 +88,7 @@ describe("SetupResponseDeadline", () => {
     await userEvent.click(screen.getByRole("button", { name: "Weiter" }));
 
     expect(
-      await screen.findByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein."),
+      await screen.findByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein"),
     ).toBeVisible();
     expect(screen.getByRole("spinbutton", { name: LABEL })).toHaveValue(61);
     expect(screen.getByRole("spinbutton", { name: LABEL })).toBeInvalid();

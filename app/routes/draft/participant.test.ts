@@ -214,7 +214,7 @@ describe("create-termin participant route", () => {
         status: 400,
         data: {
           values: { contact: "nope", name: "Person C" },
-          errors: { contact: "Geben Sie eine gültige E-Mail-Adresse an." },
+          errors: { contact: "Geben Sie eine gültige E-Mail-Adresse an" },
         },
       });
       expect(addDraftParticipant).not.toHaveBeenCalled();
@@ -225,7 +225,7 @@ describe("create-termin participant route", () => {
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { contact: "Geben Sie eine E-Mail-Adresse an." } },
+        data: { errors: { contact: "Geben Sie eine E-Mail-Adresse an" } },
       });
       expect(addDraftParticipant).not.toHaveBeenCalled();
     });
@@ -261,7 +261,7 @@ describe("create-termin participant route", () => {
         status: 400,
         data: {
           values: { contact: "", name: "Person E" },
-          errors: { contact: "Geben Sie eine SAFE-ID an." },
+          errors: { contact: "Geben Sie eine SAFE-ID an" },
         },
       });
       expect(addDraftParticipant).not.toHaveBeenCalled();
@@ -277,7 +277,7 @@ describe("create-termin participant route", () => {
         status: 400,
         data: {
           values: { contact: "DE.Example.a1", name: "" },
-          errors: { contact: "Geben Sie eine gültige SAFE-ID an." },
+          errors: { contact: "Geben Sie eine gültige SAFE-ID an" },
         },
       });
       expect(addDraftParticipant).not.toHaveBeenCalled();
@@ -291,7 +291,7 @@ describe("create-termin participant route", () => {
         status: 400,
         data: {
           values: { contact: safeId, name: "" },
-          errors: { contact: "Die SAFE-ID darf höchstens 255 Zeichen lang sein." },
+          errors: { contact: "Die SAFE-ID darf höchstens 255 Zeichen lang sein" },
         },
       });
       expect(addDraftParticipant).not.toHaveBeenCalled();
@@ -318,7 +318,7 @@ describe("create-termin participant route", () => {
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { contact: `Sie können höchstens ${MAX_PARTICIPANTS} Personen angeben.` } },
+        data: { errors: { contact: `Sie können höchstens ${MAX_PARTICIPANTS} Personen angeben` } },
       });
       expect(addDraftParticipant).not.toHaveBeenCalled();
     });
@@ -376,7 +376,7 @@ describe("create-termin participant route", () => {
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { contact: "Geben Sie eine E-Mail-Adresse an." } },
+        data: { errors: { contact: "Geben Sie eine E-Mail-Adresse an" } },
       });
       expect(updateDraftParticipant).not.toHaveBeenCalled();
 

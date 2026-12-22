@@ -107,25 +107,25 @@ test("the forms show what is wrong and save nothing", async ({ page, users, db }
   await hours.getByLabel("Beginn", { exact: true }).fill("16:00");
   await hours.getByLabel("Ende", { exact: true }).fill("08:00");
   await page.getByRole("button", { name: "Speichern" }).first().click();
-  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen.")).toBeVisible();
+  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen")).toBeVisible();
   await expect(hours.getByLabel("Beginn", { exact: true })).toHaveValue("16:00");
 
   await page.goto(`${SETTINGS}/sitzungstage/neu`);
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Wählen Sie einen Sitzungstag aus.")).toBeVisible();
+  await expect(page.getByText("Wählen Sie einen Sitzungstag aus")).toBeVisible();
 
   await fillSitzungstag(page, "Montag", "12:00", "09:00");
-  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen.")).toBeVisible();
+  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen")).toBeVisible();
 
   await fillSitzungstag(page, "Montag", "09:00", "");
-  await expect(page.getByText("Geben Sie eine gültige Endzeit an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine gültige Endzeit an")).toBeVisible();
 
   await fillSitzungstag(page, "Montag");
   await page.getByRole("link", { name: "Sitzungstag hinzufügen" }).click();
   await fillSitzungstag(page, "Montag", "11:00", "14:00");
   await expect(
     page.getByText(
-      "Montag ist schon ein Sitzungstag. Ändern Sie seine Verhandlungszeiten in der Tabelle.",
+      "Montag ist schon ein Sitzungstag. Ändern Sie seine Verhandlungszeiten in der Tabelle",
     ),
   ).toBeVisible();
   await expect(page.getByRole("radio", { name: "Montag" })).toBeChecked();

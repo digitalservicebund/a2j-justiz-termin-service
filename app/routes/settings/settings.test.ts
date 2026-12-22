@@ -409,7 +409,7 @@ describe("settings route", () => {
           data: {
             responseWorkingDays: {
               value,
-              problem: "Bitte geben Sie eine Zahl zwischen 1 und 60 ein.",
+              problem: "Bitte geben Sie eine Zahl zwischen 1 und 60 ein",
             },
           },
         });

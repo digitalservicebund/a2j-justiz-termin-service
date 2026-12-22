@@ -198,7 +198,7 @@ describe("validateSitzungstag", () => {
       errors: { sameWeekday: messages.sameWeekday("Dienstag") },
     });
     expect(messages.sameWeekday("Dienstag")).toBe(
-      "Dienstag ist schon ein Sitzungstag. Ändern Sie seine Verhandlungszeiten in der Tabelle.",
+      "Dienstag ist schon ein Sitzungstag. Ändern Sie seine Verhandlungszeiten in der Tabelle",
     );
   });
 

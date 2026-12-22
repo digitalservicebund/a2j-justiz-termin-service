@@ -17,7 +17,7 @@ import {
   test,
 } from "./fixtures.ts";
 
-const TOO_FEW = "Geben Sie mindestens ein Zeitfenster an.";
+const TOO_FEW = "Geben Sie mindestens ein Zeitfenster an";
 
 // The court of the judge in these tests.
 const COURT_CODE = "B2402";
@@ -78,7 +78,10 @@ test.beforeEach(async ({ page, users }) => {
   await signIn(page, judge);
   await page.goto(`${BASE_PATH}/overview/new`);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Geben Sie die Verhandlungsdaten an" }),
+    page.getByRole("heading", {
+      level: 1,
+      name: "Geben Sie die Verhandlungsdaten für die Terminanfrage an",
+    }),
   ).toBeVisible();
 });
 
@@ -98,7 +101,7 @@ async function fillSlotPage(page: Page, window: Window) {
 
 // Adds a time slot the way a user does without JavaScript: through the page of its own.
 async function addSlot(page: Page, window: Window) {
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
   await expect(page).toHaveURL(/\/zeitfenster\/neu$/);
   await fillSlotPage(page, window);
   await saveSlot(page);
@@ -321,7 +324,7 @@ test("a draft is only visible to the richter who created it", async ({ page, use
 test("the form shows what is missing and keeps what was typed", async ({ page }) => {
   await page.getByRole("button", { name: "Weiter" }).click();
 
-  await expect(page.getByText("Geben Sie ein Aktenzeichen an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie ein Aktenzeichen an")).toBeVisible();
   await expect(page.getByText(TOO_FEW)).toBeVisible();
   await expect(page).toHaveURL(/\/overview\/new$/);
 
@@ -330,7 +333,7 @@ test("the form shows what is missing and keeps what was typed", async ({ page })
 
   await expect(page.getByText(TOO_FEW)).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("574 C 65412/26");
-  await expect(page.getByText("Geben Sie ein Aktenzeichen an.")).toBeHidden();
+  await expect(page.getByText("Geben Sie ein Aktenzeichen an")).toBeHidden();
 });
 
 test("without the pilot feature the form does not ask for a minimum duration, but a stored one applies", async ({
@@ -346,12 +349,12 @@ test("without the pilot feature the form does not ask for a minimum duration, bu
     .where("id", "=", id)
     .execute();
   await page.goto(`${BASE_PATH}/overview/new?entwurf=${id}`);
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
   await expect(page.getByText("Mindestdauer der Verhandlung: 90 Minuten")).toBeVisible();
   await fillSlotPage(page, nextWeek[1]!);
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(
-    page.getByText("Das Zeitfenster muss mindestens 90 Minuten lang sein."),
+    page.getByText("Das Zeitfenster muss mindestens 90 Minuten lang sein"),
   ).toBeVisible();
 
   // Saving the form keeps the stored minimum duration.
@@ -380,13 +383,13 @@ test("a time slot with a problem is flagged in place and nothing is saved", asyn
   db,
 }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
   const url = page.url();
   await fillSlotPage(page, { ...nextWeek[1]!, end: "10:00" });
 
   await page.getByRole("button", { name: "Speichern" }).click();
 
-  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen.")).toBeVisible();
+  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen")).toBeVisible();
   await expect(page).toHaveURL(url);
   await expect(field(page, "Beginn")).toHaveValue("11:00");
   await expect(field(page, "Ende")).toHaveValue("10:00");
@@ -400,25 +403,25 @@ test("a time slot with a problem is flagged in place and nothing is saved", asyn
 });
 
 test("an empty time slot is not saved", async ({ page }) => {
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
 
   await page.getByRole("button", { name: "Speichern" }).click();
 
-  await expect(page.getByText("Geben Sie ein gültiges Datum an.")).toBeVisible();
-  await expect(page.getByText("Geben Sie eine gültige Startzeit an.")).toBeVisible();
-  await expect(page.getByText("Geben Sie eine gültige Endzeit an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie ein gültiges Datum an")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine gültige Startzeit an")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine gültige Endzeit an")).toBeVisible();
 });
 
 test("a time slot that overlaps another names it, and one that only touches is fine", async ({
   page,
 }) => {
   await addSlot(page, nextWeek[0]!);
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
 
   await fillSlotPage(page, { ...nextWeek[0]!, start: "10:00", end: "11:00" });
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(
-    page.getByText(/überschneidet sich mit dem Zeitfenster am .*09:00 bis 10:30\./),
+    page.getByText(/überschneidet sich mit dem Zeitfenster am .*09:00 bis 10:30$/),
   ).toBeVisible();
 
   await field(page, "Beginn").fill("10:30");
@@ -539,7 +542,7 @@ test("the form stops offering time slots at twenty", async ({ page, db }) => {
   await page.goto(`${BASE_PATH}/overview/new?entwurf=${id}`);
 
   await expect(slotRows(page)).toHaveCount(20);
-  await expect(page.getByRole("button", { name: "Zeitfenster hinzufügen" })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" })).toBeDisabled();
   await expect(page.getByText("Sie können höchstens 20 Zeitfenster angeben.")).toBeVisible();
 });
 
@@ -547,7 +550,7 @@ test("giving up removes a draft that is still empty and keeps one with content",
   page,
   db,
 }) => {
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
   const id = appointmentId(page);
   expect(await draftExists(db, id)).toBe(true);
 
@@ -563,7 +566,7 @@ test("giving up removes a draft that is still empty and keeps one with content",
   // With an Aktenzeichen, the draft stays, and the overview offers to continue it.
   await page.goto(`${BASE_PATH}/overview/new`);
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
   const kept = appointmentId(page);
   await page.getByRole("link", { name: "Abbrechen" }).click();
   await page.getByRole("button", { name: "Abbrechen" }).click();
@@ -696,7 +699,7 @@ test("the page of a person by e-mail flags what is wrong in place and saves noth
   // A name alone is not enough.
   await page.getByRole("textbox", { name: /^Name/ }).fill("Person A");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Geben Sie eine E-Mail-Adresse an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine E-Mail-Adresse an")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "E-Mail-Adresse" })).toHaveAttribute(
     "aria-invalid",
     "true",
@@ -705,7 +708,7 @@ test("the page of a person by e-mail flags what is wrong in place and saves noth
 
   await page.getByRole("textbox", { name: "E-Mail-Adresse" }).fill("person.a");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Geben Sie eine gültige E-Mail-Adresse an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine gültige E-Mail-Adresse an")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "E-Mail-Adresse" })).toHaveValue("person.a");
   await expect(page.getByRole("textbox", { name: /^Name/ })).toHaveValue("Person A");
   expect(
@@ -732,7 +735,7 @@ test("the page of a person by SAFE-ID flags what is wrong in place and saves not
   );
 
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Geben Sie eine SAFE-ID an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine SAFE-ID an")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "SAFE-ID" })).toHaveAttribute(
     "aria-invalid",
     "true",
@@ -743,13 +746,13 @@ test("the page of a person by SAFE-ID flags what is wrong in place and saves not
   await page.getByRole("textbox", { name: "SAFE-ID" }).fill("DE.Example.a1");
   await page.getByRole("textbox", { name: /^Name/ }).fill("Person A");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Geben Sie eine gültige SAFE-ID an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine gültige SAFE-ID an")).toBeVisible();
   await expect(page.getByRole("textbox", { name: "SAFE-ID" })).toHaveValue("DE.Example.a1");
   await expect(page.getByRole("textbox", { name: /^Name/ })).toHaveValue("Person A");
 
   await page.getByRole("textbox", { name: "SAFE-ID" }).fill("a".repeat(256));
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Die SAFE-ID darf höchstens 255 Zeichen lang sein.")).toBeVisible();
+  await expect(page.getByText("Die SAFE-ID darf höchstens 255 Zeichen lang sein")).toBeVisible();
   expect(
     await db
       .selectFrom("participant")
@@ -867,7 +870,7 @@ test("people added with both ways or only a name keep working", async ({ page, d
   await expect(page.getByRole("textbox", { name: "E-Mail-Adresse" })).toHaveValue("");
   await expect(page.getByRole("textbox", { name: /^Name/ })).toHaveValue("Person B");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Geben Sie eine E-Mail-Adresse an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie eine E-Mail-Adresse an")).toBeVisible();
   await page.getByRole("textbox", { name: "E-Mail-Adresse" }).fill("person.b@example.com");
   await page.getByRole("button", { name: "Speichern" }).click();
   await expect(personRows(page).nth(1)).toContainText("person.b@example.com");

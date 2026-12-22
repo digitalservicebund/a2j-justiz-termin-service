@@ -74,13 +74,13 @@ describe("CreateTerminSlot", () => {
   it("shows errors without a warning or an acknowledgement", async () => {
     renderPage({
       values: slotInput("2026-12-25", "09:00", "08:00"),
-      errors: { range: "Die Endzeit muss nach der Startzeit liegen." },
+      errors: { range: "Die Endzeit muss nach der Startzeit liegen" },
     });
 
     await userEvent.click(await screen.findByRole("button", { name: "Speichern" }));
 
     expect(
-      await screen.findByText("Die Endzeit muss nach der Startzeit liegen."),
+      await screen.findByText("Die Endzeit muss nach der Startzeit liegen"),
     ).toBeInTheDocument();
     expect(screen.queryByText("Bitte überprüfen Sie das Zeitfenster.")).not.toBeInTheDocument();
     expect(document.querySelector('input[name="bestaetigt"]')).toBeNull();

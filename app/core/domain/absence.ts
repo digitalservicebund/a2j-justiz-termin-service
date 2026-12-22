@@ -32,13 +32,13 @@ export const kindOf = ({ start, end }: AbsenceDays): AbsenceKind =>
 export const MAX_ABSENCES = 30;
 
 export const absenceMessages = {
-  date: "Geben Sie ein gültiges Datum an.",
-  startDate: "Geben Sie ein gültiges Startdatum an.",
-  endDate: "Geben Sie ein gültiges Enddatum an.",
-  pastDate: "Das Datum darf nicht in der Vergangenheit liegen.",
-  pastStart: "Das Startdatum darf nicht in der Vergangenheit liegen.",
-  endBeforeStart: "Das Enddatum darf nicht vor dem Startdatum liegen.",
-  tooMany: `Sie können höchstens ${MAX_ABSENCES} Abwesenheiten hinzufügen.`,
+  date: "Geben Sie ein gültiges Datum an",
+  startDate: "Geben Sie ein gültiges Startdatum an",
+  endDate: "Geben Sie ein gültiges Enddatum an",
+  pastDate: "Das Datum darf nicht in der Vergangenheit liegen",
+  pastStart: "Das Startdatum darf nicht in der Vergangenheit liegen",
+  endBeforeStart: "Das Enddatum darf nicht vor dem Startdatum liegen",
+  tooMany: `Sie können höchstens ${MAX_ABSENCES} Abwesenheiten hinzufügen`,
 } as const;
 
 // The parts of a date as typed into the form.

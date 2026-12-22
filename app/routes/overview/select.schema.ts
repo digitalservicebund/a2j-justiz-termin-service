@@ -11,14 +11,14 @@ export const selectBreadcrumbs = [
 ] satisfies BreadcrumbItem[];
 
 export const messages = {
-  slot: "Wählen Sie ein Zeitfenster aus.",
-  start: "Geben Sie eine gültige Startzeit an.",
+  slot: "Wählen Sie ein Zeitfenster aus",
+  start: "Geben Sie eine gültige Startzeit an",
   hint: (from: string, to: string) => `Startzeit zwischen ${from} und ${to}`,
   notExactlyOnce:
-    "Diese Uhrzeit gibt es wegen der Zeitumstellung nicht oder zweimal. Wählen Sie eine andere.",
-  outside: (from: string, to: string) => `Die Startzeit muss zwischen ${from} und ${to} liegen.`,
+    "Diese Uhrzeit gibt es wegen der Zeitumstellung nicht oder zweimal. Wählen Sie eine andere",
+  outside: (from: string, to: string) => `Die Startzeit muss zwischen ${from} und ${to} liegen`,
   tooShort: (latest: string, minDuration: string) =>
-    `Die Startzeit darf nicht nach ${latest} liegen, damit mindestens ${minDuration} bleiben.`,
+    `Die Startzeit darf nicht nach ${latest} liegen, damit mindestens ${minDuration} bleiben`,
 };
 
 // `slot` is the key of the remaining window the judge picked. It carries the times, so a window

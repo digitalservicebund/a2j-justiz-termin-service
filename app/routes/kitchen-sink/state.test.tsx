@@ -68,7 +68,7 @@ describe("kitchen-sink state", () => {
 
   it("renders a validation error from the state's action data", async () => {
     await renderState("startseite", "ungueltige-adresse");
-    expect(screen.getByText("Bitte geben Sie eine gültige E‑Mail-Adresse ein.")).toBeVisible();
+    expect(screen.getByText("Bitte geben Sie eine gültige E‑Mail-Adresse ein")).toBeVisible();
   });
 
   it("renders the page without action data when the state has none", async () => {

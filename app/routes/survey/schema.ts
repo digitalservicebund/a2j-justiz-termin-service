@@ -31,12 +31,12 @@ export const noMatchBreadcrumbs = [{ label: "Terminanfrage" }] satisfies Breadcr
 export const MAX_NAME_LENGTH = 200;
 
 export const messages = {
-  name: "Geben Sie Ihren Namen an.",
-  nameLength: `Der Name darf höchstens ${MAX_NAME_LENGTH} Zeichen lang sein.`,
+  name: "Geben Sie Ihren Namen an",
+  nameLength: `Der Name darf höchstens ${MAX_NAME_LENGTH} Zeichen lang sein`,
   noChoice:
-    "Wählen Sie mindestens ein Zeitfenster aus oder geben Sie an, dass kein Zeitfenster passt.",
-  contradiction: "Sie können nicht zugleich Zeitfenster auswählen und angeben, dass keines passt.",
-  unavailable: "Mindestens ein Zeitfenster steht nicht mehr zur Auswahl.",
+    "Wählen Sie mindestens ein Zeitfenster aus oder geben Sie an, dass kein Zeitfenster passt",
+  contradiction: "Sie können nicht zugleich Zeitfenster auswählen und angeben, dass keines passt",
+  unavailable: "Mindestens ein Zeitfenster steht nicht mehr zur Auswahl",
 };
 
 // `available` holds window keys: one per availability window, whether the guest ticked a whole

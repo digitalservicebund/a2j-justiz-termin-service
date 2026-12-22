@@ -40,7 +40,7 @@ export const timeOfDayLabels: Record<TimeOfDayPreference, string> = {
 
 export const reviewMessages = {
   duration:
-    "Geben Sie die Mindestdauer in ganzen Stunden und Minuten an, zum Beispiel 1 und 30. Die Minuten liegen zwischen 0 und 59.",
+    "Geben Sie die Mindestdauer in ganzen Stunden und Minuten an, zum Beispiel 1 und 30. Die Minuten liegen zwischen 0 und 59",
 };
 
 export type Duration = { hours: string; minutes: string };

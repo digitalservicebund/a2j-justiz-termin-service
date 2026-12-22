@@ -39,7 +39,7 @@ test("a judge has native date and time inputs, and no setting to change that", a
   await page.getByRole("button", { name: "Speichern" }).click();
 
   // A rejected submit shows the message and keeps what was entered in the native inputs.
-  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen.")).toBeVisible();
+  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen")).toBeVisible();
   await expect(page.getByLabel("Datum", { exact: true })).toHaveValue("2099-01-07");
   await expect(page.getByLabel("Ende", { exact: true })).toHaveAttribute("aria-invalid", "true");
   await page.getByLabel("Ende", { exact: true }).fill("10:30");

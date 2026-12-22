@@ -22,6 +22,8 @@ import { INTENT, intent, type DraftIntent } from "./intent";
 type RowAction = { intent: DraftIntent; icon: KernIconName; label: string };
 
 type DraftTableProps<Row extends { id: string }> = {
+  // The heading of the section, with any text that introduces it.
+  heading: ReactNode;
   caption: string;
   columns: readonly string[];
   rows: readonly Row[];
@@ -31,13 +33,16 @@ type DraftTableProps<Row extends { id: string }> = {
   renderCells: (row: Row, index: number) => ReactNode;
   actions: (row: Row) => readonly RowAction[];
   add: AddButtonsProps;
-  // A problem with the table as a whole, shown under it.
+  // A problem with the table as a whole, shown under the add buttons.
   error?: { id: string; message: string };
 };
 
 // A table of what the draft holds so far (participants or slots), with the buttons to change each
-// row and buttons above to add one. Every button submits the page's form with its intent.
+// row and buttons above to add one. Every button submits the page's form with its intent. A problem
+// with the table as a whole marks the heading and the add buttons with KERN's error border and is
+// named right under the buttons, as in the design; the table stays outside the border.
 export function DraftTable<Row extends { id: string }>({
+  heading,
   caption,
   columns,
   rows,
@@ -48,12 +53,14 @@ export function DraftTable<Row extends { id: string }>({
   error,
 }: Readonly<DraftTableProps<Row>>) {
   return (
-    <KernStack
-      gap="md"
-      align="start"
-      className={classNames("create-termin__windows", error && "kern-fieldset--error")}
-    >
-      <AddButtons {...add} />
+    <KernStack gap="md" align="start">
+      <div className={classNames("create-termin__error-group", error && "kern-fieldset--error")}>
+        <KernStack gap="md" align="start">
+          {heading}
+          <AddButtons {...add} />
+        </KernStack>
+        {error && <ErrorMessage id={error.id}>{error.message}</ErrorMessage>}
+      </div>
       <KernTable
         caption={caption}
         hideCaption
@@ -87,7 +94,6 @@ export function DraftTable<Row extends { id: string }>({
           )}
         </KernTableBody>
       </KernTable>
-      {error && <ErrorMessage id={error.id}>{error.message}</ErrorMessage>}
     </KernStack>
   );
 }

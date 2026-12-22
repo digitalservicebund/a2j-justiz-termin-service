@@ -6,7 +6,7 @@ import {
   responseWorkingDays,
 } from "./response-deadline.ts";
 
-const PROBLEM = "Bitte geben Sie eine Zahl zwischen 1 und 60 ein.";
+const PROBLEM = "Bitte geben Sie eine Zahl zwischen 1 und 60 ein";
 
 describe("parseResponseWorkingDays", () => {
   it.each([

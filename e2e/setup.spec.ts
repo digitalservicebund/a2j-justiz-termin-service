@@ -114,13 +114,13 @@ test("the setup shows what is wrong and does not finish", async ({ page, users, 
   await hours.getByLabel("Beginn", { exact: true }).fill("17:00");
   await hours.getByLabel("Ende", { exact: true }).fill("08:30");
   await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen.")).toBeVisible();
+  await expect(page.getByText("Die Endzeit muss nach der Startzeit liegen")).toBeVisible();
   await expect(page).toHaveURL(`${baseURL}/einrichtung`);
 
   await page.goto(`${SETUP}/rueckmeldedatum`);
   await page.getByRole("spinbutton", { name: "Gewünschte Rückmeldung in Werktagen" }).fill("61");
   await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(page.getByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein.")).toBeVisible();
+  await expect(page.getByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein")).toBeVisible();
 
   // Until it is finished, the overview sends the judge back to the setup.
   await page.goto(`${BASE_PATH}/overview`);

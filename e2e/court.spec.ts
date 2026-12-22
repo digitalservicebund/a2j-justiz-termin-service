@@ -15,13 +15,16 @@ function inDays(days: number) {
 const field = (page: Page, label: string) => page.getByLabel(label, { exact: true });
 
 async function addSlot(page: Page, daysFromToday: number) {
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
   await field(page, "Datum").fill(inDays(daysFromToday));
   await field(page, "Beginn").fill("09:00");
   await field(page, "Ende").fill("11:00");
   await saveSlot(page);
   await expect(
-    page.getByRole("heading", { level: 1, name: "Geben Sie die Verhandlungsdaten an" }),
+    page.getByRole("heading", {
+      level: 1,
+      name: "Geben Sie die Verhandlungsdaten für die Terminanfrage an",
+    }),
   ).toBeVisible();
 }
 

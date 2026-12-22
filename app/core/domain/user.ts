@@ -17,7 +17,7 @@ export const AuthUserSchema = z.object({
     .array(UserRoleSchema)
     .min(1)
     .refine((roles) => new Set(roles).size === roles.length, {
-      message: "Rollen dürfen nicht mehrfach vergeben werden.",
+      message: "Rollen dürfen nicht mehrfach vergeben werden",
     }),
 });
 export type AuthUser = z.infer<typeof AuthUserSchema>;

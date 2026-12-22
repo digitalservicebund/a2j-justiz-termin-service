@@ -233,7 +233,7 @@ describe("create-termin slot route", () => {
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { date: "Geben Sie ein gültiges Datum an." } },
+        data: { errors: { date: "Geben Sie ein gültiges Datum an" } },
       });
       expect(addDraftSlot).not.toHaveBeenCalled();
     });
@@ -247,8 +247,8 @@ describe("create-termin slot route", () => {
         data: {
           values: typed,
           errors: {
-            date: "Geben Sie ein gültiges Datum an.",
-            range: "Die Endzeit muss nach der Startzeit liegen.",
+            date: "Geben Sie ein gültiges Datum an",
+            range: "Die Endzeit muss nach der Startzeit liegen",
           },
         },
       });
@@ -280,7 +280,7 @@ describe("create-termin slot route", () => {
         data: {
           errors: {
             overlap:
-              "Dieses Zeitfenster überschneidet sich mit dem Zeitfenster am Montag, 5. Januar 2099, 09:00 bis 10:00.",
+              "Dieses Zeitfenster überschneidet sich mit dem Zeitfenster am Montag, 5. Januar 2099, 09:00 bis 10:00",
           },
         },
       });
@@ -305,7 +305,7 @@ describe("create-termin slot route", () => {
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { overlap: `Geben Sie höchstens ${MAX_SLOTS} Zeitfenster an.` } },
+        data: { errors: { overlap: `Geben Sie höchstens ${MAX_SLOTS} Zeitfenster an` } },
       });
       expect(addDraftSlot).not.toHaveBeenCalled();
     });
@@ -416,7 +416,7 @@ describe("create-termin slot route", () => {
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { range: "Die Endzeit muss nach der Startzeit liegen." } },
+        data: { errors: { range: "Die Endzeit muss nach der Startzeit liegen" } },
       });
       expect(response.data).not.toHaveProperty("warnings");
       expect(addDraftSlot).not.toHaveBeenCalled();

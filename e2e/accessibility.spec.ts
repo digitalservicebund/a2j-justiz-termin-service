@@ -207,7 +207,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 
       // The survey with an error: no name and no answer.
       await page.getByRole("button", { name: "Weiter" }).click();
-      await expect(page.getByText("Geben Sie Ihren Namen an.")).toBeVisible();
+      await expect(page.getByText("Geben Sie Ihren Namen an")).toBeVisible();
       await expectAccessible(page, colorScheme, "the survey with errors");
 
       await page.goto(
@@ -242,7 +242,7 @@ for (const colorScheme of ["light", "dark"] as const) {
         `${BASE_PATH}/anfrage/${token}/abwesenheiten/neu?teilnehmer=${guestId}&art=zeitraum`,
       );
       await page.getByRole("button", { name: "Speichern" }).click();
-      await expect(page.getByText("Geben Sie ein gültiges Enddatum an.")).toBeVisible();
+      await expect(page.getByText("Geben Sie ein gültiges Enddatum an")).toBeVisible();
       await expectAccessible(page, colorScheme, "a new Abwesenheit with errors");
 
       await page.goto(`${BASE_PATH}/anfrage/${token}/zusammenfassung?name=Guest+C&keines=1`);

@@ -33,7 +33,7 @@ const BEFORE_DEADLINE =
 
 // Adds a slot from 09:00 to 11:00 on a day "YYYY-MM-DD".
 async function addSlot(page: Page, day: string) {
-  await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
   await field(page, "Datum").fill(day);
   await field(page, "Beginn").fill("09:00");
   await field(page, "Ende").fill("11:00");
@@ -83,7 +83,7 @@ test("a judge creates a Terminanfrage with a Rückmeldedatum, which the guests s
   // Proposed: the third working day at the court, today included if it is one, never a weekend.
   await expect(page.getByRole("heading", { name: "Rückmeldedatum" })).toBeVisible();
   await expect(
-    page.getByText("Verfahrensbeteiligte können bis 23:59 Uhr an diesem Tag antworten."),
+    page.getByText("Verfahrensbeteiligte können an diesem Tag bis 23:59 Uhr antworten."),
   ).toBeVisible();
   const proposed = await deadlineField(page).inputValue();
   expect(proposed).toBe(workingDay(3, "B2402"));
@@ -100,14 +100,14 @@ test("a judge creates a Terminanfrage with a Rückmeldedatum, which the guests s
   await deadlineField(page).fill(inDays(-1));
   await page.getByRole("button", { name: "Weiter" }).click();
   await expect(
-    page.getByText("Das Rückmeldedatum darf nicht in der Vergangenheit liegen."),
+    page.getByText("Das Rückmeldedatum darf nicht in der Vergangenheit liegen"),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/overview\/new\?entwurf=/);
 
   // Empty: required.
   await deadlineField(page).fill("");
   await page.getByRole("button", { name: "Weiter" }).click();
-  await expect(page.getByText("Geben Sie ein Rückmeldedatum an.")).toBeVisible();
+  await expect(page.getByText("Geben Sie ein Rückmeldedatum an")).toBeVisible();
 
   // On the day of the first slot: allowed, but that slot is pointed out.
   await deadlineField(page).fill(inDays(30));
@@ -213,13 +213,13 @@ test("the working days in the settings decide the proposed Rückmeldedatum", asy
 
   await days.fill("61");
   await section.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein.")).toBeVisible();
+  await expect(page.getByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein")).toBeVisible();
   await expect(days).toHaveValue("61");
 
   // 0 working days mean nothing.
   await days.fill("0");
   await section.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein.")).toBeVisible();
+  await expect(page.getByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein")).toBeVisible();
   await expect(days).toHaveValue("0");
 
   await days.fill("1");
