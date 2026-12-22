@@ -239,20 +239,24 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Fehler zu fehlenden Zeitfenstern erscheint erst, wenn das Aktenzeichen ausgefüllt ist, und dann unter der Tabelle mit „mindestens zwei Zeitfenster“ statt „mindestens ein Zeitfenster“",
+          "Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; der Fehler zu fehlenden Zeitfenstern steht unter der Tabelle",
       },
       loaderData: empty,
       actionData: {
         aktenzeichen: "",
         minDuration: "30",
         responseDeadline: toDateInput(draftResponseDeadline),
-        errors: { aktenzeichen: messages.aktenzeichenRequired, rows: {} },
+        errors: {
+          aktenzeichen: messages.aktenzeichenRequired,
+          slots: messages.tooFewSlots,
+          rows: {},
+        },
       },
     },
     "zu-wenige-zeitfenster": {
       title: "Fehler: Zu wenige Zeitfenster",
       status: { kind: "needs-design" },
-      loaderData: { ...filled, draft: { ...draft, slots: draft.slots.slice(0, 1) } },
+      loaderData: { ...filled, draft: { ...draft, slots: [] } },
       actionData: {
         aktenzeichen: "574 C 2/99",
         minDuration: "30",

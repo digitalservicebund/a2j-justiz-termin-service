@@ -355,6 +355,26 @@ describe("create-termin route", () => {
   });
 
   describe("continuing to the review", () => {
+    it("goes to the review with a single slot", async () => {
+      vi.mocked(getAppointment).mockResolvedValue({
+        id: "d1",
+        status: "draft",
+        aktenzeichen: "A 1",
+        slots: [stored("5")],
+      });
+
+      const response = await callAction(action, {
+        request: post({
+          intent: "next",
+          aktenzeichen: "A 1",
+          minDuration: "60",
+          appointmentId: "d1",
+        }),
+      });
+
+      expect(response.location).toBe("/overview/d1/confirm");
+    });
+
     it("goes to the review of a complete draft", async () => {
       const response = await callAction(action, {
         request: post({
@@ -391,12 +411,12 @@ describe("create-termin route", () => {
       expect(updateDraftDetails).not.toHaveBeenCalled();
     });
 
-    it("needs at least two slots", async () => {
+    it("needs at least one slot", async () => {
       vi.mocked(getAppointment).mockResolvedValue({
         id: "d1",
         status: "draft",
         aktenzeichen: "A 1",
-        slots: [stored("5")],
+        slots: [],
       });
 
       const response = await callAction(action, {
@@ -410,7 +430,7 @@ describe("create-termin route", () => {
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { slots: "Geben Sie mindestens zwei Zeitfenster an." } },
+        data: { errors: { slots: "Geben Sie mindestens ein Zeitfenster an." } },
       });
     });
 
@@ -421,10 +441,68 @@ describe("create-termin route", () => {
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { slots: "Geben Sie mindestens zwei Zeitfenster an." } },
+        data: { errors: { slots: "Geben Sie mindestens ein Zeitfenster an." } },
       });
       expect(createDraftAppointment).not.toHaveBeenCalled();
       expect(getAppointment).not.toHaveBeenCalled();
+    });
+
+    it("names every problem at once when nothing was entered, the slots included", async () => {
+      const response = await callAction(action, {
+        request: post({
+          intent: "next",
+          aktenzeichen: "",
+          minDuration: "",
+          responseDeadlineDay: "",
+          responseDeadlineMonth: "",
+          responseDeadlineYear: "",
+        }),
+      });
+
+      expect(response).toMatchObject({
+        status: 400,
+        data: {
+          errors: {
+            aktenzeichen: "Geben Sie ein Aktenzeichen an.",
+            minDuration: "Geben Sie eine Mindestdauer an.",
+            slots: "Geben Sie mindestens ein Zeitfenster an.",
+            responseDeadline: "Geben Sie ein Rückmeldedatum an.",
+          },
+        },
+      });
+      expect(createDraftAppointment).not.toHaveBeenCalled();
+    });
+
+    it("checks the saved slots also when a field is wrong, without saving the draft", async () => {
+      vi.mocked(getAppointment).mockResolvedValue({
+        id: "d1",
+        status: "draft",
+        aktenzeichen: "A 1",
+        slots: [],
+      });
+
+      const response = await callAction(action, {
+        request: post({
+          intent: "next",
+          aktenzeichen: "",
+          minDuration: "abc",
+          appointmentId: "d1",
+          responseDeadlineDay: "32",
+        }),
+      });
+
+      expect(response).toMatchObject({
+        status: 400,
+        data: {
+          errors: {
+            aktenzeichen: "Geben Sie ein Aktenzeichen an.",
+            minDuration: "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30.",
+            slots: "Geben Sie mindestens ein Zeitfenster an.",
+            responseDeadline: "Geben Sie ein gültiges Datum an.",
+          },
+        },
+      });
+      expect(updateDraftDetails).not.toHaveBeenCalled();
     });
 
     it("flags a saved slot that lies in the past by now", async () => {

@@ -191,10 +191,9 @@ describe("validateCreateTermin", () => {
     it.each([
       ["no rows at all", []],
       ["only empty rows", [{ ...emptySlot }, { ...emptySlot }, { ...emptySlot }]],
-      ["a single valid row", [slotOn(), { ...emptySlot }]],
-    ])("requires at least two windows (%s)", (_name, slots) => {
+    ])("requires at least one window (%s)", (_name, slots) => {
       const errors = errorsOf(validate(slots));
-      expect(errors.slots).toBe("Geben Sie mindestens zwei Zeitfenster an.");
+      expect(errors.slots).toBe("Geben Sie mindestens ein Zeitfenster an.");
       expect(errors.rows).toEqual({});
     });
 
@@ -462,6 +461,10 @@ describe("validateCreateTermin", () => {
       expect(rows[2]?.overlap).toBe("Dieses Zeitfenster überschneidet sich mit Zeitfenster 1.");
     });
 
+    it("accepts a single valid window", () => {
+      expect(validate([slotOn(), { ...emptySlot }]).success).toBe(true);
+    });
+
     it("suppresses the count error because the overlap is reported instead", () => {
       const errors = errorsOf(validate([slotOn(), slotOn()]));
       expect(errors.slots).toBeUndefined();
@@ -477,7 +480,7 @@ describe("validateCreateTermin", () => {
   it("reports the Aktenzeichen together with a missing window count", () => {
     const errors = errorsOf(validate([], ""));
     expect(errors.aktenzeichen).toBe("Geben Sie ein Aktenzeichen an.");
-    expect(errors.slots).toBe("Geben Sie mindestens zwei Zeitfenster an.");
+    expect(errors.slots).toBe("Geben Sie mindestens ein Zeitfenster an.");
   });
 });
 

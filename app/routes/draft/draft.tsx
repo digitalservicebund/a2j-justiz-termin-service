@@ -1,3 +1,4 @@
+import { useRef } from "react";
 import { data, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 
 import {
@@ -27,6 +28,7 @@ import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { KernCell } from "~/components/shared/kern/KernTable";
+import { useScrollToFirstError } from "~/components/shared/use-scroll-to-first-error";
 import { holidayAt } from "~/core/domain/court/holidays.server";
 import { berlinDay } from "~/core/domain/time/time-zone";
 import { getDb } from "~/database/database";
@@ -57,7 +59,6 @@ import { beforeDeadline, deadlineDayOf, proposeResponseDeadline } from "./respon
 import {
   aktenzeichenProblem,
   MAX_SLOTS,
-  messages,
   parseMinDuration,
   parseResponseDeadline,
   responseDeadlineFieldNames,
@@ -189,14 +190,44 @@ export async function action({ request }: { request: Request }) {
       } satisfies ActionResult,
       { status: 400 },
     );
+  // Everything that keeps the draft from going on to the review, the saved slots included.
+  const reviewProblems = async (
+    minutes: number | null | undefined,
+    day: Temporal.PlainDate | null,
+  ) => {
+    const appointment = draftId ? await getAppointment(db, user.id, draftId) : undefined;
+    const result = validateCreateTermin(
+      {
+        aktenzeichen,
+        minDurationMinutes:
+          minutes === undefined ? (appointment?.minDurationMinutes ?? null) : minutes,
+        courtCode,
+        slots: appointment?.slots.map(rangeToSlot) ?? [],
+        responseDeadline: day,
+      },
+      { minDurationRequired: minDurationEnabled },
+    );
+    return result.success ? undefined : result.errors;
+  };
   if (problem || duration.problem !== undefined || deadline.problem !== undefined) {
+    if (!final) {
+      return rejected({
+        aktenzeichen: problem,
+        minDuration: duration.problem,
+        responseDeadline: deadline.problem,
+      });
+    }
+    // "Weiter" names every problem at once, the slots included. For a field that could not be
+    // read, its own message wins over what the check makes of it.
+    const errors = await reviewProblems(
+      duration.problem === undefined ? duration.minutes : undefined,
+      deadline.problem === undefined ? deadline.day : null,
+    );
     return rejected({
-      aktenzeichen: problem,
-      minDuration: duration.problem,
-      // A missing Rückmeldedatum is named together with the other problems.
-      responseDeadline:
-        deadline.problem ??
-        (final && deadline.day === null ? messages.responseDeadlineRequired : undefined),
+      ...errors,
+      aktenzeichen: problem ?? errors?.aktenzeichen,
+      minDuration: duration.problem ?? errors?.minDuration,
+      responseDeadline: deadline.problem ?? errors?.responseDeadline,
     });
   }
 
@@ -235,29 +266,8 @@ export async function action({ request }: { request: Request }) {
       if (!(await deleteDraftParticipant(db, user.id, id, submitted.id))) throw notFound();
       return redirect(draftPath(id));
     case "next": {
-      const appointment = id ? await getAppointment(db, user.id, id) : undefined;
-      const result = validateCreateTermin(
-        {
-          aktenzeichen,
-          minDurationMinutes:
-            duration.minutes === undefined
-              ? (appointment?.minDurationMinutes ?? null)
-              : duration.minutes,
-          courtCode,
-          slots: appointment?.slots.map(rangeToSlot) ?? [],
-          responseDeadline: deadline.day,
-        },
-        { minDurationRequired: minDurationEnabled },
-      );
-      if (!result.success) {
-        const { errors } = result;
-        return data(
-          { aktenzeichen, minDuration, responseDeadline, errors } satisfies ActionResult,
-          {
-            status: 400,
-          },
-        );
-      }
+      const errors = await reviewProblems(duration.minutes, deadline.day);
+      if (errors) return rejected(errors);
       return redirect(confirmDraftPath(id));
     }
   }
@@ -282,11 +292,13 @@ export default function CreateTermin() {
   const slots = draft?.slots ?? [];
   const participants = draft?.participants ?? [];
   const rowErrors = (index: number) => Object.values(errors?.rows[index] ?? {});
+  const form = useRef<HTMLFormElement>(null);
+  useScrollToFirstError(form, errors);
 
   return (
     <AppShell user={user} breadcrumbs={createTerminBreadcrumbs}>
       <FlowPage width="content" spacing="form">
-        <FormStack method="post" noValidate>
+        <FormStack method="post" noValidate ref={form}>
           {/* Pressing Enter in a field submits the first button, which has to be "Weiter". */}
           <button
             type="submit"

@@ -157,7 +157,6 @@ describe("create-termin confirm route", () => {
         { responseDeadline: Temporal.PlainDate.from("2020-01-02") },
       ],
       ["has a time slot that is shorter than the minimum duration", { minDurationMinutes: 91 }],
-      ["has only one time slot", { slots: completeDraft.slots.slice(0, 1) }],
       ["has no time slot", { slots: [] }],
       [
         "has a time slot in the past",
@@ -268,7 +267,7 @@ describe("create-termin confirm route", () => {
     it("does not publish a draft that is no longer complete, but sends it back to the form", async () => {
       vi.mocked(getAppointment).mockResolvedValue({
         ...completeDraft,
-        slots: completeDraft.slots.slice(1),
+        slots: [],
       });
 
       const response = await callAction(action, { request: postRequest("create"), params });

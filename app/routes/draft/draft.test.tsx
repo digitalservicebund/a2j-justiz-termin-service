@@ -1,7 +1,7 @@
 import { render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from "vitest";
 
 import { berlinInstant } from "~/core/domain/time/time-zone";
 
@@ -310,6 +310,33 @@ describe("CreateTermin form", () => {
     expect(screen.queryByRole("button", { name: "Person hinzufügen" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Zeitfenster hinzufügen" })).toBeEnabled();
     expect(screen.getByRole("button", { name: "Abbrechen" })).toBeInTheDocument();
+  });
+
+  it("brings the first problem into view and focuses its field when Weiter finds problems", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    onTestFinished(() => scroll.mockRestore());
+    renderPage();
+
+    await screen.findByRole("textbox", { name: "Aktenzeichen" });
+    await user().click(screen.getByRole("button", { name: "Weiter" }));
+
+    expect(await screen.findByText("Geben Sie mindestens ein Zeitfenster an.")).toBeVisible();
+    const aktenzeichen = screen.getByRole("textbox", { name: "Aktenzeichen" });
+    expect(aktenzeichen).toHaveFocus();
+    expect(scroll.mock.contexts).toEqual([aktenzeichen]);
+  });
+
+  it("brings the message about the slots into view when only they are wrong", async () => {
+    const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
+    onTestFinished(() => scroll.mockRestore());
+    seedDraft("A 1", []);
+    renderPage("/overview/new?entwurf=abc");
+
+    await screen.findByRole("textbox", { name: "Aktenzeichen" });
+    await user().click(screen.getByRole("button", { name: "Weiter" }));
+
+    const message = await screen.findByText("Geben Sie mindestens ein Zeitfenster an.");
+    expect(scroll.mock.contexts).toEqual([message.closest(".kern-error")]);
   });
 
   it("lists the saved time slots with edit, copy and delete actions", async () => {

@@ -17,7 +17,7 @@ import {
   test,
 } from "./fixtures.ts";
 
-const TOO_FEW = "Geben Sie mindestens zwei Zeitfenster an.";
+const TOO_FEW = "Geben Sie mindestens ein Zeitfenster an.";
 
 // The court of the judge in these tests.
 const COURT_CODE = "B2402";
@@ -322,6 +322,7 @@ test("the form shows what is missing and keeps what was typed", async ({ page })
   await page.getByRole("button", { name: "Weiter" }).click();
 
   await expect(page.getByText("Geben Sie ein Aktenzeichen an.")).toBeVisible();
+  await expect(page.getByText(TOO_FEW)).toBeVisible();
   await expect(page).toHaveURL(/\/overview\/new$/);
 
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
@@ -365,18 +366,12 @@ test("without the pilot feature the form does not ask for a minimum duration, bu
   expect(min_duration_minutes).toBe(90);
 });
 
-test("one time slot is not enough", async ({ page }) => {
+test("one time slot is enough", async ({ page }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
   await addSlot(page, nextWeek[0]!);
 
   await page.getByRole("button", { name: "Weiter" }).click();
 
-  await expect(page.getByText(TOO_FEW)).toBeVisible();
-  await expect(slotRows(page)).toHaveCount(1);
-
-  // A second valid window resolves it.
-  await addSlot(page, nextWeek[1]!);
-  await page.getByRole("button", { name: "Weiter" }).click();
   await expect(page).toHaveURL(/\/confirm$/);
 });
 
@@ -472,16 +467,15 @@ test("a time slot can be edited, copied and deleted", async ({ page, db }) => {
   expect(await slotCount(db, id)).toBe(2);
 });
 
-test("a slot can be deleted below two, but then the form cannot continue", async ({ page }) => {
+test("the last slot can be deleted, but then the form cannot continue", async ({ page }) => {
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
   await addSlot(page, nextWeek[0]!);
-  await addSlot(page, nextWeek[1]!);
 
   await slotRows(page)
     .first()
     .getByRole("button", { name: /löschen$/ })
     .click();
-  await expect(slotRows(page)).toHaveCount(1);
+  await expect(slotRows(page)).toHaveText(["Sie haben keine Zeitfenster hinzugefügt."]);
   await page.getByRole("button", { name: "Weiter" }).click();
 
   await expect(page.getByText(TOO_FEW)).toBeVisible();
@@ -591,7 +585,7 @@ test("a draft without an Aktenzeichen is still named in the overview", async ({ 
 });
 
 test("an incomplete draft cannot be reviewed or published", async ({ page, db }) => {
-  const id = await seedDraft(db, "574 C 65412/26", 1);
+  const id = await seedDraft(db, "574 C 65412/26", 0);
 
   await page.goto(`${BASE_PATH}/overview/${id}/confirm`);
   await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));

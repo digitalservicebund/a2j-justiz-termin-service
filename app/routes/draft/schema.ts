@@ -11,7 +11,7 @@ import { formatCalendarDate, formatTimeOfDay } from "~/core/domain/time/format";
 import { minutesBetween, parseTimeOfDay } from "~/core/domain/time/time-of-day";
 import { berlinDay, checkBerlinTime, type BerlinTimeKind } from "~/core/domain/time/time-zone";
 
-export const MIN_SLOTS = 2;
+export const MIN_SLOTS = 1;
 export const MAX_SLOTS = 20;
 const MAX_AKTENZEICHEN_LENGTH = 50;
 // A time slot lies within one day, so it is at most 23 hours and 59 minutes long.
@@ -40,7 +40,7 @@ export const messages = {
   // On the page of a single time slot there is no row number to point to.
   overlapWith: (when: string) =>
     `Dieses Zeitfenster überschneidet sich mit dem Zeitfenster ${when}.`,
-  tooFewSlots: "Geben Sie mindestens zwei Zeitfenster an.",
+  tooFewSlots: "Geben Sie mindestens ein Zeitfenster an.",
   tooManySlots: `Geben Sie höchstens ${MAX_SLOTS} Zeitfenster an.`,
   responseDeadlineRequired: "Geben Sie ein Rückmeldedatum an.",
   responseDeadlinePast: "Das Rückmeldedatum darf nicht in der Vergangenheit liegen.",
