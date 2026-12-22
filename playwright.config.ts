@@ -66,6 +66,7 @@ export default defineConfig({
     // what a flaky test did. Only retries are recorded, so a run without retries pays nothing.
     screenshot: "only-on-failure",
     video: "on-all-retries",
+    // As Traefik sets it. The fixtures give every test an address of its own (e2e/fixtures.ts).
     extraHTTPHeaders: { Origin: baseURL, "X-Forwarded-For": "198.18.0.1" },
   },
   projects: [

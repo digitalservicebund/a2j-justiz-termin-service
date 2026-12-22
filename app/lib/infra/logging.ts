@@ -96,6 +96,7 @@ export const log: Logger = await createAppLogger();
 export type AuditEvent =
   | "auth.magic-link-sent"
   | "auth.magic-link-refused"
+  | "auth.magic-link-throttled"
   | "auth.signed-in"
   | "auth.sign-in-failed"
   | "auth.signed-out"

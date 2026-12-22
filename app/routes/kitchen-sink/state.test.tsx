@@ -63,7 +63,7 @@ describe("kitchen-sink state", () => {
 
   it("renders the page with the state's action data", async () => {
     await renderState("startseite", "link-gesendet");
-    expect(screen.getByText(/Ihr Anmelde-Link wurde versendet/)).toBeVisible();
+    expect(screen.getByText(/erhalten Sie in Kürze einen Anmelde-Link/)).toBeVisible();
   });
 
   it("renders a validation error from the state's action data", async () => {
@@ -73,7 +73,7 @@ describe("kitchen-sink state", () => {
 
   it("renders the page without action data when the state has none", async () => {
     await renderState("startseite", "abgemeldet");
-    expect(screen.queryByText(/Ihr Anmelde-Link wurde versendet/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/erhalten Sie in Kürze einen Anmelde-Link/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Anmelden" })).toBeVisible();
   });
 });

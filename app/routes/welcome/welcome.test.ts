@@ -6,10 +6,11 @@ import { logAudit } from "~/lib/infra/logging";
 
 import { action } from "./welcome";
 
-const { handler, canSignIn } = vi.hoisted(() => ({ handler: vi.fn(), canSignIn: vi.fn() }));
-vi.mock("~/lib/auth/auth.server", () => ({ getAuth: () => ({ handler }) }));
-vi.mock("~/adapters/users/users.server", () => ({ canSignIn }));
-vi.mock("~/database/database", () => ({ getDb: () => ({}) }));
+const { handler } = vi.hoisted(() => ({ handler: vi.fn() }));
+vi.mock("~/lib/auth/auth.server", () => ({
+  getAuth: () => ({ handler }),
+  RATE_LIMITED_ERROR: "RATE_LIMITED",
+}));
 vi.mock("~/lib/infra/logging", async () => (await import("~tests/logging")).loggingMock());
 
 function request(values: Record<string, string>) {
@@ -23,7 +24,6 @@ function request(values: Record<string, string>) {
 describe("login action", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    canSignIn.mockResolvedValue(true);
   });
 
   it("rejects the old role-picker login and invalid email addresses", async () => {
@@ -39,7 +39,6 @@ describe("login action", () => {
         data: { invalidEmail: true },
       });
     }
-    expect(canSignIn).not.toHaveBeenCalled();
     expect(handler).not.toHaveBeenCalled();
   });
 
@@ -49,15 +48,32 @@ describe("login action", () => {
     });
   });
 
-  it("rejects addresses that may not sign in without sending a link", async () => {
-    canSignIn.mockResolvedValue(false);
-    expect(await action({ request: request({ email: " Person@Example.com " }) })).toMatchObject({
-      init: { status: 403 },
-      data: { notAllowed: true, email: " Person@Example.com " },
+  it("leaves to Better Auth whether a link goes out, so every address gets the same answer", async () => {
+    // Better Auth answers alike whether it sent a link or refused the address (auth.server.ts).
+    handler.mockResolvedValue(Response.json({ status: true }));
+    for (const email of ["person@example.org", "person@example.com"]) {
+      expect(await action({ request: request({ email }) })).toEqual(
+        expect.objectContaining({ init: null, data: { sent: true, email } }),
+      );
+    }
+    expect(handler).toHaveBeenCalledTimes(2);
+    expect(logAudit).not.toHaveBeenCalled();
+  });
+
+  it("says so and records it when the requests from the IP address ran out", async () => {
+    handler.mockResolvedValue(Response.json({ message: "Too many requests." }, { status: 429 }));
+    expect(await action({ request: request({ email: "person@example.com" }) })).toMatchObject({
+      init: { status: 429 },
+      data: {
+        error:
+          "Es wurden zu viele Anfragen gestellt. Bitte versuchen Sie es in einigen Minuten erneut.",
+        email: "person@example.com",
+      },
     });
-    expect(canSignIn).toHaveBeenCalledWith({}, "person@example.com");
-    expect(handler).not.toHaveBeenCalled();
-    expect(logAudit).toHaveBeenCalledWith("auth.magic-link-refused", { actorId: "anonymous" });
+    expect(logAudit).toHaveBeenCalledWith("auth.magic-link-throttled", {
+      actorId: "anonymous",
+      limit: "ip",
+    });
   });
 
   it("forwards normalized email and origin through the HTTP handler", async () => {

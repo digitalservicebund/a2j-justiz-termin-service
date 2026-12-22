@@ -4,17 +4,21 @@ import { magicLink } from "better-auth/plugins";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { allLogged } from "~tests/logging";
 
+import { addressKey } from "../../adapters/users/magic-link-throttle.server.ts";
+import { settleBackgroundTasks } from "../infra/background-tasks.ts";
 import { requireEnv } from "../infra/env.ts";
 import { log, logAudit } from "../infra/logging.ts";
 import { getAuth } from "./auth.server.ts";
 
-const { canSignIn, findUserIdByEmail, signupCourtOf, sendMail, close } = vi.hoisted(() => ({
-  canSignIn: vi.fn(),
-  findUserIdByEmail: vi.fn(),
-  signupCourtOf: vi.fn(),
-  sendMail: vi.fn(),
-  close: vi.fn(),
-}));
+const { canSignIn, findUserIdByEmail, signupCourtOf, sendMail, close, takeMagicLinkAllowance } =
+  vi.hoisted(() => ({
+    canSignIn: vi.fn(),
+    findUserIdByEmail: vi.fn(),
+    signupCourtOf: vi.fn(),
+    sendMail: vi.fn(),
+    close: vi.fn(),
+    takeMagicLinkAllowance: vi.fn(),
+  }));
 
 vi.mock("better-auth", () => ({ betterAuth: vi.fn((options) => ({ options })) }));
 vi.mock("better-auth/plugins", () => ({
@@ -22,6 +26,10 @@ vi.mock("better-auth/plugins", () => ({
 }));
 vi.mock("../../database/database.ts", () => ({ getDb: () => ({ name: "db" }) }));
 vi.mock("../../adapters/users/users.server.ts", () => ({ canSignIn, findUserIdByEmail }));
+vi.mock("../../adapters/users/magic-link-throttle.server.ts", async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  takeMagicLinkAllowance,
+}));
 vi.mock("../../adapters/users/allowed-domains.server.ts", () => ({
   signupCourtOf,
 }));
@@ -37,8 +45,17 @@ const options = vi.mocked(betterAuth).mock.calls[0]![0]!;
 const plugin = vi.mocked(magicLink).mock.calls[0]![0];
 const environmentReads = vi.mocked(requireEnv).mock.calls.map(([name]) => name);
 
+// sendMagicLink returns before the mail is sent; this waits for it.
+async function requestLink(email: string) {
+  await plugin.sendMagicLink({ email, url: "http://localhost/link", token: "test" });
+  expect(await settleBackgroundTasks(1000)).toBe(0);
+}
+
 describe("magic-link configuration", () => {
-  beforeEach(() => vi.clearAllMocks());
+  beforeEach(() => {
+    vi.clearAllMocks();
+    takeMagicLinkAllowance.mockResolvedValue(true);
+  });
 
   it("uses BASE_URL as the canonical auth origin", () => {
     expect(environmentReads).toEqual(["BASE_URL"]);
@@ -60,28 +77,76 @@ describe("magic-link configuration", () => {
     expect(plugin).toMatchObject({ storeToken: "hashed", expiresIn: 300 });
     expect(options.user?.additionalFields?.roles).toMatchObject({ type: "string[]", input: false });
     expect(options.session?.cookieCache?.enabled).toBe(false);
-    expect(options.rateLimit).toEqual({ enabled: false });
+  });
+
+  it("limits requests per IP address in the database, generously for the magic link", () => {
+    expect(options.rateLimit).toEqual({
+      enabled: true,
+      storage: "database",
+      customRules: {
+        "/sign-in/magic-link": { window: 600, max: 20 },
+        "/magic-link/verify": { window: 60, max: 20 },
+      },
+    });
   });
 
   it("never sends email to an address outside the user list and allowed domains", async () => {
     canSignIn.mockResolvedValue(false);
+    await requestLink("unknown@example.com");
+    expect(sendMail).not.toHaveBeenCalled();
+    expect(logAudit).toHaveBeenCalledWith("auth.magic-link-refused", { actorId: "anonymous" });
+  });
+
+  it("counts every address against its limit, keyed by an HMAC of the address", async () => {
+    canSignIn.mockResolvedValue(false);
+    await requestLink(" Unknown@Example.com ");
+    const key = addressKey("unknown@example.com", "sender@example.com");
+    expect(takeMagicLinkAllowance).toHaveBeenCalledWith({ name: "db" }, key);
+    expect(key).not.toContain("example");
+    expect(key).not.toBe(addressKey("unknown@example.com", "another secret"));
+  });
+
+  it("sends no mail once the address reached its limit, and records that", async () => {
+    canSignIn.mockResolvedValue(true);
+    takeMagicLinkAllowance.mockResolvedValue(false);
+    await requestLink("known@example.com");
+    expect(canSignIn).not.toHaveBeenCalled();
+    expect(sendMail).not.toHaveBeenCalled();
+    expect(logAudit).toHaveBeenCalledWith("auth.magic-link-throttled", {
+      actorId: "anonymous",
+      limit: "email",
+    });
+    expect(allLogged(log, logAudit)).not.toContain("known@example.com");
+  });
+
+  it("returns before the mail is sent, so the answer does not show whether one goes out", async () => {
+    canSignIn.mockResolvedValue(true);
+    findUserIdByEmail.mockResolvedValue("user-1");
+    const gate: { open?: () => void } = {};
+    sendMail.mockReturnValue(
+      new Promise<void>((resolve) => {
+        gate.open = resolve;
+      }),
+    );
     await plugin.sendMagicLink({
-      email: "unknown@example.com",
+      email: "known@example.com",
       url: "http://localhost/link",
       token: "test",
     });
-    expect(sendMail).not.toHaveBeenCalled();
-    expect(logAudit).toHaveBeenCalledWith("auth.magic-link-refused", { actorId: "anonymous" });
+    await vi.waitFor(() => expect(sendMail).toHaveBeenCalled());
+    expect(logAudit).not.toHaveBeenCalledWith("auth.magic-link-sent", expect.anything());
+    gate.open!();
+    expect(await settleBackgroundTasks(1000)).toBe(0);
+    expect(logAudit).toHaveBeenCalledWith("auth.magic-link-sent", {
+      actorId: "user-1",
+      variant: "login",
+    });
   });
 
   it("normalizes the address and emails it when sign-in is allowed", async () => {
     canSignIn.mockResolvedValue(true);
     findUserIdByEmail.mockResolvedValue("user-1");
-    await plugin.sendMagicLink({
-      email: "Known@Example.com",
-      url: "http://localhost/link",
-      token: "test",
-    });
+    await requestLink("Known@Example.com");
     expect(canSignIn).toHaveBeenCalledWith({ name: "db" }, "Known@Example.com");
     expect(sendMail).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -102,11 +167,7 @@ describe("magic-link configuration", () => {
   it("sends the verification mail to an address without an account", async () => {
     canSignIn.mockResolvedValue(true);
     findUserIdByEmail.mockResolvedValue(undefined);
-    await plugin.sendMagicLink({
-      email: "new@example.com",
-      url: "http://localhost/link",
-      token: "test",
-    });
+    await requestLink("new@example.com");
     expect(sendMail).toHaveBeenCalledWith(
       expect.objectContaining({ subject: "Verifizieren Sie Ihre E-Mail-Adresse" }),
     );
@@ -116,21 +177,16 @@ describe("magic-link configuration", () => {
     });
   });
 
-  it("surfaces mail delivery failures and closes the transport", async () => {
+  it("logs mail delivery failures, as nobody waits for them, and closes the transport", async () => {
     canSignIn.mockResolvedValue(true);
     sendMail.mockRejectedValue(new Error("SMTP unavailable"));
-    await expect(
-      plugin.sendMagicLink({
-        email: "known@example.com",
-        url: "http://localhost/link",
-        token: "test",
-      }),
-    ).rejects.toThrow("SMTP unavailable");
+    await requestLink("known@example.com");
     expect(logAudit).not.toHaveBeenCalled();
     expect(log.error).toHaveBeenCalledWith(
       { err: expect.any(Error) },
       "failed to send magic-link email",
     );
+    expect(log.error).toHaveBeenCalledWith({ err: expect.any(Error) }, "magic link not sent");
     expect(close).toHaveBeenCalledOnce();
   });
 });

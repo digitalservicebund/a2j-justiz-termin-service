@@ -4,10 +4,15 @@ import { allLogged } from "~tests/logging";
 
 import { log, logAudit } from "~/lib/infra/logging";
 
-import { loader } from "./auth";
+import { action, loader } from "./auth";
 
 const { handler } = vi.hoisted(() => ({ handler: vi.fn() }));
-vi.mock("~/lib/auth/auth.server", () => ({ getAuth: () => ({ handler }) }));
+vi.mock("~/lib/auth/auth.server", () => ({
+  getAuth: () => ({ handler }),
+  MAGIC_LINK_REQUEST_PATH: "/sign-in/magic-link",
+  MAGIC_LINK_VERIFY_PATH: "/magic-link/verify",
+  RATE_LIMITED_ERROR: "RATE_LIMITED",
+}));
 vi.mock("~/lib/infra/logging", async () => (await import("~tests/logging")).loggingMock());
 
 const VERIFY = "http://localhost/verhandlungstermin-finder/api/auth/magic-link/verify?token=t-1";
@@ -56,6 +61,42 @@ describe("auth route", () => {
       ),
     );
     await loader({ request: new Request(VERIFY) });
+    expect(logAudit).not.toHaveBeenCalled();
+  });
+
+  it("sends a link opened too often from one IP address to the start page, which says so", async () => {
+    handler.mockResolvedValue(Response.json({ message: "Too many requests." }, { status: 429 }));
+    const response = await loader({ request: new Request(VERIFY) });
+    expect(response.status).toBe(302);
+    // React Router puts the base path in front.
+    expect(response.headers.get("Location")).toBe("/?error=RATE_LIMITED");
+    expect(logAudit).toHaveBeenCalledWith("auth.magic-link-throttled", {
+      actorId: "anonymous",
+      limit: "ip",
+    });
+    expect(logAudit).not.toHaveBeenCalledWith("auth.sign-in-failed", expect.anything());
+  });
+
+  it("records a request for a link that the IP address may not make any more", async () => {
+    const tooMany = Response.json({ message: "Too many requests." }, { status: 429 });
+    handler.mockResolvedValue(tooMany);
+    const request = new Request(
+      "http://localhost/verhandlungstermin-finder/api/auth/sign-in/magic-link",
+      { method: "POST" },
+    );
+    expect(await action({ request })).toBe(tooMany);
+    expect(logAudit).toHaveBeenCalledWith("auth.magic-link-throttled", {
+      actorId: "anonymous",
+      limit: "ip",
+    });
+  });
+
+  it("records nothing when another endpoint answers 429", async () => {
+    handler.mockResolvedValue(Response.json(null, { status: 429 }));
+    const request = new Request("http://localhost/verhandlungstermin-finder/api/auth/sign-out", {
+      method: "POST",
+    });
+    await action({ request });
     expect(logAudit).not.toHaveBeenCalled();
   });
 

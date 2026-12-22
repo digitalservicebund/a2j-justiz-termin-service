@@ -17,7 +17,7 @@ test("the kitchen sink lists the states of a page and opens one with its fixture
 
 test("a state that a form submission leads to renders its action data", async ({ page }) => {
   await page.goto(`${BASE_PATH}/kitchen-sink/startseite/link-gesendet`);
-  await expect(page.getByText(/Ihr Anmelde-Link wurde versendet/)).toBeVisible();
+  await expect(page.getByText(/erhalten Sie in Kürze einen Anmelde-Link/)).toBeVisible();
 });
 
 test("the kitchen sink lists the e-mails and previews each variant", async ({ page }) => {

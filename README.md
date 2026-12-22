@@ -525,13 +525,23 @@ API on port **8065** puts mails in and shows what is left:
 Better Auth stores users, sessions, accounts, and hashed magic-link tokens
 in PostgreSQL. The existing SMTP transport sends the links. The public
 `/api/auth/*` endpoint and the login form both only serve provisioned users and
-addresses on an allowed domain (see below). The login form tells other addresses
-that they are not allowed; the API answers every address the same way and sends
-no email. Links expire after
+addresses on an allowed domain (see below). Both answer every valid address the same
+way and send no email to the others, so nobody can find out which addresses may sign
+in. The email goes out in the background, so the answer is not slower for addresses
+that get one; the server waits for it when it shuts down. Links expire after
 5 minutes and can only be used once; sessions last 24 hours.
-IP-based rate limiting is explicitly disabled. Better Auth 1.7.10's magic-link
-plugin has no built-in per-email resend cooldown; email throttling is not
-currently implemented.
+
+Requests for a link are rate-limited ([ADR 16](doc/adr/0016-rate-limit-magic-links-per-address-and-ip.md)):
+
+| Limit                    | Value             | When it is reached                                      |
+| ------------------------ | ----------------- | ------------------------------------------------------- |
+| Links per e-mail address | 5 per 15 minutes  | No email, but the same answer as always                 |
+| Link requests per IP     | 20 per 10 minutes | 429, the form shows "Zu viele Anfragen"                 |
+| Link clicks per IP       | 20 per minute     | Back to the start page, which shows "Zu viele Anfragen" |
+
+The counters are in two `UNLOGGED` tables: Better Auth's `rateLimit` per IP address
+and path, and `magic_link_throttle` per address, which holds an HMAC of the address.
+Each reached limit is logged as `auth.magic-link-throttled`.
 
 ### Configuration
 
@@ -782,7 +792,7 @@ The app writes one JSON object per line to stdout with [pino](https://getpino.io
 - **Fields:** `level` (as a name), `time` (ISO-8601) and `msg` on every line. Ids are separate fields in camelCase (`appointmentId`, `participantId`, `userId`, `correlationId`), never part of `msg`.
 - **Request id:** every request gets the ingress's `X-Request-Id`, or a new UUID, and sends it back in the same header. Every line logged while a request is handled carries it as `requestId`, so `{app="…"} | json | requestId="…"` shows everything that happened in one request.
 - **Access log:** [pino-http](https://github.com/pinojs/pino-http) writes one line per request in production (`requestId`, `method`, `route`, `status`, `responseTimeMs`, `contentLength`). `route` is the matched React Router pattern (`/anfrage/:token`), never the path, so tokens, ids and query strings stay out; it is `null` for paths without a route. Successful health checks are left out.
-- **Audit trail:** actions of users, administrators and the system are logged with `logAudit()` and carry `audit: true`, an `event` (`appointment.confirmed`, `user.deleted`, …) and an `actorId` (a user or participant id, `system`, `cli`, or `anonymous` for someone who is not signed in). Every e-mail the app sends, except the magic link for signing in, is recorded as `email.sent` with its `kind` and `status` (`sent` or `failed`), with ids only. Sign-in is recorded as `auth.*` events: `auth.magic-link-sent` and `auth.magic-link-refused` for a requested link, `auth.signed-in` and `auth.sign-in-failed` (with Better Auth's error code) for a clicked one, `auth.signed-out`, and `auth.access-denied` with the `requiredRole` when a signed-in user opens a page their roles do not allow. Query them with `| json | audit="true"`.
+- **Audit trail:** actions of users, administrators and the system are logged with `logAudit()` and carry `audit: true`, an `event` (`appointment.confirmed`, `user.deleted`, …) and an `actorId` (a user or participant id, `system`, `cli`, or `anonymous` for someone who is not signed in). Every e-mail the app sends, except the magic link for signing in, is recorded as `email.sent` with its `kind` and `status` (`sent` or `failed`), with ids only. Sign-in is recorded as `auth.*` events: `auth.magic-link-sent`, `auth.magic-link-refused` and `auth.magic-link-throttled` (with the `limit` that was reached, `email` or `ip`) for a requested link, `auth.signed-in` and `auth.sign-in-failed` (with Better Auth's error code) for a clicked one, `auth.signed-out`, and `auth.access-denied` with the `requiredRole` when a signed-in user opens a page their roles do not allow. Query them with `| json | audit="true"`.
 - **Errors:** loaders, actions and rendering report errors through `handleError` in `app/entry.server.tsx`. Uncaught exceptions and unhandled rejections are logged as `fatal`, then the process exits and Kubernetes restarts the pod.
 - **No personal data:** logs hold opaque ids only, never e-mail addresses, names, SAFE-IDs, tokens, links, cookies or IP addresses. As a safety net, `logging.ts` redacts known keys (`email`, `token`, `safeId`, …), logs only the type, message, code, stack and cause of errors, and replaces e-mail addresses in them.
 

@@ -2,7 +2,6 @@ import { data, Link, redirect, useActionData, useLoaderData } from "react-router
 import { z } from "zod";
 
 import { getSessionUser } from "~/adapters/session/session";
-import { canSignIn } from "~/adapters/users/users.server";
 import { A2JInlineNotice } from "~/components/shared/a2j/A2JInlineNotice";
 import { AppShell } from "~/components/shared/AppShell";
 import { PageSection } from "~/components/shared/DefaultPage";
@@ -14,17 +13,23 @@ import { KernLink } from "~/components/shared/kern/KernLink";
 import { KernStack } from "~/components/shared/kern/KernStack";
 import { LoginForm } from "~/components/shared/LoginForm";
 import { Step } from "~/components/shared/NextSteps";
-import { getDb } from "~/database/database";
-import { getAuth } from "~/lib/auth/auth.server";
+import { getAuth, RATE_LIMITED_ERROR } from "~/lib/auth/auth.server";
 import { ANONYMOUS_ACTOR, log, logAudit } from "~/lib/infra/logging";
 import { AUTH_BASE_PATH, BASE_PATH } from "~/lib/web/base-path";
 import { OVERVIEW_PATH } from "~/lib/web/paths";
 
 import "./welcome.css";
 
+// Shown when an IP address reached a rate limit of the sign-in (ADR 16).
+const TOO_MANY_REQUESTS =
+  "Es wurden zu viele Anfragen gestellt. Bitte versuchen Sie es in einigen Minuten erneut.";
+
 export async function loader({ request }: { request: Request }) {
   const user = await getSessionUser(request);
-  return { user, invalidLink: new URL(request.url).searchParams.has("error") };
+  const error = new URL(request.url).searchParams.get("error");
+  // routes/auth.ts sends a magic link that was clicked too often from one address here.
+  if (error === RATE_LIMITED_ERROR) return { user, invalidLink: false, tooManyRequests: true };
+  return { user, invalidLink: error !== null, tooManyRequests: false };
 }
 
 export async function action({ request }: { request: Request }) {
@@ -44,10 +49,8 @@ export async function action({ request }: { request: Request }) {
   const submitted = String(formData.get("email") ?? "");
   const result = z.string().trim().toLowerCase().pipe(z.email()).safeParse(submitted);
   if (!result.success) return data({ invalidEmail: true, email: submitted }, { status: 400 });
-  if (!(await canSignIn(getDb(), result.data))) {
-    logAudit("auth.magic-link-refused", { actorId: ANONYMOUS_ACTOR });
-    return data({ notAllowed: true, email: submitted }, { status: 403 });
-  }
+  // Better Auth decides whether a mail goes out (auth.server.ts), and the answer is the same
+  // either way, so nobody can find out here which addresses may sign in.
   const headers = new Headers(request.headers);
   headers.set("Content-Type", "application/json");
   headers.delete("Content-Length");
@@ -62,6 +65,10 @@ export async function action({ request }: { request: Request }) {
       }),
     }),
   );
+  if (response.status === 429) {
+    logAudit("auth.magic-link-throttled", { actorId: ANONYMOUS_ACTOR, limit: "ip" });
+    return data({ error: TOO_MANY_REQUESTS, email: submitted }, { status: 429 });
+  }
   if (!response.ok) {
     log.error({ status: response.status }, "magic-link request failed");
     return data(
@@ -85,7 +92,7 @@ const steps = [
 const CONTACT_EMAIL = "a2j-jts@digitalservice.bund.de";
 
 export default function Welcome() {
-  const { user, invalidLink } = useLoaderData<typeof loader>();
+  const { user, invalidLink, tooManyRequests } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   return (
     <AppShell className="welcome" user={user ?? undefined} showLanguageLinks breadcrumbs={[]}>
@@ -117,6 +124,13 @@ export default function Welcome() {
                     message="Fordern Sie einen neuen Anmelde-Link an. Ihr Anmelde-Link ist nur 5 Minuten gültig und kann nur einmal verwendet werden."
                   />
                 )}
+                {tooManyRequests && !result && (
+                  <KernAlert
+                    type="error"
+                    title="Anmeldung nicht möglich"
+                    message={TOO_MANY_REQUESTS}
+                  />
+                )}
                 {result && "error" in result && (
                   <KernAlert type="error" title="Anmeldung nicht möglich" message={result.error} />
                 )}
@@ -124,18 +138,19 @@ export default function Welcome() {
                   submitLabel={invalidLink ? "Anmelde-Link anfordern" : undefined}
                   email={result?.email}
                   sent={result !== undefined && "sent" in result}
+                  sentNote={
+                    <>
+                      Während der Pilotierung können nur ausgewählte Gerichte den Onlinedienst
+                      nutzen. Melden Sie sich bei Interesse unter:{" "}
+                      <a className="kern-link" href={`mailto:${CONTACT_EMAIL}`}>
+                        {CONTACT_EMAIL}
+                      </a>
+                    </>
+                  }
                   error={
-                    result && "invalidEmail" in result ? (
-                      "Bitte geben Sie eine gültige E‑Mail-Adresse ein."
-                    ) : result && "notAllowed" in result ? (
-                      <>
-                        Während der Pilotierung können nur ausgewählte Gerichte den Onlinedienst
-                        nutzen. Melden Sie sich bei Interesse unter: <br />
-                        <a className="kern-link" href={`mailto:${CONTACT_EMAIL}`}>
-                          {CONTACT_EMAIL}
-                        </a>
-                      </>
-                    ) : undefined
+                    result && "invalidEmail" in result
+                      ? "Bitte geben Sie eine gültige E‑Mail-Adresse ein."
+                      : undefined
                   }
                 />
               </>

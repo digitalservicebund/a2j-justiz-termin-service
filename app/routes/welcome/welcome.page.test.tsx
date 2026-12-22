@@ -7,9 +7,10 @@ import { getSessionUser } from "~/adapters/session/session";
 import Welcome, { loader } from "./welcome";
 
 vi.mock("~/adapters/session/session", () => ({ getSessionUser: vi.fn() }));
-vi.mock("~/adapters/users/users.server", () => ({ canSignIn: vi.fn() }));
-vi.mock("~/database/database", () => ({ getDb: () => ({}) }));
-vi.mock("~/lib/auth/auth.server", () => ({ getAuth: () => ({ handler: vi.fn() }) }));
+vi.mock("~/lib/auth/auth.server", () => ({
+  getAuth: () => ({ handler: vi.fn() }),
+  RATE_LIMITED_ERROR: "RATE_LIMITED",
+}));
 vi.mock("~/lib/infra/logging", async () => (await import("~tests/logging")).loggingMock());
 
 async function renderPage(url = "/") {
@@ -116,6 +117,16 @@ describe("Welcome", () => {
     await renderPage("/?error=INVALID_TOKEN");
     expect(screen.getByRole("button", { name: "Anmelde-Link anfordern" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Anmelden" })).not.toBeInTheDocument();
+  });
+
+  it("says so when a sign-in link was opened too often from one address", async () => {
+    await renderPage("/?error=RATE_LIMITED");
+    const alert = screen.getByRole("alert");
+    expect(alert).toHaveTextContent(
+      "Es wurden zu viele Anfragen gestellt. Bitte versuchen Sie es in einigen Minuten erneut.",
+    );
+    expect(screen.queryByText("Ihr Anmelde-Link ist abgelaufen.")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Anmelden" })).toBeInTheDocument();
   });
 
   it("shows no sign-in link alert without an error", async () => {

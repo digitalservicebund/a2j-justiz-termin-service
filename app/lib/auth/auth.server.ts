@@ -2,14 +2,30 @@ import { betterAuth } from "better-auth";
 import { magicLink } from "better-auth/plugins";
 
 import { signupCourtOf } from "../../adapters/users/allowed-domains.server.ts";
+import {
+  addressKey,
+  takeMagicLinkAllowance,
+} from "../../adapters/users/magic-link-throttle.server.ts";
 import { canSignIn, findUserIdByEmail } from "../../adapters/users/users.server.ts";
 import { SELF_SIGNUP_ROLES } from "../../core/domain/user.ts";
 import { getDb } from "../../database/database.ts";
 import { sendMagicLinkEmail } from "../email/send-magic-link-email.ts";
+import { runInBackground } from "../infra/background-tasks.ts";
 import { requireEnv } from "../infra/env.ts";
 import { ANONYMOUS_ACTOR, logAudit } from "../infra/logging.ts";
 import { AUTH_BASE_PATH, BASE_PATH } from "../web/base-path.ts";
 import { getAuthSecret } from "./auth-secret.ts";
+
+// Paths of Better Auth, relative to its base path.
+export const MAGIC_LINK_REQUEST_PATH = "/sign-in/magic-link";
+export const MAGIC_LINK_VERIFY_PATH = "/magic-link/verify";
+
+// Limits per IP address (ADR 16): requests for a link, and clicks on one.
+export const MAGIC_LINK_REQUESTS_PER_IP = { window: 10 * 60, max: 20 };
+export const MAGIC_LINK_CLICKS_PER_IP = { window: 60, max: 20 };
+
+// The error a clicked link brings to the start page when the clicks per IP address ran out.
+export const RATE_LIMITED_ERROR = "RATE_LIMITED";
 
 function createAuth() {
   return betterAuth({
@@ -35,7 +51,18 @@ function createAuth() {
       expiresIn: 60 * 60 * 24,
       cookieCache: { enabled: false },
     },
-    rateLimit: { enabled: false },
+    // Limits per IP address and path (ADR 16), counted in Postgres so that the replicas share them.
+    // Courts often reach the internet through a few shared addresses, so the limits for the magic
+    // link are generous; the limit per e-mail address is in sendMagicLink below. Better Auth takes
+    // the IP address from X-Forwarded-For, which Traefik sets, and counts IPv6 addresses per /64.
+    rateLimit: {
+      enabled: true,
+      storage: "database",
+      customRules: {
+        [MAGIC_LINK_REQUEST_PATH]: MAGIC_LINK_REQUESTS_PER_IP,
+        [MAGIC_LINK_VERIFY_PATH]: MAGIC_LINK_CLICKS_PER_IP,
+      },
+    },
     databaseHooks: {
       // Sign-in and sign-out for the audit trail. Every session is created by a verified magic link.
       session: {
@@ -90,20 +117,29 @@ function createAuth() {
       magicLink({
         expiresIn: 300,
         storeToken: "hashed",
+        // Every address gets the same answer, whether a mail goes out or not, so nobody can find
+        // out this way which addresses may sign in (ADR 16). The mail is sent in the background
+        // for the same reason: waiting for the mail server would make the answer slower for
+        // addresses that may sign in.
         async sendMagicLink({ email, url }) {
-          // Check here too: callers of the public Better Auth endpoint must not
-          // be able to send login mail to addresses outside the user list and
-          // the allowed domains.
+          // Counted for every address, before anything else, so the work is the same for all.
+          if (!(await takeMagicLinkAllowance(getDb(), addressKey(email, getAuthSecret())))) {
+            logAudit("auth.magic-link-throttled", { actorId: ANONYMOUS_ACTOR, limit: "email" });
+            return;
+          }
+          // The login form and callers of the public Better Auth endpoint both come here: no login
+          // mail to addresses outside the user list and the allowed domains.
           if (!(await canSignIn(getDb(), email))) {
             logAudit("auth.magic-link-refused", { actorId: ANONYMOUS_ACTOR });
             return;
           }
-
-          // An address without an account is being verified for self sign-up.
-          const userId = await findUserIdByEmail(getDb(), email);
-          const variant = userId ? "login" : "signup";
-          await sendMagicLinkEmail({ to: email, variant, url });
-          logAudit("auth.magic-link-sent", { actorId: userId ?? ANONYMOUS_ACTOR, variant });
+          runInBackground(async () => {
+            // An address without an account is being verified for self sign-up.
+            const userId = await findUserIdByEmail(getDb(), email);
+            const variant = userId ? "login" : "signup";
+            await sendMagicLinkEmail({ to: email, variant, url });
+            logAudit("auth.magic-link-sent", { actorId: userId ?? ANONYMOUS_ACTOR, variant });
+          }, "magic link not sent");
         },
       }),
     ],
