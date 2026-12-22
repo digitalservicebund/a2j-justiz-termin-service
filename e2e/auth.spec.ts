@@ -1,5 +1,4 @@
-import { sql } from "kysely";
-
+import { magicLinkEmail } from "../app/adapters/users/users.server.ts";
 import {
   BASE_PATH,
   expect,
@@ -154,7 +153,7 @@ test("mixed-case email resolves to the provisioned address and tokens are hashed
   const pending = await db
     .selectFrom("verification")
     .selectAll()
-    .where(sql<string>`"value"::jsonb ->> 'email'`, "=", user.email)
+    .where(magicLinkEmail, "=", user.email)
     .execute();
   expect(pending).toHaveLength(1);
   expect(pending[0]!.identifier).toMatch(/^magic-link:/);

@@ -303,7 +303,8 @@ test.describe("with JavaScript", () => {
 
     await domains.getByRole("combobox", { name: "Sortieren" }).selectOption("z-a");
     await expect(page).toHaveURL(/domain-sortierung=z-a/);
-    expect((await order())[0]).toContain(high);
+    // The URL changes before the list is drawn again, so wait for the new order.
+    await expect.poll(async () => (await order())[0]).toContain(high);
   });
 });
 

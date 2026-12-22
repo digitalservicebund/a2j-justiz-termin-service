@@ -1,11 +1,13 @@
 // @vitest-environment node
 import type { Kysely } from "kysely";
 import { describe, expect, it, vi } from "vitest";
+import { fakeDb } from "~tests/fake-db";
 
 import type { Database } from "../../database/types.ts";
-import { insertUser, updateUser, UserManagementError } from "./users.server.ts";
+import { deleteUser, insertUser, updateUser, UserManagementError } from "./users.server.ts";
 
 vi.mock("../../database/database.ts", () => ({ getDb: vi.fn() }));
+vi.mock("../../lib/infra/logging.ts", async () => (await import("~tests/logging")).loggingMock());
 
 // The checks come before anything reaches the database, so it may refuse every call.
 const db = {
@@ -46,5 +48,22 @@ describe("insertUser", () => {
     await expect(
       insertUser(db, "admin-1", { ...person, roles: ["admin"], courtCode: "B2402" }),
     ).rejects.toThrow("Nur Personen mit der Rolle Richter haben ein Gericht.");
+  });
+});
+
+describe("deleteUser", () => {
+  it("removes the pending links of the address, without reading other rows as JSON", async () => {
+    const { db: database, queries } = fakeDb((query) =>
+      query.sql.startsWith('delete from "user"')
+        ? { rows: [{ email: "person.a@example.com" }] }
+        : {},
+    );
+    await deleteUser(database, "admin-1", "u1");
+    const verification = queries.find((query) => query.sql.includes('"verification"'));
+    // Better Auth keeps plain values there too; the cast must only reach magic links.
+    expect(verification?.sql).toContain(
+      `case when "identifier" like 'magic-link:%' then lower("value"::jsonb ->> 'email') end = $1`,
+    );
+    expect(verification?.parameters).toEqual(["person.a@example.com"]);
   });
 });

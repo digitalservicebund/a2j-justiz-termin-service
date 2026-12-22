@@ -2,11 +2,11 @@ import { execFileSync, spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 
 import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
-import { sql, type Kysely } from "kysely";
+import { type Kysely } from "kysely";
 import { z } from "zod";
 
 import { insertAllowedDomain } from "../app/adapters/users/allowed-domains.server.ts";
-import { insertUser } from "../app/adapters/users/users.server.ts";
+import { insertUser, magicLinkEmail } from "../app/adapters/users/users.server.ts";
 import type { AuthUser, NewUserSchema } from "../app/core/domain/user.ts";
 import { getDb } from "../app/database/database.ts";
 import type { Database } from "../app/database/types.ts";
@@ -327,11 +327,7 @@ export const test = base.extend<{ users: Users }, { db: Kysely<Database> }>({
         }
         if (emails.length) {
           await db.deleteFrom("user").where("email", "in", emails).execute();
-          await db
-            .deleteFrom("verification")
-            .where("identifier", "like", "magic-link:%")
-            .where(sql<string>`lower("value"::jsonb ->> 'email')`, "in", emails)
-            .execute();
+          await db.deleteFrom("verification").where(magicLinkEmail, "in", emails).execute();
           const ids: string[] = [];
           for (const email of emails)
             ids.push(...(await messages(request, email)).map((mail) => mail.ID));
