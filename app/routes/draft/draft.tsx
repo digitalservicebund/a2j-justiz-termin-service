@@ -367,7 +367,6 @@ export default function CreateTermin() {
               caption="Verfahrensbeteiligte"
               columns={["SAFE-ID / E-Mail-Adresse", "Name"]}
               rows={participants}
-              empty="Sie haben keine Verfahrensbeteiligten hinzugefügt."
               renderCells={({ email, safeId, name }) => (
                 <>
                   <KernCell className="create-termin__safe-id">
@@ -424,7 +423,6 @@ export default function CreateTermin() {
               caption="Zeitfenster"
               columns={["Datum", "Uhrzeit"]}
               rows={slots}
-              empty="Sie haben keine Zeitfenster hinzugefügt."
               renderCells={({ id, date, time, holiday, beforeDeadline }, index) => (
                 <>
                   <KernCell>
@@ -538,6 +536,9 @@ function ResponseDeadlineSection({
         <KernBody className="kern-m-none" bold id="rueckmeldedatum-frage">
           {DEADLINE_QUESTION}
         </KernBody>
+        <p className="kern-hint kern-m-none" id="rueckmeldedatum-hint">
+          {DEADLINE_HINT}
+        </p>
         <DateField
           label="Rückmeldedatum"
           names={responseDeadlineFieldNames}
@@ -545,9 +546,6 @@ function ResponseDeadlineSection({
           invalid={Boolean(error)}
           describedBy={describedBy}
         />
-        <p className="kern-hint kern-m-none" id="rueckmeldedatum-hint">
-          {DEADLINE_HINT}
-        </p>
         {note && <DeadlineDayNote id="rueckmeldedatum-note" day={note} />}
         {error && <ErrorMessage id="rueckmeldedatum-error">{error}</ErrorMessage>}
       </KernStack>

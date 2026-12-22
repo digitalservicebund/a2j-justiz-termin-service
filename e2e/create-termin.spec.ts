@@ -173,9 +173,8 @@ async function seedDraft(db: Kysely<Database>, aktenzeichen: string, slots: numb
 }
 
 test("a richter creates a Terminanfrage with four time slots next week", async ({ page, db }) => {
-  // Both tables start empty and say so.
-  await expect(personRows(page)).toHaveText(["Sie haben keine Verfahrensbeteiligten hinzugefügt."]);
-  await expect(slotRows(page)).toHaveText(["Sie haben keine Zeitfenster hinzugefügt."]);
+  // Without entries there are no tables yet.
+  await expect(page.getByRole("table")).toHaveCount(0);
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
 
   // Every slot has a page of its own, and what was typed survives the trips there and back.
@@ -478,7 +477,7 @@ test("the last slot can be deleted, but then the form cannot continue", async ({
     .first()
     .getByRole("button", { name: /löschen$/ })
     .click();
-  await expect(slotRows(page)).toHaveText(["Sie haben keine Zeitfenster hinzugefügt."]);
+  await expect(page.getByRole("table", { name: "Zeitfenster" })).toHaveCount(0);
   await page.getByRole("button", { name: "Weiter" }).click();
 
   await expect(page.getByText(TOO_FEW)).toBeVisible();
@@ -652,13 +651,13 @@ test("people can be added, edited and deleted on pages of their own", async ({ p
     .execute();
   expect(edited).toEqual({ email: "person.d@example.com", name: null, token: stored!.token });
 
-  // Delete: gone at once, back to the empty state.
+  // Delete: gone at once, back to the state without a table.
   await personRows(page)
     .first()
     .getByRole("button", { name: /löschen$/ })
     .click();
   await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));
-  await expect(personRows(page)).toHaveText(["Sie haben keine Verfahrensbeteiligten hinzugefügt."]);
+  await expect(page.getByRole("table", { name: "Verfahrensbeteiligte" })).toHaveCount(0);
   expect(
     await db.selectFrom("participant").select("id").where("appointment_id", "=", id).execute(),
   ).toEqual([]);

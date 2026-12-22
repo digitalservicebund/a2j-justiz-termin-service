@@ -297,16 +297,15 @@ describe("Overview", () => {
     expect(within(row).getAllByRole("link")).toHaveLength(1);
   });
 
-  it("keeps the table header and shows a message row when there are no appointments", async () => {
+  it("offers only the button to create one when there are no appointments", async () => {
     vi.mocked(listAppointments).mockResolvedValue([]);
 
     renderPage();
 
-    expect(
-      await screen.findByRole("cell", { name: "Sie haben keine Terminanfrage." }),
-    ).toHaveAttribute("colspan", "3");
-    expect(screen.getAllByRole("columnheader")).toHaveLength(3);
-    expect(screen.getByRole("link", { name: "Terminanfrage erstellen" })).toBeVisible();
+    expect(await screen.findByRole("link", { name: "Terminanfrage erstellen" })).toBeVisible();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.queryByRole("search")).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Sortieren")).not.toBeInTheDocument();
   });
 
   it("shows a different message when the filter matches nothing", async () => {
@@ -325,10 +324,10 @@ describe("Overview", () => {
 
     renderPage("/overview?filter=draft");
 
-    expect(
-      await screen.findByRole("cell", { name: "Keine Terminanfragen für diesen Filter." }),
-    ).toBeVisible();
-    expect(screen.queryByRole("cell", { name: "574 C 1/26" })).not.toBeInTheDocument();
+    expect(await screen.findByText("Keine Terminanfragen für diesen Filter.")).toBeVisible();
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    // The filter stays, so it can be changed.
+    expect(screen.getByLabelText("Filter")).toHaveValue("draft");
   });
 
   it("sorts by status by default", async () => {
@@ -406,7 +405,18 @@ describe("Overview", () => {
   });
 
   it("offers the filter options in the order of the status sort", async () => {
-    vi.mocked(listAppointments).mockResolvedValue([]);
+    vi.mocked(listAppointments).mockResolvedValue([
+      {
+        id: "a",
+        aktenzeichen: "574 C 1/26",
+        courtCode: null,
+        responseDeadline: null,
+        status: "open",
+        confirmedSlot: null,
+        responses: 0,
+        allAnswered: false,
+      },
+    ]);
 
     renderPage();
 

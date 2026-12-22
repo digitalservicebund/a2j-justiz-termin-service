@@ -100,7 +100,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2632-75209"),
       status: {
         kind: "differs",
-        reason: common,
+        reason: `Ohne Sortieren, Filter und leere Tabelle, solange es keine Terminanfrage gibt (wie bei den Tabellen der Terminanfrage und der Administration); ${common}`,
       },
       loaderData: { user: judge, query, hasAppointments: false, entries: [] },
     },
@@ -142,7 +142,11 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
     },
     "filter-leer": {
       title: "Keine Terminanfrage für den Filter",
-      status: { kind: "needs-design" },
+      status: {
+        kind: "needs-design",
+        reason:
+          "Sortieren und Filter bleiben, damit sich der Filter ändern lässt; ein Satz statt der leeren Tabelle",
+      },
       loaderData: {
         user: judge,
         query: { ...query, filter: "past" },

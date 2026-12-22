@@ -27,8 +27,6 @@ type DraftTableProps<Row extends { id: string }> = {
   caption: string;
   columns: readonly string[];
   rows: readonly Row[];
-  // What the table says when it has no rows.
-  empty: string;
   // The data cells of a row, one per column.
   renderCells: (row: Row, index: number) => ReactNode;
   actions: (row: Row) => readonly RowAction[];
@@ -40,13 +38,13 @@ type DraftTableProps<Row extends { id: string }> = {
 // A table of what the draft holds so far (participants or slots), with the buttons to change each
 // row and buttons above to add one. Every button submits the page's form with its intent. A problem
 // with the table as a whole marks the heading and the add buttons with KERN's error border and is
-// named right under the buttons, as in the design; the table stays outside the border.
+// named right under the buttons, as in the design; the table stays outside the border. Without
+// rows there is no table at all, as in the design: a screen reader then meets no empty table.
 export function DraftTable<Row extends { id: string }>({
   heading,
   caption,
   columns,
   rows,
-  empty,
   renderCells,
   actions,
   add,
@@ -61,25 +59,23 @@ export function DraftTable<Row extends { id: string }>({
         </KernStack>
         {error && <ErrorMessage id={error.id}>{error.message}</ErrorMessage>}
       </div>
-      <KernTable
-        caption={caption}
-        hideCaption
-        striped={rows.length > 0}
-        className="create-termin__table kern-w-full"
-      >
-        <KernTableHead>
-          <KernRow>
-            {columns.map((column) => (
-              <KernColumn key={column}>{column}</KernColumn>
-            ))}
-            <KernColumn variant="action">Aktionen</KernColumn>
-          </KernRow>
-        </KernTableHead>
-        <KernTableBody>
-          {rows.length === 0 ? (
-            <EmptyRow columns={columns.length + 1}>{empty}</EmptyRow>
-          ) : (
-            rows.map((row, index) => (
+      {rows.length > 0 && (
+        <KernTable
+          caption={caption}
+          hideCaption
+          striped
+          className="create-termin__table kern-w-full"
+        >
+          <KernTableHead>
+            <KernRow>
+              {columns.map((column) => (
+                <KernColumn key={column}>{column}</KernColumn>
+              ))}
+              <KernColumn variant="action">Aktionen</KernColumn>
+            </KernRow>
+          </KernTableHead>
+          <KernTableBody>
+            {rows.map((row, index) => (
               <KernRow key={row.id}>
                 {renderCells(row, index)}
                 <KernCell variant="action">
@@ -90,22 +86,11 @@ export function DraftTable<Row extends { id: string }>({
                   </KernCluster>
                 </KernCell>
               </KernRow>
-            ))
-          )}
-        </KernTableBody>
-      </KernTable>
+            ))}
+          </KernTableBody>
+        </KernTable>
+      )}
     </KernStack>
-  );
-}
-
-// The table keeps its header when it is empty and says so in a white row that spans every column.
-function EmptyRow({ columns, children }: Readonly<{ columns: number; children: string }>) {
-  return (
-    <KernRow>
-      <KernCell colSpan={columns} className="create-termin__empty">
-        {children}
-      </KernCell>
-    </KernRow>
   );
 }
 

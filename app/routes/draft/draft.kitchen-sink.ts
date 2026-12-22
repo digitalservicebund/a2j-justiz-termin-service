@@ -93,7 +93,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2929-134961"),
       status: {
         kind: "differs",
-        reason: "Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum",
+        reason: "Schaltfläche „Zeitfenster aus Sitzungstagen wählen“ fehlt noch",
       },
       loaderData: empty,
     },
@@ -102,7 +102,8 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2972-159228"),
       status: {
         kind: "differs",
-        reason: "Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Datum mit Wochentag",
+        reason:
+          "Schaltfläche „Zeitfenster aus Sitzungstagen wählen“ fehlt noch; Datum mit Wochentag",
       },
       loaderData: filled,
     },
@@ -112,7 +113,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“: Die Mindestdauer ist eine Pilotfunktion, die im Code ausgeschaltet ist; Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum",
+          "Zusätzliches Feld „Mindestdauer der Verhandlung in Minuten“: Die Mindestdauer ist eine Pilotfunktion, die im Code ausgeschaltet ist; Schaltfläche „Zeitfenster aus Sitzungstagen wählen“ fehlt noch",
       },
       loaderData: { ...empty, minDurationEnabled: true },
     },
@@ -181,7 +182,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       status: {
         kind: "differs",
         reason:
-          "Figma zeigt den Fehler zusammen mit den Fehlern zu Aktenzeichen und Zeitfenstern eines leeren Formulars, hier bei sonst ausgefülltem Formular; Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum",
+          "Figma zeigt den Fehler zusammen mit den Fehlern zu Aktenzeichen und Zeitfenstern eines leeren Formulars, hier bei sonst ausgefülltem Formular; Schaltfläche „Zeitfenster aus Sitzungstagen wählen“ fehlt noch",
       },
       loaderData: filled,
       actionData: {
@@ -238,8 +239,7 @@ export const draftEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2972-158806"),
       status: {
         kind: "differs",
-        reason:
-          "Hinweis „bis 23:59 Uhr“ unter dem Rückmeldedatum; Schaltfläche „Zeitfenster aus Sitzungstagen wählen“ fehlt noch",
+        reason: "Schaltfläche „Zeitfenster aus Sitzungstagen wählen“ fehlt noch",
       },
       loaderData: empty,
       actionData: {

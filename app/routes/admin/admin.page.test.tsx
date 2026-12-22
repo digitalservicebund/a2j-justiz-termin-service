@@ -251,14 +251,32 @@ describe("the administration page", () => {
     expect(screen.getByRole("cell", { name: "judge.b@court-x.example.com" })).toBeVisible();
   });
 
-  it("says when no person has the role and when there are no domains", async () => {
+  it("keeps the filter and says so instead of an empty table when no person matches", async () => {
     vi.mocked(listUsers).mockResolvedValue([{ ...admin, courtCode: null }]);
-    vi.mocked(listAllowedDomains).mockResolvedValue([]);
     renderAt("/admin?rolle=richter");
 
-    expect(await screen.findByText("Keine Person mit dieser Rolle gefunden.")).toBeVisible();
-    expect(screen.queryByRole("cell", { name: /admin\.a@example\.com/ })).not.toBeInTheDocument();
-    expect(screen.getByText("Sie haben keine Domains hinzugefügt.")).toBeVisible();
+    expect(await screen.findByText("Keine Person für diese Auswahl gefunden.")).toBeVisible();
+    expect(screen.queryByRole("table", { name: "Personen" })).not.toBeInTheDocument();
+    expect(screen.getByRole("combobox", { name: "Rolle" })).toBeInTheDocument();
+  });
+
+  it("offers neither filter, sorting nor a table without any person", async () => {
+    vi.mocked(listUsers).mockResolvedValue([]);
+    renderAt("/admin");
+
+    expect(await screen.findByRole("link", { name: "Richter:in hinzufügen" })).toBeVisible();
+    expect(screen.queryByRole("table", { name: "Personen" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "Rolle" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Keine Person für diese Auswahl gefunden.")).not.toBeInTheDocument();
+  });
+
+  it("offers neither sorting nor a table without any domain", async () => {
+    vi.mocked(listAllowedDomains).mockResolvedValue([]);
+    renderAt("/admin");
+
+    expect(await screen.findByRole("link", { name: "Domain hinzufügen" })).toBeVisible();
+    expect(screen.queryByRole("table", { name: "Domains" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("search", { name: "Domains sortieren" })).not.toBeInTheDocument();
   });
 
   it("lists the domains with their courts and a trash icon each", async () => {

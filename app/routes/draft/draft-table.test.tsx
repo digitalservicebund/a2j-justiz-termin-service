@@ -19,7 +19,6 @@ function renderTable({
         caption="Personen"
         columns={["Name"]}
         rows={rows}
-        empty="Keine Personen."
         renderCells={({ name }) => <KernCell>{name}</KernCell>}
         actions={({ id, name }) => [
           { intent: { command: "edit-person", id }, icon: "edit", label: `${name} bearbeiten` },
@@ -44,14 +43,20 @@ function renderTable({
 }
 
 describe("DraftTable", () => {
-  it("keeps the header and says so when it has no rows", () => {
+  it("shows no table without rows, only the heading and the add buttons", () => {
     renderTable();
+
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Personen einladen" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Person mit SAFE-ID hinzufügen" })).toBeEnabled();
+  });
+
+  it("names its columns once it has rows", () => {
+    renderTable({ rows: [{ id: "p1", name: "Person A" }] });
 
     const table = screen.getByRole("table", { name: "Personen" });
     expect(within(table).getByRole("columnheader", { name: "Name" })).toBeInTheDocument();
     expect(within(table).getByRole("columnheader", { name: "Aktionen" })).toBeInTheDocument();
-    const empty = within(table).getByRole("cell", { name: "Keine Personen." });
-    expect(empty).toHaveAttribute("colspan", "2");
   });
 
   it("renders a row per entry with buttons that submit the row's intent", () => {
@@ -101,6 +106,7 @@ describe("DraftTable", () => {
 
   it("shows a problem with the whole table under the add buttons and marks them with the heading", () => {
     const { container } = renderTable({
+      rows: [{ id: "p1", name: "Person A" }],
       error: { id: "people-error", message: "Geben Sie eine Person an" },
     });
 

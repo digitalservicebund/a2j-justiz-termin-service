@@ -25,23 +25,13 @@
  * Rows are 48px high in the design: a 32px badge between 8px of padding. The action cell
  * needs none, its x-small button already has a 48px hit area.
  */
-.overview__table .kern-table__cell:not(.kern-table__cell--action, .overview__empty) {
+.overview__table .kern-table__cell:not(.kern-table__cell--action) {
   padding-block: var(--kern-metric-space-small);
   vertical-align: middle;
 }
 
 .overview__table .kern-table__cell--action {
   vertical-align: middle;
-}
-
-/* The message row of an empty list is a grey, centred block of 144px. */
-.overview__table .overview__empty {
-  height: 9rem;
-  background-color: var(--kern-color-layout-background-hued);
-  text-align: center;
-  vertical-align: middle;
-  color: var(--kern-color-layout-text-muted);
-  border-bottom: 0;
 }
 
 /* The court is secondary to the Aktenzeichen and sits below it. */

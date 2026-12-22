@@ -294,20 +294,8 @@ describe("CreateTermin form", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Zeitfenster anbieten" }),
     ).toBeInTheDocument();
-    expect(personRows().map((row) => row.textContent)).toEqual([
-      "Sie haben keine Verfahrensbeteiligten hinzugefügt.",
-    ]);
-    expect(rows().map((row) => row.textContent)).toEqual([
-      "Sie haben keine Zeitfenster hinzugefügt.",
-    ]);
-    for (const name of ["Verfahrensbeteiligte", "Zeitfenster"]) {
-      const table = screen.getByRole("table", { name });
-      const [emptyCell] = within(tableRows(name)[0]).getAllByRole("cell");
-      expect(emptyCell).toHaveAttribute(
-        "colspan",
-        String(within(table).getAllByRole("columnheader").length),
-      );
-    }
+    // Without entries there is no table, as in the design.
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Person mit SAFE-ID hinzufügen" })).toBeEnabled();
     expect(
       screen.getByRole("button", { name: "Person mit E-Mail-Adresse hinzufügen" }),
@@ -756,6 +744,14 @@ describe("CreateTermin Rückmeldedatum", () => {
     expect(deadlineGroup()).toHaveAccessibleDescription(
       expect.stringContaining("Verfahrensbeteiligte können an diesem Tag bis 23:59 Uhr antworten."),
     );
+    // The hint stands between the question and the field, as in the design.
+    const hint = screen.getByText(
+      "Verfahrensbeteiligte können an diesem Tag bis 23:59 Uhr antworten.",
+    );
+    expect(hint).toHaveClass("kern-hint");
+    expect(
+      hint.compareDocumentPosition(deadlineGroup()) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
     expect(screen.queryByText(/Das Rückmeldedatum ist/)).not.toBeInTheDocument();
   });
 
