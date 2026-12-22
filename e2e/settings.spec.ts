@@ -11,15 +11,25 @@ async function fillSitzungstag(page: Page, weekday: string, start = "", end = ""
   await page.getByRole("button", { name: "Speichern" }).click();
 }
 
-const rowTexts = (page: Page) =>
-  page
-    .getByRole("table", { name: "Sitzungstage" })
-    .getByRole("row")
-    .evaluateAll((rows) =>
-      rows
-        .slice(1)
-        .map((row) => [...row.querySelectorAll("td")].slice(0, 2).map((cell) => cell.textContent)),
-    );
+// The weekday and times of each Sitzungstag, as soon as the table shows `expected`. After a click
+// the page may still show the old table or be navigating; a read during a navigation throws and
+// counts as "not yet", because `expect.poll` stops at a callback that throws.
+const expectSitzungstage = (page: Page, expected: string[][]) =>
+  expect
+    .poll(() =>
+      page
+        .getByRole("table", { name: "Sitzungstage" })
+        .getByRole("row")
+        .evaluateAll((rows) =>
+          rows
+            .slice(1)
+            .map((row) =>
+              [...row.querySelectorAll("td")].slice(0, 2).map((cell) => cell.textContent),
+            ),
+        )
+        .catch(() => null),
+    )
+    .toEqual(expected);
 
 test("a judge sets the Verhandlungszeiten and adds, changes and deletes Sitzungstage", async ({
   page,
@@ -56,7 +66,7 @@ test("a judge sets the Verhandlungszeiten and adds, changes and deletes Sitzungs
   // Without times of its own: the general ones apply.
   await fillSitzungstag(page, "Dienstag");
 
-  expect(await rowTexts(page)).toEqual([
+  await expectSitzungstage(page, [
     ["Dienstag", ""],
     ["Donnerstag", "10:00 bis 15:30"],
   ]);
@@ -67,7 +77,7 @@ test("a judge sets the Verhandlungszeiten and adds, changes and deletes Sitzungs
 
   await page.getByRole("button", { name: "Sitzungstag Dienstag löschen" }).click();
 
-  expect(await rowTexts(page)).toEqual([["Mittwoch", "13:30 bis 15:00"]]);
+  await expectSitzungstage(page, [["Mittwoch", "13:30 bis 15:00"]]);
   // Stored as Berlin wall-clock times, without a date or an offset.
   expect(
     await db

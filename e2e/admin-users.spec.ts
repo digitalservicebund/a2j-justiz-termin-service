@@ -1,7 +1,6 @@
 import { execFileSync } from "node:child_process";
 
-import { sql } from "kysely";
-
+import { magicLinkEmail } from "../app/adapters/users/users.server.ts";
 import {
   BASE_PATH,
   baseURL,
@@ -160,9 +159,7 @@ test.describe("with JavaScript", () => {
         await db
           .selectFrom("verification")
           .select("id")
-          // Only magic links hold JSON; other tests may add other rows meanwhile.
-          .where("identifier", "like", "magic-link:%")
-          .where(sql<string>`"value"::jsonb ->> 'email'`, "=", judgeEmail)
+          .where(magicLinkEmail, "=", judgeEmail)
           .execute(),
       ).toEqual([]);
       await otherPage.reload();
@@ -242,7 +239,8 @@ test.describe("with JavaScript", () => {
     // Sorting by court puts the judge at a real court before the administrators at Testgericht.
     await people.getByRole("combobox", { name: "Sortieren" }).selectOption("gericht-a-z");
     await expect(page).toHaveURL(/sortierung=gericht-a-z/);
-    expect((await emails())[0]).toContain(judge.email);
+    // The URL changes before the list is drawn again, so wait for the new order.
+    await expect.poll(async () => (await emails())[0]).toContain(judge.email);
 
     // The filters come before the sorting.
     await expect(people.getByRole("combobox")).toHaveText([

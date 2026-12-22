@@ -59,11 +59,13 @@ async function slotCount(db: Kysely<Database>, appointmentId: string) {
   return Number(count);
 }
 
-// The id of the draft, from the form (`?entwurf=`) or from the page of one of its slots.
-const appointmentId = (page: Page) => {
+// The id of the draft, from the form (`?entwurf=`) or from one of its pages. Right after a click,
+// `page.url()` can still be the page before, so it first waits for a URL that names a draft.
+async function appointmentId(page: Page) {
+  await expect(page).toHaveURL(/\/overview\/(?:new\?entwurf=|(?!new\b)[^/?]+\/)/);
   const { pathname, searchParams } = new URL(page.url());
   return searchParams.get("entwurf") ?? pathname.split("/")[3]!;
-};
+}
 
 async function draftExists(db: Kysely<Database>, id: string) {
   const rows = await db.selectFrom("appointment").select("id").where("id", "=", id).execute();
@@ -185,7 +187,7 @@ test("a richter creates a Terminanfrage with four time slots next week", async (
 
   // The appointment is in the database as a draft, and its id is in the URL of the review.
   await expect(page).toHaveURL(/\/overview\/[^/]+\/confirm$/);
-  const id = appointmentId(page);
+  const id = await appointmentId(page);
   const draft = await db
     .selectFrom("appointment")
     .select(["aktenzeichen", "min_duration_minutes", "status", "user_id"])
@@ -273,7 +275,7 @@ test("going back from the review keeps what was entered and updates the same dra
   await expect(
     page.getByRole("heading", { name: "Bitte überprüfen Sie Ihre Angaben" }),
   ).toBeVisible();
-  const id = appointmentId(page);
+  const id = await appointmentId(page);
 
   await page.getByRole("button", { name: "Zurück" }).click();
 
@@ -397,7 +399,7 @@ test("a time slot with a problem is flagged in place and nothing is saved", asyn
   await expect(field(page, "Beginn")).toHaveValue("11:00");
   await expect(field(page, "Ende")).toHaveValue("10:00");
   await expect(field(page, "Ende")).toHaveAttribute("aria-invalid", "true");
-  expect(await slotCount(db, appointmentId(page))).toBe(0);
+  expect(await slotCount(db, await appointmentId(page))).toBe(0);
 
   // Fixing it and saving again works.
   await field(page, "Ende").fill("12:00");
@@ -555,7 +557,7 @@ test("giving up removes a draft that is still empty and keeps one with content",
   db,
 }) => {
   await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
-  const id = appointmentId(page);
+  const id = await appointmentId(page);
   expect(await draftExists(db, id)).toBe(true);
 
   // The slot page has no draft to lose: its "Abbrechen" only goes back.
@@ -571,7 +573,7 @@ test("giving up removes a draft that is still empty and keeps one with content",
   await page.goto(`${BASE_PATH}/overview/new`);
   await page.getByRole("textbox", { name: "Aktenzeichen" }).fill("574 C 65412/26");
   await page.getByRole("button", { name: "Zeitfenster hinzufügen" }).click();
-  const kept = appointmentId(page);
+  const kept = await appointmentId(page);
   await page.getByRole("link", { name: "Abbrechen" }).click();
   await page.getByRole("button", { name: "Abbrechen" }).click();
   await expect(page).toHaveURL(/\/overview$/);
@@ -619,7 +621,7 @@ test("people can be added, edited and deleted on pages of their own", async ({ p
   await expect(personRows(page)).toHaveCount(1);
   await expect(personRows(page).first()).toContainText("person.a@example.com");
   await expect(personRows(page).first()).toContainText("Person A");
-  const id = appointmentId(page);
+  const id = await appointmentId(page);
 
   // Every person gets a personal link, but nobody is e-mailed before or after.
   const [stored] = await db
@@ -676,7 +678,7 @@ test("people may share an address and a name", async ({ page, db }) => {
   const rows = await db
     .selectFrom("participant")
     .select(["email", "safe_id", "name"])
-    .where("appointment_id", "=", appointmentId(page))
+    .where("appointment_id", "=", await appointmentId(page))
     .orderBy("created_at")
     .execute();
   expect(rows).toEqual([
@@ -720,7 +722,7 @@ test("the page of a person by e-mail flags what is wrong in place and saves noth
     await db
       .selectFrom("participant")
       .select("id")
-      .where("appointment_id", "=", appointmentId(page))
+      .where("appointment_id", "=", await appointmentId(page))
       .execute(),
   ).toEqual([]);
 });
@@ -763,7 +765,7 @@ test("the page of a person by SAFE-ID flags what is wrong in place and saves not
     await db
       .selectFrom("participant")
       .select("id")
-      .where("appointment_id", "=", appointmentId(page))
+      .where("appointment_id", "=", await appointmentId(page))
       .execute(),
   ).toEqual([]);
 });
@@ -777,7 +779,7 @@ test("a person is added and edited by SAFE-ID", async ({ page, db }) => {
   await expect(personRows(page).first()).toContainText(upper);
   await expect(personRows(page).first()).toContainText("Person A");
   await expect(personRows(page).nth(1)).toHaveText(safeIdOf("b"));
-  const id = appointmentId(page);
+  const id = await appointmentId(page);
 
   // The SAFE-ID is stored as typed, apart from the spaces around it.
   expect(
@@ -930,7 +932,7 @@ test("the people are reviewed, published with personal links and invited right a
   await addPerson(page, { email: users.email(), name: "Person C" });
   await addSlot(page, nextWeek[0]!);
   await addSlot(page, nextWeek[1]!);
-  const id = appointmentId(page);
+  const id = await appointmentId(page);
 
   await page.getByRole("button", { name: "Weiter" }).click();
   const people = page.getByRole("group", { name: "Verfahrensbeteiligte", exact: true });
@@ -1001,6 +1003,8 @@ test("only the richter who created the draft can open the page of a person", asy
   users,
 }) => {
   await page.getByRole("button", { name: ADD_BY_SAFE_ID }).click();
+  // Read the URL only once the page of the person is open.
+  await expect(page).toHaveURL(/\/verfahrensbeteiligte\/neu\?mit=safe-id$/);
   const path = `${new URL(page.url()).pathname}?mit=safe-id`;
 
   await page.context().clearCookies();

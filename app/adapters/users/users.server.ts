@@ -13,6 +13,14 @@ import { moveDrafts } from "./richter.server.ts";
 
 export class UserManagementError extends Error {}
 
+// The lowercased address a pending magic link was sent to. Only magic links hold JSON in
+// `verification.value`: Better Auth also stores plain values there, such as a user id while it
+// signs someone in for the first time. A `where` does not decide which condition Postgres checks
+// first, so the cast happens inside `case`, which only reaches it for magic links.
+export const magicLinkEmail = sql<
+  string | null
+>`case when "identifier" like 'magic-link:%' then lower("value"::jsonb ->> 'email') end`;
+
 // The address of a new user is already taken. The page shows it under the e-mail field.
 export class DuplicateEmailError extends UserManagementError {
   constructor() {
@@ -162,10 +170,6 @@ export async function deleteUser(db: Kysely<Database>, actorId: string, id: stri
   if (!user) throw new UserManagementError("Benutzer nicht gefunden.");
   // Pending links belong to an email address, not a user ID. Remove them so
   // re-adding the same address cannot reactivate a previously issued link.
-  await db
-    .deleteFrom("verification")
-    .where("identifier", "like", "magic-link:%")
-    .where(sql<string>`lower("value"::jsonb ->> 'email')`, "=", user.email)
-    .execute();
+  await db.deleteFrom("verification").where(magicLinkEmail, "=", user.email).execute();
   logAudit("user.deleted", { actorId, userId: id });
 }
