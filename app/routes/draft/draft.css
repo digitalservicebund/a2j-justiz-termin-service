@@ -18,10 +18,6 @@
   white-space: nowrap;
 }
 
-.create-termin__table .kern-table__header--action {
-  text-align: center;
-}
-
 /* The hint sits right under the label it explains. */
 .create-termin__person-fields .kern-hint {
   margin: 0;

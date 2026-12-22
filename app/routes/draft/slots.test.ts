@@ -73,7 +73,7 @@ describe("describeSlot", () => {
         start: Temporal.Instant.from("2026-09-17T08:00:00Z"),
         end: Temporal.Instant.from("2026-09-17T12:00:00Z"),
       }),
-    ).toEqual({ date: "Donnerstag, 17. September 2026", time: "10:00 bis 14:00" });
+    ).toEqual({ date: "17. September 2026, Donnerstag", time: "10:00 bis 14:00" });
   });
 
   it("uses Berlin time, so a late slot stays on its day", () => {
@@ -82,6 +82,6 @@ describe("describeSlot", () => {
         start: Temporal.Instant.from("2026-01-05T22:30:00Z"),
         end: Temporal.Instant.from("2026-01-05T23:30:00Z"),
       }),
-    ).toEqual({ date: "Montag, 5. Januar 2026", time: "23:30 bis 00:30" });
+    ).toEqual({ date: "5. Januar 2026, Montag", time: "23:30 bis 00:30" });
   });
 });

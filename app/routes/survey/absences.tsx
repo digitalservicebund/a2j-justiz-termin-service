@@ -1,6 +1,7 @@
 import { Form, redirect, useLoaderData, useNavigation } from "react-router";
 
 import { deleteAbsence, listAbsences } from "~/adapters/appointments/absences.server";
+import { EmptyState } from "~/components/shared/EmptyState";
 import { FormActions } from "~/components/shared/FormLayout";
 import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernButton } from "~/components/shared/kern/KernButton";
@@ -133,28 +134,25 @@ export default function SurveyAbsences() {
           </KernCluster>
 
           <Form method="post" id={DELETE_FORM} hidden />
-          <KernTable caption="Abwesenheiten" hideCaption className="absences__table kern-w-full">
-            <KernTableHead>
-              <KernRow>
-                <KernColumn>Abwesenheiten</KernColumn>
-                <KernColumn variant="action">Aktionen</KernColumn>
-              </KernRow>
-            </KernTableHead>
-            <KernTableBody>
-              {absences.length === 0 ? (
+          {absences.length === 0 ? (
+            <EmptyState>Sie haben keine Abwesenheiten hinzugefügt.</EmptyState>
+          ) : (
+            <KernTable caption="Abwesenheiten" hideCaption className="absences__table kern-w-full">
+              <KernTableHead>
                 <KernRow>
-                  <KernCell colSpan={2} className="absences__empty">
-                    Sie haben keine Abwesenheiten hinzugefügt.
-                  </KernCell>
+                  <KernColumn>Abwesenheiten</KernColumn>
+                  <KernColumn variant="action">Aktionen</KernColumn>
                 </KernRow>
-              ) : (
-                absences.map(({ id, label, editPath }) => (
+              </KernTableHead>
+              <KernTableBody>
+                {absences.map(({ id, label, editPath }) => (
                   <KernRow key={id}>
                     <KernCell>{label}</KernCell>
                     <KernCell variant="action">
                       <KernCluster wrap={false} gap="sm" justify="end">
                         <KernLinkButton
-                          style="tertiary"
+                          style="secondary"
+                          className="kern-btn--x-small"
                           to={editPath}
                           aria-label={`Abwesenheit ${label} bearbeiten`}
                         >
@@ -165,7 +163,8 @@ export default function SurveyAbsences() {
                           form={DELETE_FORM}
                           name={INTENT}
                           value={`${DELETE}${id}`}
-                          style="tertiary"
+                          style="secondary"
+                          className="kern-btn--x-small"
                           disabled={pending}
                           aria-label={`Abwesenheit ${label} löschen`}
                         >
@@ -174,10 +173,10 @@ export default function SurveyAbsences() {
                       </KernCluster>
                     </KernCell>
                   </KernRow>
-                ))
-              )}
-            </KernTableBody>
-          </KernTable>
+                ))}
+              </KernTableBody>
+            </KernTable>
+          )}
         </KernStack>
 
         <FormActions>

@@ -9,7 +9,7 @@ type Row = { id: string; name: string };
 
 function renderTable({
   rows = [],
-  limit = false,
+  limit,
   error,
 }: { rows?: Row[]; limit?: boolean; error?: { id: string; message: string } } = {}) {
   return render(
@@ -19,6 +19,7 @@ function renderTable({
         caption="Personen"
         columns={["Name"]}
         rows={rows}
+        empty="Sie haben keine Personen hinzugefügt."
         renderCells={({ name }) => <KernCell>{name}</KernCell>}
         actions={({ id, name }) => [
           { intent: { command: "edit-person", id }, icon: "edit", label: `${name} bearbeiten` },
@@ -32,9 +33,11 @@ function renderTable({
               label: "Person mit E-Mail-Adresse hinzufügen",
             },
           ],
-          limit,
-          hint: "Höchstens zwei Personen.",
-          hintId: "add-hint",
+          // Without a value, the table has no limit at all.
+          limit:
+            limit === undefined
+              ? undefined
+              : { reached: limit, hint: "Höchstens zwei Personen.", hintId: "add-hint" },
         }}
         error={error}
       />
@@ -43,10 +46,11 @@ function renderTable({
 }
 
 describe("DraftTable", () => {
-  it("shows no table without rows, only the heading and the add buttons", () => {
+  it("says it is empty instead of showing a table without rows", () => {
     renderTable();
 
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByText("Sie haben keine Personen hinzugefügt.")).toBeVisible();
     expect(screen.getByRole("heading", { name: "Personen einladen" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Person mit SAFE-ID hinzufügen" })).toBeEnabled();
   });
@@ -79,8 +83,11 @@ describe("DraftTable", () => {
     expect(remove).toHaveAttribute("type", "submit");
   });
 
-  it("offers each add button while the table has room", () => {
-    renderTable();
+  it.each([
+    ["without a limit", undefined],
+    ["while the table has room", false],
+  ])("offers each add button %s", (_case, limit) => {
+    renderTable({ limit });
 
     const safeId = screen.getByRole("button", { name: "Person mit SAFE-ID hinzufügen" });
     expect(safeId).toBeEnabled();

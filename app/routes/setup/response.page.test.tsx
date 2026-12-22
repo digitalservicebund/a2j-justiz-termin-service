@@ -21,7 +21,7 @@ vi.mock("~/adapters/users/richter.server", () => ({
 vi.mock("~/lib/infra/logging", async () => (await import("~tests/logging")).loggingMock());
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
-const LABEL = "Gewünschte Rückmeldung in Werktagen";
+const LABEL = "Gewünschte Rückmeldung in Arbeitstagen (Montag bis Freitag)";
 
 const renderPage = () => {
   const Stub = createRoutesStub([

@@ -18,6 +18,8 @@ export type SlotHoliday = { name: string; certain: boolean; nationwide: boolean 
 export type SlotWarningContext = {
   holiday: SlotHoliday | undefined;
   sitzungstage: readonly SitzungstagEntry[];
+  // The slot starts before the Rückmeldedatum of the draft ends.
+  beforeDeadline?: boolean;
 };
 
 // "Montag", "Dienstag und Donnerstag", "Montag, Mittwoch und Freitag"
@@ -47,18 +49,23 @@ function sitzungstagWarning(
   return `Der ${date} ist ein ${formatWeekdayOfCalendarDay(day)}. ${yours}`;
 }
 
-// Why the judge may not want to offer a time slot on a Berlin day: a public holiday at the court, or
-// a day that is not one of the judge's Sitzungstage. These are warnings, not errors: the judge may
+// Why the judge may not want to offer a time slot on a Berlin day: a public holiday at the court, a
+// day that is not one of the judge's Sitzungstage, or a slot before the Rückmeldedatum ends. These are warnings, not errors: the judge may
 // still offer the day. A judge without Sitzungstage is not warned about them.
 export function slotWarnings(
   day: Temporal.PlainDate,
-  { holiday, sitzungstage }: SlotWarningContext,
+  { holiday, sitzungstage, beforeDeadline = false }: SlotWarningContext,
 ): string[] {
   const date = formatCalendarDay(day);
   const warnings: string[] = [];
   if (holiday) warnings.push(holidayWarning(date, holiday));
   if (sitzungstage.length > 0 && !isSitzungstag(day, sitzungstage)) {
     warnings.push(sitzungstagWarning(day, date, sitzungstage));
+  }
+  if (beforeDeadline) {
+    warnings.push(
+      `Der ${date} liegt vor dem Ende des Rückmeldedatums. Verfahrensbeteiligte haben möglicherweise noch nicht geantwortet.`,
+    );
   }
   return warnings;
 }

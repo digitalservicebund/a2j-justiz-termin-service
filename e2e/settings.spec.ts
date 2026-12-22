@@ -40,11 +40,11 @@ test("a judge sets the Verhandlungszeiten and adds, changes and deletes Sitzungs
   await expect(page.getByText("Sie haben keine Sitzungstage hinzugefügt.")).toBeVisible();
 
   // The general Verhandlungszeiten.
-  const hours = page.getByRole("group", { name: "Verhandlungszeiten - Optional" });
+  const hours = page.getByRole("group", { name: "Übliche Verhandlungszeiten - Optional" });
   await hours.getByLabel("Beginn", { exact: true }).fill("08:30");
   await hours.getByLabel("Ende", { exact: true }).fill("16:00");
   await page.getByRole("button", { name: "Speichern" }).first().click();
-  await expect(page.getByText("Ihre Verhandlungszeiten wurden gespeichert.")).toBeVisible();
+  await expect(page.getByText("Gespeichert", { exact: true })).toBeVisible();
   await expect(hours.getByLabel("Beginn", { exact: true })).toHaveValue("08:30");
 
   await page.getByRole("link", { name: "Sitzungstag hinzufügen" }).click();
@@ -88,7 +88,7 @@ test("a judge sets the Verhandlungszeiten and adds, changes and deletes Sitzungs
   await hours.getByLabel("Beginn", { exact: true }).fill("");
   await hours.getByLabel("Ende", { exact: true }).fill("");
   await page.getByRole("button", { name: "Speichern" }).first().click();
-  await expect(page.getByText("Ihre Verhandlungszeiten wurden gespeichert.")).toBeVisible();
+  await expect(page.getByText("Gespeichert", { exact: true })).toBeVisible();
   expect(
     await db
       .selectFrom("richter")
@@ -103,7 +103,7 @@ test("the forms show what is wrong and save nothing", async ({ page, users, db }
   await signIn(page, judge);
   await page.goto(SETTINGS);
 
-  const hours = page.getByRole("group", { name: "Verhandlungszeiten - Optional" });
+  const hours = page.getByRole("group", { name: "Übliche Verhandlungszeiten - Optional" });
   await hours.getByLabel("Beginn", { exact: true }).fill("16:00");
   await hours.getByLabel("Ende", { exact: true }).fill("08:00");
   await page.getByRole("button", { name: "Speichern" }).first().click();
@@ -172,4 +172,38 @@ test("an admin has settings of their own", async ({ page, users }) => {
     .getByRole("link", { name: "Einstellungen" })
     .click();
   await expect(page.getByText("Sie haben keine Sitzungstage hinzugefügt.")).toBeVisible();
+});
+
+test.describe("with JavaScript", () => {
+  test.use({ javaScriptEnabled: true });
+
+  test("the settings save themselves, without a Speichern button", async ({ page, users }) => {
+    const judge = await users.create({ roles: ["richter"] });
+    await signIn(page, judge);
+    await page.goto(SETTINGS);
+
+    await expect(page.getByRole("button", { name: "Speichern" })).toHaveCount(0);
+    const hours = page.getByRole("group", { name: "Übliche Verhandlungszeiten - Optional" });
+    await hours.getByLabel("Beginn", { exact: true }).fill("08:30");
+    // Complete times save themselves, without a word.
+    const hoursSaved = page.waitForResponse((response) => response.request().method() === "POST");
+    await hours.getByLabel("Ende", { exact: true }).fill("16:00");
+    await hoursSaved;
+
+    const more = page.getByRole("button", { name: "Einen Werktag mehr" });
+    const numberSaved = page.waitForResponse((response) => response.request().method() === "POST");
+    await more.click();
+    await numberSaved;
+    await expect(more).toBeFocused();
+    await expect(page.getByText("Gespeichert")).toHaveCount(0);
+
+    await page.reload();
+    await expect(hours.getByLabel("Beginn", { exact: true })).toHaveValue("08:30");
+    await expect(hours.getByLabel("Ende", { exact: true })).toHaveValue("16:00");
+    await expect(
+      page.getByRole("spinbutton", {
+        name: "Gewünschte Rückmeldung in Arbeitstagen (Montag bis Freitag)",
+      }),
+    ).not.toHaveValue("3");
+  });
 });

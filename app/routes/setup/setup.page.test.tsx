@@ -10,7 +10,6 @@ import {
   listSitzungstage,
   setHearingHours,
 } from "~/adapters/users/sitzungstage.server";
-import { messages } from "~/routes/settings/schema";
 
 import SetupSchedule, { action, loader } from "./setup";
 
@@ -31,7 +30,8 @@ const renderPage = () => {
   render(<Stub initialEntries={["/einrichtung"]} />);
 };
 
-const timesGroup = () => screen.getByRole("group", { name: "Verhandlungszeiten - Optional" });
+const timesGroup = () =>
+  screen.getByRole("group", { name: "Übliche Verhandlungszeiten - Optional" });
 
 describe("SetupSchedule", () => {
   beforeEach(() => {
@@ -61,9 +61,7 @@ describe("SetupSchedule", () => {
     expect(
       screen.getByRole("heading", { level: 2, name: "Sitzungstage - Optional" }),
     ).toBeVisible();
-    expect(
-      screen.getByRole("cell", { name: "Sie haben keine Sitzungstage hinzugefügt." }),
-    ).toBeVisible();
+    expect(screen.getByText("Sie haben keine Sitzungstage hinzugefügt.")).toBeVisible();
     expect(screen.getByRole("link", { name: "Sitzungstag hinzufügen" })).toHaveAttribute(
       "href",
       "/einrichtung/sitzungstage/neu",
@@ -114,7 +112,9 @@ describe("SetupSchedule", () => {
     await userEvent.click(screen.getByRole("button", { name: "Weiter" }));
 
     await waitFor(() =>
-      expect(timesGroup()).toHaveAccessibleDescription(messages.start + " " + messages.end),
+      expect(timesGroup()).toHaveAccessibleDescription(
+        "Ihre Eingabe wird standardmäßig für Terminanfragen übernommen. Geben Sie eine gültige Startzeit und Endzeit an",
+      ),
     );
     expect(within(timesGroup()).getAllByRole("textbox")[0]).toHaveValue("30");
     expect(setHearingHours).not.toHaveBeenCalled();

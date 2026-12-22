@@ -14,7 +14,6 @@ import {
   listParticipants,
 } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
-import { isPilotFeatureEnabled } from "~/adapters/users/pilot-features.server";
 import { getCourt, getResponseWorkingDays } from "~/adapters/users/richter.server";
 import type { AuthUser } from "~/core/domain/user";
 
@@ -36,7 +35,9 @@ vi.mock("~/adapters/users/richter.server", () => ({
   getCourt: vi.fn(),
   getResponseWorkingDays: vi.fn(),
 }));
-vi.mock("~/adapters/users/pilot-features.server", () => ({ isPilotFeatureEnabled: vi.fn() }));
+vi.mock("~/adapters/users/sitzungstage.server", () => ({
+  getHearingSchedule: vi.fn(async () => ({ hours: null, sitzungstage: [] })),
+}));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
 const judge: AuthUser = {
@@ -84,7 +85,6 @@ const submitNext = (day: string, month: string, year: string) =>
     request: post({
       intent: "next",
       aktenzeichen: "A 1",
-      minDuration: "60",
       appointmentId: "d1",
       responseDeadlineDay: day,
       responseDeadlineMonth: month,
@@ -113,7 +113,6 @@ describe("create-termin route", () => {
     });
     vi.mocked(getCourt).mockResolvedValue("B2402");
     vi.mocked(getResponseWorkingDays).mockResolvedValue(3);
-    vi.mocked(isPilotFeatureEnabled).mockResolvedValue(true);
   });
 
   describe("access control", () => {
@@ -162,8 +161,8 @@ describe("create-termin route", () => {
           { id: "p2", email: null, safeId: null, name: "Person B" },
         ],
         slots: [
-          { id: "s5", date: "Montag, 5. Januar 2099", time: "09:00 bis 10:00" },
-          { id: "s6", date: "Dienstag, 6. Januar 2099", time: "09:00 bis 10:00" },
+          { id: "s5", date: "5. Januar 2099, Montag", time: "09:00 bis 10:00" },
+          { id: "s6", date: "6. Januar 2099, Dienstag", time: "09:00 bis 10:00" },
         ],
       });
     });
@@ -196,7 +195,6 @@ describe("create-termin route", () => {
 
       expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
         aktenzeichen: "A 1",
-        minDurationMinutes: null,
         courtCode: "B2402",
         responseDeadline: Temporal.PlainDate.from("2099-01-01"),
       });
@@ -210,7 +208,6 @@ describe("create-termin route", () => {
 
       expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
         aktenzeichen: "",
-        minDurationMinutes: null,
         courtCode: "B2402",
         responseDeadline: Temporal.PlainDate.from("2099-01-01"),
       });
@@ -224,7 +221,6 @@ describe("create-termin route", () => {
 
       expect(updateDraftDetails).toHaveBeenCalledWith({ db: true }, "1", "d1", {
         aktenzeichen: "A 2",
-        minDurationMinutes: null,
         courtCode: "B2402",
         responseDeadline: Temporal.PlainDate.from("2099-01-01"),
       });
@@ -252,16 +248,23 @@ describe("create-termin route", () => {
       ).rejects.toMatchObject({ init: { status: 404 } });
     });
 
-    it("refuses an Aktenzeichen that is too long, without saving or leaving", async () => {
+    it("refuses an Aktenzeichen that is too long without leaving, and saves the rest", async () => {
       const response = await callAction(action, {
         request: post({ intent: "add-slot", aktenzeichen: "A".repeat(51) }),
       });
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { aktenzeichen: "Das Aktenzeichen darf höchstens 50 Zeichen lang sein" } },
+        data: {
+          draftId: "new-id",
+          errors: { aktenzeichen: "Das Aktenzeichen darf höchstens 50 Zeichen lang sein" },
+        },
       });
-      expect(createDraftAppointment).not.toHaveBeenCalled();
+      expect(createDraftAppointment).toHaveBeenCalledWith(
+        { db: true },
+        "1",
+        expect.objectContaining({ aktenzeichen: "" }),
+      );
     });
   });
 
@@ -277,7 +280,6 @@ describe("create-termin route", () => {
 
       expect(updateDraftDetails).toHaveBeenCalledWith({ db: true }, "1", "d1", {
         aktenzeichen: "A 2",
-        minDurationMinutes: null,
         courtCode: "B2402",
         responseDeadline: Temporal.PlainDate.from("2099-01-01"),
       });
@@ -291,7 +293,6 @@ describe("create-termin route", () => {
 
       expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
         aktenzeichen: "A 1",
-        minDurationMinutes: null,
         courtCode: "B2402",
         responseDeadline: Temporal.PlainDate.from("2099-01-01"),
       });
@@ -324,7 +325,6 @@ describe("create-termin route", () => {
         request: post({
           intent: "next",
           aktenzeichen: "A 1",
-          minDuration: "60",
           appointmentId: "d1",
         }),
       });
@@ -367,7 +367,6 @@ describe("create-termin route", () => {
         request: post({
           intent: "next",
           aktenzeichen: "A 1",
-          minDuration: "60",
           appointmentId: "d1",
         }),
       });
@@ -380,14 +379,12 @@ describe("create-termin route", () => {
         request: post({
           intent: "next",
           aktenzeichen: "A 1",
-          minDuration: "60",
           appointmentId: "d1",
         }),
       });
 
       expect(updateDraftDetails).toHaveBeenCalledWith({ db: true }, "1", "d1", {
         aktenzeichen: "A 1",
-        minDurationMinutes: 60,
         courtCode: "B2402",
         responseDeadline: Temporal.PlainDate.from("2099-01-01"),
       });
@@ -399,7 +396,6 @@ describe("create-termin route", () => {
         request: post({
           intent: "next",
           aktenzeichen: "  ",
-          minDuration: "60",
           appointmentId: "d1",
         }),
       });
@@ -408,7 +404,13 @@ describe("create-termin route", () => {
         status: 400,
         data: { aktenzeichen: "  ", errors: { aktenzeichen: "Geben Sie ein Aktenzeichen an" } },
       });
-      expect(updateDraftDetails).not.toHaveBeenCalled();
+      // What was typed is saved all the same.
+      expect(updateDraftDetails).toHaveBeenCalledWith(
+        { db: true },
+        "1",
+        "d1",
+        expect.objectContaining({ aktenzeichen: "" }),
+      );
     });
 
     it("needs at least one slot", async () => {
@@ -423,7 +425,6 @@ describe("create-termin route", () => {
         request: post({
           intent: "next",
           aktenzeichen: "A 1",
-          minDuration: "60",
           appointmentId: "d1",
         }),
       });
@@ -434,17 +435,20 @@ describe("create-termin route", () => {
       });
     });
 
-    it("reports what is missing when nothing was entered and no draft exists", async () => {
+    it("starts a draft with what was typed, and reports what is missing", async () => {
       const response = await callAction(action, {
-        request: post({ intent: "next", aktenzeichen: "A 1", minDuration: "60" }),
+        request: post({ intent: "next", aktenzeichen: "A 1" }),
       });
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { slots: "Geben Sie mindestens ein Zeitfenster an" } },
+        data: { draftId: "new-id", errors: { slots: "Geben Sie mindestens ein Zeitfenster an" } },
       });
-      expect(createDraftAppointment).not.toHaveBeenCalled();
-      expect(getAppointment).not.toHaveBeenCalled();
+      expect(createDraftAppointment).toHaveBeenCalledWith(
+        { db: true },
+        "1",
+        expect.objectContaining({ aktenzeichen: "A 1" }),
+      );
     });
 
     it("names every problem at once when nothing was entered, the slots included", async () => {
@@ -452,7 +456,6 @@ describe("create-termin route", () => {
         request: post({
           intent: "next",
           aktenzeichen: "",
-          minDuration: "",
           responseDeadlineDay: "",
           responseDeadlineMonth: "",
           responseDeadlineYear: "",
@@ -464,7 +467,6 @@ describe("create-termin route", () => {
         data: {
           errors: {
             aktenzeichen: "Geben Sie ein Aktenzeichen an",
-            minDuration: "Geben Sie eine Mindestdauer an",
             slots: "Geben Sie mindestens ein Zeitfenster an",
             responseDeadline: "Geben Sie ein Rückmeldedatum an",
           },
@@ -473,7 +475,7 @@ describe("create-termin route", () => {
       expect(createDraftAppointment).not.toHaveBeenCalled();
     });
 
-    it("checks the saved slots also when a field is wrong, without saving the draft", async () => {
+    it("checks the saved slots also when a field is wrong, and saves what it can read", async () => {
       vi.mocked(getAppointment).mockResolvedValue({
         id: "d1",
         status: "draft",
@@ -485,7 +487,6 @@ describe("create-termin route", () => {
         request: post({
           intent: "next",
           aktenzeichen: "",
-          minDuration: "abc",
           appointmentId: "d1",
           responseDeadlineDay: "32",
         }),
@@ -496,13 +497,17 @@ describe("create-termin route", () => {
         data: {
           errors: {
             aktenzeichen: "Geben Sie ein Aktenzeichen an",
-            minDuration: "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30",
             slots: "Geben Sie mindestens ein Zeitfenster an",
             responseDeadline: "Geben Sie ein gültiges Datum an",
           },
         },
       });
-      expect(updateDraftDetails).not.toHaveBeenCalled();
+      // The Rückmeldedatum cannot be read, so the draft keeps its own.
+      expect(updateDraftDetails).toHaveBeenCalledWith({ db: true }, "1", "d1", {
+        aktenzeichen: "",
+        courtCode: "B2402",
+        responseDeadline: undefined,
+      });
     });
 
     it("flags a saved slot that lies in the past by now", async () => {
@@ -524,7 +529,6 @@ describe("create-termin route", () => {
         request: post({
           intent: "next",
           aktenzeichen: "A 1",
-          minDuration: "60",
           appointmentId: "d1",
         }),
       });
@@ -534,194 +538,6 @@ describe("create-termin route", () => {
         data: {
           errors: { rows: { 0: { date: "Das Datum darf nicht in der Vergangenheit liegen" } } },
         },
-      });
-    });
-  });
-
-  describe("minimum duration", () => {
-    it("saves it with the Aktenzeichen on the way to another page", async () => {
-      await action({
-        request: post({ intent: "add-slot", aktenzeichen: "A 1", minDuration: " 90 " }),
-      });
-      await action({
-        request: post({
-          intent: "add-person-email",
-          aktenzeichen: "A 1",
-          minDuration: "45",
-          appointmentId: "d1",
-        }),
-      });
-
-      expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
-        aktenzeichen: "A 1",
-        minDurationMinutes: 90,
-        courtCode: "B2402",
-        responseDeadline: Temporal.PlainDate.from("2099-01-01"),
-      });
-      expect(updateDraftDetails).toHaveBeenCalledWith({ db: true }, "1", "d1", {
-        aktenzeichen: "A 1",
-        minDurationMinutes: 45,
-        courtCode: "B2402",
-        responseDeadline: Temporal.PlainDate.from("2099-01-01"),
-      });
-    });
-
-    it("returns the saved value to the form", async () => {
-      vi.mocked(getAppointment).mockResolvedValue({
-        id: "d1",
-        status: "draft",
-        aktenzeichen: "A 1",
-        minDurationMinutes: 90,
-        slots: [],
-      });
-
-      const result = await loader({
-        request: new Request("http://localhost/overview/new?entwurf=d1"),
-      });
-
-      expect(result.draft?.minDurationMinutes).toBe(90);
-    });
-
-    it.each([
-      ["abc", "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30"],
-      ["0", "Geben Sie die Mindestdauer in ganzen Minuten an, zum Beispiel 30"],
-      ["1440", "Die Mindestdauer darf höchstens 1439 Minuten betragen"],
-    ])("refuses %j without saving or leaving, and keeps what was typed", async (typed, message) => {
-      const response = await callAction(action, {
-        request: post({
-          intent: "add-slot",
-          aktenzeichen: "A 1",
-          minDuration: typed,
-          appointmentId: "d1",
-        }),
-      });
-
-      expect(response).toMatchObject({
-        status: 400,
-        data: { aktenzeichen: "A 1", minDuration: typed, errors: { minDuration: message } },
-      });
-      expect(updateDraftDetails).not.toHaveBeenCalled();
-    });
-
-    it("is needed to continue, and is reported together with a missing Aktenzeichen", async () => {
-      const response = await callAction(action, {
-        request: post({ intent: "next", aktenzeichen: "", minDuration: "", appointmentId: "d1" }),
-      });
-
-      expect(response).toMatchObject({
-        status: 400,
-        data: {
-          errors: {
-            aktenzeichen: "Geben Sie ein Aktenzeichen an",
-            minDuration: "Geben Sie eine Mindestdauer an",
-          },
-        },
-      });
-      expect(updateDraftDetails).not.toHaveBeenCalled();
-    });
-
-    it("flags every saved slot that is shorter, on its row", async () => {
-      const response = await callAction(action, {
-        request: post({
-          intent: "next",
-          aktenzeichen: "A 1",
-          minDuration: "61",
-          appointmentId: "d1",
-        }),
-      });
-
-      expect(response).toMatchObject({ status: 400, data: { minDuration: "61" } });
-      expect(response.data).toHaveProperty("errors.rows", {
-        0: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein" },
-        1: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein" },
-      });
-    });
-
-    it("accepts slots that are exactly as long", async () => {
-      const response = await callAction(action, {
-        request: post({
-          intent: "next",
-          aktenzeichen: "A 1",
-          minDuration: "60",
-          appointmentId: "d1",
-        }),
-      });
-
-      expect(response.location).toBe("/overview/d1/confirm");
-    });
-
-    it("tells the page whether the judge switched on the pilot feature", async () => {
-      const url = "http://localhost/overview/new";
-      await expect(loader({ request: new Request(url) })).resolves.toMatchObject({
-        minDurationEnabled: true,
-      });
-      expect(isPilotFeatureEnabled).toHaveBeenCalledWith({ db: true }, "1", "min-duration");
-
-      vi.mocked(isPilotFeatureEnabled).mockResolvedValue(false);
-      await expect(loader({ request: new Request(url) })).resolves.toMatchObject({
-        minDurationEnabled: false,
-      });
-    });
-
-    describe("without the pilot feature", () => {
-      beforeEach(() => {
-        vi.mocked(isPilotFeatureEnabled).mockResolvedValue(false);
-      });
-
-      it("ignores a submitted value and leaves the stored one as it is", async () => {
-        await action({
-          request: post({ intent: "add-slot", aktenzeichen: "A 1", minDuration: "abc" }),
-        });
-        await action({
-          request: post({
-            intent: "add-person-email",
-            aktenzeichen: "A 1",
-            minDuration: "45",
-            appointmentId: "d1",
-          }),
-        });
-
-        expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
-          aktenzeichen: "A 1",
-          minDurationMinutes: undefined,
-          courtCode: "B2402",
-          responseDeadline: Temporal.PlainDate.from("2099-01-01"),
-        });
-        const details = vi.mocked(updateDraftDetails).mock.calls[0]?.[3];
-        expect(details).toEqual({
-          aktenzeichen: "A 1",
-          minDurationMinutes: undefined,
-          courtCode: "B2402",
-          responseDeadline: Temporal.PlainDate.from("2099-01-01"),
-        });
-      });
-
-      it("continues without a minimum duration", async () => {
-        const response = await callAction(action, {
-          request: post({ intent: "next", aktenzeichen: "A 1", appointmentId: "d1" }),
-        });
-
-        expect(response.location).toBe("/overview/d1/confirm");
-      });
-
-      it("still flags saved slots that are shorter than a stored minimum duration", async () => {
-        vi.mocked(getAppointment).mockResolvedValue({
-          id: "d1",
-          status: "draft",
-          aktenzeichen: "A 1",
-          minDurationMinutes: 61,
-          courtCode: "B2402",
-          slots: [stored("5"), stored("6")],
-        });
-
-        const response = await callAction(action, {
-          request: post({ intent: "next", aktenzeichen: "A 1", appointmentId: "d1" }),
-        });
-
-        expect(response.data).toHaveProperty("errors.rows", {
-          0: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein" },
-          1: { range: "Das Zeitfenster muss mindestens 61 Minuten lang sein" },
-        });
       });
     });
   });
@@ -820,17 +636,6 @@ describe("create-termin route", () => {
           holiday: { name: "Heilige Drei Könige", certain: true },
         });
       });
-
-      it.each([
-        ["2099-01-05", true],
-        ["2099-01-04", false],
-      ])("marks slots before the deadline ends (deadline %s: %s)", async (deadline, before) => {
-        draftWith(Temporal.PlainDate.from(deadline));
-
-        const result = await loadDraft();
-
-        expect(result.draft?.slots.map((slot) => slot.beforeDeadline)).toEqual([before, false]);
-      });
     });
 
     describe("saving", () => {
@@ -848,7 +653,6 @@ describe("create-termin route", () => {
 
         expect(updateDraftDetails).toHaveBeenCalledWith({ db: true }, "1", "d1", {
           aktenzeichen: "A 1",
-          minDurationMinutes: null,
           courtCode: "B2402",
           responseDeadline: Temporal.PlainDate.from("2099-12-24"),
         });
@@ -867,7 +671,6 @@ describe("create-termin route", () => {
 
         expect(createDraftAppointment).toHaveBeenCalledWith({ db: true }, "1", {
           aktenzeichen: "A 1",
-          minDurationMinutes: null,
           courtCode: "B2402",
           responseDeadline: null,
         });
@@ -878,7 +681,7 @@ describe("create-termin route", () => {
         { responseDeadlineDay: "31", responseDeadlineMonth: "2", responseDeadlineYear: "2099" },
         { responseDeadlineDay: "abc", responseDeadlineMonth: "1", responseDeadlineYear: "2099" },
         { responseDeadlineDay: "5", responseDeadlineMonth: "", responseDeadlineYear: "2099" },
-      ])("refuses an invalid date without saving: %j", async (typed) => {
+      ])("refuses an invalid date, keeping the saved one: %j", async (typed) => {
         const response = await callAction(action, {
           request: post({ intent: "add-slot", aktenzeichen: "A 1", appointmentId: "d1", ...typed }),
         });
@@ -894,8 +697,12 @@ describe("create-termin route", () => {
             errors: { responseDeadline: "Geben Sie ein gültiges Datum an" },
           },
         });
-        expect(updateDraftDetails).not.toHaveBeenCalled();
-        expect(createDraftAppointment).not.toHaveBeenCalled();
+        expect(updateDraftDetails).toHaveBeenCalledWith(
+          { db: true },
+          "1",
+          "d1",
+          expect.objectContaining({ aktenzeichen: "A 1", responseDeadline: undefined }),
+        );
       });
 
       it("names a missing Rückmeldedatum together with the other problems on Weiter", async () => {
@@ -903,7 +710,6 @@ describe("create-termin route", () => {
           request: post({
             intent: "next",
             aktenzeichen: "",
-            minDuration: "",
             appointmentId: "d1",
             responseDeadlineDay: "",
             responseDeadlineMonth: "",
@@ -916,12 +722,17 @@ describe("create-termin route", () => {
           data: {
             errors: {
               aktenzeichen: "Geben Sie ein Aktenzeichen an",
-              minDuration: "Geben Sie eine Mindestdauer an",
               responseDeadline: "Geben Sie ein Rückmeldedatum an",
             },
           },
         });
-        expect(updateDraftDetails).not.toHaveBeenCalled();
+        // An empty Rückmeldedatum is saved as empty.
+        expect(updateDraftDetails).toHaveBeenCalledWith(
+          { db: true },
+          "1",
+          "d1",
+          expect.objectContaining({ responseDeadline: null }),
+        );
       });
 
       it("does not require a Rückmeldedatum when only saving the draft with a problem elsewhere", async () => {
@@ -944,7 +755,6 @@ describe("create-termin route", () => {
           request: post({
             intent: "next",
             aktenzeichen: "A 1",
-            minDuration: "60",
             appointmentId: "d1",
             responseDeadlineDay: "32",
             responseDeadlineMonth: "1",
@@ -956,7 +766,12 @@ describe("create-termin route", () => {
           status: 400,
           data: { errors: { responseDeadline: expect.any(String) } },
         });
-        expect(updateDraftDetails).not.toHaveBeenCalled();
+        expect(updateDraftDetails).toHaveBeenCalledWith(
+          { db: true },
+          "1",
+          "d1",
+          expect.objectContaining({ aktenzeichen: "A 1", responseDeadline: undefined }),
+        );
       });
     });
 
@@ -1022,7 +837,64 @@ describe("create-termin route", () => {
     });
   });
 
+  describe("saving while typing", () => {
+    it("saves what can be read into the draft and stays", async () => {
+      const response = await callAction(action, {
+        request: post({ intent: "autosave", aktenzeichen: "A 2", appointmentId: "d1" }),
+      });
+
+      expect(response).toMatchObject({ data: { draftId: "d1" } });
+      expect(response.location).toBeFalsy();
+      expect(updateDraftDetails).toHaveBeenCalledWith(
+        { db: true },
+        "1",
+        "d1",
+        expect.objectContaining({ aktenzeichen: "A 2" }),
+      );
+    });
+
+    it("starts a draft once something was typed", async () => {
+      const response = await callAction(action, {
+        request: post({ intent: "autosave", aktenzeichen: "A 2" }),
+      });
+
+      expect(response).toMatchObject({ data: { draftId: "new-id" } });
+      expect(createDraftAppointment).toHaveBeenCalled();
+    });
+
+    it("starts no draft while nothing was typed", async () => {
+      const response = await callAction(action, {
+        request: post({ intent: "autosave", aktenzeichen: " " }),
+      });
+
+      expect(response).toMatchObject({ data: { draftId: null } });
+      expect(createDraftAppointment).not.toHaveBeenCalled();
+    });
+
+    it("names no problem while typing", async () => {
+      const response = await callAction(action, {
+        request: post({ intent: "autosave", aktenzeichen: "A".repeat(51), appointmentId: "d1" }),
+      });
+
+      expect(response).toMatchObject({ data: { errors: { rows: {} } } });
+      expect(response.data).not.toHaveProperty("errors.aktenzeichen");
+    });
+  });
+
   describe("cancelling", () => {
+    it("keeps a Terminanfrage with content as it was saved, also one started in this visit", async () => {
+      await callAction(action, { request: post({ intent: "add-slot", aktenzeichen: "A 2" }) });
+      vi.mocked(updateDraftDetails).mockClear();
+
+      const response = await callAction(action, {
+        request: post({ intent: "cancel", aktenzeichen: "A 3", appointmentId: "new-id" }),
+      });
+
+      expect(deleteDraftIfEmpty).toHaveBeenCalledWith({ db: true }, "1", "new-id");
+      expect(updateDraftDetails).not.toHaveBeenCalled();
+      expect(response.location).toBe("/overview");
+    });
+
     it("removes an empty draft and returns to the overview", async () => {
       const response = await callAction(action, {
         request: post({ intent: "cancel", aktenzeichen: "", appointmentId: "d1" }),

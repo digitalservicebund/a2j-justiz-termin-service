@@ -14,7 +14,6 @@ const loaderData = (values = emptySlot) => ({
   user: judge,
   isNew: true,
   cancelHref: "/overview/new?entwurf=d1",
-  minDurationMinutes: null,
   values,
 });
 
@@ -68,7 +67,8 @@ describe("CreateTerminSlot", () => {
     expect(screen.getByLabelText("Datum")).toHaveValue("2026-12-25");
     expect(document.querySelector('input[name="bestaetigt"]')).toHaveValue(
       "2026-12-25T08:00/17:00",
-    );
+    ); // Saving the same slot again takes it as it is, and the button says so.
+    expect(screen.getByRole("button", { name: "Trotzdem speichern" })).toBeVisible();
   });
 
   it("shows errors without a warning or an acknowledgement", async () => {

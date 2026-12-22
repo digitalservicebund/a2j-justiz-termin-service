@@ -13,7 +13,6 @@ test("a judge has native date and time inputs, and no setting to change that", a
       aktenzeichen: "574 C 1/26",
       court_code: "B2402",
       status: "draft",
-      min_duration_minutes: 60,
     })
     .returning("id")
     .executeTakeFirstOrThrow();
@@ -44,7 +43,7 @@ test("a judge has native date and time inputs, and no setting to change that", a
   await expect(page.getByLabel("Ende", { exact: true })).toHaveAttribute("aria-invalid", "true");
   await page.getByLabel("Ende", { exact: true }).fill("10:30");
   await page.getByRole("button", { name: "Speichern" }).click();
-  await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}$`));
+  await expect(page).toHaveURL(new RegExp(`/overview/new\\?entwurf=${id}#zeitfenster$`));
   expect(
     await db
       .selectFrom("time_slot")
@@ -63,16 +62,12 @@ test("a choice stored earlier does not change the pilot features", async ({ page
   const judge = await users.create({ roles: ["richter"] });
   await db
     .insertInto("pilot_feature")
-    .values([
-      { user_id: judge.id, feature: "native-date-time", enabled: false },
-      { user_id: judge.id, feature: "min-duration", enabled: true },
-    ])
+    .values({ user_id: judge.id, feature: "native-date-time", enabled: false })
     .execute();
   await signIn(page, judge);
 
   await page.goto(`${BASE_PATH}/overview/new`);
-  await expect(page.getByRole("textbox", { name: "Aktenzeichen" })).toBeVisible();
-  await expect(
-    page.getByRole("textbox", { name: "Mindestdauer der Verhandlung in Minuten" }),
-  ).toHaveCount(0);
+  await page.getByRole("button", { name: "Zeitfenster manuell hinzufügen" }).click();
+  await expect(page.getByLabel("Datum", { exact: true })).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "Tag" })).toHaveCount(0);
 });

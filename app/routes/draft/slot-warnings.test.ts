@@ -26,6 +26,18 @@ describe("slotWarnings", () => {
     ).toEqual([]);
   });
 
+  it("warns about a slot before the Rückmeldedatum ends", () => {
+    expect(
+      slotWarnings(Temporal.PlainDate.from("2026-12-28"), {
+        holiday: undefined,
+        sitzungstage: on(1),
+        beforeDeadline: true,
+      }),
+    ).toEqual([
+      "Der 28. Dezember 2026 liegt vor dem Ende des Rückmeldedatums. Verfahrensbeteiligte haben möglicherweise noch nicht geantwortet.",
+    ]);
+  });
+
   it("names a nationwide holiday", () => {
     expect(
       slotWarnings(Temporal.PlainDate.from("2026-12-25"), {

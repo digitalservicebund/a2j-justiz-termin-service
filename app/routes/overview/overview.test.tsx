@@ -297,7 +297,7 @@ describe("Overview", () => {
     expect(within(row).getAllByRole("link")).toHaveLength(1);
   });
 
-  it("offers only the button to create one when there are no appointments", async () => {
+  it("says there are none, without table, sorting or filter, when there are no appointments", async () => {
     vi.mocked(listAppointments).mockResolvedValue([]);
 
     renderPage();
@@ -306,6 +306,7 @@ describe("Overview", () => {
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     expect(screen.queryByRole("search")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Sortieren")).not.toBeInTheDocument();
+    expect(screen.getByText("Sie haben keine Terminanfrage.")).toBeVisible();
   });
 
   it("shows a different message when the filter matches nothing", async () => {
@@ -327,7 +328,7 @@ describe("Overview", () => {
     expect(await screen.findByText("Keine Terminanfragen für diesen Filter.")).toBeVisible();
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
     // The filter stays, so it can be changed.
-    expect(screen.getByLabelText("Filter")).toHaveValue("draft");
+    expect(screen.getByLabelText("Status")).toHaveValue("draft");
   });
 
   it("sorts by status by default", async () => {
@@ -420,13 +421,13 @@ describe("Overview", () => {
 
     renderPage();
 
-    const filter = await screen.findByLabelText("Filter");
+    const filter = await screen.findByLabelText("Status");
     expect(
       within(filter)
         .getAllByRole("option")
         .map((option) => option.textContent),
     ).toEqual([
-      "Keine",
+      "Alle Status",
       "Alle haben ihre Verfügbarkeiten angegeben",
       "Rückmeldedatum erreicht",
       "Offen für Rückmeldungen",
@@ -475,7 +476,7 @@ describe("Overview", () => {
     const cells = await screen.findAllByRole("cell", { name: /^574 C/ });
     expect(cells.map((cell) => cell.textContent)).toEqual(["574 C 2/26", "574 C 10/26"]);
     expect(screen.getByLabelText("Sortieren")).toHaveValue("aktenzeichen");
-    expect(screen.getByLabelText("Filter")).toHaveValue("open");
+    expect(screen.getByLabelText("Status")).toHaveValue("open");
   });
 
   it("ignores unknown sort and filter values", async () => {
@@ -496,7 +497,7 @@ describe("Overview", () => {
 
     expect(await screen.findByRole("cell", { name: "574 C 1/26" })).toBeVisible();
     expect(screen.getByLabelText("Sortieren")).toHaveValue("status");
-    expect(screen.getByLabelText("Filter")).toHaveValue("none");
+    expect(screen.getByLabelText("Status")).toHaveValue("none");
   });
 
   it("applies a changed select right away", async () => {
@@ -524,7 +525,7 @@ describe("Overview", () => {
     ]);
 
     renderPage();
-    await userEvent.selectOptions(await screen.findByLabelText("Filter"), "draft");
+    await userEvent.selectOptions(await screen.findByLabelText("Status"), "draft");
 
     expect(await screen.findByRole("cell", { name: "574 C 2/26" })).toBeVisible();
     expect(screen.queryByRole("cell", { name: "574 C 1/26" })).not.toBeInTheDocument();

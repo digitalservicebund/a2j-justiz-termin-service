@@ -1,6 +1,7 @@
 import { data, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 
 import { addAbsence, listAbsences, updateAbsence } from "~/adapters/appointments/absences.server";
+import { combineMessages } from "~/components/shared/combine-messages";
 import { readDateField, type DateFieldNames } from "~/components/shared/date-time-field";
 import { DateField } from "~/components/shared/DateTimeField";
 import { ErrorMessage } from "~/components/shared/ErrorMessage";
@@ -95,6 +96,7 @@ export async function action(args: Args) {
 }
 
 const errorId = (field: keyof AbsenceErrors) => `abwesenheit-${field}-error`;
+const DATE_ERROR_ID = errorId("start");
 
 export default function SurveyAbsence() {
   const {
@@ -112,17 +114,16 @@ export default function SurveyAbsence() {
   const values = result?.values ?? saved;
   const errors: AbsenceErrors = result?.errors ?? {};
 
+  // Every problem of the dates in one message under them.
+  const dateError = combineMessages([errors.start, errors.end]);
   const dateField = (field: "start" | "end", label: string) => (
-    <KernStack gap="sm">
-      <DateField
-        label={label}
-        names={names[field]}
-        value={values[field]}
-        invalid={Boolean(errors[field])}
-        describedBy={errors[field] ? errorId(field) : undefined}
-      />
-      {errors[field] && <ErrorMessage id={errorId(field)}>{errors[field]}</ErrorMessage>}
-    </KernStack>
+    <DateField
+      label={label}
+      names={names[field]}
+      value={values[field]}
+      invalid={Boolean(errors[field])}
+      describedBy={errors[field] ? DATE_ERROR_ID : undefined}
+    />
   );
 
   return (
@@ -139,14 +140,18 @@ export default function SurveyAbsence() {
 
         {errors.form && <ErrorMessage id={errorId("form")}>{errors.form}</ErrorMessage>}
 
-        {kind === "tag" ? (
-          dateField("start", "Datum")
-        ) : (
-          <>
-            {dateField("start", "Startdatum")}
-            {dateField("end", "Enddatum")}
-          </>
-        )}
+        {/* KERN's error border marks the dates and the message under them. */}
+        <KernStack gap="lg" className={dateError ? "kern-fieldset--error" : undefined}>
+          {kind === "tag" ? (
+            dateField("start", "Datum")
+          ) : (
+            <>
+              {dateField("start", "Startdatum")}
+              {dateField("end", "Enddatum")}
+            </>
+          )}
+          {dateError && <ErrorMessage id={DATE_ERROR_ID}>{dateError}</ErrorMessage>}
+        </KernStack>
 
         <FormActions>
           <KernLinkButton style="secondary" to={cancelPath}>

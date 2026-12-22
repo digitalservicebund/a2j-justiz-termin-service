@@ -5,8 +5,8 @@ import { requireUser } from "~/adapters/session/session";
 import { hasCompletedSetup } from "~/adapters/users/richter.server";
 import { A2JIcon } from "~/components/shared/a2j/A2JIcon";
 import { AppShell } from "~/components/shared/AppShell";
+import { EmptyState } from "~/components/shared/EmptyState";
 import { KernBadge } from "~/components/shared/kern/KernBadge";
-import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernButton } from "~/components/shared/kern/KernButton";
 import { KernFormSelect } from "~/components/shared/kern/KernFormSelect";
 import { KernIcon } from "~/components/shared/kern/KernIcon";
@@ -109,10 +109,10 @@ export default function Overview() {
             <KernLabel>Terminanfrage erstellen</KernLabel>
           </KernLinkButton>
 
-          {/* Without any Terminanfrage there is nothing to sort, filter or list, only the button to
-              create one. When the filter matches none, the controls stay so the filter can be
-              changed, and a sentence stands in for the empty table. */}
-          {hasAppointments && (
+          {/* Without any Terminanfrage there is nothing to sort or filter: a grey block says so in
+              place of the table. When the filter matches none, the controls stay so the filter can
+              be changed, and the block stands in for the table. */}
+          {hasAppointments ? (
             <>
               {/* With JavaScript every change submits; the button applies the choice without it. The
               page's only search landmark, so it needs no name. */}
@@ -135,10 +135,10 @@ export default function Overview() {
                   <KernFormSelect
                     id="filter"
                     name="filter"
-                    label="Filter"
+                    label="Status"
                     defaultValue={query.filter}
                   >
-                    <option value="none">Keine</option>
+                    <option value="none">Alle Status</option>
                     {overviewStateOrder.map((state) => (
                       <option key={state} value={state}>
                         {overviewStateLabels[state]}
@@ -152,7 +152,7 @@ export default function Overview() {
               </search>
 
               {entries.length === 0 ? (
-                <KernBody className="kern-m-none">Keine Terminanfragen für diesen Filter.</KernBody>
+                <EmptyState>Keine Terminanfragen für diesen Filter.</EmptyState>
               ) : (
                 /* On a narrow screen the table scrolls inside its own region instead of widening the page. */
                 <section className="overview__table-scroll kern-w-full" aria-label="Terminanfragen">
@@ -208,6 +208,8 @@ export default function Overview() {
                 </section>
               )}
             </>
+          ) : (
+            <EmptyState>Sie haben keine Terminanfrage.</EmptyState>
           )}
         </KernStack>
       </SidebarPage>

@@ -260,23 +260,24 @@ describe("the administration page", () => {
     expect(screen.getByRole("combobox", { name: "Rolle" })).toBeInTheDocument();
   });
 
-  it("offers neither filter, sorting nor a table without any person", async () => {
+  it("says there is no one, without filter, sorting or table", async () => {
     vi.mocked(listUsers).mockResolvedValue([]);
     renderAt("/admin");
 
     expect(await screen.findByRole("link", { name: "Richter:in hinzufügen" })).toBeVisible();
     expect(screen.queryByRole("table", { name: "Personen" })).not.toBeInTheDocument();
     expect(screen.queryByRole("combobox", { name: "Rolle" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Keine Person für diese Auswahl gefunden.")).not.toBeInTheDocument();
+    expect(screen.getByText("Sie haben keine Personen hinzugefügt.")).toBeVisible();
   });
 
-  it("offers neither sorting nor a table without any domain", async () => {
+  it("says there are no domains, without sorting or table", async () => {
     vi.mocked(listAllowedDomains).mockResolvedValue([]);
     renderAt("/admin");
 
     expect(await screen.findByRole("link", { name: "Domain hinzufügen" })).toBeVisible();
     expect(screen.queryByRole("table", { name: "Domains" })).not.toBeInTheDocument();
     expect(screen.queryByRole("search", { name: "Domains sortieren" })).not.toBeInTheDocument();
+    expect(screen.getByText("Sie haben keine Domains hinzugefügt.")).toBeVisible();
   });
 
   it("lists the domains with their courts and a trash icon each", async () => {

@@ -2,16 +2,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { callAction, callLoader } from "~tests/route";
 
-import {
-  getAppointment,
-  nextCalendarSequence,
-  publishAppointment,
-} from "~/adapters/appointments/appointments.server";
+import { getAppointment, publishAppointment } from "~/adapters/appointments/appointments.server";
 import { listParticipants } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
-import { isPilotFeatureEnabled } from "~/adapters/users/pilot-features.server";
 import type { AuthUser } from "~/core/domain/user";
-import { sendTerminCreatedEmail } from "~/lib/email/send-termin-created-email";
+import { deliverEmail, sendEmail } from "~/lib/email/deliver-email";
 import { inviteAllGuests } from "~/routes/overview/invite.server";
 
 import { action, loader } from "./confirm";
@@ -19,12 +14,10 @@ import { action, loader } from "./confirm";
 vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
 vi.mock("~/adapters/appointments/appointments.server", () => ({
   getAppointment: vi.fn(),
-  nextCalendarSequence: vi.fn(),
   publishAppointment: vi.fn(),
 }));
 vi.mock("~/adapters/appointments/participants.server", () => ({ listParticipants: vi.fn() }));
-vi.mock("~/adapters/users/pilot-features.server", () => ({ isPilotFeatureEnabled: vi.fn() }));
-vi.mock("~/lib/email/send-termin-created-email", () => ({ sendTerminCreatedEmail: vi.fn() }));
+vi.mock("~/lib/email/deliver-email", () => ({ deliverEmail: vi.fn(), sendEmail: vi.fn() }));
 vi.mock("~/routes/overview/invite.server", () => ({ inviteAllGuests: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
 
@@ -51,12 +44,11 @@ const published = {
 };
 
 // Far in the future, so the "no past dates" rule never trips these tests. 09:00 to 10:30 Berlin
-// time in January is 08:00 to 09:30 UTC, which is exactly the minimum duration.
+// time in January is 08:00 to 09:30 UTC.
 const completeDraft = {
   id: "d1",
   status: "draft" as const,
   aktenzeichen: "574 C 65412/26",
-  minDurationMinutes: 90,
   courtCode: "B2402" as string | null,
   // Far in the future as well, but before the slots.
   responseDeadline: Temporal.PlainDate.from("2099-01-02") as Temporal.PlainDate | null,
@@ -89,8 +81,6 @@ describe("create-termin confirm route", () => {
     vi.mocked(requireRole).mockResolvedValue(judge);
     vi.mocked(publishAppointment).mockResolvedValue(true);
     vi.mocked(getAppointment).mockResolvedValue(published);
-    vi.mocked(nextCalendarSequence).mockResolvedValue(1);
-    vi.mocked(isPilotFeatureEnabled).mockResolvedValue(true);
     vi.mocked(listParticipants).mockResolvedValue([
       { id: "p1", email: "person.a@example.com", safeId: null, name: "Person A" },
     ]);
@@ -122,7 +112,6 @@ describe("create-termin confirm route", () => {
       expect(result.court).toBe("Amtsgericht Biberach an der Riß");
       expect(result.values).toEqual({
         aktenzeichen: "574 C 65412/26",
-        minDurationMinutes: 90,
         courtCode: "B2402",
         responseDeadline: "2099-01-02",
         slots: [
@@ -150,13 +139,11 @@ describe("create-termin confirm route", () => {
 
     it.each([
       ["has no Aktenzeichen yet", { aktenzeichen: " " }],
-      ["has no minimum duration yet", { minDurationMinutes: null }],
       ["has no Rückmeldedatum", { responseDeadline: null }],
       [
         "has a Rückmeldedatum in the past",
         { responseDeadline: Temporal.PlainDate.from("2020-01-02") },
       ],
-      ["has a time slot that is shorter than the minimum duration", { minDurationMinutes: 91 }],
       ["has no time slot", { slots: [] }],
       [
         "has a time slot in the past",
@@ -181,23 +168,11 @@ describe("create-termin confirm route", () => {
       });
     });
 
-    it("reviews a draft without a minimum duration when the judge has not switched it on", async () => {
-      vi.mocked(isPilotFeatureEnabled).mockResolvedValue(false);
-      vi.mocked(getAppointment).mockResolvedValue({ ...completeDraft, minDurationMinutes: null });
-
-      const result = await loader({ request: new Request(url), params });
-
-      expect(isPilotFeatureEnabled).toHaveBeenCalledWith({ db: true }, "1", "min-duration");
-      expect(result.values.minDurationMinutes).toBeNull();
-    });
-
-    it("still sends back a draft whose slot is shorter than its stored minimum duration", async () => {
-      vi.mocked(isPilotFeatureEnabled).mockResolvedValue(false);
+    it("ignores a minimum duration stored in an older draft", async () => {
       vi.mocked(getAppointment).mockResolvedValue({ ...completeDraft, minDurationMinutes: 91 });
 
       expect(await callLoader(loader, { request: new Request(url), params })).toMatchObject({
-        thrown: true,
-        location: "/overview/new?entwurf=d1",
+        thrown: false,
       });
     });
 
@@ -274,7 +249,7 @@ describe("create-termin confirm route", () => {
 
       expect(response.location).toBe("/overview/new?entwurf=d1");
       expect(publishAppointment).not.toHaveBeenCalled();
-      expect(sendTerminCreatedEmail).not.toHaveBeenCalled();
+      expect(deliverEmail).not.toHaveBeenCalled();
     });
 
     it("does not publish a draft whose Rückmeldedatum is missing or over, but sends it back", async () => {
@@ -288,9 +263,8 @@ describe("create-termin confirm route", () => {
       expect(publishAppointment).not.toHaveBeenCalled();
     });
 
-    it("publishes a draft without a minimum duration when the judge has not switched it on", async () => {
-      vi.mocked(isPilotFeatureEnabled).mockResolvedValue(false);
-      vi.mocked(getAppointment).mockResolvedValue({ ...completeDraft, minDurationMinutes: null });
+    it("publishes a draft whose slots are shorter than a minimum duration stored earlier", async () => {
+      vi.mocked(getAppointment).mockResolvedValue({ ...completeDraft, minDurationMinutes: 91 });
 
       const response = await callAction(action, { request: postRequest("create"), params });
 
@@ -307,28 +281,13 @@ describe("create-termin confirm route", () => {
       expect(publishAppointment).not.toHaveBeenCalled();
     });
 
-    it("e-mails the judge the published Terminanfrage with its time slots", async () => {
-      await action({ request: postRequest("create"), params });
-
-      expect(getAppointment).toHaveBeenCalledWith({ db: true }, "1", "d1");
-      expect(sendTerminCreatedEmail).toHaveBeenCalledWith({
-        to: "judge.a@example.com",
-        appointmentId: "d1",
-        actorId: "1",
-        aktenzeichen: "574 C 65412/26",
-        court: "Amtsgericht Biberach an der Riß",
-        slots: published.slots,
-        sequence: 1,
-      });
-    });
-
-    it("sends no e-mail when the appointment cannot be read after publishing", async () => {
-      vi.mocked(nextCalendarSequence).mockResolvedValue(undefined);
-
+    it("publishes and invites, but sends the judge no e-mail", async () => {
       const response = await callAction(action, { request: postRequest("create"), params });
 
       expect(response.location).toBe("/overview/d1/created");
-      expect(sendTerminCreatedEmail).not.toHaveBeenCalled();
+      expect(inviteAllGuests).toHaveBeenCalledWith("1", "d1");
+      expect(deliverEmail).not.toHaveBeenCalled();
+      expect(sendEmail).not.toHaveBeenCalled();
     });
 
     it("answers 404 and sends no e-mail when there is no draft to publish", async () => {
@@ -337,12 +296,12 @@ describe("create-termin confirm route", () => {
       await expect(action({ request: postRequest("create"), params })).rejects.toMatchObject({
         init: { status: 404 },
       });
-      expect(sendTerminCreatedEmail).not.toHaveBeenCalled();
+      expect(deliverEmail).not.toHaveBeenCalled();
     });
 
     it("sends no e-mail when going back", async () => {
       await action({ request: postRequest("back"), params });
-      expect(sendTerminCreatedEmail).not.toHaveBeenCalled();
+      expect(deliverEmail).not.toHaveBeenCalled();
     });
 
     it("rejects an unknown intent", async () => {

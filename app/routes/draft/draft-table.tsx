@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { EmptyState } from "~/components/shared/EmptyState";
 import { ErrorMessage } from "~/components/shared/ErrorMessage";
 import { KernButton } from "~/components/shared/kern/KernButton";
 import { KernCluster } from "~/components/shared/kern/KernCluster";
@@ -27,6 +28,8 @@ type DraftTableProps<Row extends { id: string }> = {
   caption: string;
   columns: readonly string[];
   rows: readonly Row[];
+  // Said in a grey block in place of the table while it has no rows.
+  empty: string;
   // The data cells of a row, one per column.
   renderCells: (row: Row, index: number) => ReactNode;
   actions: (row: Row) => readonly RowAction[];
@@ -39,12 +42,13 @@ type DraftTableProps<Row extends { id: string }> = {
 // row and buttons above to add one. Every button submits the page's form with its intent. A problem
 // with the table as a whole marks the heading and the add buttons with KERN's error border and is
 // named right under the buttons, as in the design; the table stays outside the border. Without
-// rows there is no table at all, as in the design: a screen reader then meets no empty table.
+// rows a grey block says so in place of the table, so a screen reader meets no empty table.
 export function DraftTable<Row extends { id: string }>({
   heading,
   caption,
   columns,
   rows,
+  empty,
   renderCells,
   actions,
   add,
@@ -59,7 +63,9 @@ export function DraftTable<Row extends { id: string }>({
         </KernStack>
         {error && <ErrorMessage id={error.id}>{error.message}</ErrorMessage>}
       </div>
-      {rows.length > 0 && (
+      {rows.length === 0 ? (
+        <EmptyState>{empty}</EmptyState>
+      ) : (
         <KernTable
           caption={caption}
           hideCaption
@@ -100,7 +106,8 @@ function RowButton({ intent: value, icon, label }: Readonly<RowAction>) {
       type="submit"
       name={INTENT}
       value={intent(value)}
-      style="tertiary"
+      style="secondary"
+      className="kern-btn--x-small"
       aria-label={label}
     >
       <KernIcon name={icon} />
@@ -111,13 +118,12 @@ function RowButton({ intent: value, icon, label }: Readonly<RowAction>) {
 type AddButtonsProps = {
   // One button for each kind of row the table can get, side by side.
   buttons: ReadonlyArray<{ intent: DraftIntent; label: string }>;
-  // The table is full, so the buttons are disabled and the hint says why.
-  limit: boolean;
-  hint: string;
-  hintId: string;
+  // When the table can be full: then the buttons are disabled and the hint says why.
+  limit?: { reached: boolean; hint: string; hintId: string };
 };
 
-function AddButtons({ buttons, limit, hint, hintId }: Readonly<AddButtonsProps>) {
+function AddButtons({ buttons, limit }: Readonly<AddButtonsProps>) {
+  const full = limit?.reached === true;
   return (
     <>
       <KernCluster gap="md">
@@ -128,17 +134,17 @@ function AddButtons({ buttons, limit, hint, hintId }: Readonly<AddButtonsProps>)
             name={INTENT}
             value={intent(value)}
             style="secondary"
-            disabled={limit}
-            aria-describedby={limit ? hintId : undefined}
+            disabled={full}
+            aria-describedby={full ? limit.hintId : undefined}
           >
             <KernIcon name="add" />
             <KernLabel>{label}</KernLabel>
           </KernButton>
         ))}
       </KernCluster>
-      {limit && (
-        <p className="kern-hint" id={hintId}>
-          {hint}
+      {full && (
+        <p className="kern-hint" id={limit.hintId}>
+          {limit.hint}
         </p>
       )}
     </>

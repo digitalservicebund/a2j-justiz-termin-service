@@ -7,7 +7,6 @@ import { draftParticipants, draftSlotInputs, slotInput } from "./draft.kitchen-s
 
 const values = {
   aktenzeichen: "574 C 2/99",
-  minDurationMinutes: 30,
   courtCode: "X",
   slots: draftSlotInputs,
   responseDeadline,
@@ -21,7 +20,7 @@ const page = {
 };
 
 const common =
-  "Ohne „Alle einblenden“ und „Alle ausblenden“; zusätzlich „Mindestdauer“ und „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte als Aufzählung mit SAFE-ID und Name, nicht fett; Datum mit Wochentag";
+  "Ohne „Alle einblenden“ und „Alle ausblenden“; zusätzlich „Gericht“; „Rückmeldung spätestens am“ mit „, 23:59 Uhr“ (Ende des Tages ausdrücklich); Verfahrensbeteiligte als Aufzählung mit SAFE-ID und Name, nicht fett; Datum mit Wochentag";
 
 export const confirmEntry = kitchenSinkEntry<typeof route>({
   id: "terminanfrage-pruefen",

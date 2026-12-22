@@ -109,6 +109,32 @@ export async function addDraftSlot(
   });
 }
 
+// Adds several time slots at once, all or none. Returns false when the user has no such draft.
+export async function addDraftSlots(
+  db: Kysely<Database>,
+  userId: string,
+  id: string,
+  ranges: readonly TimeRange[],
+): Promise<boolean> {
+  return db.transaction().execute(async (trx) => {
+    if (!(await ownDraft(trx, userId, id).executeTakeFirst())) return false;
+    if (ranges.length > 0) {
+      await trx
+        .insertInto("time_slot")
+        .values(
+          ranges.map(({ start, end }) => ({
+            appointment_id: id,
+            start_time: instantToSql(start),
+            end_time: instantToSql(end),
+          })),
+        )
+        .execute();
+    }
+    await touch(trx, id);
+    return true;
+  });
+}
+
 // Returns false when the user has no such draft or the draft has no such slot.
 export async function updateDraftSlot(
   db: Kysely<Database>,

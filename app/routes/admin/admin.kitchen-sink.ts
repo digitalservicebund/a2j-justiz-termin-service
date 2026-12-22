@@ -104,7 +104,8 @@ export const adminEntry = kitchenSinkEntry<typeof route>({
         kind: "differs",
         reason:
           "Einleitung „Personen können beide Rollen haben.“ statt „Die Rolle „Admin“ überschreibt …“; " +
-          "Rolle „Richter:in“ statt „Gericht“ bei den Domains",
+          "Rolle „Richter:in“ statt „Gericht“ bei den Domains; " +
+          "graue Blöcke „Sie haben keine … hinzugefügt.“, wo Figma nichts zeigt",
       },
       loaderData: { user: admin, options: defaults, hasUsers: false, users: [], domains: [] },
     },
@@ -112,7 +113,8 @@ export const adminEntry = kitchenSinkEntry<typeof route>({
       title: "Kein Treffer für den Filter",
       status: {
         kind: "needs-design",
-        reason: "Der Filter bleibt, damit er sich ändern lässt; ein Satz statt der leeren Tabelle",
+        reason:
+          "Der Filter bleibt, damit er sich ändern lässt; ein grauer Block statt der leeren Tabelle",
       },
       loaderData: {
         user: admin,

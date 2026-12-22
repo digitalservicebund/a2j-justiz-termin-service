@@ -30,7 +30,7 @@ type AppointmentsTable = {
   confirmed_end_time: Date | string | null;
   // Raised every time a calendar file is issued for the appointment.
   calendar_sequence: Generated<number>;
-  // When the Terminanfrage was found finished: every invited guest answered, or no window is left.
+  // When the Terminanfrage was found finished: every invited guest answered.
   // Set once, so the judge is told at most once.
   finished_notified_at: Date | string | null;
   // The Rückmeldedatum, a Berlin day "YYYY-MM-DD" (the pool reads date columns as text). The

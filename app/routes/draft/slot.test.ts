@@ -12,7 +12,6 @@ import { getCourt } from "~/adapters/users/richter.server";
 import { getHearingHours, listSitzungstage } from "~/adapters/users/sitzungstage.server";
 import type { AuthUser } from "~/core/domain/user";
 
-import { MAX_SLOTS } from "./schema";
 import { action, loader } from "./slot";
 
 vi.mock("~/adapters/session/session", () => ({ requireRole: vi.fn() }));
@@ -21,7 +20,10 @@ vi.mock("~/adapters/appointments/appointments.server", () => ({
   getAppointment: vi.fn(),
   updateDraftSlot: vi.fn(),
 }));
-vi.mock("~/adapters/users/richter.server", () => ({ getCourt: vi.fn() }));
+vi.mock("~/adapters/users/richter.server", () => ({
+  getCourt: vi.fn(),
+  getResponseWorkingDays: vi.fn(async () => 3),
+}));
 vi.mock("~/adapters/users/sitzungstage.server", () => ({
   getHearingHours: vi.fn(),
   listSitzungstage: vi.fn(),
@@ -123,7 +125,7 @@ describe("create-termin slot route", () => {
 
       expect(result).toMatchObject({
         isNew: true,
-        cancelHref: "/overview/new?entwurf=d1",
+        cancelHref: "/overview/new?entwurf=d1#zeitfenster",
         values: { day: "", month: "", year: "", startHour: "", endMinute: "" },
       });
     });
@@ -198,7 +200,7 @@ describe("create-termin slot route", () => {
         start: Temporal.Instant.from("2099-01-07T10:00:00Z"),
         end: Temporal.Instant.from("2099-01-07T11:30:00Z"),
       });
-      expect(response.location).toBe("/overview/new?entwurf=d1");
+      expect(response.location).toBe("/overview/new?entwurf=d1#zeitfenster");
     });
 
     it("adds one entered with the native date and time inputs", async () => {
@@ -218,7 +220,7 @@ describe("create-termin slot route", () => {
         start: Temporal.Instant.from("2099-01-07T10:00:00Z"),
         end: Temporal.Instant.from("2099-01-07T11:30:00Z"),
       });
-      expect(response.location).toBe("/overview/new?entwurf=d1");
+      expect(response.location).toBe("/overview/new?entwurf=d1#zeitfenster");
     });
 
     it("answers 400 for a malformed native date, saving nothing", async () => {
@@ -280,7 +282,7 @@ describe("create-termin slot route", () => {
         data: {
           errors: {
             overlap:
-              "Dieses Zeitfenster überschneidet sich mit dem Zeitfenster am Montag, 5. Januar 2099, 09:00 bis 10:00",
+              "Dieses Zeitfenster überschneidet sich mit dem Zeitfenster am 5. Januar 2099, Montag, 09:00 bis 10:00",
           },
         },
       });
@@ -293,21 +295,18 @@ describe("create-termin slot route", () => {
         post("neu", fields("5", { startHour: "10", startMinute: "0", endHour: "11" })),
       );
 
-      expect(response.location).toBe("/overview/new?entwurf=d1");
+      expect(response.location).toBe("/overview/new?entwurf=d1#zeitfenster");
     });
 
-    it("refuses a slot beyond the maximum", async () => {
+    it("adds a slot however many the draft already has", async () => {
       vi.mocked(getAppointment).mockResolvedValue(
-        draft(Array.from({ length: MAX_SLOTS }, (_, index) => stored(String(index + 1)))),
+        draft(Array.from({ length: 25 }, (_, index) => stored(String(index + 1)))),
       );
 
       const response = await callAction(action, post("neu", fields("30")));
 
-      expect(response).toMatchObject({
-        status: 400,
-        data: { errors: { overlap: `Geben Sie höchstens ${MAX_SLOTS} Zeitfenster an` } },
-      });
-      expect(addDraftSlot).not.toHaveBeenCalled();
+      expect(response.location).toBe("/overview/new?entwurf=d1#zeitfenster");
+      expect(addDraftSlot).toHaveBeenCalledOnce();
     });
 
     it("answers 404 when the draft vanished while saving", async () => {
@@ -328,7 +327,7 @@ describe("create-termin slot route", () => {
         end: Temporal.Instant.from("2099-01-08T11:30:00Z"),
       });
       expect(addDraftSlot).not.toHaveBeenCalled();
-      expect(response.location).toBe("/overview/new?entwurf=d1");
+      expect(response.location).toBe("/overview/new?entwurf=d1#zeitfenster");
     });
 
     it("does not overlap with itself", async () => {
@@ -337,7 +336,7 @@ describe("create-termin slot route", () => {
         post("s5", fields("5", { startHour: "9", endHour: "10" })),
       );
 
-      expect(response.location).toBe("/overview/new?entwurf=d1");
+      expect(response.location).toBe("/overview/new?entwurf=d1#zeitfenster");
     });
 
     it("still overlaps with the other slots", async () => {
@@ -348,7 +347,7 @@ describe("create-termin slot route", () => {
 
       expect(response).toMatchObject({
         status: 400,
-        data: { errors: { overlap: expect.stringContaining("Dienstag, 6. Januar 2099") } },
+        data: { errors: { overlap: expect.stringContaining("6. Januar 2099, Dienstag") } },
       });
     });
 
@@ -390,7 +389,7 @@ describe("create-termin slot route", () => {
         start: Temporal.Instant.from("2099-12-25T10:00:00Z"),
         end: Temporal.Instant.from("2099-12-25T11:30:00Z"),
       });
-      expect(response.location).toBe("/overview/new?entwurf=d1");
+      expect(response.location).toBe("/overview/new?entwurf=d1#zeitfenster");
     });
 
     it("warns again when the date or a time changed after the warning", async () => {
@@ -450,7 +449,7 @@ describe("create-termin slot route", () => {
 
       const response = await callAction(action, post("neu", fields("12")));
 
-      expect(response.location).toBe("/overview/new?entwurf=d1");
+      expect(response.location).toBe("/overview/new?entwurf=d1#zeitfenster");
     });
 
     it("warns when an existing slot is moved to a holiday", async () => {

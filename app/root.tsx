@@ -22,6 +22,7 @@ import { enabledPilotFeatures } from "~/core/domain/pilot-feature";
 import { requireEnv } from "~/lib/infra/env";
 import { BASE_PATH } from "~/lib/web/base-path";
 import { PAGE_TITLE, pageMeta } from "~/lib/web/page-meta";
+import { useFocusHashTarget } from "~/lib/web/use-focus-hash-target";
 
 import type { Route } from "./+types/root";
 
@@ -103,6 +104,7 @@ export function Layout({ children }: Readonly<{ children: ReactNode }>) {
 }
 
 export default function App() {
+  useFocusHashTarget();
   return <Outlet />;
 }
 

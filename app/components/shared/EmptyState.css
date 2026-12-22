@@ -1,0 +1,23 @@
+/* A grey, centred block of at least 144px in place of a list without entries, as the overview's
+   design shows it. */
+.empty-state {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--kern-metric-space-small);
+  align-self: stretch;
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 9rem;
+  padding: var(--kern-metric-space-large);
+  background-color: var(--kern-color-layout-background-hued);
+  color: var(--kern-color-layout-text-muted);
+  text-align: center;
+}
+
+/* On the grey of a flow page or a form band, the block is white instead, so it still stands out. */
+.flow-page .empty-state,
+.sidebar-page__band .empty-state {
+  background-color: var(--kern-color-layout-background-default);
+}

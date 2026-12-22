@@ -119,9 +119,10 @@ test("a judge creates a Terminanfrage with a Rückmeldedatum, which the guests s
   await expect(page.getByText(BEFORE_DEADLINE)).toHaveCount(1);
   await expect(page.getByText(/, 23:59 Uhr$/)).toBeVisible();
 
-  // Back on the draft page the slot carries the note as well.
+  // Back on the draft page the table says nothing about it: that is the review's and the
+  // Zeitfenster page's job.
   await page.getByRole("button", { name: "Zurück" }).click();
-  await expect(page.getByText(BEFORE_DEADLINE)).toHaveCount(1);
+  await expect(page.getByText(BEFORE_DEADLINE)).toHaveCount(0);
   await page.getByRole("button", { name: "Weiter" }).click();
   await page.getByRole("button", { name: "Terminanfrage erstellen" }).click();
   await expect(page).toHaveURL(/\/created$/);
@@ -204,7 +205,9 @@ test("the working days in the settings decide the proposed Rückmeldedatum", asy
   await signIn(page, judge);
   await page.goto(`${BASE_PATH}/einstellungen`);
   // Without JavaScript the number stepper is a plain number field, without its buttons.
-  const days = page.getByRole("spinbutton", { name: "Gewünschte Rückmeldung in Werktagen" });
+  const days = page.getByRole("spinbutton", {
+    name: "Gewünschte Rückmeldung in Arbeitstagen (Montag bis Freitag)",
+  });
   await expect(page.getByRole("button", { name: "Einen Werktag mehr" })).toHaveCount(0);
   const section = page
     .locator("form")
@@ -224,7 +227,7 @@ test("the working days in the settings decide the proposed Rückmeldedatum", asy
 
   await days.fill("1");
   await section.getByRole("button", { name: "Speichern" }).click();
-  await expect(page.getByText("Ihr Rückmeldedatum wurde gespeichert.")).toBeVisible();
+  await expect(page.getByText("Gespeichert", { exact: true })).toBeVisible();
   await expect(days).toHaveValue("1");
 
   // 1 working day: today if it is one, else the next one.
@@ -234,7 +237,7 @@ test("the working days in the settings decide the proposed Rückmeldedatum", asy
   // The e-mail once the deadline is reached is on by default and can be switched off.
   await page.goto(`${BASE_PATH}/einstellungen`);
   const notification = page.getByRole("checkbox", {
-    name: "Benachrichtigung, wenn das Rückmeldedatum erreicht wurde",
+    name: "Wenn das Rückmeldedatum erreicht wurde",
   });
   await expect(notification).toBeChecked();
   await notification.uncheck();
@@ -243,7 +246,7 @@ test("the working days in the settings decide the proposed Rückmeldedatum", asy
     .filter({ has: notification })
     .getByRole("button", { name: "Speichern" })
     .click();
-  await expect(page.getByText("Ihre E-Mail-Benachrichtigungen wurden gespeichert.")).toBeVisible();
+  await expect(page.getByText("Gespeichert", { exact: true })).toBeVisible();
   expect(
     await db
       .selectFrom("richter")

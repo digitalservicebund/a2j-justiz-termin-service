@@ -1,5 +1,6 @@
 import { Link, useLoaderData } from "react-router";
 
+import { EmptyState } from "~/components/shared/EmptyState";
 import { KernBadge } from "~/components/shared/kern/KernBadge";
 import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernCluster } from "~/components/shared/kern/KernCluster";
@@ -77,31 +78,28 @@ export default function ReviewWindows() {
         </KernLinkButton>
       </KernStack>
       {unanswered > 0 && <KernBody className="kern-m-none">{unansweredNote(unanswered)}</KernBody>}
-      <div className="review-windows">
-        <KernTable caption="Zeitfenster" hideCaption striped className="kern-w-full">
-          <KernTableHead>
-            <KernRow>
-              <KernColumn>Datum</KernColumn>
-              <KernColumn>Uhrzeit</KernColumn>
-              <KernColumn variant="action">Aktionen</KernColumn>
-            </KernRow>
-          </KernTableHead>
-          <KernTableBody>
-            {rows.length === 0 ? (
+      {rows.length === 0 ? (
+        <EmptyState
+          action={
+            <KernLink as={Link} to={filterHref}>
+              Filter anpassen
+            </KernLink>
+          }
+        >
+          Keine Zeitfenster für diese Filterauswahl verfügbar.
+        </EmptyState>
+      ) : (
+        <div className="review-windows">
+          <KernTable caption="Zeitfenster" hideCaption striped className="kern-w-full">
+            <KernTableHead>
               <KernRow>
-                <KernCell colSpan={3} className="review-windows__empty">
-                  <KernStack gap="sm" align="center">
-                    <KernBody className="kern-m-none">
-                      Keine Zeitfenster für diese Filterauswahl verfügbar.
-                    </KernBody>
-                    <KernLink as={Link} to={filterHref}>
-                      Filter anpassen
-                    </KernLink>
-                  </KernStack>
-                </KernCell>
+                <KernColumn>Datum</KernColumn>
+                <KernColumn>Uhrzeit</KernColumn>
+                <KernColumn variant="action">Aktionen</KernColumn>
               </KernRow>
-            ) : (
-              rows.map(({ key, date, time, href }) => (
+            </KernTableHead>
+            <KernTableBody>
+              {rows.map(({ key, date, time, href }) => (
                 <KernRow key={key}>
                   <KernCell>{date}</KernCell>
                   <KernCell>{time}</KernCell>
@@ -115,11 +113,11 @@ export default function ReviewWindows() {
                     </KernLinkButton>
                   </KernCell>
                 </KernRow>
-              ))
-            )}
-          </KernTableBody>
-        </KernTable>
-      </div>
+              ))}
+            </KernTableBody>
+          </KernTable>
+        </div>
+      )}
     </AnswersPage>
   );
 }

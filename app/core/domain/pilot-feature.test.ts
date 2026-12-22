@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { enabledPilotFeatures, isPilotFeature, PILOT_FEATURES } from "./pilot-feature.ts";
 
 describe("enabledPilotFeatures", () => {
-  it("switches native date and time inputs on and the Mindestdauer off", () => {
+  it("switches native date and time inputs on", () => {
     expect(enabledPilotFeatures()).toEqual(["native-date-time"]);
   });
 });

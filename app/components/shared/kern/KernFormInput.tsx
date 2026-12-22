@@ -20,6 +20,8 @@ export type KernFormInputProps = Omit<InputHTMLAttributes<HTMLInputElement>, "id
   compactLabel?: boolean;
   // Class for the field wrapper; `className` goes to the input.
   wrapperClassName?: string;
+  // Drawn on top of the input, in the same place, such as what is left of an input mask.
+  overlay?: ReactNode;
 };
 
 export function KernFormInput({
@@ -31,6 +33,7 @@ export function KernFormInput({
   width,
   compactLabel = false,
   wrapperClassName,
+  overlay,
   className,
   ...inputProps
 }: Readonly<KernFormInputProps>) {
@@ -51,6 +54,16 @@ export function KernFormInput({
     wrapperClassName,
   );
 
+  const input = (
+    <input
+      id={id}
+      className={inputClasses}
+      aria-invalid={hasError || invalid || undefined}
+      aria-describedby={describedBy}
+      {...inputProps}
+    />
+  );
+
   return (
     <div className={wrapperClasses}>
       <KernLabel htmlFor={id} size={compactLabel ? "small" : undefined} subtle={compactLabel}>
@@ -61,13 +74,14 @@ export function KernFormInput({
           {hint}
         </p>
       )}
-      <input
-        id={id}
-        className={inputClasses}
-        aria-invalid={hasError || invalid || undefined}
-        aria-describedby={describedBy}
-        {...inputProps}
-      />
+      {overlay ? (
+        <span className="kern-form-input__control">
+          {input}
+          {overlay}
+        </span>
+      ) : (
+        input
+      )}
       {error && <ErrorMessage id={errorId}>{error}</ErrorMessage>}
     </div>
   );

@@ -6,12 +6,16 @@ import { afterEach, beforeEach, describe, expect, it, onTestFinished, vi } from 
 import { berlinInstant } from "~/core/domain/time/time-zone";
 
 import CreateTerminConfirm, { action as confirmAction, loader as confirmLoader } from "./confirm";
-import CreateTermin, { action, loader } from "./draft";
+import CreateTermin, { action, loader, shouldRevalidate } from "./draft";
 import CreateTerminParticipant, {
   action as participantAction,
   loader as participantLoader,
 } from "./participant";
 import { MAX_PARTICIPANTS } from "./participant.schema";
+import CreateTerminSitzungstage, {
+  action as sitzungstageAction,
+  loader as sitzungstageLoader,
+} from "./sitzungstage";
 import CreateTerminSlot, { action as slotAction, loader as slotLoader } from "./slot";
 
 type Slot = { id: string; start: Temporal.Instant; end: Temporal.Instant };
@@ -20,7 +24,6 @@ type Draft = {
   id: string;
   status: string;
   aktenzeichen: string;
-  minDurationMinutes: number | null;
   courtCode: string | null;
   responseDeadline: Temporal.PlainDate | null;
   slots: Slot[];
@@ -28,7 +31,6 @@ type Draft = {
 };
 type Details = {
   aktenzeichen: string;
-  minDurationMinutes?: number | null;
   courtCode?: string | null;
   responseDeadline?: Temporal.PlainDate | null;
 };
@@ -36,8 +38,13 @@ type Details = {
 const drafts = vi.hoisted(() => new Map<string, Draft>());
 // The judge's court, as the fake of the richter adapter keeps it. Only administrators change it.
 const richter = vi.hoisted(() => ({ court: "B2402", workingDays: 3 }));
-// Whether the judge switched on the pilot feature "min-duration".
-const pilot = vi.hoisted(() => ({ minDuration: true }));
+// The judge's Sitzungstage and Verhandlungszeiten. Without Sitzungstage there is nothing to pick.
+const schedule = vi.hoisted(() => ({
+  current: { hours: null, sitzungstage: [] } as {
+    hours: { start: Temporal.PlainTime; end: Temporal.PlainTime } | null;
+    sitzungstage: Array<{ weekday: 1 | 2 | 3 | 4 | 5; hours: null }>;
+  },
+}));
 
 // A fake of the database adapter: drafts live in a map, so the pages can be exercised end to end.
 vi.mock("~/adapters/appointments/appointments.server", () => {
@@ -48,7 +55,6 @@ vi.mock("~/adapters/appointments/appointments.server", () => {
         id: "abc",
         status: "draft",
         ...details,
-        minDurationMinutes: details.minDurationMinutes ?? null,
         courtCode: courtCode ?? null,
         responseDeadline: details.responseDeadline ?? null,
         slots: [],
@@ -57,11 +63,11 @@ vi.mock("~/adapters/appointments/appointments.server", () => {
       return "abc";
     }),
     updateDraftDetails: vi.fn(
-      async (_db, _userId, id: string, { courtCode, minDurationMinutes, ...details }: Details) => {
+      async (_db, _userId, id: string, { courtCode, responseDeadline, ...details }: Details) => {
         const draft = drafts.get(id);
         if (draft) Object.assign(draft, details);
-        if (draft && minDurationMinutes !== undefined)
-          draft.minDurationMinutes = minDurationMinutes;
+        // Like the adapter, a value left out keeps the draft's own.
+        if (draft && responseDeadline !== undefined) draft.responseDeadline = responseDeadline;
         if (draft && courtCode !== undefined) draft.courtCode = courtCode;
         return Boolean(draft);
       },
@@ -75,6 +81,18 @@ vi.mock("~/adapters/appointments/appointments.server", () => {
       ) => {
         const draft = drafts.get(id);
         draft?.slots.push({ id: `slot-${(counter += 1)}`, ...range });
+        return Boolean(draft);
+      },
+    ),
+    addDraftSlots: vi.fn(
+      async (
+        _db,
+        _userId,
+        id: string,
+        ranges: Array<{ start: Temporal.Instant; end: Temporal.Instant }>,
+      ) => {
+        const draft = drafts.get(id);
+        for (const range of ranges) draft?.slots.push({ id: `slot-${(counter += 1)}`, ...range });
         return Boolean(draft);
       },
     ),
@@ -100,7 +118,6 @@ vi.mock("~/adapters/appointments/appointments.server", () => {
     deleteDraftIfEmpty: vi.fn(async (_db, _userId, id: string) => {
       const draft = drafts.get(id);
       if (!draft || draft.aktenzeichen.trim() !== "") return false;
-      if (draft.minDurationMinutes !== null) return false;
       if (draft.slots.length > 0 || draft.participants.length > 0) return false;
       drafts.delete(id);
       return true;
@@ -155,11 +172,8 @@ vi.mock("~/adapters/users/richter.server", () => ({
 vi.mock("~/adapters/users/sitzungstage.server", () => ({
   getHearingHours: vi.fn(async () => null),
   listSitzungstage: vi.fn(async () => []),
+  getHearingSchedule: vi.fn(async () => schedule.current),
 }));
-vi.mock("~/adapters/users/pilot-features.server", () => ({
-  isPilotFeatureEnabled: vi.fn(async () => pilot.minDuration),
-}));
-vi.mock("~/lib/email/send-termin-created-email", () => ({ sendTerminCreatedEmail: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({}) }));
 vi.mock("~/adapters/session/session", () => ({
   requireRole: vi.fn().mockResolvedValue({
@@ -186,8 +200,6 @@ function seedDraft(
   aktenzeichen = "574 C 65412/26",
   slots: Array<[number, number, number]> = [],
   participants: Person[] = [],
-  // No seeded slot is shorter than an hour.
-  minDurationMinutes: number | null = 60,
   courtCode: string | null = "B2402",
   // Before the seeded slots, so that none of them comes before the Rückmeldedatum ends.
   deadline: string | null = "2098-12-30",
@@ -198,7 +210,6 @@ function seedDraft(
     id: "abc",
     status: "draft",
     aktenzeichen,
-    minDurationMinutes,
     courtCode,
     responseDeadline: deadline === null ? null : Temporal.PlainDate.from(deadline),
     slots: [],
@@ -211,13 +222,19 @@ beforeEach(() => {
   drafts.clear();
   richter.court = "B2402";
   richter.workingDays = 3;
-  pilot.minDuration = true;
+  schedule.current = { hours: null, sitzungstage: [] };
   vi.clearAllMocks();
 });
 
 function renderPage(entry = "/overview/new") {
   const Stub = createRoutesStub([
-    { path: "/overview/new", Component: CreateTermin, action, loader },
+    { path: "/overview/new", Component: CreateTermin, action, loader, shouldRevalidate },
+    {
+      path: "/overview/:appointmentId/zeitfenster/sitzungstage",
+      Component: CreateTerminSitzungstage,
+      action: sitzungstageAction,
+      loader: sitzungstageLoader,
+    },
     {
       path: "/overview/:appointmentId/zeitfenster/:slotId",
       Component: CreateTerminSlot,
@@ -241,7 +258,6 @@ function renderPage(entry = "/overview/new") {
   return render(<Stub initialEntries={[entry]} />);
 }
 
-const MIN_DURATION = "Mindestdauer der Verhandlung in Minuten";
 const user = () => userEvent.setup();
 
 async function fillSlot(day: string, start: [string, string], end: [string, string]) {
@@ -278,11 +294,7 @@ describe("CreateTermin form", () => {
       }),
     ).toBeInTheDocument();
     expect(screen.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("");
-    const minDuration = screen.getByRole("textbox", { name: MIN_DURATION });
-    expect(minDuration).toHaveValue("");
-    expect(minDuration).toHaveAccessibleDescription(
-      "Zum Beispiel 15, 30, 60, 90 oder 120. Kein Zeitfenster darf kürzer sein.",
-    );
+    expect(screen.queryByRole("textbox", { name: /Mindestdauer/ })).not.toBeInTheDocument();
     expect(
       screen.getByRole("heading", { name: "Optional: Verfahrensbeteiligte einladen" }),
     ).toBeInTheDocument();
@@ -296,6 +308,8 @@ describe("CreateTermin form", () => {
     ).toBeInTheDocument();
     // Without entries there is no table, as in the design.
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
+    expect(screen.getByText("Sie haben keine Verfahrensbeteiligten hinzugefügt.")).toBeVisible();
+    expect(screen.getByText("Sie haben keine Zeitfenster hinzugefügt.")).toBeVisible();
     expect(screen.getByRole("button", { name: "Person mit SAFE-ID hinzufügen" })).toBeEnabled();
     expect(
       screen.getByRole("button", { name: "Person mit E-Mail-Adresse hinzufügen" }),
@@ -342,15 +356,15 @@ describe("CreateTermin form", () => {
     await screen.findByRole("table", { name: "Zeitfenster" });
     expect(screen.getByRole("textbox", { name: "Aktenzeichen" })).toHaveValue("A 1");
     expect(rows().map((row) => row.textContent)).toEqual([
-      expect.stringContaining("Montag, 5. Januar 209910:00 bis 14:00"),
-      expect.stringContaining("Mittwoch, 7. Januar 209909:00 bis 11:00"),
+      expect.stringContaining("5. Januar 2099, Montag10:00 bis 14:00"),
+      expect.stringContaining("7. Januar 2099, Mittwoch09:00 bis 11:00"),
     ]);
     expect(screen.queryByText(/Feiertag/)).not.toBeInTheDocument();
     const first = within(rows()[0]!);
     for (const verb of ["bearbeiten", "kopieren", "löschen"]) {
       expect(
         first.getByRole("button", {
-          name: `Zeitfenster Montag, 5. Januar 2099, 10:00 bis 14:00 ${verb}`,
+          name: `Zeitfenster 5. Januar 2099, Montag, 10:00 bis 14:00 ${verb}`,
         }),
       ).toBeInTheDocument();
     }
@@ -358,7 +372,7 @@ describe("CreateTermin form", () => {
 });
 
 describe("CreateTermin public holidays", () => {
-  it("warns about a slot on a public holiday at the court and names the holiday", async () => {
+  it("leaves holidays out of the table: the page of the Zeitfenster warned about them", async () => {
     // Heilige Drei Könige, a holiday in Baden-Württemberg, where court B2402 is.
     seedDraft("A 1", [
       [5, 10, 14],
@@ -367,38 +381,15 @@ describe("CreateTermin public holidays", () => {
     renderPage("/overview/new?entwurf=abc");
 
     await screen.findByRole("table", { name: "Zeitfenster" });
-    expect(screen.getByRole("alert")).toHaveTextContent(
-      "Ein Zeitfenster liegt auf einem Feiertag.",
-    );
-    const [workingDay, holiday] = rows();
-    expect(workingDay).not.toHaveTextContent("Feiertag");
-    expect(holiday).toHaveTextContent("Feiertag: Heilige Drei Könige");
-    // It is a warning: the slot can still be kept and the draft continued.
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(/Feiertag/)).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Weiter" })).toBeEnabled();
-  });
-
-  it("counts every slot on a holiday", async () => {
-    seedDraft("A 1", [
-      [1, 9, 11],
-      [6, 9, 11],
-      [6, 13, 15],
-    ]);
-    renderPage("/overview/new?entwurf=abc");
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "3 Zeitfenster liegen auf einem Feiertag.",
-    );
-    expect(rows().map((row) => row.textContent)).toEqual([
-      expect.stringContaining("Feiertag: Neujahr"),
-      expect.stringContaining("Feiertag: Heilige Drei Könige"),
-      expect.stringContaining("Feiertag: Heilige Drei Könige"),
-    ]);
   });
 
   it("takes the holidays of the Bundesland of the court", async () => {
     // Heilige Drei Könige is a working day in Berlin, where court F1101 is.
     richter.court = "F1101";
-    seedDraft("A 1", [[6, 9, 11]], [], 60, "F1101");
+    seedDraft("A 1", [[6, 9, 11]], [], "F1101");
     renderPage("/overview/new?entwurf=abc");
 
     await screen.findByRole("table", { name: "Zeitfenster" });
@@ -579,7 +570,7 @@ describe("CreateTermin court", () => {
   });
 
   it("moves a draft of another court to the judge's court on the next save", async () => {
-    seedDraft("A 1", [], [], 60, "D2000");
+    seedDraft("A 1", [], [], "D2000");
     renderPage("/overview/new?entwurf=abc");
 
     await user().click(
@@ -605,42 +596,147 @@ describe("CreateTermin court", () => {
   });
 });
 
-describe("CreateTermin form without the pilot feature for the minimum duration", () => {
+// Mondays with the general hours from 09:00 to 15:00.
+function mondays() {
+  schedule.current = {
+    hours: { start: Temporal.PlainTime.from("09:00"), end: Temporal.PlainTime.from("15:00") },
+    sitzungstage: [{ weekday: 1, hours: null }],
+  };
+}
+
+describe("CreateTermin Sitzungstage", () => {
   beforeEach(() => {
-    pilot.minDuration = false;
+    // Monday 15 December 2098, before the seeded slots in January 2099.
+    vi.useFakeTimers({ toFake: ["Date", "Temporal"] });
+    vi.setSystemTime(new Date("2098-12-15T10:00:00+01:00"));
+  });
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
-  it("does not ask for a minimum duration", async () => {
-    renderPage();
+  it("offers no Sitzungstage when the judge has none", async () => {
+    seedDraft("A 1");
+    renderPage("/overview/new?entwurf=abc");
 
-    await screen.findByRole("textbox", { name: "Aktenzeichen" });
-    expect(screen.queryByRole("textbox", { name: MIN_DURATION })).not.toBeInTheDocument();
+    await screen.findByRole("button", { name: "Zeitfenster manuell hinzufügen" });
+    expect(
+      screen.queryByRole("button", { name: "Zeitfenster aus Sitzungstagen wählen" }),
+    ).not.toBeInTheDocument();
   });
 
-  it("keeps the minimum duration a draft already has", async () => {
-    seedDraft(
-      "A 1",
-      [
-        [5, 9, 11],
-        [6, 9, 11],
-      ],
-      [],
-      90,
-    );
+  it("adds the picked Sitzungstage with their hearing hours", async () => {
+    mondays();
+    seedDraft("A 1");
     renderPage("/overview/new?entwurf=abc");
 
     await user().click(
-      await screen.findByRole("button", { name: "Person mit E-Mail-Adresse hinzufügen" }),
+      await screen.findByRole("button", { name: "Zeitfenster aus Sitzungstagen wählen" }),
     );
+    expect(
+      await screen.findByRole("heading", { level: 1, name: "Wählen Sie Ihre Zeitfenster aus" }),
+    ).toBeVisible();
+    const december = screen.getByRole("group", { name: "Dezember 2098" });
+    await user().click(within(december).getByLabelText("15. Dezember 2098, Montag"));
+    await user().click(within(december).getByLabelText("22. Dezember 2098, Montag"));
+    await user().click(screen.getByRole("button", { name: "Speichern" }));
 
-    await screen.findByRole("heading", { name: "Wie lautet die E-Mail-Adresse der Person?" });
-    expect(drafts.get("abc")!.minDurationMinutes).toBe(90);
+    // The 15th comes before the Rückmeldedatum ends: the page says so before it saves anything.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Bitte überprüfen Sie die ausgewählten Tage.",
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent(
+      "Der 15. Dezember 2098 liegt vor dem Ende des Rückmeldedatums.",
+    );
+    expect(drafts.get("abc")!.slots).toHaveLength(0);
+    expect(within(december).getByLabelText("15. Dezember 2098, Montag")).toBeChecked();
+    await user().click(screen.getByRole("button", { name: "Trotzdem speichern" }));
+
+    await screen.findByRole("table", { name: "Zeitfenster" });
+    expect(drafts.get("abc")!.slots.map(({ start, end }) => [start, end].join("/"))).toEqual([
+      "2098-12-15T08:00:00Z/2098-12-15T14:00:00Z",
+      "2098-12-22T08:00:00Z/2098-12-22T14:00:00Z",
+    ]);
+  });
+
+  it("names holidays and the time slots a day already has", async () => {
+    mondays();
+    seedDraft("A 1", [[19, 9, 10]]);
+    renderPage("/overview/abc/zeitfenster/sitzungstage");
+
+    const january = await screen.findByRole("group", { name: "Januar 2099" });
+    // The page says where the Sitzungstage come from, and where to change them.
+    expect(screen.getByRole("link", { name: "Einstellungen" })).toHaveAttribute(
+      "href",
+      "/einstellungen",
+    );
+    expect(
+      within(january).getByLabelText(
+        "19. Januar 2099, Montag (bereits hinzugefügt: 09:00 bis 10:00)",
+      ),
+    ).toBeEnabled();
+    // Holidays at the court say so.
+    const april = screen.getByRole("group", { name: "April 2099" });
+    expect(
+      within(april).getByLabelText("13. April 2099, Montag (Feiertag: Ostermontag)"),
+    ).toBeEnabled();
+    // From the seventh month on, the months are folded away together.
+    expect(screen.getByRole("group", { name: "Mai 2099" }).closest("details")).toBeNull();
+    expect(
+      screen.getByRole("heading", { level: 3, name: "Juni 2099" }).closest("details"),
+    ).not.toHaveAttribute("open");
+  });
+
+  it("adds another time slot to a day that has one, but not the same one twice", async () => {
+    mondays();
+    seedDraft("A 1", [
+      [19, 9, 10],
+      [26, 9, 15],
+    ]);
+    renderPage("/overview/abc/zeitfenster/sitzungstage");
+
+    const january = await screen.findByRole("group", { name: "Januar 2099" });
+    await user().click(within(january).getByLabelText(/^19\. Januar 2099, Montag/));
+    await user().click(within(january).getByLabelText(/^26\. Januar 2099, Montag/));
+    await user().click(screen.getByRole("button", { name: "Speichern" }));
+
+    await screen.findByRole("table", { name: "Zeitfenster" });
+    expect(drafts.get("abc")!.slots).toHaveLength(3);
+  });
+
+  it("gives a Sitzungstag without any hours the whole day", async () => {
+    schedule.current = { hours: null, sitzungstage: [{ weekday: 1, hours: null }] };
+    seedDraft("A 1");
+    renderPage("/overview/new?entwurf=abc");
+
+    await user().click(
+      await screen.findByRole("button", { name: "Zeitfenster aus Sitzungstagen wählen" }),
+    );
+    const december = await screen.findByRole("group", { name: "Dezember 2098" });
+    await user().click(within(december).getByLabelText("15. Dezember 2098, Montag"));
+    await user().click(screen.getByRole("button", { name: "Speichern" }));
+    await user().click(await screen.findByRole("button", { name: "Trotzdem speichern" }));
+
+    await screen.findByRole("table", { name: "Zeitfenster" });
+    expect(drafts.get("abc")!.slots.map(({ start, end }) => [start, end].join("/"))).toEqual([
+      "2098-12-14T23:00:00Z/2098-12-15T22:59:00Z",
+    ]);
+  });
+
+  it("asks for a day when none was picked", async () => {
+    mondays();
+    seedDraft("A 1");
+    renderPage("/overview/abc/zeitfenster/sitzungstage");
+
+    await user().click(await screen.findByRole("button", { name: "Speichern" }));
+
+    expect(await screen.findByText("Wählen Sie mindestens einen Tag aus")).toBeVisible();
+    expect(drafts.get("abc")!.slots).toHaveLength(0);
   });
 });
 
 describe("CreateTermin slot page", () => {
-  it("accepts a slot of any length while the draft has no minimum duration", async () => {
-    seedDraft("A 1", [], [], null);
+  it("accepts a slot of any length", async () => {
+    seedDraft("A 1");
     renderPage("/overview/abc/zeitfenster/neu");
     await screen.findByRole("group", { name: "Datum" });
     expect(screen.queryByText(/Mindestdauer/)).not.toBeInTheDocument();
@@ -767,7 +863,7 @@ describe("CreateTermin Rückmeldedatum", () => {
   });
 
   it("shows the Rückmeldedatum saved with the draft instead of a proposal", async () => {
-    seedDraft("A 1", [], [], 60, "B2402", "2098-12-29");
+    seedDraft("A 1", [], [], "B2402", "2098-12-29");
     renderPage("/overview/new?entwurf=abc");
 
     await screen.findByRole("group", { name: "Rückmeldedatum" });
@@ -777,7 +873,7 @@ describe("CreateTermin Rückmeldedatum", () => {
   });
 
   it("points out a weekend, which is still allowed", async () => {
-    seedDraft("A 1", [], [], 60, "B2402", "2098-12-27");
+    seedDraft("A 1", [], [], "B2402", "2098-12-27");
     renderPage("/overview/new?entwurf=abc");
 
     expect(await screen.findByText("Das Rückmeldedatum ist ein Samstag.")).toBeVisible();
@@ -789,7 +885,7 @@ describe("CreateTermin Rückmeldedatum", () => {
 
   it("names a holiday at the court", async () => {
     // Heilige Drei Könige is a holiday in Baden-Württemberg, where court B2402 is.
-    seedDraft("A 1", [], [], 60, "B2402", "2099-01-06");
+    seedDraft("A 1", [], [], "B2402", "2099-01-06");
     renderPage("/overview/new?entwurf=abc");
 
     expect(
@@ -799,7 +895,7 @@ describe("CreateTermin Rückmeldedatum", () => {
 
   it("does not call the day a holiday in a Bundesland where it is a working day", async () => {
     richter.court = "F1101";
-    seedDraft("A 1", [], [], 60, "F1101", "2099-01-06");
+    seedDraft("A 1", [], [], "F1101", "2099-01-06");
     renderPage("/overview/new?entwurf=abc");
 
     await screen.findByRole("group", { name: "Rückmeldedatum" });
@@ -865,29 +961,22 @@ describe("CreateTermin Rückmeldedatum", () => {
 
     expect(await screen.findByText("Geben Sie ein gültiges Datum an")).toBeVisible();
     expect(part("Tag")).toHaveValue("31");
-    // Nothing was saved, and the page of the slot was not opened.
-    expect(drafts.get("abc")?.responseDeadline).toEqual(Temporal.PlainDate.from("2098-12-30"));
-  });
-
-  it("warns about time slots that start before the Rückmeldedatum ends", async () => {
-    seedDraft("A 1", slotsOn7And8, [], 60, "B2402", "2099-01-07");
-    renderPage("/overview/new?entwurf=abc");
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(BEFORE_ALERT);
-    const [before, after] = rows();
-    expect(before).toHaveTextContent(BEFORE_NOTE);
-    expect(after).not.toHaveTextContent("Rückmeldedatum");
-    // It is a warning: the draft can be continued.
-    expect(screen.getByRole("button", { name: "Weiter" })).toBeEnabled();
-  });
-
-  it("counts the time slots before the Rückmeldedatum ends", async () => {
-    seedDraft("A 1", slotsOn7And8, [], 60, "B2402", "2099-01-08");
-    renderPage("/overview/new?entwurf=abc");
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(
-      "2 Zeitfenster liegen vor dem Ende des Rückmeldedatums.",
+    // The page of the slot was not opened, and the draft keeps a date that exists. (While typing,
+    // the page saved 31.12.2098, the date the fields held for a moment.)
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(
+      "Geben Sie die Verhandlungsdaten für die Terminanfrage an",
     );
+    expect(drafts.get("abc")?.responseDeadline?.month).not.toBe(2);
+  });
+
+  it("leaves the Rückmeldedatum out of the table rows", async () => {
+    seedDraft("A 1", slotsOn7And8, [], "B2402", "2099-01-07");
+    renderPage("/overview/new?entwurf=abc");
+
+    await screen.findByRole("table", { name: "Zeitfenster" });
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    expect(screen.queryByText(BEFORE_NOTE)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Weiter" })).toBeEnabled();
   });
 
   it("has no warning when every slot comes after the Rückmeldedatum", async () => {
@@ -909,7 +998,7 @@ describe("CreateTermin Rückmeldedatum", () => {
   });
 
   it("warns in the review about slots before the Rückmeldedatum ends", async () => {
-    seedDraft("A 1", slotsOn7And8, [], 60, "B2402", "2099-01-07");
+    seedDraft("A 1", slotsOn7And8, [], "B2402", "2099-01-07");
     renderPage("/overview/new?entwurf=abc");
     await user().click(await screen.findByRole("button", { name: "Weiter" }));
 

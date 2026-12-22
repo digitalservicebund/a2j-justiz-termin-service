@@ -22,12 +22,3 @@
 .absences__table .kern-table__body .kern-table__cell {
   background-color: var(--kern-color-layout-background-default);
 }
-
-/* An empty table says so, centered and muted, as in the design. KERN draws the line under a row
-   as a shadow. */
-.absences__table .kern-table__row .kern-table__cell.absences__empty {
-  padding-block: var(--kern-metric-space-4x-large);
-  box-shadow: none;
-  color: var(--kern-color-layout-text-muted);
-  text-align: center;
-}

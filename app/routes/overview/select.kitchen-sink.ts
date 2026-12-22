@@ -98,6 +98,7 @@ export const reviewWindowsEntry = kitchenSinkEntry<typeof route>({
         kind: "differs",
         reason: [
           "Ohne „Neue Zeitfenster vorschlagen“ und „Anderen Termin auswählen“; dafür ein Link „Filter anpassen“",
+          "Leere Liste als grauer Block ohne Tabellenkopf",
           "Breadcrumb „Übersicht › Terminanfrage › Zeitfenster überprüfen“",
           "Badges zeigen die tatsächliche Zahl der angehakten Personen und die Vorgaben (Sitzungstage)",
           deadlineDiffers,

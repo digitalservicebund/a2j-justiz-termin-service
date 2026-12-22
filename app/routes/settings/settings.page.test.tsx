@@ -50,18 +50,19 @@ const formOf = (element: HTMLElement) => {
 };
 
 const PILOT_LABEL = "Datum und Uhrzeit mit der Auswahl Ihres Browsers eingeben";
-const FINISHED_LABEL = "E-Mail, wenn eine Terminanfrage abgeschlossen ist";
-const EACH_ANSWER_LABEL = "E-Mail bei jeder Antwort einer beteiligten Person";
-const FINISHED_HINT =
-  "Alle Beteiligten haben geantwortet oder es gibt kein gemeinsames Zeitfenster mehr.";
-const DEADLINE_LABEL = "Benachrichtigung, wenn das Rückmeldedatum erreicht wurde";
-const WORKING_DAYS_LABEL = "Gewünschte Rückmeldung in Werktagen";
+const FINISHED_LABEL = "Wenn alle Verfahrensbeteiligten geantwortet haben";
+const EACH_ANSWER_LABEL = "Bei jeder Antwort der Verfahrensbeteiligten";
+const DEADLINE_LABEL = "Wenn das Rückmeldedatum erreicht wurde";
+const WORKING_DAYS_LABEL = "Gewünschte Rückmeldung in Arbeitstagen (Montag bis Freitag)";
 const OFF_HINT = "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.";
 
-const fieldset = () => screen.getByRole("group", { name: "Verhandlungszeiten - Optional" });
+const fieldset = () => screen.getByRole("group", { name: "Übliche Verhandlungszeiten - Optional" });
 
-const saveButtonOf = (field: HTMLElement) =>
-  within(formOf(field)).getByRole("button", { name: "Speichern" });
+const HOURS_HINT = "Ihre Eingabe wird standardmäßig für Terminanfragen übernommen.";
+
+// With JavaScript the sections save themselves without a word; Speichern and "Gespeichert" are only
+// there without it.
+const noSavedNote = () => expect(screen.queryByText("Gespeichert")).not.toBeInTheDocument();
 
 describe("Settings", () => {
   beforeEach(() => {
@@ -130,7 +131,7 @@ describe("Settings", () => {
       });
       renderPage();
 
-      await screen.findByRole("group", { name: "Verhandlungszeiten - Optional" });
+      await screen.findByRole("group", { name: "Übliche Verhandlungszeiten - Optional" });
       expect(
         within(fieldset())
           .getAllByRole("textbox")
@@ -138,17 +139,24 @@ describe("Settings", () => {
       ).toEqual(["08", "30", "16", "00"]);
     });
 
-    it("saves them with their own button and says so", async () => {
+    it("explains what they are for", async () => {
       renderPage();
 
-      await screen.findByRole("group", { name: "Verhandlungszeiten - Optional" });
+      await screen.findByRole("group", { name: "Übliche Verhandlungszeiten - Optional" });
+      expect(fieldset()).toHaveAccessibleDescription(HOURS_HINT);
+      expect(screen.queryByRole("button", { name: "Speichern" })).not.toBeInTheDocument();
+    });
+
+    it("saves them by themselves once both times are complete, without a word", async () => {
+      renderPage();
+
+      await screen.findByRole("group", { name: "Übliche Verhandlungszeiten - Optional" });
       const [startHour, startMinute, endHour, endMinute] =
         within(fieldset()).getAllByRole("textbox");
       await userEvent.type(startHour!, "08");
       await userEvent.type(startMinute!, "30");
       await userEvent.type(endHour!, "16");
       await userEvent.type(endMinute!, "00");
-      await userEvent.click(saveButtonOf(fieldset()));
 
       await vi.waitFor(() =>
         expect(setHearingHours).toHaveBeenCalledWith({ db: true }, "j1", {
@@ -156,22 +164,25 @@ describe("Settings", () => {
           end: Temporal.PlainTime.from("16:00"),
         }),
       );
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Ihre Verhandlungszeiten wurden gespeichert.",
-      );
+      expect(setHearingHours).toHaveBeenCalledTimes(1);
+      noSavedNote();
     });
 
     it("shows the problem with what was typed and saves nothing", async () => {
       renderPage();
 
-      await screen.findByRole("group", { name: "Verhandlungszeiten - Optional" });
+      await screen.findByRole("group", { name: "Übliche Verhandlungszeiten - Optional" });
       const [startHour, startMinute] = within(fieldset()).getAllByRole("textbox");
       await userEvent.type(startHour!, "08");
       await userEvent.type(startMinute!, "30");
-      await userEvent.click(saveButtonOf(fieldset()));
+      // Leaving the times saves them as they are.
+      await userEvent.click(document.body);
 
       expect(await screen.findByText("Geben Sie eine gültige Endzeit an")).toBeVisible();
-      expect(fieldset()).toHaveAccessibleDescription("Geben Sie eine gültige Endzeit an");
+      expect(fieldset()).toHaveAccessibleDescription(
+        `${HOURS_HINT} Geben Sie eine gültige Endzeit an`,
+      );
+      noSavedNote();
       expect(within(fieldset()).getAllByRole("textbox")[0]).toHaveValue("08");
       expect(setHearingHours).not.toHaveBeenCalled();
     });
@@ -220,9 +231,8 @@ describe("Settings", () => {
     vi.mocked(listSitzungstage).mockResolvedValue([]);
     renderPage();
 
-    expect(
-      await screen.findByRole("cell", { name: "Sie haben keine Sitzungstage hinzugefügt." }),
-    ).toBeVisible();
+    expect(await screen.findByText("Sie haben keine Sitzungstage hinzugefügt.")).toBeVisible();
+    expect(screen.queryByRole("table", { name: "Sitzungstage" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /löschen/ })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Sitzungstag hinzufügen" })).toBeVisible();
   });
@@ -238,7 +248,7 @@ describe("Settings", () => {
   });
 
   describe("e-mail notifications", () => {
-    it("offers the e-mail about finished Terminanfragen, checked by default, with what it means", async () => {
+    it("offers the e-mail once everyone answered, checked by default", async () => {
       renderPage();
 
       expect(
@@ -246,11 +256,25 @@ describe("Settings", () => {
       ).toBeVisible();
       const finished = screen.getByRole("checkbox", { name: FINISHED_LABEL });
       expect(finished).toBeChecked();
-      expect(finished).toHaveAccessibleDescription(FINISHED_HINT);
+      expect(finished).not.toHaveAccessibleDescription();
       expect(screen.getByRole("checkbox", { name: EACH_ANSWER_LABEL })).not.toBeChecked();
       expect(screen.getByRole("checkbox", { name: DEADLINE_LABEL })).toBeChecked();
       expect(screen.queryByText(OFF_HINT)).not.toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+      expect(
+        screen
+          .getByRole("group", { name: "E-Mail-Benachrichtigungen" })
+          .querySelectorAll("input[type=checkbox]"),
+      ).toHaveLength(3);
+      expect(
+        within(screen.getByRole("group", { name: "E-Mail-Benachrichtigungen" }))
+          .getAllByRole("checkbox")
+          .map((box) => box.getAttribute("id")),
+      ).toEqual([
+        "benachrichtigung-rueckmeldedatum-erreicht",
+        "benachrichtigung-abgeschlossen",
+        "benachrichtigung-jede-antwort",
+      ]);
     });
 
     it("says what the judge misses with the finished e-mail switched off", async () => {
@@ -263,12 +287,12 @@ describe("Settings", () => {
 
       const finished = await screen.findByRole("checkbox", { name: FINISHED_LABEL });
       expect(finished).not.toBeChecked();
-      expect(finished).toHaveAccessibleDescription(`${FINISHED_HINT} ${OFF_HINT}`);
+      expect(finished).toHaveAccessibleDescription(OFF_HINT);
       expect(screen.getByRole("checkbox", { name: EACH_ANSWER_LABEL })).not.toBeChecked();
       expect(screen.getByRole("checkbox", { name: DEADLINE_LABEL })).not.toBeChecked();
     });
 
-    it("saves the checked e-mails with their own button and says so", async () => {
+    it("saves the checked e-mails by themselves", async () => {
       renderPage();
 
       const finished = await screen.findByRole("checkbox", { name: FINISHED_LABEL });
@@ -276,7 +300,6 @@ describe("Settings", () => {
       await userEvent.click(screen.getByRole("checkbox", { name: EACH_ANSWER_LABEL }));
       const form = formOf(finished);
       expect(within(form).queryByRole("checkbox", { name: PILOT_LABEL })).not.toBeInTheDocument();
-      await userEvent.click(within(form).getByRole("button", { name: "Speichern" }));
 
       await vi.waitFor(() =>
         expect(setNotificationSettings).toHaveBeenCalledWith({ db: true }, "j1", {
@@ -285,9 +308,7 @@ describe("Settings", () => {
           onDeadlineReached: true,
         }),
       );
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Ihre E-Mail-Benachrichtigungen wurden gespeichert.",
-      );
+      noSavedNote();
     });
   });
   describe("Rückmeldedatum", () => {
@@ -312,21 +333,23 @@ describe("Settings", () => {
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
     });
 
-    it("saves the number with its own button and says so", async () => {
+    it("saves the number by itself after each step or typing", async () => {
       renderPage();
 
-      await userEvent.click(await screen.findByRole("button", { name: "Einen Werktag mehr" }));
+      const more = await screen.findByRole("button", { name: "Einen Werktag mehr" });
+      await userEvent.click(more);
       const field = screen.getByRole("spinbutton", { name: WORKING_DAYS_LABEL });
       expect(field).toHaveValue(4);
+      await vi.waitFor(() =>
+        expect(setResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "j1", 4),
+      );
+      noSavedNote();
+      expect(more).toHaveFocus();
+
       await userEvent.clear(field);
       await userEvent.type(field, "10");
-      await userEvent.click(saveButtonOf(field));
-
       await vi.waitFor(() =>
         expect(setResponseWorkingDays).toHaveBeenCalledWith({ db: true }, "j1", 10),
-      );
-      expect(await screen.findByRole("alert")).toHaveTextContent(
-        "Ihr Rückmeldedatum wurde gespeichert.",
       );
     });
 
@@ -336,7 +359,6 @@ describe("Settings", () => {
       const field = await screen.findByRole("spinbutton", { name: WORKING_DAYS_LABEL });
       await userEvent.clear(field);
       await userEvent.type(field, "61");
-      await userEvent.click(saveButtonOf(field));
 
       expect(
         await screen.findByText("Bitte geben Sie eine Zahl zwischen 1 und 60 ein"),
@@ -345,7 +367,7 @@ describe("Settings", () => {
       expect(again).toHaveValue(61);
       expect(again).toBeInvalid();
       expect(setResponseWorkingDays).not.toHaveBeenCalled();
-      expect(screen.queryByText("Ihr Rückmeldedatum wurde gespeichert.")).not.toBeInTheDocument();
+      noSavedNote();
     });
   });
 });

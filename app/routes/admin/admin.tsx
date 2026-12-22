@@ -9,6 +9,7 @@ import {
 import { deleteUser, listUsers, UserManagementError } from "~/adapters/users/users.server";
 import { AppShell } from "~/components/shared/AppShell";
 import { ConfirmDeleteButton } from "~/components/shared/ConfirmDeleteButton";
+import { EmptyState } from "~/components/shared/EmptyState";
 import { KernBody } from "~/components/shared/kern/KernBody";
 import { KernCluster } from "~/components/shared/kern/KernCluster";
 import { KernFormSelect } from "~/components/shared/kern/KernFormSelect";
@@ -136,10 +137,10 @@ export default function AdminRoute() {
                   <KernLabel>Admin hinzufügen</KernLabel>
                 </KernLinkButton>
               </KernCluster>
-              {/* Without anyone at all there is nothing to filter, sort or list. When the filter
-                  matches no one, the filter stays so it can be changed, and a sentence stands in
-                  for the empty table. */}
-              {hasUsers && (
+              {/* Without anyone at all there is nothing to filter or sort: a grey block says so in
+                  place of the table. When the filter matches no one, the filter stays so it can be
+                  changed, and the block stands in for the table. */}
+              {hasUsers ? (
                 <>
                   <ListOptionsForm
                     label="Personen sortieren und filtern"
@@ -184,9 +185,7 @@ export default function AdminRoute() {
                     </KernFormSelect>
                   </ListOptionsForm>
                   {users.length === 0 ? (
-                    <KernBody className="kern-m-none">
-                      Keine Person für diese Auswahl gefunden.
-                    </KernBody>
+                    <EmptyState>Keine Person für diese Auswahl gefunden.</EmptyState>
                   ) : (
                     <div className="admin-table-scroll">
                       <KernTable
@@ -241,6 +240,8 @@ export default function AdminRoute() {
                     </div>
                   )}
                 </>
+              ) : (
+                <EmptyState>Sie haben keine Personen hinzugefügt.</EmptyState>
               )}
             </KernStack>
           </section>
@@ -261,8 +262,9 @@ export default function AdminRoute() {
                   <KernLabel>Domain hinzufügen</KernLabel>
                 </KernLinkButton>
               </KernCluster>
-              {/* Without domains there is nothing to sort or list. */}
-              {domains.length > 0 && (
+              {/* Without domains there is nothing to sort: a grey block says so in place of the
+                  table. */}
+              {domains.length > 0 ? (
                 <>
                   <ListOptionsForm
                     label="Domains sortieren"
@@ -319,6 +321,8 @@ export default function AdminRoute() {
                     </KernTable>
                   </div>
                 </>
+              ) : (
+                <EmptyState>Sie haben keine Domains hinzugefügt.</EmptyState>
               )}
             </KernStack>
           </section>

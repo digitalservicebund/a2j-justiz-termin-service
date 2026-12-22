@@ -116,7 +116,7 @@ describe("CreateTerminCreated", () => {
         .getAllByRole("row")
         .slice(1)
         .map((row) => row.textContent),
-    ).toEqual(["Donnerstag, 17. September 202610:00 bis 11:00"]);
+    ).toEqual(["17. September 2026, Donnerstag10:00 bis 11:00"]);
     expect(
       within(step).getByRole("heading", {
         level: 4,

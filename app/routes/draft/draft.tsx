@@ -1,5 +1,12 @@
-import { useRef } from "react";
-import { data, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
+import { type FormEvent, useRef } from "react";
+import {
+  data,
+  redirect,
+  useActionData,
+  useLoaderData,
+  useNavigation,
+  useSubmit,
+} from "react-router";
 
 import {
   createDraftAppointment,
@@ -13,9 +20,10 @@ import {
   listParticipants,
 } from "~/adapters/appointments/participants.server";
 import { requireRole } from "~/adapters/session/session";
-import { isPilotFeatureEnabled } from "~/adapters/users/pilot-features.server";
-import { getCourt, getResponseWorkingDays } from "~/adapters/users/richter.server";
+import { getCourt } from "~/adapters/users/richter.server";
+import { getHearingSchedule } from "~/adapters/users/sitzungstage.server";
 import { AppShell } from "~/components/shared/AppShell";
+import { combineMessages } from "~/components/shared/combine-messages";
 import { readDateField } from "~/components/shared/date-time-field";
 import { DateField } from "~/components/shared/DateTimeField";
 import { ErrorMessage } from "~/components/shared/ErrorMessage";
@@ -30,7 +38,6 @@ import { KernStack } from "~/components/shared/kern/KernStack";
 import { KernCell } from "~/components/shared/kern/KernTable";
 import { classNames } from "~/components/shared/kern/layout";
 import { useScrollToFirstError } from "~/components/shared/use-scroll-to-first-error";
-import { holidayAt } from "~/core/domain/court/holidays.server";
 import { berlinDay } from "~/core/domain/time/time-zone";
 import { getDb } from "~/database/database";
 import { getOwnAppointment } from "~/lib/auth/appointment-guard.server";
@@ -41,34 +48,30 @@ import {
   newParticipantPath,
   OVERVIEW_PATH,
   participantPath,
+  sitzungstageSlotsPath,
   slotPath,
 } from "~/lib/web/paths";
 import { badRequest, notFound } from "~/lib/web/responses";
 
 import { createTerminBreadcrumbs } from "./breadcrumbs";
-import {
-  BeforeDeadlineAlert,
-  BeforeDeadlineNote,
-  DeadlineDayNote,
-  type DeadlineDay,
-} from "./deadline-note";
+import { DeadlineDayNote, type DeadlineDay } from "./deadline-note";
 import { DraftTable } from "./draft-table";
-import { HolidayAlert, HolidayNote } from "./holiday-note";
 import { INTENT, intent, parseIntent } from "./intent";
 import { MAX_PARTICIPANTS } from "./participant.schema";
-import { beforeDeadline, deadlineDayOf, proposeResponseDeadline } from "./response-deadline.server";
+import { deadlineDayOf, draftDeadlineDay } from "./response-deadline.server";
 import {
   aktenzeichenProblem,
-  MAX_SLOTS,
-  parseMinDuration,
   parseResponseDeadline,
   responseDeadlineFieldNames,
+  SLOT_ERROR_GROUPS,
   toDateInput,
   validateCreateTermin,
   type CreateTerminErrors,
   type DateInput,
 } from "./schema";
+import { proposeSitzungstage } from "./sitzungstag-proposals";
 import { describeSlot, rangeToSlot } from "./slots";
+import { useAutosave } from "./use-autosave";
 
 import "./draft.css";
 
@@ -79,13 +82,7 @@ async function responseDeadlineOf(
   courtCode: string | null | undefined,
   stored: Temporal.PlainDate | null | undefined,
 ) {
-  const day =
-    stored ??
-    proposeResponseDeadline(
-      courtCode,
-      await getResponseWorkingDays(getDb(), userId),
-      Temporal.Now.instant(),
-    );
+  const day = await draftDeadlineDay(userId, courtCode, stored);
   return { day, input: toDateInput(day), note: deadlineDayOf(courtCode, day) };
 }
 
@@ -94,12 +91,16 @@ export async function loader({ request }: { request: Request }) {
   // A Terminanfrage belongs to the court of its judge, which only administrators assign. The page
   // does not show it, but the holidays and the Rückmeldedatum depend on it.
   const judgeCourt = await getCourt(getDb(), user.id);
-  // Only while the pilot feature is on is the judge asked for a minimum duration.
-  const minDurationEnabled = await isPilotFeatureEnabled(getDb(), user.id, "min-duration");
+  // Time slots can come from the judge's Sitzungstage, if there are days to propose.
+  const sitzungstage =
+    proposeSitzungstage(
+      await getHearingSchedule(getDb(), user.id),
+      berlinDay(Temporal.Now.instant()),
+    ).length > 0;
   const draftId = new URL(request.url).searchParams.get("entwurf");
   if (!draftId) {
     const { input, note } = await responseDeadlineOf(user.id, judgeCourt, null);
-    return { user, minDurationEnabled, draft: null, responseDeadline: input, note };
+    return { user, sitzungstage, draft: null, responseDeadline: input, note };
   }
 
   // The draft is the only place the entered data lives, so every visit reads it from there.
@@ -113,21 +114,16 @@ export async function loader({ request }: { request: Request }) {
   const deadline = await responseDeadlineOf(user.id, courtCode, appointment.responseDeadline);
   return {
     user,
-    minDurationEnabled,
+    sitzungstage,
     responseDeadline: deadline.input,
     note: deadline.note,
     draft: {
       id: appointment.id,
       aktenzeichen: appointment.aktenzeichen,
-      minDurationMinutes: appointment.minDurationMinutes ?? null,
       participants: await listParticipants(getDb(), user.id, appointment.id),
       slots: appointment.slots.map((slot) => ({
         id: slot.id,
         ...describeSlot(slot),
-        // The public holiday at the court on the day of the slot, if any.
-        holiday: holidayAt(courtCode, berlinDay(slot.start)) ?? null,
-        // Whether the slot may come before every guest answered.
-        beforeDeadline: beforeDeadline(slot.start, deadline.day),
         // Lets the server say which row a problem belongs to.
         input: rangeToSlot(slot),
       })),
@@ -136,23 +132,22 @@ export async function loader({ request }: { request: Request }) {
 }
 
 type ActionResult = {
+  // The draft, also one the submit just started: the form then saves into it.
+  draftId: string | null;
   aktenzeichen: string;
-  // As typed, so a rejected submit can show it again.
-  minDuration: string;
   responseDeadline: DateInput;
   errors: {
     aktenzeichen?: string;
-    minDuration?: string;
     responseDeadline?: string;
     slots?: string;
     rows: CreateTerminErrors["rows"];
   };
 };
 
-// Every button of the form submits the Aktenzeichen and the minimum duration with it, so nothing
-// typed is lost on the way to another page. The intent says what the user asked for; the buttons of a row carry its id.
-// Without the pilot feature "min-duration" the form has no minimum duration, so the action ignores
-// the field and leaves the one stored with the draft as it is.
+// Every button of the form but "Abbrechen" saves the draft with what can be read of the fields, so
+// nothing typed is lost on the way to another page; with JavaScript the page also saves it while
+// the judge types ("autosave"). A field that cannot be read keeps what the draft had and shows its
+// problem. The intent says what the user asked for; the buttons of a row carry its id.
 export async function action({ request }: { request: Request }) {
   const user = await requireRole(request, "richter");
   const db = getDb();
@@ -161,95 +156,87 @@ export async function action({ request }: { request: Request }) {
   const submitted = parseIntent(formData.get(INTENT));
   if (!submitted) throw badRequest();
   const aktenzeichen = String(formData.get("aktenzeichen") ?? "");
-  const minDuration = String(formData.get("minDuration") ?? "");
   const responseDeadline = readDateField(formData, responseDeadlineFieldNames);
   const draftIdValue = formData.get("appointmentId");
   const draftId = typeof draftIdValue === "string" ? draftIdValue : "";
 
+  // "Abbrechen" saves nothing more. The Terminanfrage stays as it was last saved, unless nothing
+  // was entered into it: then it leaves no empty entry in the overview.
   if (submitted.command === "cancel") {
     if (draftId) await deleteDraftIfEmpty(db, user.id, draftId);
     return redirect(OVERVIEW_PATH);
   }
 
   const final = submitted.command === "next";
-  const minDurationEnabled = await isPilotFeatureEnabled(db, user.id, "min-duration");
   const problem = aktenzeichenProblem(aktenzeichen, { required: final });
-  const duration = minDurationEnabled
-    ? parseMinDuration(minDuration, { required: final })
-    : { minutes: undefined, problem: undefined };
   // Saving a draft keeps an empty Rückmeldedatum empty; "Weiter" checks it with the rest.
   const deadline = parseResponseDeadline(responseDeadline);
   // The draft always takes the judge's court, so a court assigned meanwhile is the one it gets.
   const courtCode = await getCourt(db, user.id);
-  const rejected = (errors: Partial<ActionResult["errors"]>) =>
-    data(
-      {
-        aktenzeichen,
-        minDuration,
-        responseDeadline,
-        errors: { rows: {}, ...errors },
-      } satisfies ActionResult,
-      { status: 400 },
-    );
-  // Everything that keeps the draft from going on to the review, the saved slots included.
-  const reviewProblems = async (
-    minutes: number | null | undefined,
-    day: Temporal.PlainDate | null,
-  ) => {
-    const appointment = draftId ? await getAppointment(db, user.id, draftId) : undefined;
-    const result = validateCreateTermin(
-      {
-        aktenzeichen,
-        minDurationMinutes:
-          minutes === undefined ? (appointment?.minDurationMinutes ?? null) : minutes,
-        courtCode,
-        slots: appointment?.slots.map(rangeToSlot) ?? [],
-        responseDeadline: day,
-      },
-      { minDurationRequired: minDurationEnabled },
-    );
-    return result.success ? undefined : result.errors;
-  };
-  if (problem || duration.problem !== undefined || deadline.problem !== undefined) {
-    if (!final) {
-      return rejected({
-        aktenzeichen: problem,
-        minDuration: duration.problem,
-        responseDeadline: deadline.problem,
-      });
-    }
-    // "Weiter" names every problem at once, the slots included. For a field that could not be
-    // read, its own message wins over what the check makes of it.
-    const errors = await reviewProblems(
-      duration.problem === undefined ? duration.minutes : undefined,
-      deadline.problem === undefined ? deadline.day : null,
-    );
-    return rejected({
-      ...errors,
-      aktenzeichen: problem ?? errors?.aktenzeichen,
-      minDuration: duration.problem ?? errors?.minDuration,
-      responseDeadline: deadline.problem ?? errors?.responseDeadline,
-    });
-  }
 
+  // What can be saved. An Aktenzeichen that is too long, or a Rückmeldedatum that cannot be read,
+  // leaves the draft's own as it is.
+  const stored = draftId ? await getAppointment(db, user.id, draftId) : undefined;
+  if (draftId && stored?.status !== "draft") throw notFound();
+  // Saving needs nothing filled in, so an empty field is saved as empty.
+  const fits = aktenzeichenProblem(aktenzeichen, { required: false }) === undefined;
   const details = {
-    aktenzeichen: aktenzeichen.trim(),
-    minDurationMinutes: duration.minutes,
+    aktenzeichen: fits ? aktenzeichen.trim() : (stored?.aktenzeichen ?? ""),
     courtCode,
-    responseDeadline: deadline.day,
+    responseDeadline: deadline.problem === undefined ? deadline.day : undefined,
   };
+  // A new draft starts once the judge entered something, or adds a row, which needs one. The
+  // proposed Rückmeldedatum does not count: the judge did not enter it.
+  const entered = aktenzeichen.trim() !== "";
+  const needsDraft = !["autosave", "next"].includes(submitted.command);
   let id = draftId;
   if (id) {
     if (!(await updateDraftDetails(db, user.id, id, details))) throw notFound();
-  } else if (final) {
-    // Nothing was entered, so there is no draft; the checks below report what is missing.
-  } else {
+  } else if (entered || needsDraft) {
     id = await createDraftAppointment(db, user.id, details);
+  }
+
+  const result = (errors: Partial<ActionResult["errors"]>) =>
+    ({
+      draftId: id || null,
+      aktenzeichen,
+      responseDeadline,
+      errors: { rows: {}, ...errors },
+    }) satisfies ActionResult;
+  // The page goes on as it is; only a draft just started matters to it.
+  if (submitted.command === "autosave") return data(result({}));
+
+  const rejected = (errors: Partial<ActionResult["errors"]>) =>
+    data(result(errors), { status: 400 });
+  // Everything that keeps the draft from going on to the review, the saved slots included.
+  const reviewProblems = (day: Temporal.PlainDate | null) => {
+    const result = validateCreateTermin({
+      aktenzeichen,
+      courtCode,
+      slots: stored?.slots.map(rangeToSlot) ?? [],
+      responseDeadline: day,
+    });
+    return result.success ? undefined : result.errors;
+  };
+  if (problem || deadline.problem !== undefined) {
+    if (!final) {
+      return rejected({ aktenzeichen: problem, responseDeadline: deadline.problem });
+    }
+    // "Weiter" names every problem at once, the slots included. For a field that could not be
+    // read, its own message wins over what the check makes of it.
+    const errors = reviewProblems(deadline.problem === undefined ? deadline.day : null);
+    return rejected({
+      ...errors,
+      aktenzeichen: problem ?? errors?.aktenzeichen,
+      responseDeadline: deadline.problem ?? errors?.responseDeadline,
+    });
   }
 
   switch (submitted.command) {
     case "add-slot":
       return redirect(slotPath(id, NEW_ITEM));
+    case "pick-sitzungstage":
+      return redirect(sitzungstageSlotsPath(id));
     case "edit-slot":
       return redirect(slotPath(id, submitted.id));
     case "copy-slot":
@@ -267,17 +254,31 @@ export async function action({ request }: { request: Request }) {
       if (!(await deleteDraftParticipant(db, user.id, id, submitted.id))) throw notFound();
       return redirect(draftPath(id));
     case "next": {
-      const errors = await reviewProblems(duration.minutes, deadline.day);
+      const errors = reviewProblems(deadline.day);
       if (errors) return rejected(errors);
       return redirect(confirmDraftPath(id));
     }
   }
 }
 
+// An autosave is not something the judge did: the page stays as it is, with the fields as typed,
+// and the loader is not asked again.
+export function shouldRevalidate({
+  formData,
+  defaultShouldRevalidate,
+}: {
+  formData?: FormData;
+  defaultShouldRevalidate: boolean;
+}) {
+  return formData?.get(INTENT) === intent({ command: "autosave" })
+    ? false
+    : defaultShouldRevalidate;
+}
+
 export default function CreateTermin() {
   const {
     user,
-    minDurationEnabled,
+    sitzungstage,
     draft,
     responseDeadline: savedDeadline,
     note,
@@ -287,19 +288,37 @@ export default function CreateTermin() {
 
   // What the user just submitted wins over the saved draft.
   const aktenzeichen = result?.aktenzeichen ?? draft?.aktenzeichen ?? "";
-  const minDuration = result?.minDuration ?? draft?.minDurationMinutes?.toString() ?? "";
   const responseDeadline = result?.responseDeadline ?? savedDeadline;
   const errors = result?.errors;
   const slots = draft?.slots ?? [];
   const participants = draft?.participants ?? [];
-  const rowErrors = (index: number) => Object.values(errors?.rows[index] ?? {});
+  // Every problem of a row in one message.
+  const rowError = (index: number) => {
+    const row = errors?.rows[index] ?? {};
+    return combineMessages(SLOT_ERROR_GROUPS.map((group) => row[group]));
+  };
   const form = useRef<HTMLFormElement>(null);
   useScrollToFirstError(form, errors);
+  const { draftId, onSubmit } = useAutosave(form, result?.draftId ?? draft?.id ?? null);
+  const submit = useSubmit();
+  // Deleting a row keeps the page where it is, instead of going back to its top. Without
+  // JavaScript the page loads anew at its top.
+  const submitKeepingPlace = (event: FormEvent<HTMLFormElement>) => {
+    const submitter = (event.nativeEvent as SubmitEvent).submitter;
+    if (!(submitter instanceof HTMLButtonElement)) return onSubmit(event);
+    const command = parseIntent(submitter.value)?.command;
+    if (command === "delete-slot" || command === "delete-person") {
+      event.preventDefault();
+      void submit(submitter, { method: "post", preventScrollReset: true });
+      return;
+    }
+    onSubmit(event);
+  };
 
   return (
     <AppShell user={user} breadcrumbs={createTerminBreadcrumbs}>
       <FlowPage width="content" spacing="form">
-        <FormStack method="post" noValidate ref={form}>
+        <FormStack method="post" noValidate ref={form} onSubmit={submitKeepingPlace}>
           {/* Pressing Enter in a field submits the first button, which has to be "Weiter". */}
           <button
             type="submit"
@@ -308,7 +327,7 @@ export default function CreateTermin() {
             hidden
             tabIndex={-1}
           />
-          {draft && <input type="hidden" name="appointmentId" value={draft.id} />}
+          {draftId && <input type="hidden" name="appointmentId" value={draftId} />}
           <KernStack as="section" gap="md" aria-labelledby="verhandlungsdaten">
             <KernHeading size="large" level={1} id="verhandlungsdaten">
               Geben Sie die Verhandlungsdaten für die Terminanfrage an
@@ -325,24 +344,6 @@ export default function CreateTermin() {
                 autoComplete="off"
               />
             </FieldColumn>
-            {minDurationEnabled && (
-              <FieldColumn size="medium">
-                <KernFormInput
-                  id="minDuration"
-                  label="Mindestdauer der Verhandlung in Minuten"
-                  hint="Zum Beispiel 15, 30, 60, 90 oder 120. Kein Zeitfenster darf kürzer sein."
-                  error={errors?.minDuration}
-                  name="minDuration"
-                  defaultValue={minDuration}
-                  // Remounts when a rejected submit brings back what was typed.
-                  key={minDuration}
-                  width={4}
-                  maxLength={4}
-                  inputMode="numeric"
-                  autoComplete="off"
-                />
-              </FieldColumn>
-            )}
           </KernStack>
 
           <section aria-labelledby="verfahrensbeteiligte">
@@ -367,6 +368,7 @@ export default function CreateTermin() {
               caption="Verfahrensbeteiligte"
               columns={["SAFE-ID / E-Mail-Adresse", "Name"]}
               rows={participants}
+              empty="Sie haben keine Verfahrensbeteiligten hinzugefügt."
               renderCells={({ email, safeId, name }) => (
                 <>
                   <KernCell className="create-termin__safe-id">
@@ -402,9 +404,11 @@ export default function CreateTermin() {
                     label: "Person mit E-Mail-Adresse hinzufügen",
                   },
                 ],
-                limit: participants.length >= MAX_PARTICIPANTS,
-                hint: `Sie können höchstens ${MAX_PARTICIPANTS} Personen angeben.`,
-                hintId: "add-person-hint",
+                limit: {
+                  reached: participants.length >= MAX_PARTICIPANTS,
+                  hint: `Sie können höchstens ${MAX_PARTICIPANTS} Personen angeben.`,
+                  hintId: "add-person-hint",
+                },
               }}
             />
           </section>
@@ -416,27 +420,22 @@ export default function CreateTermin() {
                   <KernHeading className="kern-m-none" size="medium" level={2} id="zeitfenster">
                     Zeitfenster anbieten
                   </KernHeading>
-                  <HolidayAlert holidays={slots.map(({ holiday }) => holiday)} />
-                  <BeforeDeadlineAlert count={slots.filter((slot) => slot.beforeDeadline).length} />
                 </>
               }
               caption="Zeitfenster"
               columns={["Datum", "Uhrzeit"]}
               rows={slots}
-              renderCells={({ id, date, time, holiday, beforeDeadline }, index) => (
+              empty="Sie haben keine Zeitfenster hinzugefügt."
+              renderCells={({ id, date, time }, index) => (
                 <>
-                  <KernCell>
-                    {date}
-                    {holiday && <HolidayNote holiday={holiday} />}
-                    {beforeDeadline && <BeforeDeadlineNote />}
-                  </KernCell>
+                  {/* Holidays and days before the Rückmeldedatum were pointed out where the
+                      Zeitfenster was entered. */}
+                  <KernCell>{date}</KernCell>
                   <KernCell>
                     {time}
-                    {rowErrors(index).map((message, position) => (
-                      <ErrorMessage id={`slot-${id}-error-${position}`} key={message}>
-                        {message}
-                      </ErrorMessage>
-                    ))}
+                    {rowError(index) && (
+                      <ErrorMessage id={`slot-${id}-error`}>{rowError(index)}</ErrorMessage>
+                    )}
                   </KernCell>
                 </>
               )}
@@ -461,12 +460,18 @@ export default function CreateTermin() {
                 ];
               }}
               add={{
+                // Without Sitzungstage to propose, the page offers no days to pick.
                 buttons: [
+                  ...(sitzungstage
+                    ? [
+                        {
+                          intent: { command: "pick-sitzungstage" } as const,
+                          label: "Zeitfenster aus Sitzungstagen wählen",
+                        },
+                      ]
+                    : []),
                   { intent: { command: "add-slot" }, label: "Zeitfenster manuell hinzufügen" },
                 ],
-                limit: slots.length >= MAX_SLOTS,
-                hint: `Sie können höchstens ${MAX_SLOTS} Zeitfenster angeben.`,
-                hintId: "add-hint",
               }}
               error={errors?.slots ? { id: "slots-error", message: errors.slots } : undefined}
             />
