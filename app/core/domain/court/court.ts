@@ -1,8 +1,8 @@
 // The courts of the XJustiz code list GDS.Gerichte. The file is committed as published at
-// https://www.xrepository.de/details/urn:xoev-de:xjustiz:codeliste:gds.gerichte_3.7 and updated
+// https://www.xrepository.de/details/urn:xoev-de:xjustiz:codeliste:gds.gerichte_3.8 and updated
 // with scripts/update-court-codelist.ts. The database stores the code; the name is looked up here.
 // The attribute lets Node load the list directly, for the CLI scripts and the E2E fixtures.
-import codeList from "./GDS.Gerichte_3.7.json" with { type: "json" };
+import codeList from "./GDS.Gerichte_3.8.json" with { type: "json" };
 import { TESTGERICHT } from "./testgericht.ts";
 
 export { TESTGERICHT };
@@ -49,10 +49,21 @@ const compareGerman = (a: string, b: string) => a.localeCompare(b, "de");
 // A court of our own next to the code list, for administrators and anyone trying the service out.
 const TEST_GROUP = "Test";
 
-const names = new Map<string, string>([
-  ...codeList.daten.map(([code = "", name = ""]) => [code, name] as const),
-  [TESTGERICHT.code, TESTGERICHT.name],
-]);
+// Since version 3.8 each row also holds the Bundesland and the address of the court, which can be
+// null. Only the code and the name are used.
+const rows = codeList.daten.map(([code, name]) => [code ?? "", name ?? ""] as const);
+
+const names = new Map<string, string>([...rows, [TESTGERICHT.code, TESTGERICHT.name]]);
+
+// The version of the list, which an XJustiz message names next to a code (listVersionID).
+export const COURT_LIST_VERSION: string = codeList.metadaten.version;
+
+const listed = new Set(rows.map(([code]) => code));
+
+// Whether the code is one of GDS.Gerichte, closed courts included, and not one of our own.
+export function isListedCourt(code: string): boolean {
+  return listed.has(code);
+}
 
 const isPickable = (code: string, name: string) =>
   !name.startsWith(DISSOLVED_PREFIX) &&

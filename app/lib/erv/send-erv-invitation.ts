@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 
 import type { Slot } from "../../core/domain/availability.ts";
+import { courtName } from "../../core/domain/court/court.ts";
 import { requireEnv } from "../infra/env.ts";
 import { ervVersandClient } from "../infra/erv-versand/erv-versand-connection.ts";
 import { isSafeId } from "../infra/erv-versand/erv-versand-messages.ts";
@@ -16,8 +17,9 @@ type ErvInvitation = {
   // The guest's name, if the judge gave one.
   name: string | null;
   aktenzeichen: string;
-  // The name of the court, for the PDF. The XJustiz message names no court.
-  court: string | null;
+  // The court of the Terminanfrage, as a code of GDS.Gerichte or F-TEST: the sender of the XJustiz
+  // message, and named in the PDF. Older Terminanfragen have none.
+  courtCode: string | null;
   // The Rückmeldedatum, for the PDF. The XJustiz message has no field for it.
   responseDeadline: Temporal.PlainDate | null;
   slots: Slot[];
@@ -42,7 +44,7 @@ export async function sendErvInvitation({
   safeId,
   name,
   aktenzeichen,
-  court,
+  courtCode,
   responseDeadline,
   slots,
   token,
@@ -59,6 +61,7 @@ export async function sendErvInvitation({
   try {
     const xml = ervInvitationMessage({
       aktenzeichen,
+      courtCode,
       recipient: name ?? safeId,
       messageId: randomUUID(),
       documentId: randomUUID(),
@@ -68,7 +71,7 @@ export async function sendErvInvitation({
     });
     const pdf = await renderErvInvitationPdf({
       aktenzeichen,
-      court,
+      court: courtName(courtCode) ?? null,
       name,
       responseDeadline,
       slots,

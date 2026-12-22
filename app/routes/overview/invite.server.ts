@@ -118,7 +118,7 @@ async function send(
     safeId: invitee.safeId,
     name: givenName(invitee),
     aktenzeichen: invitee.aktenzeichen,
-    court,
+    courtCode: invitee.courtCode,
     responseDeadline: invitee.responseDeadline,
     slots: invitee.slots,
     token: invitee.token,

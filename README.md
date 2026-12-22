@@ -462,9 +462,12 @@ through an HTTP API on port **8045**. The E2E tests read the sent invitation fro
 - `GET http://localhost:8045/health`: answers 200 once it consumes requests.
 
 The invitation is an XJustiz 3.6.2 message `nachricht.gds.uebermittlungSchriftgutobjekte.0005005`
-after the example of the Basisdienst team: sender and recipient in free text, the Aktenzeichen in the
-short title, and the invitation PDF (which holds the personal survey link) as its only document,
-named `Nachrichtentext.pdf` as the beA expects
+after the example of the Basisdienst team. The sender, and the authority of the case, is the court
+of the Terminanfrage by its code of GDS.Gerichte (`gericht` with the `listVersionID` of the
+committed list). Testgericht, which is not in the list, is named in free text (`sonstige`), and so
+is the service for a Terminanfrage from before courts existed. The message names the recipient in
+free text, the Aktenzeichen in the short title, and has the invitation PDF (which holds the
+personal survey link) as its only document, named `Nachrichtentext.pdf` as the beA expects
 ([`app/lib/erv/erv-invitation-message.ts`](app/lib/erv/erv-invitation-message.ts)). Unit tests
 validate it against the official XSDs in [`tests/xjustiz`](tests/xjustiz/README.md).
 
@@ -650,14 +653,15 @@ the copy they hold.
 ## Courts
 
 Every Terminanfrage belongs to a court (Gericht). The courts come from the XJustiz code list
-[GDS.Gerichte](https://www.xrepository.de/details/urn:xoev-de:xjustiz:codeliste:gds.gerichte_3.7),
-committed unchanged as `app/core/domain/court/GDS.Gerichte_3.7.json`. oxfmt leaves the file
+[GDS.Gerichte](https://www.xrepository.de/details/urn:xoev-de:xjustiz:codeliste:gds.gerichte_3.8),
+committed unchanged as `app/core/domain/court/GDS.Gerichte_3.8.json`. oxfmt leaves the file
 alone, so a new version is a plain diff.
 
 - The database stores the code of a court (`appointment.court_code`, `user.court_code`,
   `allowed_domain.court_code`). The name is looked up with `courtName()` in
   `app/core/domain/court/court.ts` wherever it is shown: pages, e-mails, the ERV PDF and the
-  calendar (`LOCATION`). The XJustiz message of an ERV invitation names no court.
+  calendar (`LOCATION`). The XJustiz message of an ERV invitation names the court by its code as
+  its sender (see "Local ERV Versand").
 - Next to the list there is one court of our own, Testgericht (code `F-TEST`, defined in
   `court.ts`). It sits in Berlin for its public holidays and comes first in the court field, in a
   group "Test". Migration 0029 gave it to every judge and every domain that had no court yet, and

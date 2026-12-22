@@ -206,7 +206,7 @@ describe("responseDeadlineTask", () => {
         safeId: SAFE_ID,
         name: "Guest C",
         aktenzeichen: "574 C 7/26",
-        court: "Court X",
+        courtCode: "Court X",
         responseDeadline: TODAY,
         token: "tok-p1",
         correlationId,

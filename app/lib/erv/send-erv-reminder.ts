@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 
+import { courtName } from "../../core/domain/court/court.ts";
 import { requireEnv } from "../infra/env.ts";
 import type { ErvVersandClient } from "../infra/erv-versand/erv-versand-client.ts";
 import { isSafeId } from "../infra/erv-versand/erv-versand-messages.ts";
@@ -15,7 +16,9 @@ type ErvReminder = {
   // The guest's name, if the judge gave one.
   name: string | null;
   aktenzeichen: string;
-  court: string | null;
+  // The court of the Terminanfrage, as a code of GDS.Gerichte or F-TEST: the sender of the XJustiz
+  // message, and named in the PDF. Older Terminanfragen have none.
+  courtCode: string | null;
   // The Rückmeldedatum: today.
   responseDeadline: Temporal.PlainDate;
   // The guest's personal survey token.
@@ -40,7 +43,7 @@ export async function sendErvReminder(
     safeId,
     name,
     aktenzeichen,
-    court,
+    courtCode,
     responseDeadline,
     token,
     correlationId,
@@ -60,6 +63,7 @@ export async function sendErvReminder(
   try {
     const xml = ervInvitationMessage({
       aktenzeichen,
+      courtCode,
       recipient: name ?? safeId,
       messageId: randomUUID(),
       documentId: randomUUID(),
@@ -69,7 +73,7 @@ export async function sendErvReminder(
     });
     const pdf = await renderErvInvitationPdf({
       aktenzeichen,
-      court,
+      court: courtName(courtCode) ?? null,
       name,
       responseDeadline,
       slots: [],

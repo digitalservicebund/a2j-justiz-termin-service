@@ -65,6 +65,8 @@ async function expectErvInvitation(page: Page, safeId: string, token: string) {
 
   const xml = message.xjustizMessage!;
   expect(await xjustizErrors(xml)).toEqual([]);
+  // Sent by the judge's court, Amtsgericht Biberach an der Riß.
+  expect(xml).toContain('<tns:gericht listVersionID="3.8"><code>B2402</code></tns:gericht>');
   expect(xml).toContain(`<tns:sonstige>${safeId}</tns:sonstige>`);
   expect(xml).toContain(
     "<tns:kurzrubrum>Terminanfrage zum Aktenzeichen 574 C 7/26</tns:kurzrubrum>",

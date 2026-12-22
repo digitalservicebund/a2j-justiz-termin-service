@@ -21,7 +21,8 @@ const reminder = {
   safeId: SAFE_ID,
   name: "Person A",
   aktenzeichen: "574 C 7/26",
-  court: "Court X",
+  // Amtsgericht Biberach an der Riß
+  courtCode: "B2402",
   responseDeadline: Temporal.PlainDate.from("2026-11-30"),
   token: "tok-p1",
   correlationId: "c1",
@@ -76,6 +77,7 @@ describe("sendErvReminder", () => {
     expect(receiver).toBe(SAFE_ID);
     expect(correlationId).toBe("c1");
     expect(await xjustizErrors(xml)).toEqual([]);
+    expect(xml).toContain('<tns:gericht listVersionID="3.8"><code>B2402</code></tns:gericht>');
     expect(elements(xml, "kurzrubrum")).toEqual([
       "Erinnerung: Terminanfrage zum Aktenzeichen 574 C 7/26",
     ]);
@@ -102,7 +104,7 @@ describe("sendErvReminder", () => {
   it("addresses a guest without a name by the SAFE-ID", async () => {
     await sendErvReminder(client, { ...reminder, name: null });
 
-    expect(elements(sent().xml, "sonstige")[1]).toBe(SAFE_ID);
+    expect(elements(sent().xml, "sonstige")).toEqual([SAFE_ID]);
   });
 
   it("audits the hand-over as pending, by the system, with ids only", async () => {
