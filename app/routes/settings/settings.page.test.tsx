@@ -54,7 +54,6 @@ const FINISHED_LABEL = "Wenn alle Verfahrensbeteiligten geantwortet haben";
 const EACH_ANSWER_LABEL = "Bei jeder Antwort der Verfahrensbeteiligten";
 const DEADLINE_LABEL = "Wenn das Rückmeldedatum erreicht wurde";
 const WORKING_DAYS_LABEL = "Gewünschte Rückmeldung in Arbeitstagen (Montag bis Freitag)";
-const OFF_HINT = "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.";
 
 const fieldset = () => screen.getByRole("group", { name: "Übliche Verhandlungszeiten - Optional" });
 
@@ -259,7 +258,6 @@ describe("Settings", () => {
       expect(finished).not.toHaveAccessibleDescription();
       expect(screen.getByRole("checkbox", { name: EACH_ANSWER_LABEL })).not.toBeChecked();
       expect(screen.getByRole("checkbox", { name: DEADLINE_LABEL })).toBeChecked();
-      expect(screen.queryByText(OFF_HINT)).not.toBeInTheDocument();
       expect(screen.queryByRole("alert")).not.toBeInTheDocument();
       expect(
         screen
@@ -277,7 +275,7 @@ describe("Settings", () => {
       ]);
     });
 
-    it("says what the judge misses with the finished e-mail switched off", async () => {
+    it("shows the e-mails switched off without a note", async () => {
       vi.mocked(getNotificationSettings).mockResolvedValue({
         onFinished: false,
         onEachAnswer: false,
@@ -287,7 +285,8 @@ describe("Settings", () => {
 
       const finished = await screen.findByRole("checkbox", { name: FINISHED_LABEL });
       expect(finished).not.toBeChecked();
-      expect(finished).toHaveAccessibleDescription(OFF_HINT);
+      expect(finished).not.toHaveAccessibleDescription();
+      expect(screen.queryByText(/Ohne diese E-Mail/)).not.toBeInTheDocument();
       expect(screen.getByRole("checkbox", { name: EACH_ANSWER_LABEL })).not.toBeChecked();
       expect(screen.getByRole("checkbox", { name: DEADLINE_LABEL })).not.toBeChecked();
     });

@@ -88,14 +88,10 @@ const notificationValues: Record<NotificationSetting, string> = {
   onDeadlineReached: "rueckmeldedatum-erreicht",
 };
 
-// offHint: shown while the saved setting is off.
-const notificationTexts: Record<NotificationSetting, { label: string; offHint?: string }> = {
-  onFinished: {
-    label: "Wenn alle Verfahrensbeteiligten geantwortet haben",
-    offHint: "Ohne diese E-Mail sehen Sie das Ergebnis nur in der Übersicht.",
-  },
-  onEachAnswer: { label: "Bei jeder Antwort der Verfahrensbeteiligten" },
-  onDeadlineReached: { label: "Wenn das Rückmeldedatum erreicht wurde" },
+const notificationLabels: Record<NotificationSetting, string> = {
+  onFinished: "Wenn alle Verfahrensbeteiligten geantwortet haben",
+  onEachAnswer: "Bei jeder Antwort der Verfahrensbeteiligten",
+  onDeadlineReached: "Wenn das Rückmeldedatum erreicht wurde",
 };
 
 // The name of each notification in the audit log.
@@ -289,26 +285,17 @@ export default function Settings() {
                 <legend className="kern-sr-only">E-Mail-Benachrichtigungen</legend>
                 <KernStack gap="md" className="kern-fieldset__body">
                   {NOTIFICATION_SETTINGS.map((setting) => {
-                    const { label, offHint } = notificationTexts[setting];
                     const id = `benachrichtigung-${notificationValues[setting]}`;
-                    const off = offHint && !notifications[setting] ? offHint : undefined;
                     return (
-                      <div key={setting}>
-                        <KernFormCheck
-                          id={id}
-                          type="checkbox"
-                          name={NOTIFICATION_FIELD}
-                          value={notificationValues[setting]}
-                          label={label}
-                          defaultChecked={notifications[setting]}
-                          aria-describedby={off ? `${id}-aus` : undefined}
-                        />
-                        {off && (
-                          <p className="kern-hint settings__off" id={`${id}-aus`}>
-                            {off}
-                          </p>
-                        )}
-                      </div>
+                      <KernFormCheck
+                        key={setting}
+                        id={id}
+                        type="checkbox"
+                        name={NOTIFICATION_FIELD}
+                        value={notificationValues[setting]}
+                        label={notificationLabels[setting]}
+                        defaultChecked={notifications[setting]}
+                      />
                     );
                   })}
                 </KernStack>
