@@ -34,7 +34,8 @@ const invitation = {
   safeId: SAFE_ID,
   name: "Person A",
   aktenzeichen: "574 C 7/26",
-  court: null,
+  // Amtsgericht Biberach an der Riß
+  courtCode: "B2402",
   responseDeadline: Temporal.PlainDate.from("2026-09-10"),
   slots,
   token: "tok-p1",
@@ -71,7 +72,9 @@ const elements = (xml: string, element: string) =>
   );
 
 // The recipient, named in the second free-text element after the sender.
-const recipient = (xml: string) => elements(xml, "sonstige")[1];
+// The recipient in the Nachrichtenkopf. The sender is a court code, not free text.
+const recipient = (xml: string) =>
+  elements(xml.slice(xml.indexOf("<tns:empfaenger>")), "sonstige")[0];
 
 // Everything that was logged, to check that no SAFE-ID gets into the log.
 const logged = () => allLogged(log);
@@ -100,6 +103,8 @@ describe("sendErvInvitation", () => {
     expect(elements(xml, "kurzrubrum")).toEqual(["Terminanfrage zum Aktenzeichen 574 C 7/26"]);
     expect(recipient(xml)).toBe("Person A");
     expect(elements(xml, "erstellungszeitpunkt")).toEqual(["2026-11-25T10:00:00.000Z"]);
+    // Sent by the court of the Terminanfrage.
+    expect(xml).toContain('<tns:gericht listVersionID="3.8"><code>B2402</code></tns:gericht>');
 
     // The message references the attachment by the file name the beA expects.
     expect(elements(xml, "dateiname")).toEqual(["Nachrichtentext.pdf"]);
@@ -129,7 +134,7 @@ describe("sendErvInvitation", () => {
 
     expect(renderErvInvitationPdf).toHaveBeenCalledWith({
       aktenzeichen: "574 C 7/26",
-      court: null,
+      court: "Amtsgericht Biberach an der Riß",
       name: "Person A",
       responseDeadline: Temporal.PlainDate.from("2026-09-10"),
       slots,

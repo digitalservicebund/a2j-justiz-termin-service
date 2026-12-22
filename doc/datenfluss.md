@@ -182,7 +182,7 @@ flowchart TB
     R11A["📧 Einladung per E-Mail<br>mit persönlichem Link"]
     R11AS["An den Mailserver:<br>• E-Mail-Adresse der VB<br>• Aktenzeichen, Gericht,<br>Rückmeldedatum, Zeitfenster<br>• Persönlicher Link<br>Kein Name"]:::sent
     R11B["ERV-Nachricht mit PDF an die SAFE-ID<br>(RabbitMQ → Basisdienst<br>ERV Versand → beA)"]
-    R11BD["An RabbitMQ → Basisdienst<br>ERV Versand → beA:<br>• SAFE-ID (Empfangsadresse)<br><br>In der XJustiz-Nachricht:<br>• Aktenzeichen<br>• Name, ohne Name die SAFE-ID<br><br>Im PDF:<br>• Name (wenn angegeben)<br>• Aktenzeichen, Gericht,<br>Rückmeldedatum, Zeitfenster<br>• Persönlicher Link"]:::sent
+    R11BD["An RabbitMQ → Basisdienst<br>ERV Versand → beA:<br>• SAFE-ID (Empfangsadresse)<br><br>In der XJustiz-Nachricht:<br>• Gericht als Absender<br>(Code aus GDS.Gerichte)<br>• Aktenzeichen<br>• Name, ohne Name die SAFE-ID<br><br>Im PDF:<br>• Name (wenn angegeben)<br>• Aktenzeichen, Gericht,<br>Rückmeldedatum, Zeitfenster<br>• Persönlicher Link"]:::sent
     R11C["Außerhalb der App:<br>Link kopiert oder ERV-PDF<br>heruntergeladen und selbst<br>verschickt (als manuell vermerkt)"]
     R11CS["Download des ERV-PDFs<br>(nur bei SAFE-ID):<br>• Name (wenn angegeben)<br>• Aktenzeichen, Gericht,<br>Rückmeldedatum, Zeitfenster<br>• Persönlicher Link<br>Dateiname: Aktenzeichen und Name"]:::sent
     R11D[("• Kanal (E-Mail, ERV, manuell)<br>• Status der Zustellung<br>• Korrelations-ID (ERV) bzw.<br>ID der Message-ID (E-Mail)<br>• Fehler der Zustellung (ERV;<br>bei E-Mail nur „bounced“)")]:::data
@@ -322,7 +322,7 @@ flowchart TB
     J3A["📧 Erinnerung per E-Mail"]
     J3AS["An den Mailserver:<br>• E-Mail-Adresse der VB<br>• Aktenzeichen, Gericht, Rückmeldedatum<br>• Persönlicher Link<br>Kein Name"]:::sent
     J3B["ERV-Nachricht mit PDF<br>an die SAFE-ID"]
-    J3BS["An RabbitMQ → Basisdienst<br>ERV Versand → beA:<br>• SAFE-ID (Empfangsadresse)<br><br>In der XJustiz-Nachricht:<br>• Aktenzeichen<br>• Name, ohne Name die SAFE-ID<br><br>Im PDF:<br>• Name (wenn angegeben)<br>• Aktenzeichen, Gericht, Rückmeldedatum<br>• Persönlicher Link"]:::sent
+    J3BS["An RabbitMQ → Basisdienst<br>ERV Versand → beA:<br>• SAFE-ID (Empfangsadresse)<br><br>In der XJustiz-Nachricht:<br>• Gericht als Absender<br>(Code aus GDS.Gerichte)<br>• Aktenzeichen<br>• Name, ohne Name die SAFE-ID<br><br>Im PDF:<br>• Name (wenn angegeben)<br>• Aktenzeichen, Gericht, Rückmeldedatum<br>• Persönlicher Link"]:::sent
     J3D[("Je Erinnerung:<br>• Kanal (E-Mail, ERV)<br>• Status der Zustellung<br>• Korrelations-ID (ERV) bzw.<br>ID der Message-ID (E-Mail)<br>• Fehler der Zustellung<br>Je Terminanfrage:<br>• Zeitpunkt der Erinnerung")]:::data
     J4["Vorbei: Richter:in wird informiert<br>(abschaltbar, standardmäßig an;<br>nicht, wenn schon alle geantwortet haben)"]
     J4S["📧 An den Mailserver:<br>• E-Mail-Adresse der Richter:in<br>• Aktenzeichen, Gericht, Rückmeldedatum<br>• Link zur Auswahl des Termins<br>Keine Namen der VB"]:::sent

@@ -6,6 +6,8 @@ import { ERV_INVITATION_FILE_NAME, ervInvitationMessage } from "./erv-invitation
 
 const message = {
   aktenzeichen: "574 C 7/26",
+  // Amtsgericht Biberach an der Riß
+  courtCode: "B2402",
   recipient: "Person A",
   messageId: "00000000-0000-4000-8000-0000000000a1",
   documentId: "00000000-0000-4000-8000-0000000000d1",
@@ -31,31 +33,58 @@ describe("ervInvitationMessage", () => {
     });
 
     expect(await xjustizErrors(xml)).toEqual([]);
-    expect(text(xml, "sonstige")[1]).toBe(
+    expect(text(xml, "sonstige")).toEqual([
       "Person &quot;B&quot; &amp; Söhne &lt;Kanzlei&gt; d&apos;Ä",
-    );
+    ]);
     expect(text(xml, "kurzrubrum")).toEqual([
       "Terminanfrage zum Aktenzeichen 1 &lt;A&gt; &amp; 2/26",
     ]);
   });
 
-  it("names sender and recipient in free text, without a court code", () => {
+  it("names the court by its code as sender and as the authority of the case", () => {
     const xml = ervInvitationMessage(message);
+    const court = '<tns:gericht listVersionID="3.8"><code>B2402</code></tns:gericht>';
 
     expect(xml).toContain('<tns:nachrichtenkopf xjustizVersion="3.6.2">');
-    // Sender, recipient and the authority of the case, in this order.
-    expect(text(xml, "sonstige")).toEqual([
-      "Verhandlungstermin-Finder",
-      "Person A",
-      "Verhandlungstermin-Finder",
-    ]);
-    expect(xml).not.toContain("<tns:gericht");
+    expect(xml.split(court)).toHaveLength(3);
+    expect(xml.indexOf(court)).toBeLessThan(xml.indexOf("<tns:empfaenger>"));
+    expect(xml.lastIndexOf(court)).toBeGreaterThan(xml.indexOf("<tns:instanzdaten>"));
+    // Only the recipient is named in free text.
+    expect(text(xml, "sonstige")).toEqual(["Person A"]);
     expect(text(xml, "aktenzeichen.unbekannt")).toEqual(["true"]);
     expect(text(xml, "eigeneNachrichtenID")).toEqual([message.messageId]);
     expect(text(xml, "erstellungszeitpunkt")).toEqual(["2026-11-25T23:30:00.000Z"]);
     expect(text(xml, "nameDesProdukts")).toEqual(["Verhandlungstermin-Finder"]);
     expect(text(xml, "herstellerDesProdukts")).toEqual(["DigitalService GmbH des Bundes"]);
     expect(text(xml, "version")).toEqual(["0123abc"]);
+  });
+
+  it("names a closed court by its code too", async () => {
+    // Amtsgericht Haltern, "aufgelöst-" in the list.
+    const xml = ervInvitationMessage({ ...message, courtCode: "R2710" });
+
+    expect(await xjustizErrors(xml)).toEqual([]);
+    expect(xml).toContain('<tns:gericht listVersionID="3.8"><code>R2710</code></tns:gericht>');
+  });
+
+  it("names Testgericht, which the code list does not know, by its name", async () => {
+    const xml = ervInvitationMessage({ ...message, courtCode: "F-TEST" });
+
+    expect(await xjustizErrors(xml)).toEqual([]);
+    expect(xml).not.toContain("<tns:gericht");
+    expect(text(xml, "sonstige")).toEqual(["Testgericht", "Person A", "Testgericht"]);
+  });
+
+  it("names the service as sender of a Terminanfrage without a court", async () => {
+    const xml = ervInvitationMessage({ ...message, courtCode: null });
+
+    expect(await xjustizErrors(xml)).toEqual([]);
+    expect(xml).not.toContain("<tns:gericht");
+    expect(text(xml, "sonstige")).toEqual([
+      "Verhandlungstermin-Finder",
+      "Person A",
+      "Verhandlungstermin-Finder",
+    ]);
   });
 
   it("names the case by its Aktenzeichen", () => {

@@ -960,7 +960,7 @@ describe("guest invitations", () => {
       safeId: SAFE_ID,
       name: "Person A",
       aktenzeichen: "574 C 65412/26",
-      court: "Amtsgericht Biberach an der Riß",
+      courtCode: "B2402",
       responseDeadline: Temporal.PlainDate.from("2026-09-10"),
       slots,
       token: "tok-p1",

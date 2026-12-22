@@ -1,6 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { TESTGERICHT, courtGroups, courtName, isPickableCourt } from "./court.ts";
+import {
+  COURT_LIST_VERSION,
+  TESTGERICHT,
+  courtGroups,
+  courtName,
+  isListedCourt,
+  isPickableCourt,
+} from "./court.ts";
 
 const allCodes = () => courtGroups.flatMap(({ courts }) => courts.map(({ code }) => code));
 
@@ -21,6 +28,28 @@ describe("courtName", () => {
     expect(courtName(null)).toBeUndefined();
     expect(courtName(undefined)).toBeUndefined();
     expect(courtName("")).toBeUndefined();
+  });
+});
+
+describe("isListedCourt", () => {
+  it("knows the codes of the list, closed courts and Staatsanwaltschaften included", () => {
+    expect(isListedCourt("B2402")).toBe(true);
+    expect(isListedCourt("R2710")).toBe(true);
+    expect(isListedCourt("A1000S")).toBe(true);
+  });
+
+  it.each([
+    ["Testgericht", TESTGERICHT.code],
+    ["an unknown code", "Q0000"],
+    ["an empty code", ""],
+  ])("does not know %s", (_, code) => {
+    expect(isListedCourt(code)).toBe(false);
+  });
+});
+
+describe("COURT_LIST_VERSION", () => {
+  it("is the version of the committed list", () => {
+    expect(COURT_LIST_VERSION).toBe("3.8");
   });
 });
 

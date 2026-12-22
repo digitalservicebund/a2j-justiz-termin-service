@@ -104,7 +104,7 @@ async function remind(
       safeId: guest.safeId ?? "",
       name: guest.name,
       aktenzeichen: appointment.aktenzeichen,
-      court,
+      courtCode: appointment.courtCode,
       responseDeadline: appointment.responseDeadline,
       token: guest.token,
       correlationId,
