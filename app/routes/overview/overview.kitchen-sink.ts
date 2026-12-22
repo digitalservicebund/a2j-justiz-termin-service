@@ -21,7 +21,6 @@ const pastSlot = {
 const open = {
   id: "b",
   aktenzeichen: "574 C 2/99",
-  court: "Court X",
   href: appointmentPath("b"),
   badge: describeStatus({ status: "open", confirmedSlot: null, responses: 0 }),
 };
@@ -30,7 +29,6 @@ const open = {
 const allAnswered = {
   id: "d",
   aktenzeichen: "574 C 4/99",
-  court: null,
   href: appointmentPath("d"),
   badge: describeStatus({ status: "open", confirmedSlot: null, responses: 3, allAnswered: true }),
 };
@@ -39,7 +37,6 @@ const allAnswered = {
 const deadlineReached = {
   id: "f",
   aktenzeichen: "574 C 6/99",
-  court: "Court X",
   href: appointmentPath("f"),
   badge: describeStatus(
     { status: "open", confirmedSlot: null, responseDeadline: dayFromWire(responseDeadline) },
@@ -50,7 +47,6 @@ const deadlineReached = {
 const upcoming = {
   id: "c",
   aktenzeichen: "574 C 3/99",
-  court: "Court Y",
   href: appointmentPath("c"),
   badge: describeStatus({ status: "confirmed", confirmedSlot: upcomingSlot }),
 };
@@ -64,14 +60,12 @@ const entries = [
   {
     id: "a",
     aktenzeichen: "Ohne Aktenzeichen",
-    court: null,
     href: draftPath("a"),
     badge: describeStatus({ status: "draft", confirmedSlot: null }),
   },
   {
     id: "e",
     aktenzeichen: "574 C 5/99",
-    court: "Court Z",
     href: appointmentPath("e"),
     badge: describeStatus({ status: "confirmed", confirmedSlot: pastSlot }),
   },
@@ -91,7 +85,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       title: "Terminanfragen in allen Status",
       status: {
         kind: "differs",
-        reason: `Gericht unter dem Aktenzeichen; nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
+        reason: `nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
       },
       loaderData: { user: judge, query, hasAppointments: true, entries },
     },
@@ -109,7 +103,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2632-84069"),
       status: {
         kind: "differs",
-        reason: `Gericht unter dem Aktenzeichen; nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
+        reason: `nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
       },
       loaderData: { user: judge, query, hasAppointments: true, entries: [open] },
     },
@@ -118,7 +112,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2637-189192"),
       status: {
         kind: "differs",
-        reason: `Gericht unter dem Aktenzeichen; nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
+        reason: `nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
       },
       loaderData: { user: judge, query, hasAppointments: true, entries: [allAnswered] },
     },
@@ -127,7 +121,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2637-189191"),
       status: {
         kind: "differs",
-        reason: `Gericht unter dem Aktenzeichen; nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
+        reason: `nur Aktion „Öffnen“, ohne „Kalender“ und „Link kopieren“; ${common}`,
       },
       loaderData: { user: judge, query, hasAppointments: true, entries: [deadlineReached] },
     },
@@ -136,7 +130,7 @@ export const overviewEntry = kitchenSinkEntry<typeof route>({
       figma: figma("2637-209299"),
       status: {
         kind: "differs",
-        reason: `Gericht unter dem Aktenzeichen; Breadcrumb „Übersicht“ (Figma zeigt „Auswahl des Termins“); ${common}`,
+        reason: `Breadcrumb „Übersicht“ (Figma zeigt „Auswahl des Termins“); ${common}`,
       },
       loaderData: { user: judge, query, hasAppointments: true, entries: [upcoming] },
     },

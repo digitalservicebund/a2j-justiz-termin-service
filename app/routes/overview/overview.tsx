@@ -22,7 +22,6 @@ import {
 } from "~/components/shared/kern/KernTable";
 import { classNames, clusterClassName } from "~/components/shared/kern/layout";
 import { SidebarPage } from "~/components/shared/SidebarPage";
-import { courtName } from "~/core/domain/court/court";
 import { hasRole } from "~/core/domain/user";
 import { getDb } from "~/database/database";
 import type { AppointmentStatus } from "~/database/types";
@@ -80,11 +79,10 @@ export async function loader({ request }: { request: Request }) {
         state: overviewState(appointment, now),
       })),
       query,
-    ).map(({ id, aktenzeichen, courtCode, status, state: _state, ...appointment }) => ({
+    ).map(({ id, aktenzeichen, courtCode: _courtCode, status, state: _state, ...appointment }) => ({
       id,
       // A draft can be saved before an Aktenzeichen is entered.
       aktenzeichen: aktenzeichen.trim() === "" ? NO_AKTENZEICHEN : aktenzeichen,
-      court: courtName(courtCode) ?? null,
       href: detailHref(id, status),
       badge: describeStatus({ status, ...appointment }, now),
     })),
@@ -166,18 +164,9 @@ export default function Overview() {
                     </KernCell>
                   </KernRow>
                 ) : (
-                  entries.map(({ id, aktenzeichen, court, href, badge }) => (
+                  entries.map(({ id, aktenzeichen, href, badge }) => (
                     <KernRow key={id}>
-                      <KernCell>
-                        {aktenzeichen}
-                        {/* The space keeps the two apart for screen readers. */}
-                        {court && (
-                          <>
-                            {" "}
-                            <span className="overview__court">{court}</span>
-                          </>
-                        )}
-                      </KernCell>
+                      <KernCell>{aktenzeichen}</KernCell>
                       <KernCell>
                         <KernBadge type={badge.type}>
                           <BadgeIconOf icon={badge.icon} />
