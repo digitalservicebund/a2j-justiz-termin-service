@@ -48,7 +48,7 @@ services:
 
   # Local RabbitMQ broker without TLS. No volume: queues and messages are lost with the container.
   rabbitmq:
-    image: rabbitmq:4.4.1-management-alpine@sha256:b5a3e82ef53a56a0dc58584ccc9dac4bcf475078475fe023c13ed8abe26a7aae
+    image: rabbitmq:4.4.2-management-alpine@sha256:6d46b6db6905068152b2930d3301ec7a8ab5ed4b287e2c8f57f23c86a338cd5a
     container_name: ${COMPOSE_PROJECT_NAME:-a2j-justiz-termin-service}-rabbitmq
     restart: unless-stopped
     environment:
