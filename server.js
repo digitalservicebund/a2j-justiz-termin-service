@@ -11,6 +11,7 @@ import { cspReportHandler } from "./app/lib/infra/csp-report.ts";
 import { log } from "./app/lib/infra/logging.ts";
 import { requestContext } from "./app/lib/infra/request-context.ts";
 import { securityHeaders } from "./app/lib/infra/security-headers.ts";
+import { SHUTDOWN_DELAY_MS, shutdownOptions } from "./app/lib/infra/shutdown.ts";
 import { BASE_PATH } from "./app/lib/web/base-path.ts";
 
 // Short-circuit the type-checking of the built output.
@@ -118,15 +119,11 @@ const server = app.listen(PORT, () => {
   log.info({ port: PORT }, "server is listening");
 });
 
-// On SIGTERM (Kubernetes) or Ctrl-C: stop taking connections, let requests in flight finish (at
-// most 25 s, before Kubernetes' default grace period of 30 s ends), close the app's connections,
-// exit with 0. Exits with 1 if closing fails.
-createTerminus(server, {
-  signals: ["SIGTERM", "SIGINT"],
-  timeout: 25_000,
-  useExit0: true,
-  beforeShutdown: async () => log.info("shutting down"),
-  onSignal: () => closeConnections(),
-  onShutdown: async () => log.info("shutdown complete"),
-  logger: (message, error) => log.error({ err: error }, message),
-});
+// Readiness, delay and drain on SIGTERM or Ctrl-C: see shutdown.ts.
+createTerminus(
+  server,
+  shutdownOptions({
+    closeConnections: () => closeConnections(),
+    delayMs: DEVELOPMENT ? 0 : SHUTDOWN_DELAY_MS,
+  }),
+);

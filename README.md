@@ -257,7 +257,7 @@ app/
 │   ├── survey/             # The guests' survey (/anfrage/:token)
 │   ├── calendar/           # Calendar subscription page and iCalendar feed
 │   ├── admin/              # User and domain management
-│   ├── health/             # Readiness, database and SMTP checks
+│   ├── health/             # Liveness, database, SMTP and RabbitMQ checks
 │   ├── kitchen-sink/       # Every page in its states with fixture data, to compare with Figma
 │   └── auth.ts             # Better Auth API handler
 ├── database/               # Kysely, connection pool, migrations (see "Database")
@@ -399,7 +399,7 @@ The migration files and `server.js` are run directly by Node's TypeScript suppor
 
 ### Verifying the connection
 
-`GET /verhandlungstermin-finder/health/database` runs `select now()` and returns `{"status":"ok","databaseTime":"..."}`, or `503` with `{"status":"error"}` if the query fails (details are only logged). It is deliberately separate from `GET /health`, which is the readiness probe and does not touch the database.
+`GET /verhandlungstermin-finder/health/database` runs `select now()` and returns `{"status":"ok","databaseTime":"..."}`, or `503` with `{"status":"error"}` if the query fails (details are only logged). It is for Gatus, not for Kubernetes: the probes below do not touch the database, so a database outage neither restarts nor takes out every pod.
 
 ```bash
 curl localhost:3000/verhandlungstermin-finder/health/database
@@ -772,6 +772,15 @@ Gemeindeverzeichnis of Destatis.
   [ThürFGtG](https://landesrecht.thueringen.de/perma?j=FeiertG_TH), free to use under § 5 Abs. 1
   UrhG.
 
+## Probes and shutdown
+
+The infra repo's Deployment probes two paths:
+
+- **Startup and liveness:** `GET /verhandlungstermin-finder/health` answers `{"status":"ok"}` as long as the server handles requests. The startup probe gives the migrations at startup up to 3 minutes; afterwards the liveness probe restarts a pod that stops answering for 30 seconds.
+- **Readiness:** `GET /verhandlungstermin-finder/health/ready` answers 200 while the pod takes requests and 503 from the moment it gets `SIGTERM`. [terminus](https://github.com/godaddy/terminus) answers it before Express, so it has no security headers and no access-log line.
+
+On `SIGTERM` ([`app/lib/infra/shutdown.ts`](app/lib/infra/shutdown.ts)) the pod keeps serving for 5 seconds with readiness at 503, so Kubernetes and Traefik stop sending it requests. Then it stops taking connections, lets requests in flight finish for up to 25 seconds, gives background work such as sending a magic link up to 20 seconds more, closes its connections and exits with 0. The Deployment's `terminationGracePeriodSeconds: 60` leaves room for all of it. `pnpm dev` skips the 5 seconds.
+
 ## Logging
 
 The app writes one JSON object per line to stdout with [pino](https://getpino.io). In Kubernetes the platform's Loki collects it; the app does not ship logs itself. `pnpm dev` prints the same lines readably with `pino-pretty`.
@@ -937,7 +946,7 @@ docker run -p 3000:3000 \
   a2j-justiz-termin-service
 ```
 
-On `SIGTERM` (Kubernetes) or `SIGINT`, [terminus](https://github.com/godaddy/terminus) stops the server from taking new connections and lets the requests in flight finish, for at most 25 seconds, before Kubernetes' default grace period of 30 seconds ends. Then the app closes the ERV Versand connection and the database pool and exits with 0, or with 1 if that fails.
+On `SIGTERM` (Kubernetes) or `SIGINT` the container shuts down gracefully and exits with 0, or with 1 if closing its connections fails. See "Probes and shutdown" for the steps and their times.
 
 ### Podman
 
