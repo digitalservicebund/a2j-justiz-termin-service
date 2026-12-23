@@ -33,11 +33,17 @@ const languageLinks: Array<Link & { icon: KernIconName }> = [
 function LinkList({ links }: Readonly<{ links: Link[] }>) {
   return (
     <KernStack as="ul" gap="sm">
-      {links.map(({ href, label }) => (
+      {links.map(({ href, label, wrapInRouterLink }) => (
         <li key={label}>
-          <a className="kern-link" href={href}>
-            {label}
-          </a>
+          {wrapInRouterLink ? (
+            <RouterLink className="kern-link" to={href}>
+              {label}
+            </RouterLink>
+          ) : (
+            <a className="kern-link" href={href}>
+              {label}
+            </a>
+          )}
         </li>
       ))}
     </KernStack>

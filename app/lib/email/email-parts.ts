@@ -136,6 +136,10 @@ export function Button(label: string, url: string) {
 const CONTACT_TITLE = "Kontakt und Teilnahme";
 const LEGAL_TITLE = "Rechtliche Hinweise";
 
+// Links within the app are left out: they are paths, not full URLs, and are about the browser the
+// page is open in, such as the cookie settings.
+const linksForEmail = (links: Link[]) => links.filter(({ wrapInRouterLink }) => !wrapInRouterLink);
+
 function LinkGroup(title: string, links: Link[]) {
   return html`$${TextRow({ children: html`${title}`, padding: "0 0 4px 0", size: 18, color: COLOR.text, bold: true })}
     <tr>
@@ -150,7 +154,8 @@ export function Footer() {
   const operator = operatorLinks[0]!;
   const muted = { color: COLOR.muted, size: 18 };
 
-  return html`$${LinkGroup(CONTACT_TITLE, contactLinks)} $${LinkGroup(LEGAL_TITLE, legalLinks)}
+  return html`$${LinkGroup(CONTACT_TITLE, contactLinks)}
+  $${LinkGroup(LEGAL_TITLE, linksForEmail(legalLinks))}
   $${TextRow({ ...muted, padding: "0 0 8px 0", children: html`Ein Pilotprojekt des $${Anchor(pilot, 18)}.` })}
   $${TextRow({ ...muted, padding: "0 0 8px 0", children: html`Umsetzung und Betrieb durch $${Anchor(operator, 18)}.` })}
   $${TextRow({ children: html`${ADDRESS}`, padding: "0", size: 16, color: COLOR.muted })}`;
@@ -247,7 +252,7 @@ export function renderFooterText() {
 
   return [
     ...renderLinkGroupText(CONTACT_TITLE, contactLinks),
-    ...renderLinkGroupText(LEGAL_TITLE, legalLinks),
+    ...renderLinkGroupText(LEGAL_TITLE, linksForEmail(legalLinks)),
     `Ein Pilotprojekt des ${pilot.label} (${pilot.href}).`,
     `Umsetzung und Betrieb durch ${operator.label} (${operator.href}).`,
     ADDRESS,
