@@ -34,7 +34,7 @@ test("every script of a page has the nonce of its CSP, and no other script runs"
   const response = await request.get(`${BASE_PATH}/`);
   const nonce = /'nonce-([^']+)'/.exec(response.headers()["content-security-policy"]!)?.[1];
   expect(nonce).toBeTruthy();
-  const scripts = (await response.text()).match(/<script\b[^>]*>/g) ?? [];
+  const scripts = (await response.text()).match(/<script\b[^>]*>/gi) ?? [];
   expect(scripts.length).toBeGreaterThan(0);
   for (const script of scripts) expect(script).toContain(`nonce="${nonce}"`);
   // A new nonce for the next response.
