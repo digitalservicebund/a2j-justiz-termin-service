@@ -494,8 +494,13 @@ PUBLIC_POSTHOG_API_HOST=https://posthog.invalid
 
 The `.invalid` domain is reserved by
 [RFC 6761](https://www.rfc-editor.org/rfc/rfc6761#section-6.4) and never resolves, so nothing
-leaves your machine. E2E runs without PostHog. One unit test, `posthog-browser.test.ts`, runs the
-real SDK against a stubbed `fetch` and fails if a token or page text would be sent.
+leaves your machine. The server then logs `PostHog request failed` for the events it cannot send.
+E2E runs without PostHog. Two unit tests, `posthog-browser.test.ts` and `posthog-server.test.ts`, run
+the real SDKs against a stubbed `fetch` and fail if a token, an id or page text would be sent.
+
+The server sends every audit event to PostHog under its name in the audit log, with only the fields
+listed in `app/lib/analytics/audit-events.server.ts`. At its start it logs whether PostHog is on. The
+daily job sends its events too, if the two variables are set for its CronJob.
 
 ### Bounced e-mails
 
