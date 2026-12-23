@@ -3,8 +3,8 @@ import { sql } from "kysely";
 import { getDb } from "~/database/database";
 import { log } from "~/lib/infra/logging";
 
-// Separate from /health, which backs the readiness probe and must not depend
-// on the database.
+// For Gatus, not for Kubernetes: the liveness and readiness probes must not depend on the
+// database, or an outage would restart or take out every pod.
 export async function loader(): Promise<Response> {
   try {
     const { rows } = await sql<{ now: Date }>`select now()`.execute(getDb());
