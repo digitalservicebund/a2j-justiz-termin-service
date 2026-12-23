@@ -15,6 +15,11 @@ import { COOKIE_SETTINGS_PATH, COOKIE_SETTINGS_SAVED_PARAM } from "~/lib/web/pat
 import type { Route } from "./+types/cookie-settings";
 
 export const CONSENT_MISSING = "Wählen Sie aus, ob wir Ihre Nutzung analysieren dürfen.";
+export const CONSENT_NOT_SAVED =
+  "Ihre Antwort konnte nicht gespeichert werden. Bitte versuchen Sie es erneut.";
+
+// The page asks the same question as the cookie banner.
+export const handle = { hideCookieBanner: true };
 
 export async function loader({ request }: Route.LoaderArgs) {
   return {
@@ -31,16 +36,47 @@ export async function action({ request }: Route.ActionArgs) {
     return data({ error: CONSENT_MISSING }, { status: 400 });
   }
 
-  // Redirects instead of rendering the page, so its loader reads the cookie that was just set.
   const headers = { "Set-Cookie": await consentCookieHeader(answer === "true") };
-  return redirect(`${COOKIE_SETTINGS_PATH}?${COOKIE_SETTINGS_SAVED_PARAM}`, { headers });
+
+  // The banner with JavaScript: React Router reloads the root loader after the answer, which hides
+  // the banner, so the person stays where they are.
+  if (formData.has("js")) {
+    return data({ saved: true }, { headers });
+  }
+
+  // Redirects instead of rendering the page, so the next loader reads the cookie that was just set.
+  // The banner without JavaScript sends the person back to the page they answered it on.
+  return redirect(returnPath(formData.get("returnTo")), { headers });
+}
+
+// With JavaScript, a request that fails (no connection, server error) becomes a message where the
+// person answered. Without this, React Router would replace the whole page with the error page, and
+// what the person had typed on the page below the banner would be lost. The error status also keeps
+// React Router from reloading the loaders, which would fail in the same way.
+export async function clientAction({ serverAction }: Route.ClientActionArgs) {
+  try {
+    return await serverAction();
+  } catch (error) {
+    // A redirect after saving on the settings page.
+    if (error instanceof Response) throw error;
+    return data({ error: CONSENT_NOT_SAVED }, { status: 503 });
+  }
+}
+
+// Only paths of this app. "//host" and "/\host" would lead to another site.
+function returnPath(returnTo: FormDataEntryValue | null): string {
+  if (typeof returnTo === "string" && /^\/(?![/\\])/.test(returnTo)) {
+    return returnTo;
+  }
+  return `${COOKIE_SETTINGS_PATH}?${COOKIE_SETTINGS_SAVED_PARAM}`;
 }
 
 export default function CookieSettings() {
   const { consent, saved } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const pending = useNavigation().state !== "idle";
-  const error = result?.error;
+  // Only this page's own form can fail. The banner's answer goes to its fetcher, not to the page.
+  const error = result && "error" in result ? result.error : undefined;
 
   return (
     <AppShell breadcrumbs={[{ label: "Cookie-Einstellungen" }]}>
