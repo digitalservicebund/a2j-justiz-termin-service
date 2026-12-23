@@ -1,5 +1,5 @@
 import { execFileSync, spawnSync } from "node:child_process";
-import { randomUUID } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 
 import { test as base, expect, type APIRequestContext, type Page } from "@playwright/test";
 import { type Kysely } from "kysely";
@@ -274,6 +274,9 @@ export async function pickCourt(page: Page, search: string, court: string, label
   await page.getByRole("option", { name: court }).click();
 }
 
+// The answer to every valid address on the start page, whether a link went out or not.
+export const LINK_REQUESTED = "Wenn Ihre E‑Mail-Adresse freigeschaltet ist, erhalten Sie in Kürze";
+
 // Signs the user in and lands on the overview, or with `landing` on another page, such as the setup
 // (Einrichtung) of a judge who has not finished it.
 export async function signIn(
@@ -286,7 +289,7 @@ export async function signIn(
     .getByRole("textbox", { name: "E‑Mail-Adresse" })
     .fill(options.uppercase ? user.email.toUpperCase() : user.email);
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  await expect(page.getByRole("status")).toContainText("Ihr Anmelde-Link wurde versendet");
+  await expect(page.getByRole("status")).toContainText(LINK_REQUESTED);
   const link = await readMagicLink(page.request, user.email);
   await page.goto(link);
   await expect(page).toHaveURL(`${baseURL}${options.landing ?? "/overview"}`);
@@ -301,7 +304,18 @@ export async function skipAbsences(page: Page) {
   await page.getByRole("link", { name: "Weiter" }).click();
 }
 
+// A client address from 198.18.0.0/15, which is reserved for tests, different in each test. The
+// sign-in is rate-limited per address (ADR 16), and all tests together would run out of requests
+// from one.
+function testClientAddress() {
+  const host = randomInt(1, 2 ** 17 - 1);
+  return `198.${18 + (host >> 16)}.${(host >> 8) & 255}.${host & 255}`;
+}
+
 export const test = base.extend<{ users: Users }, { db: Kysely<Database> }>({
+  extraHTTPHeaders: async ({ extraHTTPHeaders }, use) => {
+    await use({ ...extraHTTPHeaders, "X-Forwarded-For": testClientAddress() });
+  },
   db: [
     // Playwright requires destructuring even for dependency-free fixtures.
     // oxlint-disable-next-line no-empty-pattern

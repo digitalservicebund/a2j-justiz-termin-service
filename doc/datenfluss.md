@@ -73,13 +73,17 @@ flowchart TB
     classDef sent fill:#e3eefc,stroke:#3a6ea5,color:#000
 
     N1(["Login auf der Startseite:<br>Administrator:in oder Richter:in<br>gibt die eigene E-Mail-Adresse<br>ins Login-Formular ein"])
+    N1R{"Innerhalb der Rate Limits?<br>20 Anfragen je IP-Adresse in 10 Min.,<br>5 Links je E-Mail-Adresse in 15 Min."}
+    N1RD[("Zähler (UNLOGGED-Tabellen):<br>• rateLimit: IP-Adresse (bei IPv6<br>das /64-Netz) mit Pfad, Anzahl,<br>Zeitpunkt der letzten Anfrage<br>• magic_link_throttle: HMAC der<br>E-Mail-Adresse (ohne Schlüssel nicht<br>zurückführbar), Anzahl, Beginn<br>des Zeitfensters")]:::data
+    N1RDB["Nach Ablauf des Zeitfensters<br>bei späteren Anfragen gelöscht<br>Bei Absturz oder Failover<br>der Datenbank geleert"]:::deletion
+    N1T["Keine Mail<br>(zu viele Anfragen je IP-Adresse:<br>Hinweis „zu viele Anfragen“)"]
     N2{"Konto vorhanden oder<br>erlaubte Domain mit Gericht?"}
-    N3["Keine Mail, kein Konto"]
+    N3["Keine Mail, kein Konto<br>Die Seite antwortet wie bei<br>jeder anderen Adresse"]
     N4["📧 Magic Link wird<br>per E-Mail verschickt"]
     N4D[("Tabelle verification:<br>• Magic-Link-Token (gehasht)<br>• E-Mail-Adresse")]:::data
     N4S["An den Mailserver:<br>• E-Mail-Adresse<br>• Magic Link"]:::sent
     N4DB["Ungültig nach 5 Minuten,<br>nach einmaliger Nutzung gelöscht<br>Abgelaufene Einträge aller Personen<br>werden bei jedem Login gelöscht,<br>egal welcher Person,<br>höchstens alle 60 Sekunden"]:::deletion
-    N5["Person klickt den Magic Link<br>in der E-Mail"]
+    N5["Person klickt den Magic Link<br>in der E-Mail<br>(höchstens 20 Klicks je IP-Adresse<br>pro Minute, gezählt in rateLimit)"]
     N6{"Konto vorhanden?"}
     N7["Selbstregistrierung als Richter:in<br>(nur Domain mit Gericht)"]
     N7D[("• E-Mail-Adresse<br>• Name (Teil vor dem @)<br>• Rolle richter<br>• Gericht der Domain<br>• Kalender-Token")]:::data
@@ -90,7 +94,10 @@ flowchart TB
     N8D[("Datenbank (Tabelle session):<br>• Session-Token<br>• Nutzer-ID<br>• Ablaufzeitpunkt<br>• IP-Adresse<br>• User-Agent")]:::data
     N8DB["Beim Abmelden gelöscht<br>Läuft nach 24 Stunden ab<br>📋 TODO:<br>Automatische Löschung <br>der abgelaufenen Sessions<br>aus der Datenbank"]:::deletion
 
-    N1 --> N2
+    N1 --> N1R
+    N1R -.- N1RD -.- N1RDB
+    N1R -- Nein --> N1T
+    N1R -- Ja --> N2
     N2 -- Nein --> N3
     N2 -- Ja --> N4
     N4 -.- N4D -.- N4DB
@@ -510,7 +517,7 @@ flowchart TB
     L1["Jede Anfrage"]
     L1D[("Access-Log:<br>• Request-ID<br>• Methode<br>• Routen-Muster (ohne Token und Query)<br>• Status, Antwortzeit, Größe")]:::data
     L2["Jede Aktion von Administrator:in,<br>Richter:in, VB oder System<br>sowie jeder Anmeldeversuch"]
-    L2D[("Audit-Log:<br>• Ereignis (z. B. appointment.confirmed)<br>• Actor-ID (Nutzer-ID, Teilnehmenden-ID,<br>system, cli oder anonymous)<br>• Betroffene IDs: Nutzer-ID,<br>Terminanfrage-ID, Teilnehmenden-ID<br>• Domain, Gerichtscode (neu und vorher)<br>• Einladungskanal, Grund der Absage<br>• Art und Status jeder versendeten<br>E-Mail (ohne Adresse, außer Magic Links)<br>und jeder übergebenen ERV-Erinnerung<br>• Unzustellbare E-Mails (nur IDs)<br>• Geänderte Einstellung mit<br>altem und neuem Wert<br>• Selbstregistrierung ja/nein,<br>Anzahl verschobener Entwürfe<br>• An- und Abmeldung (Nutzer-ID),<br>angeforderter Magic Link (Nutzer-ID<br>oder anonymous, Login oder Registrierung),<br>abgelehnter Magic Link und<br>fehlgeschlagene Anmeldung (anonymous,<br>Fehlercode wie INVALID_TOKEN)<br>• Verweigerter Zugriff (Nutzer-ID,<br>benötigte Rolle)")]:::data
+    L2D[("Audit-Log:<br>• Ereignis (z. B. appointment.confirmed)<br>• Actor-ID (Nutzer-ID, Teilnehmenden-ID,<br>system, cli oder anonymous)<br>• Betroffene IDs: Nutzer-ID,<br>Terminanfrage-ID, Teilnehmenden-ID<br>• Domain, Gerichtscode (neu und vorher)<br>• Einladungskanal, Grund der Absage<br>• Art und Status jeder versendeten<br>E-Mail (ohne Adresse, außer Magic Links)<br>und jeder übergebenen ERV-Erinnerung<br>• Unzustellbare E-Mails (nur IDs)<br>• Geänderte Einstellung mit<br>altem und neuem Wert<br>• Selbstregistrierung ja/nein,<br>Anzahl verschobener Entwürfe<br>• An- und Abmeldung (Nutzer-ID),<br>angeforderter Magic Link (Nutzer-ID<br>oder anonymous, Login oder Registrierung),<br>abgelehnter Magic Link, erreichtes<br>Rate Limit (anonymous, email oder ip) und<br>fehlgeschlagene Anmeldung (anonymous,<br>Fehlercode wie INVALID_TOKEN)<br>• Verweigerter Zugriff (Nutzer-ID,<br>benötigte Rolle)")]:::data
     L3["Jeder Fehler"]
     L3D[("Fehler-Log:<br>• Fehlertyp, Meldung, Code, Stacktrace<br>(E-Mail-Adressen ersetzt)<br>• IDs")]:::data
     L4["stdout → Loki"]

@@ -51,7 +51,9 @@ test("the pilot notice is collapsed until opened", async ({ page }) => {
   await expect(notice).toBeVisible();
 });
 
-test("an unknown address is told about the pilot instead of receiving a link", async ({ page }) => {
+test("an unknown address gets the same answer as any other, with the note about the pilot", async ({
+  page,
+}) => {
   await page.goto("/");
 
   await page.getByLabel("E‑Mail-Adresse").fill("person.z@example.com");

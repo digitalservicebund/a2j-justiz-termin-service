@@ -15,3 +15,4 @@
 - [13. Use structured JSON logging](0013-use-structured-json-logging.md)
 - [14. Protect main with CI checks and no required approval](0014-protect-main-with-ci-checks-and-no-required-approval.md)
 - [15. Measure usage with PostHog](0015-measure-usage-with-posthog.md)
+- [16. Rate-limit magic links per address and IP, with one answer for every address](0016-rate-limit-magic-links-per-address-and-ip.md)

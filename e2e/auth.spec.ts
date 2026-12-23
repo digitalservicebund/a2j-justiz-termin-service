@@ -1,8 +1,10 @@
 import { magicLinkEmail } from "../app/adapters/users/users.server.ts";
 import {
   BASE_PATH,
+  baseURL,
   expect,
   issueMagicLink,
+  LINK_REQUESTED,
   messages,
   signIn,
   startPageURL,
@@ -67,44 +69,47 @@ test("landing-page login proves email ownership, creates a session, and logout r
   expect(staleCookie.headers().location).toBe(`${BASE_PATH}/`);
 });
 
-test("unknown addresses are told they are not allowed and get no email or account", async ({
+test("unknown addresses get the same answer as known ones, but no email or account", async ({
   page,
   request,
   users,
   db,
 }) => {
   const email = users.email();
-  await page.goto(`${BASE_PATH}/`);
-  await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(email);
-  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
-  await expect(page.locator("#login-email-error")).toContainText("können nur ausgewählte Gerichte");
+  const known = await users.create();
+  const answers: string[] = [];
+  for (const address of [email, known.email]) {
+    await page.goto(`${BASE_PATH}/`);
+    await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(address);
+    await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+    await expect(page.getByRole("status")).toContainText(LINK_REQUESTED);
+    await expect(page.getByRole("textbox", { name: "E‑Mail-Adresse" })).toHaveValue(address);
+    await expect(page.getByRole("textbox", { name: "E‑Mail-Adresse" })).not.toHaveAttribute(
+      "aria-invalid",
+      "true",
+    );
+    answers.push(await page.getByRole("status").innerText());
+  }
+  expect(answers[0]).toBe(answers[1]);
   await expect(page.getByRole("link", { name: "a2j-jts@digitalservice.bund.de" })).toHaveAttribute(
     "href",
     "mailto:a2j-jts@digitalservice.bund.de",
   );
-  // The contact link keeps the link color instead of inheriting the message text color.
-  const linkColor = await page
-    .getByRole("link", { name: "a2j-jts@digitalservice.bund.de" })
-    .evaluate((element) => getComputedStyle(element).color);
-  const textColor = await page
-    .locator("#login-email-error")
-    .evaluate((element) => getComputedStyle(element).color);
-  expect(linkColor).not.toBe(textColor);
-  await expect(page.getByRole("textbox", { name: "E‑Mail-Adresse" })).toHaveValue(email);
-  await expect(page.getByRole("textbox", { name: "E‑Mail-Adresse" })).toHaveAttribute(
-    "aria-invalid",
-    "true",
-  );
-  await expect(page.getByRole("status")).toHaveCount(0);
+  // The mails go out in the background; once the known address has its link, the unknown one
+  // would have had one too.
+  await expect.poll(async () => (await messages(request, known.email)).length).toBe(1);
   expect(await messages(request, email)).toEqual([]);
   expect(await db.selectFrom("user").select("id").where("email", "=", email).execute()).toEqual([]);
 
-  // The public API keeps answering the same way for every address.
-  const response = await request.post(`${BASE_PATH}/api/auth/sign-in/magic-link`, {
-    data: { email },
-  });
-  expect(response.status()).toBe(200);
-  expect(await response.json()).toEqual({ status: true });
+  // The public API answers the same way for every address too.
+  for (const address of [email, known.email]) {
+    const response = await request.post(`${BASE_PATH}/api/auth/sign-in/magic-link`, {
+      data: { email: address },
+    });
+    expect(response.status()).toBe(200);
+    expect(await response.json()).toEqual({ status: true });
+  }
+  await expect.poll(async () => (await messages(request, known.email)).length).toBe(2);
   expect(await messages(request, email)).toEqual([]);
   expect(await db.selectFrom("user").select("id").where("email", "=", email).execute()).toEqual([]);
 });
@@ -186,20 +191,70 @@ test("mixed-case email resolves to the provisioned address and tokens are hashed
   ).toBeVisible();
 });
 
-for (const entryPoint of ["API", "form"] as const) {
-  test(`does not throttle ${entryPoint} login requests by IP`, async ({ request, users }) => {
-    const email = users.email();
-    const path =
-      entryPoint === "API" ? `${BASE_PATH}/api/auth/sign-in/magic-link` : `${BASE_PATH}/?index`;
-    // The form tells unknown addresses they are not allowed; the API always answers 200.
-    const expected = entryPoint === "API" ? 200 : 403;
-    for (let attempt = 0; attempt < 7; attempt++) {
-      const response = await request.post(
-        path,
-        entryPoint === "API" ? { data: { email } } : { form: { email } },
-      );
-      expect(response.status()).toBe(expected);
-    }
-    expect(await messages(request, email)).toEqual([]);
+const TOO_MANY_REQUESTS =
+  "Es wurden zu viele Anfragen gestellt. Bitte versuchen Sie es in einigen Minuten erneut.";
+
+test("an address gets at most five links in 15 minutes, and the answer does not change", async ({
+  page,
+  request,
+  users,
+}) => {
+  const user = await users.create();
+  for (let attempt = 0; attempt < 5; attempt++) {
+    const response = await request.post(`${BASE_PATH}/api/auth/sign-in/magic-link`, {
+      data: { email: user.email },
+    });
+    expect(response.status()).toBe(200);
+  }
+  await expect.poll(async () => (await messages(request, user.email)).length).toBe(5);
+
+  // The sixth request, through the form, gets the usual answer, but no mail.
+  await page.goto(`${BASE_PATH}/`);
+  await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(user.email);
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  await expect(page.getByRole("status")).toContainText(LINK_REQUESTED);
+  // Mails go out in the background; once another address has its link, a sixth would be there.
+  const other = await users.create();
+  await issueMagicLink(request, other.email);
+  expect(await messages(request, user.email)).toHaveLength(5);
+});
+
+test("one IP address can request 20 links in 10 minutes, through the form and the API", async ({
+  page,
+  request,
+  users,
+}) => {
+  // Different addresses, so that the limit per address does not get in the way.
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const response = await request.post(`${BASE_PATH}/?index`, {
+      form: { email: users.email() },
+    });
+    expect(response.status()).toBe(200);
+  }
+  const api = await request.post(`${BASE_PATH}/api/auth/sign-in/magic-link`, {
+    data: { email: users.email() },
   });
-}
+  expect(api.status()).toBe(429);
+
+  await page.goto(`${BASE_PATH}/`);
+  await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill(users.email());
+  await page.getByRole("button", { name: "Anmelden", exact: true }).click();
+  await expect(page.getByRole("alert")).toContainText(TOO_MANY_REQUESTS);
+  await expect(page.getByRole("status")).toHaveCount(0);
+});
+
+test("one IP address can open 20 sign-in links a minute, then the start page says so", async ({
+  page,
+  request,
+}) => {
+  const verify = `${BASE_PATH}/api/auth/magic-link/verify?token=invalid&errorCallbackURL=${BASE_PATH}/`;
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const response = await request.get(verify, { maxRedirects: 0 });
+    expect(response.status()).toBe(302);
+    expect(response.headers().location).toContain("error=INVALID_TOKEN");
+  }
+  await page.goto(verify);
+  await expect(page).toHaveURL(`${baseURL}/?error=RATE_LIMITED`);
+  await expect(page.getByRole("alert")).toContainText(TOO_MANY_REQUESTS);
+  await expect(page.getByText("Ihr Anmelde-Link ist abgelaufen.")).toHaveCount(0);
+});

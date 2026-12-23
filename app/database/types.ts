@@ -236,6 +236,19 @@ export type Database = {
     value: string;
     expiresAt: Date;
   };
+  // Better Auth's rate-limit counters per IP address and path (migration 0030).
+  rateLimit: {
+    id: string;
+    key: string;
+    count: number;
+    lastRequest: string;
+  };
+  // Magic links per e-mail address within the current window, keyed by an HMAC of the address.
+  magic_link_throttle: {
+    key: string;
+    count: number;
+    window_start: Date;
+  };
   allowed_domain: {
     domain: string;
     // The court that users who sign up through the domain get. Domains from before courts had none.

@@ -8,6 +8,7 @@ import {
   baseURL,
   expect,
   issueMagicLink,
+  LINK_REQUESTED,
   messages,
   readMagicLink,
   pickCourt,
@@ -34,7 +35,7 @@ test("an address on an allowed domain signs up with a verified magic link", asyn
   const domain = await users.allowedDomain();
   const email = users.email(domain);
   await requestLink(page, email);
-  await expect(page.getByRole("status")).toContainText("Ihr Anmelde-Link wurde versendet");
+  await expect(page.getByRole("status")).toContainText(LINK_REQUESTED);
   await expect(page.getByRole("textbox", { name: "E‑Mail-Adresse" })).toHaveValue(email);
   // The account only exists once the link was opened.
   expect(await db.selectFrom("user").select("id").where("email", "=", email).execute()).toEqual([]);
@@ -107,11 +108,10 @@ test("a domain without a court lets nobody sign up, like any other domain", asyn
   const email = users.email(domain);
   const other = users.email();
 
+  // Both get the answer every address gets, and no mail.
   for (const address of [email, other]) {
     await requestLink(page, address);
-    await expect(page.locator("#login-email-error")).toContainText(
-      "können nur ausgewählte Gerichte",
-    );
+    await expect(page.getByRole("status")).toContainText(LINK_REQUESTED);
   }
   const response = await request.post(`${BASE_PATH}/api/auth/sign-in/magic-link`, {
     data: { email },
@@ -160,8 +160,8 @@ test("a provisioned user outside the allowed domains keeps signing in", async ({
 }) => {
   const user = await users.create();
   await requestLink(page, user.email);
-  await expect(page.getByRole("status")).toContainText("Ihr Anmelde-Link wurde versendet");
-  expect((await messages(request, user.email)).length).toBe(1);
+  await expect(page.getByRole("status")).toContainText(LINK_REQUESTED);
+  await expect.poll(async () => (await messages(request, user.email)).length).toBe(1);
 });
 
 // The court field needs JavaScript, which the administration expects.

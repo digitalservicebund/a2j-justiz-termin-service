@@ -41,11 +41,11 @@ describe("LoginForm", () => {
     expect(container.querySelector("form")).toHaveClass("login-form--error");
   });
 
-  it("confirms the sent link, moves focus to it and offers to send it again", () => {
+  it("answers without saying whether a link went out, moves focus to it and offers to send it again", () => {
     renderForm({ email: "person.a@example.com", sent: true });
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent(
-      "Ihr Anmelde-Link wurde versendet, ist 5 Minuten gültig und kann nur einmal verwendet werden. Sie haben keine E‑Mail erhalten?",
+      "Wenn Ihre E‑Mail-Adresse freigeschaltet ist, erhalten Sie in Kürze einen Anmelde-Link. Er ist 5 Minuten gültig und kann nur einmal verwendet werden. Sie haben keine E‑Mail erhalten?",
     );
     expect(status.querySelector("br")).toBeNull();
     // As in the design, nothing follows the link, not even a full stop.
@@ -55,6 +55,13 @@ describe("LoginForm", () => {
     expect(screen.getByRole("button", { name: "Anmelde-Link erneut senden" })).toHaveAttribute(
       "type",
       "submit",
+    );
+  });
+
+  it("adds the note to the answer, after the link to send it again", () => {
+    renderForm({ sent: true, sentNote: "Nur für ausgewählte Gerichte." });
+    expect(screen.getByRole("status")).toHaveTextContent(
+      /Anmelde-Link erneut sendenNur für ausgewählte Gerichte\.$/,
     );
   });
 
