@@ -31,6 +31,11 @@
   cursor: pointer;
 }
 
+/* Only script focuses it, so it needs no focus ring: the focus is not where a keyboard can go. */
+.page-shell__main:focus {
+  outline: none;
+}
+
 /* The extra pixels match the breadcrumb height in the Figma design (67px). */
 .page-shell__breadcrumbs {
   background-color: var(--app-color-layout-band);

@@ -164,7 +164,9 @@ export function AppShell({
         </div>
       </header>
 
-      <main>
+      {/* Focusable from script only, for when the element in focus disappears, such as the
+          cookie banner after its answer. */}
+      <main className="page-shell__main" tabIndex={-1}>
         {breadcrumbs && (
           <div className="page-shell__breadcrumbs">
             <div className="kern-container">
