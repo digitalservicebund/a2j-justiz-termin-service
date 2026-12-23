@@ -425,15 +425,20 @@ der Art `delivery-failed`, nur mit IDs. Die Logs nennen keine Namen, Adressen od
 
 ## Cookie-Einstellungen (alle Nutzergruppen)
 
-Jede Person kann auf der Seite „Cookie-Einstellungen“ zustimmen oder ablehnen, dass ihre Nutzung
-analysiert wird, ob angemeldet oder nicht (siehe [ADR 0015](adr/0015-measure-usage-with-posthog.md)).
+Jede Person kann im Cookie-Banner oder auf der Seite „Cookie-Einstellungen“ zustimmen oder ablehnen,
+dass ihre Nutzung analysiert wird, ob angemeldet oder nicht (siehe
+[ADR 0015](adr/0015-measure-usage-with-posthog.md)). Das Banner erscheint auf den Seiten
+der App, bis die Person geantwortet hat. Ausgenommen sind die Cookie-Einstellungen selbst, die
+Fehlerseiten (z. B. 404) und die Kitchen Sink. Der Footer verlinkt die Cookie-Einstellungen immer.
+Das gilt auch, wenn PostHog nicht konfiguriert ist: Dann wird nur die Antwort im Cookie gespeichert
+und nichts an PostHog gesendet.
 
 ```mermaid
 flowchart TB
     classDef data fill:#eeeeee,stroke:#777777,color:#000
     classDef deletion fill:#fff8d6,stroke:#b8a000,color:#000
 
-    C1(["Person öffnet die Cookie-Einstellungen<br>und wählt Ja oder Nein"])
+    C1(["Person antwortet im Cookie-Banner<br>oder in den Cookie-Einstellungen"])
     C1C[("Cookie im Browser (jts.analytics-consent):<br>• Zustimmung zur Nutzungsanalyse (ja/nein)")]:::data
     C1CB["Läuft nach einem Jahr ab,<br>bei jeder neuen Wahl überschrieben"]:::deletion
 
