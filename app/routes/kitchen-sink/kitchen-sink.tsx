@@ -28,6 +28,10 @@ import { summarizePdfEntry } from "./pdf-entry";
 
 import "./kitchen-sink.css";
 
+// The kitchen sink is for comparing pages with Figma, so the real banner stays out of the way. The
+// banner has an entry of its own.
+export const handle = { hideCookieBanner: true };
+
 // The e-mails and PDFs render on the server only, so the page gets their titles, subjects and
 // statuses here.
 export function loader() {

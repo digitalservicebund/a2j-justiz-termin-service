@@ -33,11 +33,17 @@ const languageLinks: Array<Link & { icon: KernIconName }> = [
 function LinkList({ links }: Readonly<{ links: Link[] }>) {
   return (
     <KernStack as="ul" gap="sm">
-      {links.map(({ href, label }) => (
+      {links.map(({ href, label, wrapInRouterLink }) => (
         <li key={label}>
-          <a className="kern-link" href={href}>
-            {label}
-          </a>
+          {wrapInRouterLink ? (
+            <RouterLink className="kern-link" to={href}>
+              {label}
+            </RouterLink>
+          ) : (
+            <a className="kern-link" href={href}>
+              {label}
+            </a>
+          )}
         </li>
       ))}
     </KernStack>
@@ -158,7 +164,9 @@ export function AppShell({
         </div>
       </header>
 
-      <main>
+      {/* Focusable from script only, for when the element in focus disappears, such as the
+          cookie banner after its answer. */}
+      <main className="page-shell__main" tabIndex={-1}>
         {breadcrumbs && (
           <div className="page-shell__breadcrumbs">
             <div className="kern-container">

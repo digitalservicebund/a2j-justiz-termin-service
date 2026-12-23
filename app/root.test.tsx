@@ -4,9 +4,10 @@ import { describe, expect, it, vi } from "vitest";
 
 import { getSessionUser } from "~/adapters/session/session";
 import { NOT_FOUND_TITLE } from "~/components/shared/NotFoundPage";
+import { consentCookieHeader } from "~/lib/analytics/consent.server";
 import { PAGE_TITLE } from "~/lib/web/page-meta";
 
-import { ErrorBoundary, Layout, loader } from "./root";
+import App, { ErrorBoundary, Layout, loader } from "./root";
 
 vi.mock("~/adapters/session/session", () => ({ getSessionUser: vi.fn() }));
 vi.mock("~/lib/infra/env", () => ({ requireEnv: () => "http://localhost:3000" }));
@@ -126,5 +127,59 @@ describe("root loader", () => {
     vi.mocked(getSessionUser).mockResolvedValue(null);
 
     expect(await loader(args)).toMatchObject({ user: null, pilotFeatures: ["native-date-time"] });
+  });
+});
+
+function load(cookie = "") {
+  vi.mocked(getSessionUser).mockResolvedValue(null);
+  const request = new Request("http://localhost:3000/", { headers: { Cookie: cookie } });
+  return loader({ request, params: {}, context: {} } as Parameters<typeof loader>[0]);
+}
+
+describe("root loader for analytics", () => {
+  it("has no answer before the person gave one", async () => {
+    expect(await load()).toMatchObject({ analyticsConsent: undefined });
+  });
+
+  it.each([true, false])("gives the stored answer %s", async (consent) => {
+    const cookie = (await consentCookieHeader(consent)).split(";")[0];
+
+    expect(await load(cookie)).toMatchObject({ analyticsConsent: consent });
+  });
+});
+
+function renderApp(loaderData: { analyticsConsent?: boolean }, handle?: unknown) {
+  const Stub = createRoutesStub([
+    {
+      id: "root",
+      path: "/",
+      loader: () => loaderData,
+      Component: App,
+      children: [{ index: true, handle, Component: () => <p>content</p> }],
+    },
+  ]);
+  render(<Stub />);
+}
+
+describe("root cookie banner", () => {
+  it("asks for consent while the person has not answered", async () => {
+    renderApp({});
+
+    await screen.findByText("content");
+    expect(screen.getByRole("button", { name: "Zustimmen" })).toBeInTheDocument();
+  });
+
+  it("stays away from a route that hides it", async () => {
+    renderApp({}, { hideCookieBanner: true });
+
+    await screen.findByText("content");
+    expect(screen.queryByRole("button", { name: "Zustimmen" })).not.toBeInTheDocument();
+  });
+
+  it.each([true, false])("is gone once the person answered %s", async (analyticsConsent) => {
+    renderApp({ analyticsConsent });
+
+    await screen.findByText("content");
+    expect(screen.queryByRole("button", { name: "Zustimmen" })).not.toBeInTheDocument();
   });
 });

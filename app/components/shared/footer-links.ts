@@ -1,11 +1,17 @@
-// Shared by the page footer and the e-mail footer.
+import { COOKIE_SETTINGS_PATH } from "~/lib/web/paths";
 
-export type Link = { href: string; label: string };
+// Shared by the page footer and the e-mail footer.
+export type Link = {
+  href: string;
+  label: string;
+  wrapInRouterLink?: boolean;
+};
 
 export const legalLinks: Link[] = [
   { href: "https://service.justiz.de/impressum", label: "Impressum" },
   { href: "https://service.justiz.de/barrierefreiheit", label: "Barrierefreiheit" },
   { href: "https://service.justiz.de/datenschutzerklaerung", label: "Datenschutz" },
+  { href: COOKIE_SETTINGS_PATH, label: "Cookie-Einstellungen", wrapInRouterLink: true },
 ];
 
 export const contactLinks: Link[] = [

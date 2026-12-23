@@ -156,6 +156,17 @@ async function seedJudge(db: Kysely<Database>, judgeId: string) {
   return { draft, open, confirmed, sitzungstagId: sitzungstag.id, firstWindow };
 }
 
+function cookieBanner(page: Page) {
+  return page.getByRole("region", { name: /Nutzung analysieren/ });
+}
+
+// Answers the real banner. The pages with it are checked in the public pages' test, the pages behind
+// the sign-in are checked without it, as most people see them.
+async function declineInCookieBanner(page: Page) {
+  await cookieBanner(page).getByRole("button", { name: "Ablehnen" }).click();
+  await expect(cookieBanner(page)).toHaveCount(0);
+}
+
 async function expectPagesAccessible(
   page: Page,
   colorScheme: ColorScheme,
@@ -190,8 +201,15 @@ for (const colorScheme of ["light", "dark"] as const) {
       const judge = await users.create({ roles: ["richter"] });
       const { id: appointmentId, token, slotIds } = await seed(db, judge.id, "open");
 
+      // Nobody has answered the cookie banner yet, so the first pages are checked with it.
       await page.goto(`${BASE_PATH}/`);
+      await expect(cookieBanner(page)).toBeVisible();
       await expectAccessible(page, colorScheme, "the welcome page");
+
+      await page.goto(`${BASE_PATH}/kitchen-sink/cookie-banner/fehler`);
+      await expect(cookieBanner(page).getByRole("alert")).toBeVisible();
+      await expectAccessible(page, colorScheme, "the cookie banner with an error");
+      await page.goto(`${BASE_PATH}/`);
 
       // The login form with an error.
       await page.getByRole("textbox", { name: "E‑Mail-Adresse" }).fill("kein-e-mail");
@@ -210,7 +228,10 @@ for (const colorScheme of ["light", "dark"] as const) {
       await expect(page.locator(".kern-fieldset--error")).toBeVisible();
       await expectAccessible(page, colorScheme, "the cookie settings with an error");
 
+      // Most people see the pages after answering, so the rest is checked without the banner. After
+      // the error above: once answered, the settings show the answer and cannot be saved without one.
       await page.goto(`${BASE_PATH}/anfrage/${token}`);
+      await declineInCookieBanner(page);
       await expectAccessible(page, colorScheme, "the survey");
 
       // The survey with an error: no name and no answer.
@@ -270,6 +291,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       const judge = await users.create({ roles: ["richter"] });
       const { sitzungstagId } = await seedJudge(db, judge.id);
       await signIn(page, judge);
+      await declineInCookieBanner(page);
 
       await expectPagesAccessible(page, colorScheme, [
         ["/overview", "the overview"],
@@ -290,6 +312,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       const judge = await users.create({ roles: ["richter"] });
       const { sitzungstagId } = await seedJudge(db, judge.id);
       await signIn(page, judge);
+      await declineInCookieBanner(page);
 
       await expectPagesAccessible(page, colorScheme, [
         ["/einrichtung", "the setup of the Verhandlungszeiten and Sitzungstage"],
@@ -315,6 +338,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       const judge = await users.create({ roles: ["richter"] });
       const { draft } = await seedJudge(db, judge.id);
       await signIn(page, judge);
+      await declineInCookieBanner(page);
 
       await expectPagesAccessible(page, colorScheme, [
         ["/overview/new", "a new Terminanfrage"],
@@ -355,6 +379,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       const judge = await users.create({ roles: ["richter"] });
       const { open, confirmed, firstWindow } = await seedJudge(db, judge.id);
       await signIn(page, judge);
+      await declineInCookieBanner(page);
 
       await expectPagesAccessible(page, colorScheme, [
         [`/overview/${open.id}/created`, "the created page"],
@@ -375,6 +400,7 @@ for (const colorScheme of ["light", "dark"] as const) {
 
     test("the empty overview is accessible", async ({ page, users }) => {
       await signIn(page, await users.create({ roles: ["richter"] }));
+      await declineInCookieBanner(page);
       await expectAccessible(page, colorScheme, "the empty overview");
       await page.goto(`${BASE_PATH}/einstellungen`);
       await expectAccessible(page, colorScheme, "the empty settings");
@@ -385,6 +411,7 @@ for (const colorScheme of ["light", "dark"] as const) {
       await users.allowedDomain();
       const admin = await users.createAdmin();
       await signIn(page, admin);
+      await declineInCookieBanner(page);
 
       await expectPagesAccessible(page, colorScheme, [
         ["/admin", "the administration"],

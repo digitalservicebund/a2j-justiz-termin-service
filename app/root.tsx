@@ -9,16 +9,20 @@ import {
   Outlet,
   Scripts,
   ScrollRestoration,
+  useLoaderData,
+  useMatches,
   useRouteError,
 } from "react-router";
 import temporalPolyfill from "temporal-polyfill-script?url";
 
 import { getSessionUser } from "~/adapters/session/session";
 import { AppShell } from "~/components/shared/AppShell";
+import { CookieBanner } from "~/components/shared/CookieBanner";
 import { DefaultPage } from "~/components/shared/DefaultPage";
 import { KernAlert } from "~/components/shared/kern/KernAlert";
 import { NOT_FOUND_TITLE, NotFoundPage } from "~/components/shared/NotFoundPage";
 import { enabledPilotFeatures } from "~/core/domain/pilot-feature";
+import { getConsent } from "~/lib/analytics/consent.server";
 import { requireEnv } from "~/lib/infra/env";
 import { BASE_PATH } from "~/lib/web/base-path";
 import { PAGE_TITLE, pageMeta } from "~/lib/web/page-meta";
@@ -30,13 +34,14 @@ import "./root.css";
 
 // The user is loaded here so that the header shows it on every page while signed in. Its pilot
 // features too, so that any component can ask for them with usePilotFeature(). They are the same
-// for everyone.
+// for everyone. The answer to the cookie banner too, which is shown until the person answers.
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await getSessionUser(request);
   return {
     baseUrl: requireEnv("BASE_URL"),
     user,
     pilotFeatures: enabledPilotFeatures(),
+    analyticsConsent: await getConsent(request),
   };
 }
 
@@ -102,8 +107,21 @@ export function Layout({ children }: Readonly<{ children: ReactNode }>) {
   );
 }
 
+// A route hides the cookie banner with `export const handle = { hideCookieBanner: true }`.
+function hidesCookieBanner(handle: unknown): boolean {
+  return Boolean((handle as { hideCookieBanner?: boolean } | undefined)?.hideCookieBanner);
+}
+
 export default function App() {
-  return <Outlet />;
+  const { analyticsConsent } = useLoaderData<typeof loader>();
+  const hideCookieBanner = useMatches().some(({ handle }) => hidesCookieBanner(handle));
+  const showCookieBanner = analyticsConsent === undefined && !hideCookieBanner;
+  return (
+    <>
+      {showCookieBanner && <CookieBanner />}
+      <Outlet />
+    </>
+  );
 }
 
 export function ErrorBoundary({ error }: Route.ErrorBoundaryProps) {

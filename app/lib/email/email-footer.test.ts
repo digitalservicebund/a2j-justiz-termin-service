@@ -25,6 +25,11 @@ describe("e-mail footer", () => {
     expect(text).toContain("Impressum: https://service.justiz.de/impressum");
   });
 
+  it("leaves out the cookie settings, which belong to a browser, not an e-mail", () => {
+    expect(Footer()).not.toContain("Cookie-Einstellungen");
+    expect(renderFooterText().join("\n")).not.toContain("Cookie-Einstellungen");
+  });
+
   it("styles every footer link like a KERN link", () => {
     const html = squash(Footer());
     const styles = [...html.matchAll(/<a href="[^"]*" style="([^"]*)"/g)].map(([, style]) => style);

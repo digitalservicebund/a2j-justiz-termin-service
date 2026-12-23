@@ -116,6 +116,16 @@ describe("AppShell", () => {
     ).not.toBeInTheDocument();
   });
 
+  it("links to the cookie settings in the footer", () => {
+    renderShell();
+
+    const legal = screen.getByRole("navigation", { name: "Rechtliche Hinweise" });
+    expect(within(legal).getByRole("link", { name: "Cookie-Einstellungen" })).toHaveAttribute(
+      "href",
+      "/cookie-einstellungen",
+    );
+  });
+
   it("renders breadcrumbs when provided", () => {
     renderShell({ breadcrumbs: [{ label: "Übersicht" }] });
     expect(screen.getByRole("navigation", { name: "Brotkrumen" })).toBeInTheDocument();

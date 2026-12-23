@@ -179,8 +179,8 @@ test("the survey form stands beside the Aktenzeichen from lg and below it under 
   for (const width of [LG - 1, LG]) {
     await useWidth(page, width);
     await page.goto(`${BASE_PATH}/anfrage/${token}`);
-    const aktenzeichen = await box(page, "dl");
-    const form = await box(page, "form");
+    const aktenzeichen = await box(page, "main dl");
+    const form = await box(page, "main form");
 
     if (width >= LG) {
       expect(aktenzeichen.x + aktenzeichen.width).toBeLessThanOrEqual(form.x);
