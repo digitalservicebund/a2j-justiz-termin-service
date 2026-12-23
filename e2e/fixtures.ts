@@ -122,8 +122,17 @@ export async function messages(request: APIRequestContext, email: string) {
     .messages.filter((message) => message.To.some((recipient) => recipient.Address === email));
 }
 
-export async function readMagicLink(request: APIRequestContext, email: string): Promise<string> {
-  await expect.poll(async () => (await messages(request, email)).length).toBeGreaterThan(0);
+// The link of the newest sign-in mail to the address. The app sends it in the background, after
+// the form has answered, so pass how many mails the address had before asking for the link:
+// otherwise a second sign-in can read the first, already used link.
+export async function readMagicLink(
+  request: APIRequestContext,
+  email: string,
+  mailsBefore = 0,
+): Promise<string> {
+  await expect
+    .poll(async () => (await messages(request, email)).length)
+    .toBeGreaterThan(mailsBefore);
   const [message] = await messages(request, email);
   const response = await request.get(`${mailpitURL}/api/v1/message/${message!.ID}`, {
     headers: { Origin: mailpitURL },
@@ -243,12 +252,13 @@ export async function readErvMessage(request: APIRequestContext, safeId: string)
 }
 
 export async function issueMagicLink(request: APIRequestContext, email: string): Promise<string> {
+  const mailsBefore = (await messages(request, email.toLowerCase())).length;
   const response = await request.post(`${AUTH_BASE_PATH}/sign-in/magic-link`, {
     headers: sameOrigin,
     data: { email, callbackURL: `${BASE_PATH}/overview`, errorCallbackURL: `${BASE_PATH}/` },
   });
   expect(response.status()).toBe(200);
-  return readMagicLink(request, email.toLowerCase());
+  return readMagicLink(request, email.toLowerCase(), mailsBefore);
 }
 
 // Clicks "Speichern" on the page of a time slot and waits for the draft. A slot on a public holiday
@@ -288,13 +298,14 @@ export async function signIn(
   user: AuthUser,
   options: { uppercase?: boolean; landing?: string } = {},
 ) {
+  const mailsBefore = (await messages(page.request, user.email)).length;
   await page.goto(`${BASE_PATH}/`);
   await page
     .getByRole("textbox", { name: "E‑Mail-Adresse" })
     .fill(options.uppercase ? user.email.toUpperCase() : user.email);
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page.getByRole("status")).toContainText(LINK_REQUESTED);
-  const link = await readMagicLink(page.request, user.email);
+  const link = await readMagicLink(page.request, user.email, mailsBefore);
   await page.goto(link);
   await expect(page).toHaveURL(`${baseURL}${options.landing ?? "/overview"}`);
   await expect(page.getByRole("banner").getByText(user.email)).toBeVisible();
