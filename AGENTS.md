@@ -116,6 +116,7 @@ Log with `log` and `logAudit` from `app/lib/infra/logging.ts`, never with `conso
 `doc/datenfluss.md` describes which personal data the app collects, where it goes and when it is deleted. It is written in German on purpose; keep it in German.
 
 - When a change adds, sends or deletes personal data, or changes how long it is kept, update `doc/datenfluss.md` in the same pull request.
+- Every route needs a rule in `app/lib/analytics/route-rules.ts` that says what PostHog may see of its URL. Decide for each parameter: `"remove"` for a token, an id or anything a person entered, `"keep"` only for fixed words. `route-rules.test.ts` fails for a route without a rule. When you keep a parameter, add a case to `scrub-urls.test.ts`.
 - Such a change may also affect the privacy policy or other data protection documents. Say so in the pull request description, so the team can check them.
 
 ## Git hooks

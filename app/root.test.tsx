@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import { createRoutesStub, data, useRouteError } from "react-router";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { getSessionUser } from "~/adapters/session/session";
 import { NOT_FOUND_TITLE } from "~/components/shared/NotFoundPage";
@@ -137,6 +137,10 @@ function load(cookie = "") {
 }
 
 describe("root loader for analytics", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("has no answer before the person gave one", async () => {
     expect(await load()).toMatchObject({ analyticsConsent: undefined });
   });
@@ -145,6 +149,19 @@ describe("root loader for analytics", () => {
     const cookie = (await consentCookieHeader(consent)).split(";")[0];
 
     expect(await load(cookie)).toMatchObject({ analyticsConsent: consent });
+  });
+
+  it("turns PostHog off in the browser when it is not configured", async () => {
+    expect(await load()).toMatchObject({ posthogConfig: null });
+  });
+
+  it("passes the PostHog configuration to the browser", async () => {
+    vi.stubEnv("PUBLIC_POSTHOG_API_KEY", "phc_test");
+    vi.stubEnv("PUBLIC_POSTHOG_API_HOST", "https://posthog.example.com");
+
+    expect(await load()).toMatchObject({
+      posthogConfig: { apiKey: "phc_test", apiHost: "https://posthog.example.com" },
+    });
   });
 });
 

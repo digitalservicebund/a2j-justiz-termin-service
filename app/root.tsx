@@ -22,7 +22,9 @@ import { DefaultPage } from "~/components/shared/DefaultPage";
 import { KernAlert } from "~/components/shared/kern/KernAlert";
 import { NOT_FOUND_TITLE, NotFoundPage } from "~/components/shared/NotFoundPage";
 import { enabledPilotFeatures } from "~/core/domain/pilot-feature";
+import { getPosthogConfig } from "~/lib/analytics/config";
 import { getConsent } from "~/lib/analytics/consent.server";
+import { usePosthog } from "~/lib/analytics/use-analytics";
 import { requireEnv } from "~/lib/infra/env";
 import { BASE_PATH } from "~/lib/web/base-path";
 import { PAGE_TITLE, pageMeta } from "~/lib/web/page-meta";
@@ -34,7 +36,8 @@ import "./root.css";
 
 // The user is loaded here so that the header shows it on every page while signed in. Its pilot
 // features too, so that any component can ask for them with usePilotFeature(). They are the same
-// for everyone. The answer to the cookie banner too, which is shown until the person answers.
+// for everyone. The answer to the cookie banner too, which is shown until the person answers, and
+// what PostHog needs to start in the browser, or null when it is off.
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await getSessionUser(request);
   return {
@@ -42,6 +45,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     user,
     pilotFeatures: enabledPilotFeatures(),
     analyticsConsent: await getConsent(request),
+    posthogConfig: getPosthogConfig(),
   };
 }
 
@@ -113,7 +117,9 @@ function hidesCookieBanner(handle: unknown): boolean {
 }
 
 export default function App() {
-  const { analyticsConsent } = useLoaderData<typeof loader>();
+  const { analyticsConsent, posthogConfig } = useLoaderData<typeof loader>();
+  // Here and not in Layout, which also renders error pages, where the loader data can be missing.
+  usePosthog(posthogConfig, analyticsConsent);
   const hideCookieBanner = useMatches().some(({ handle }) => hidesCookieBanner(handle));
   const showCookieBanner = analyticsConsent === undefined && !hideCookieBanner;
   return (

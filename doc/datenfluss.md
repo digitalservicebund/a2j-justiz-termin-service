@@ -44,7 +44,7 @@ flowchart TB
         SMTP["Mailserver (SMTP, IMAP)"]
         ERV["Basisdienst ERV Versand<br>→ beA"]
         CAL["Kalender-Apps"]
-        TRACK["Tracking (PostHog)<br>geplant"]:::planned
+        TRACK["Nutzungsanalyse (PostHog)<br>nur mit Zustimmung"]
         SENTRY["Fehlerüberwachung (Sentry)<br>geplant"]:::planned
     end
 
@@ -58,7 +58,7 @@ flowchart TB
     SMTP -- "Unzustellbarkeitsmeldungen<br>(IMAP, täglicher Job)" --> APP
     APP <-- "Einladung als PDF,<br>Zustellstatus zurück<br>(über RabbitMQ)" --> ERV
     APP -- "Kalender-Feed" --> CAL
-    APP -.-> TRACK
+    Nutzergruppen -- "Seitenaufrufe, Klicks<br>(direkt aus dem Browser)" --> TRACK
     APP -.-> SENTRY
 ```
 
@@ -443,12 +443,59 @@ flowchart TB
     C1CB["Läuft nach einem Jahr ab,<br>bei jeder neuen Wahl überschrieben"]:::deletion
 
     C1 -.- C1C -.- C1CB
+
+    C2["Ablehnung oder Widerruf<br>löscht auch das PostHog-Cookie ph_jts<br>(siehe Nutzungsanalyse)"]:::deletion
+    C1 -- "Nein" --> C2
 ```
 
 Die Antwort liegt nur im Cookie. Sie enthält keine ID und nichts, das auf die Person schließen
 lässt, und wird weder in der Datenbank noch im Log gespeichert. Das Cookie gilt nur für den Pfad der
-App und ist für Skripte nicht lesbar. Daten an PostHog sendet die App noch nicht (siehe „Offene
-Themen“).
+App und ist für Skripte nicht lesbar.
+
+## Nutzungsanalyse mit PostHog (alle Nutzergruppen)
+
+Nur wenn PostHog konfiguriert ist **und** die Person zugestimmt hat, lädt der Browser das
+PostHog-Skript und sendet Daten. Vorher und nach einer Ablehnung wird das Skript nicht geladen, nichts
+gespeichert und nichts gesendet. Ohne JavaScript sendet der Browser nie Daten an PostHog.
+
+```mermaid
+flowchart TB
+    classDef data fill:#eeeeee,stroke:#777777,color:#000
+    classDef deletion fill:#fff8d6,stroke:#b8a000,color:#000
+    classDef sent fill:#e3eefc,stroke:#3a6ea5,color:#000
+
+    P1(["Person hat zugestimmt<br>und nutzt die App mit JavaScript"])
+    P1C[("Cookie im Browser (ph_jts):<br>• Zufällige ID des Browsers<br>• Sitzungs-ID mit Zeitpunkten<br>Keine Tokens, keine URLs")]:::data
+    P1L[("Lokaler Speicher des Browsers:<br>• Dieselben IDs<br>• Erste URL der Sitzung und Seite davor,<br>ungekürzt, also ggf. mit Token<br>(verlässt den Browser nur gekürzt)<br>• Zustimmung (__ph_opt_in_out_jts)<br><br>Speicher des Browser-Tabs:<br>• ID des Tabs")]:::data
+    P1B["Beim Widerruf gelöscht. Es bleiben nur<br>dessen Zeitpunkt und, bis der Tab<br>geschlossen wird, die ID des Tabs.<br>Läuft die Zustimmung nach einem Jahr ab:<br>beim nächsten Besuch gelöscht.<br>Ohne weiteren Besuch läuft das Cookie<br>spätestens nach einem Jahr ab,<br>der lokale Speicher nicht"]:::deletion
+    P2["Seitenaufruf, Verlassen der Seite,<br>Klick, Änderung oder Absenden<br>eines Formulars"]
+    P2S["An PostHog, direkt oder über einen Proxy<br>(Adresse in PUBLIC_POSTHOG_API_HOST):<br>• Ereignis und Zeitpunkt<br>• URL und Seite davor, ohne Tokens,<br>IDs und Query (/anfrage/:token)<br>• Art und Position des angeklickten<br>Elements<br>• Browser, Gerätetyp, User-Agent,<br>Sprache, Zeitzone, Bildschirmgröße<br>• IDs aus dem Cookie<br>• Kennzeichnung app: jts<br>• IP-Adresse (durch die Verbindung)"]:::sent
+    P2N["Nie gesendet:<br>Texte der Seite, Eingaben, Attribute<br>der Elemente, Namen, E-Mail-Adressen,<br>Aktenzeichen, SAFE-IDs, Tokens.<br>Keine Aufzeichnung der Sitzung"]:::sent
+    P2B["Aufbewahrung in PostHog hinterlegt<br>(siehe Betrieb)"]:::deletion
+
+    P1 -.- P1C -.- P1B
+    P1 -.- P1L -.- P1B
+    P1 --> P2
+    P2 -.- P2S -.- P2B
+    P2 -.- P2N
+```
+
+- **Empfänger:** PostHog. Die Umgebungsvariable `PUBLIC_POSTHOG_API_HOST` legt fest, ob der Browser PostHog
+  direkt oder über einen Proxy anspricht. Eigene Namen für Cookie und Zustimmung und die Kennzeichnung
+  `app: jts` trennen die Daten von denen anderer Anwendungen.
+- **Widerruf:** Mit JavaScript stoppt die Erfassung sofort, auch in anderen offenen Tabs, und Cookie
+  und lokaler Speicher werden gelöscht. Wer später erneut zustimmt, bekommt eine neue ID. Ereignisse
+  von vor dem Widerruf können noch einige Sekunden danach gesendet werden. Ohne JavaScript löscht der
+  Server das Cookie. Den lokalen Speicher löscht dann der nächste Seitenaufruf mit JavaScript. Bereits
+  gesendete Daten löscht der Widerruf nicht.
+- **Kürzen der URLs:** `app/lib/analytics/route-rules.ts` legt für jede Seite fest, was PostHog von
+  ihrer URL sehen darf. Tokens und IDs werden durch ihren Namen ersetzt. Zu Adressen, die es in der
+  App nicht gibt, wird nichts gesendet. Ein Test schlägt fehl, wenn für eine Seite die Regel fehlt.
+  Ein weiterer führt das echte PostHog-Skript aus und schlägt fehl, wenn ein Token oder ein Text der
+  Seite gesendet würde.
+
+**Noch offen:** Endgültiger Text des Cookie-Banners und Ergänzung der
+Datenschutzerklärung.
 
 ## Logs
 
@@ -485,8 +532,8 @@ Die App schreibt die Logs als JSON nach stdout und verschickt sie nicht selbst (
 
 Dokumentation erfolgt, sobald diese Themen implementiert sind.
 
-- **Tracking:** PostHog. Bisher gibt es nur die Cookie-Einstellungen; Daten an PostHog sendet die
-  App noch nicht.
+- **Nutzungsanalyse:** Ereignisse vom Server und die Umfrage „Problem melden“. Was der Browser an
+  PostHog sendet, steht oben, mit den noch offenen Punkten.
 - **Fehlerüberwachung:** Sentry
 
 ## Betrieb (hier nicht behandelt)
@@ -499,4 +546,6 @@ deshalb hier nicht beschrieben.
 - **Logs vor der App:** Ingress, Load Balancer oder Webserver vor der App könnten weitere Daten wie z. B. IP-Adressen oder
   vollständige URLs mit Tokens loggen.
 - **Externe Dienste:** Mailserver, RabbitMQ und Basisdienst ERV Versand.
+- **PostHog:** Aufbewahrungsdauer, Umgang mit IP-Adressen und Zugriffsrechte sind im PostHog-Projekt
+  hinterlegt.
 - **Kalenderanbieter**

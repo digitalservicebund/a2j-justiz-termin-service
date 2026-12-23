@@ -80,6 +80,25 @@ test.describe("with JavaScript", () => {
     expect(await storedConsent(page)).toBe(true);
   });
 
+  test("without a PostHog configuration, agreeing loads and stores nothing of PostHog", async ({
+    page,
+  }) => {
+    const elsewhere: string[] = [];
+    page.on("request", (request) => {
+      if (!request.url().startsWith(baseURL)) elsewhere.push(request.url());
+    });
+    await page.goto(`${BASE_PATH}/`);
+    const banner = page.getByRole("region", { name: /Nutzung analysieren/ });
+    await banner.getByRole("button", { name: "Zustimmen" }).click();
+    await expect(banner).toHaveCount(0);
+    await page.reload({ waitUntil: "networkidle" });
+
+    expect(elsewhere).toEqual([]);
+    const cookies = (await page.context().cookies()).map(({ name }) => name);
+    expect(cookies).not.toContain("ph_jts");
+    expect(cookies).toEqual(["jts.analytics-consent"]);
+  });
+
   test("a failed answer keeps the page and what was typed into it", async ({ page, context }) => {
     await page.goto(`${BASE_PATH}/`, { waitUntil: "networkidle" });
     const banner = page.getByRole("region", { name: /Nutzung analysieren/ });
