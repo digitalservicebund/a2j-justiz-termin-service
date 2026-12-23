@@ -1,5 +1,5 @@
 import { createRequestHandler } from "@react-router/express";
-import "react-router";
+import { RouterContextProvider } from "react-router";
 
 import { settleErvInvitation } from "~/adapters/appointments/invitations.server";
 import { settleErvReminder } from "~/adapters/appointments/response-deadline.server";
@@ -8,9 +8,16 @@ import { ervReplyHandler } from "~/lib/erv/erv-replies";
 import { settleBackgroundTasks } from "~/lib/infra/background-tasks";
 import { startErvVersand, stopErvVersand } from "~/lib/infra/erv-versand/erv-versand-connection";
 import { log } from "~/lib/infra/logging";
+import { cspNonceContext } from "~/lib/web/csp-nonce";
 
 export const app = createRequestHandler({
   build: () => import("virtual:react-router/server-build"),
+  // The nonce the security headers in server.js put into the CSP, for entry.server.tsx.
+  getLoadContext: (_req, res) => {
+    const context = new RouterContextProvider();
+    context.set(cspNonceContext, res.locals.cspNonce);
+    return context;
+  },
 });
 
 // The routes of the app, for the access log, which names the route of a request instead of its path.

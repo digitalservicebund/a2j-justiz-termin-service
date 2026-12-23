@@ -16,9 +16,11 @@ test("a page hydrates and formats dates in a browser without Temporal", async ({
     }
     if (route.request().resourceType() !== "document") return route.continue();
     const response = await route.fetch();
+    // With the page's nonce, or its Content Security Policy blocks the script.
+    const nonce = /'nonce-([^']+)'/.exec(response.headers()["content-security-policy"] ?? "")?.[1];
     const body = (await response.text()).replace(
       "<head>",
-      "<head><script>delete globalThis.Temporal;</script>",
+      `<head><script nonce="${nonce}">delete globalThis.Temporal;</script>`,
     );
     return route.fulfill({ response, body });
   });

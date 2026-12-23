@@ -6,6 +6,7 @@ import { matchRoutes, type RouteObject } from "react-router";
 
 import { BASE_PATH } from "../web/base-path.ts";
 import { log } from "./logging.ts";
+import { CSP_REPORT_PATH } from "./security-headers.ts";
 
 // A route of React Router's server build (`build.routes`), keyed by id.
 type ManifestRoute = { id: string; parentId?: string; path?: string; index?: boolean };
@@ -34,6 +35,13 @@ export function routePatternMatcher(routes: RouteObject[]) {
   };
 }
 
+// Routes that server.js serves itself, outside React Router; they have no parameters.
+const EXPRESS_ROUTES = new Set([CSP_REPORT_PATH]);
+const expressRoute = (url: string) => {
+  const pathname = url.split(/[?#]/, 1)[0] ?? "";
+  return EXPRESS_ROUTES.has(pathname) ? pathname : null;
+};
+
 // One line per finished request: request id, method, route pattern, status, time and size. Never the path
 // itself, the client's address, headers or cookies. Successful health checks are left out.
 export function accessLog(routes: RouteManifest, logger: Logger = log) {
@@ -47,7 +55,7 @@ export function accessLog(routes: RouteManifest, logger: Logger = log) {
     return {
       requestId,
       method: req.method,
-      route: routeOf(req.url ?? "/") ?? null,
+      route: routeOf(req.url ?? "/") ?? expressRoute(req.url ?? "/"),
       status: res.statusCode,
       responseTimeMs: responseTime,
       ...(contentLength === undefined ? {} : { contentLength: Number(contentLength) }),

@@ -520,6 +520,8 @@ flowchart TB
     L2D[("Audit-Log:<br>• Ereignis (z. B. appointment.confirmed)<br>• Actor-ID (Nutzer-ID, Teilnehmenden-ID,<br>system, cli oder anonymous)<br>• Betroffene IDs: Nutzer-ID,<br>Terminanfrage-ID, Teilnehmenden-ID<br>• Domain, Gerichtscode (neu und vorher)<br>• Einladungskanal, Grund der Absage<br>• Art und Status jeder versendeten<br>E-Mail (ohne Adresse, außer Magic Links)<br>und jeder übergebenen ERV-Erinnerung<br>• Unzustellbare E-Mails (nur IDs)<br>• Geänderte Einstellung mit<br>altem und neuem Wert<br>• Selbstregistrierung ja/nein,<br>Anzahl verschobener Entwürfe<br>• An- und Abmeldung (Nutzer-ID),<br>angeforderter Magic Link (Nutzer-ID<br>oder anonymous, Login oder Registrierung),<br>abgelehnter Magic Link, erreichtes<br>Rate Limit (anonymous, email oder ip) und<br>fehlgeschlagene Anmeldung (anonymous,<br>Fehlercode wie INVALID_TOKEN)<br>• Verweigerter Zugriff (Nutzer-ID,<br>benötigte Rolle)")]:::data
     L3["Jeder Fehler"]
     L3D[("Fehler-Log:<br>• Fehlertyp, Meldung, Code, Stacktrace<br>(E-Mail-Adressen ersetzt)<br>• IDs")]:::data
+    L5["Jede vom Browser gemeldete<br>CSP-Verletzung"]
+    L5D[("CSP-Log (höchstens 100 pro Minute):<br>• Direktive (z. B. script-src)<br>• Blockierte Quelle: Origin und Pfad<br>einer fremden Seite (ohne Query),<br>sonst self, inline oder eval<br>• Routen-Muster der Seite (ohne Token)<br>Nicht: URL der Seite, Referrer, Code-Ausschnitt")]:::data
     L4["stdout → Loki"]
     L4D[("Nie im Log:<br>E-Mail-Adressen, Namen, SAFE-IDs,<br>Tokens, Links, Cookies, IP-Adressen")]:::data
     LDB["Aufbewahrung: ?? Tage"]:::deletion
@@ -527,6 +529,7 @@ flowchart TB
     L1 -.- L1D --> L4
     L2 -.- L2D --> L4
     L3 -.- L3D --> L4
+    L5 -.- L5D --> L4
     L4 -.- L4D
     L4 -.- LDB
 ```
@@ -534,6 +537,11 @@ flowchart TB
 Die App schreibt die Logs als JSON nach stdout und verschickt sie nicht selbst (siehe Abschnitt
 „Logging“ im README). Bekannte Felder wie `email`, `token` oder `safeId` schwärzt
 `app/lib/infra/logging.ts` zusätzlich.
+
+Browser melden Verletzungen der Content Security Policy an `/verhandlungstermin-finder/csp-report`
+(siehe ADR 17). Die Meldung enthält die URL der Seite mit einem möglichen Token, den Referrer und
+einen Ausschnitt des blockierten Codes. Die App liest daraus nur die oben genannten Felder,
+protokolliert sie und verwirft die Meldung; gespeichert wird sie nicht.
 
 ## Offene Themen
 

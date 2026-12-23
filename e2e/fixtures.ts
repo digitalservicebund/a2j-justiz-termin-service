@@ -17,6 +17,9 @@ import { AUTH_BASE_PATH, BASE_PATH } from "../app/lib/web/base-path.ts";
 export { BASE_PATH };
 // Where the app is served, to compare with absolute URLs, e.g. `${baseURL}/overview`.
 export const baseURL = `${requireEnv("BASE_URL")}${BASE_PATH}`;
+// Better Auth rejects a request with cookies whose Origin is not the app's. Browsers send it; give it
+// to calls of its API from `page.request`, which sends none of its own.
+export const sameOrigin = { Origin: requireEnv("BASE_URL") };
 // The start page, which the app reaches both with and without a trailing slash.
 export const startPageURL = new RegExp(`^${baseURL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?$`);
 const mailpitURL = requireEnv("MAILPIT_URL");
@@ -241,6 +244,7 @@ export async function readErvMessage(request: APIRequestContext, safeId: string)
 
 export async function issueMagicLink(request: APIRequestContext, email: string): Promise<string> {
   const response = await request.post(`${AUTH_BASE_PATH}/sign-in/magic-link`, {
+    headers: sameOrigin,
     data: { email, callbackURL: `${BASE_PATH}/overview`, errorCallbackURL: `${BASE_PATH}/` },
   });
   expect(response.status()).toBe(200);
@@ -315,6 +319,17 @@ function testClientAddress() {
 export const test = base.extend<{ users: Users }, { db: Kysely<Database> }>({
   extraHTTPHeaders: async ({ extraHTTPHeaders }, use) => {
     await use({ ...extraHTTPHeaders, "X-Forwarded-For": testClientAddress() });
+  },
+  // Requests to the API without a browser send no Origin of their own, which Better Auth needs.
+  // Pages keep the Origin their browser sends, so a header that changes it (such as a stricter
+  // Referrer-Policy, which makes it `null`) fails the tests of the forms.
+  request: async ({ playwright, baseURL: base, extraHTTPHeaders }, use) => {
+    const request = await playwright.request.newContext({
+      baseURL: base,
+      extraHTTPHeaders: { ...extraHTTPHeaders, ...sameOrigin },
+    });
+    await use(request);
+    await request.dispose();
   },
   db: [
     // Playwright requires destructuring even for dependency-free fixtures.
