@@ -26,6 +26,7 @@ import { NOT_FOUND_TITLE, NotFoundPage } from "~/components/shared/NotFoundPage"
 import { enabledPilotFeatures } from "~/core/domain/pilot-feature";
 import { getPosthogConfig } from "~/lib/analytics/config";
 import { getConsent } from "~/lib/analytics/consent.server";
+import { analyticsMiddleware } from "~/lib/analytics/request-context.server";
 import { usePosthog } from "~/lib/analytics/use-analytics";
 import { requireEnv } from "~/lib/infra/env";
 import { BASE_PATH } from "~/lib/web/base-path";
@@ -36,6 +37,8 @@ import type { Route } from "./+types/root";
 
 import "./app.css";
 import "./root.css";
+
+export const middleware: Route.MiddlewareFunction[] = [analyticsMiddleware];
 
 // The user is loaded here so that the header shows it on every page while signed in. Its pilot
 // features too, so that any component can ask for them with usePilotFeature(). They are the same

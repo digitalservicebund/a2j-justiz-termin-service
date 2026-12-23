@@ -5,9 +5,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { getSessionUser } from "~/adapters/session/session";
 import { NOT_FOUND_TITLE } from "~/components/shared/NotFoundPage";
 import { consentCookieHeader } from "~/lib/analytics/consent.server";
+import { analyticsMiddleware } from "~/lib/analytics/request-context.server";
 import { PAGE_TITLE } from "~/lib/web/page-meta";
 
-import App, { ErrorBoundary, Layout, loader } from "./root";
+import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
 
 vi.mock("~/adapters/session/session", () => ({ getSessionUser: vi.fn() }));
 vi.mock("~/lib/infra/env", () => ({ requireEnv: () => "http://localhost:3000" }));
@@ -135,6 +136,12 @@ function load(cookie = "") {
   const request = new Request("http://localhost:3000/", { headers: { Cookie: cookie } });
   return loader({ request, params: {}, context: {} } as Parameters<typeof loader>[0]);
 }
+
+describe("root middleware", () => {
+  it("gives the server events of every route their context", () => {
+    expect(middleware).toContain(analyticsMiddleware);
+  });
+});
 
 describe("root loader for analytics", () => {
   afterEach(() => {
