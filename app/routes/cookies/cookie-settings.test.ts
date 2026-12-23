@@ -5,6 +5,7 @@ import { callAction, callLoader } from "~tests/route";
 
 import { consentCookieHeader } from "~/lib/analytics/consent.server";
 import { stopPosthog } from "~/lib/analytics/posthog-browser";
+import { track } from "~/lib/analytics/track.server";
 
 import {
   action,
@@ -15,6 +16,7 @@ import {
 } from "./cookie-settings";
 
 vi.mock("~/lib/analytics/posthog-browser", () => ({ stopPosthog: vi.fn() }));
+vi.mock("~/lib/analytics/track.server", () => ({ track: vi.fn() }));
 
 const URL = "http://localhost:3000/cookie-einstellungen";
 
@@ -111,6 +113,48 @@ describe("cookie settings action", () => {
       expect(outcome.headers.get("Set-Cookie")).toBeNull();
     },
   );
+});
+
+describe("the event for an answer", () => {
+  beforeEach(() => {
+    vi.mocked(track).mockClear();
+  });
+
+  it("says what was answered in the banner", async () => {
+    await answer({ consent: "true", returnTo: "/overview" });
+    expect(track).toHaveBeenCalledWith(
+      "responded to cookie banner",
+      { consent: "true", source: "banner" },
+      expect.anything(),
+    );
+  });
+
+  it("says what was answered on the settings page", async () => {
+    await answer({ consent: "false" });
+    expect(track).toHaveBeenCalledWith(
+      "responded to cookie banner",
+      { consent: "false", source: "settings" },
+      expect.anything(),
+    );
+  });
+
+  // The request that withdraws the consent still carries the old yes.
+  it("uses the shared id for a no", async () => {
+    await answer({ consent: "false" });
+    expect(track).toHaveBeenCalledWith(expect.anything(), expect.anything(), { useSharedId: true });
+  });
+
+  it("may use the id of the browser for a yes", async () => {
+    await answer({ consent: "true" });
+    expect(track).toHaveBeenCalledWith(expect.anything(), expect.anything(), {
+      useSharedId: false,
+    });
+  });
+
+  it("is not sent without an answer", async () => {
+    await answer({});
+    expect(track).not.toHaveBeenCalled();
+  });
 });
 
 describe("cookie settings client action", () => {

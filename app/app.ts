@@ -4,11 +4,15 @@ import { RouterContextProvider } from "react-router";
 import { settleErvInvitation } from "~/adapters/appointments/invitations.server";
 import { settleErvReminder } from "~/adapters/appointments/response-deadline.server";
 import { getDb } from "~/database/database";
+import { trackAudit } from "~/lib/analytics/audit-events.server";
+import { logPosthogStatus, shutdownPosthog } from "~/lib/analytics/track.server";
 import { ervReplyHandler } from "~/lib/erv/erv-replies";
 import { settleBackgroundTasks } from "~/lib/infra/background-tasks";
 import { startErvVersand, stopErvVersand } from "~/lib/infra/erv-versand/erv-versand-connection";
-import { log } from "~/lib/infra/logging";
+import { log, onAudit } from "~/lib/infra/logging";
 import { cspNonceContext } from "~/lib/web/csp-nonce";
+
+onAudit(trackAudit);
 
 export const app = createRequestHandler({
   build: () => import("virtual:react-router/server-build"),
@@ -30,6 +34,7 @@ export async function routeManifest() {
 // replies, so they come here too. It reconnects by itself, so a broker that is down does not stop
 // the server.
 export function startBackgroundWork(): void {
+  logPosthogStatus();
   startErvVersand(
     ervReplyHandler(
       async (correlationId, settlement) =>
@@ -41,10 +46,14 @@ export function startBackgroundWork(): void {
 
 // Closes the connections the app holds, when server.js shuts down: the ERV Versand's and the
 // database pool. Requests in flight have finished by then; work they started in the background,
-// such as sending a magic link, gets a while longer.
+// such as sending a magic link, gets a while longer. PostHog comes after that work, which can still
+// record events. server.js cannot shut PostHog down itself: it has its own copy of the modules.
 export async function closeConnections(): Promise<void> {
   const unfinished = await settleBackgroundTasks();
-  if (unfinished > 0) log.error({ unfinished }, "background tasks cut off by the shutdown");
+  if (unfinished > 0) {
+    log.error({ unfinished }, "background tasks cut off by the shutdown");
+  }
+  await shutdownPosthog();
   await stopErvVersand();
   await getDb().destroy();
 }

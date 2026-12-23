@@ -44,7 +44,7 @@ flowchart TB
         SMTP["Mailserver (SMTP, IMAP)"]
         ERV["Basisdienst ERV Versand<br>→ beA"]
         CAL["Kalender-Apps"]
-        TRACK["Nutzungsanalyse (PostHog)<br>nur mit Zustimmung"]
+        TRACK["Nutzungsanalyse (PostHog)<br>aus dem Browser: nur mit Zustimmung<br>vom Server: mit Zustimmung unter der ID<br>des Browsers, sonst anonym"]
         SENTRY["Fehlerüberwachung (Sentry)<br>geplant"]:::planned
     end
 
@@ -59,6 +59,7 @@ flowchart TB
     APP <-- "Einladung als PDF,<br>Zustellstatus zurück<br>(über RabbitMQ)" --> ERV
     APP -- "Kalender-Feed" --> CAL
     Nutzergruppen -- "Seitenaufrufe, Klicks<br>(direkt aus dem Browser)" --> TRACK
+    APP -- "Ereignisse der App<br>(mit Zustimmung: ID des Browsers,<br>sonst gemeinsame ID)" --> TRACK
     APP -.-> SENTRY
 ```
 
@@ -438,7 +439,8 @@ dass ihre Nutzung analysiert wird, ob angemeldet oder nicht (siehe
 der App, bis die Person geantwortet hat. Ausgenommen sind die Cookie-Einstellungen selbst, die
 Fehlerseiten (z. B. 404) und die Kitchen Sink. Der Footer verlinkt die Cookie-Einstellungen immer.
 Das gilt auch, wenn PostHog nicht konfiguriert ist: Dann wird nur die Antwort im Cookie gespeichert
-und nichts an PostHog gesendet.
+und nichts an PostHog gesendet. Ist PostHog konfiguriert, sendet der Server jede Antwort als
+Ereignis (siehe Ereignisse vom Server).
 
 ```mermaid
 flowchart TB
@@ -456,10 +458,16 @@ flowchart TB
 ```
 
 Die Antwort liegt nur im Cookie. Sie enthält keine ID und nichts, das auf die Person schließen
-lässt, und wird weder in der Datenbank noch im Log gespeichert. Das Cookie gilt nur für den Pfad der
+lässt, und wird weder in der Datenbank noch im Log gespeichert. An PostHog geht eine
+Ablehnung nur ohne Bezug zur Person. Das Cookie gilt nur für den Pfad der
 App und ist für Skripte nicht lesbar.
 
 ## Nutzungsanalyse mit PostHog (alle Nutzergruppen)
+
+PostHog bekommt Daten aus zwei Quellen: aus dem Browser und vom Server der App. Ist PostHog nicht
+konfiguriert, sendet keine von beiden etwas.
+
+### Daten aus dem Browser
 
 Nur wenn PostHog konfiguriert ist **und** die Person zugestimmt hat, lädt der Browser das
 PostHog-Skript und sendet Daten. Vorher und nach einer Ablehnung wird das Skript nicht geladen, nichts
@@ -501,8 +509,52 @@ flowchart TB
   Ein weiterer führt das echte PostHog-Skript aus und schlägt fehl, wenn ein Token oder ein Text der
   Seite gesendet würde.
 
-**Noch offen:** Endgültiger Text des Cookie-Banners und Ergänzung der
-Datenschutzerklärung.
+### Ereignisse vom Server
+
+Der Server sendet jedes Ereignis des Audit-Logs (siehe Logs) unter demselben Namen auch an PostHog,
+außerdem jede Antwort auf die Frage nach der Zustimmung. Das geschieht auch ohne Zustimmung und ohne
+JavaScript, dann aber ohne Bezug zur Person: Alle diese Ereignisse tragen dieselbe gemeinsame ID.
+
+```mermaid
+flowchart TB
+    classDef data fill:#eeeeee,stroke:#777777,color:#000
+    classDef deletion fill:#fff8d6,stroke:#b8a000,color:#000
+    classDef sent fill:#e3eefc,stroke:#3a6ea5,color:#000
+
+    S1(["Ereignis im Audit-Log<br>(z. B. appointment.published), durch eine<br>Person oder den täglichen Job"])
+    S2{"Zustimmung und<br>PostHog-Cookie ph_jts<br>vorhanden?"}
+    S3["Zufällige ID des Browsers<br>aus dem Cookie"]
+    S4["Gemeinsame ID aller Personen:<br>jts-‹Umgebung›, ohne Personenprofil"]
+    S5(["Antwort im Cookie-Banner oder<br>in den Cookie-Einstellungen"])
+    S6S["An PostHog, direkt oder über einen Proxy:<br>• Name des Ereignisses und Zeitpunkt<br>• ID (siehe oben)<br>• Muster der Seite (/anfrage/:token)<br>• Kennzeichnung app: jts<br>• Je nach Ereignis: Art des Magic Links<br>(Login oder Registrierung), Art des<br>Rate Limits, Fehlercode der Anmeldung,<br>benötigte Rolle, Einladungskanal, Art und<br>Status einer Nachricht, Selbstregistrierung<br>ja/nein, geänderte Benachrichtigung und<br>ob sie an ist, Arbeitstage bis zur<br>Rückmeldung<br>• Bei der Antwort: ja/nein und ob im<br>Banner oder in den Einstellungen<br>• IP-Adresse des Servers"]:::sent
+    S6N["Nie gesendet:<br>Nutzer-, Terminanfrage- und<br>Teilnehmenden-IDs, Namen, E-Mail-Adressen,<br>SAFE-IDs, Aktenzeichen, Domains,<br>Gerichtscodes, Tokens, IP-Adresse und<br>User-Agent der Person"]:::sent
+    S6B["Aufbewahrung in PostHog hinterlegt<br>(siehe Betrieb)"]:::deletion
+
+    S1 --> S2
+    S2 -- ja --> S3
+    S2 -- nein --> S4
+    S5 -- Ja --> S2
+    S5 -- Nein --> S4
+    S3 & S4 --> S6S
+    S6S -.- S6B
+    S6S -.- S6N
+```
+
+- **Mit Zustimmung** gehören die Ereignisse vom Server zu denen aus demselben Browser. In PostHog ist
+  dann zum Beispiel sichtbar, dass sich jemand in einem Browser angemeldet, eine Terminanfrage
+  veröffentlicht oder ein Konto angelegt hat, aber nicht, wer das war.
+- **Antwort auf die Frage nach der Zustimmung:** Eine Ablehnung oder ein Widerruf wird immer unter
+  der gemeinsamen ID gesendet, auch wenn das PostHog-Cookie noch da ist. Auch die erste Zustimmung
+  trägt die gemeinsame ID, weil der Browser seine ID erst danach bekommt.
+- **Täglicher Job:** Seine Ereignisse (`email.sent`, `email.bounced`, `erv.sent`) gehören zu keiner
+  Seite und tragen immer die gemeinsame ID.
+- **Auswahl der Angaben:** `app/lib/analytics/audit-events.server.ts` legt für jedes Ereignis fest,
+  welche Angaben gesendet werden. Alles andere bleibt im Audit-Log. Ein Test führt das echte
+  PostHog-Paket aus und schlägt fehl, wenn eine ID oder ein Token gesendet würde.
+
+### Noch offen
+
+Endgültiger Text des Cookie-Banners und Ergänzung der Datenschutzerklärung.
 
 ## Logs
 
@@ -547,8 +599,8 @@ protokolliert sie und verwirft die Meldung; gespeichert wird sie nicht.
 
 Dokumentation erfolgt, sobald diese Themen implementiert sind.
 
-- **Nutzungsanalyse:** Ereignisse vom Server und die Umfrage „Problem melden“. Was der Browser an
-  PostHog sendet, steht oben, mit den noch offenen Punkten.
+- **Nutzungsanalyse:** Die Umfrage „Problem melden“. Was der Browser und der Server an PostHog
+  senden, steht oben, mit den noch offenen Punkten.
 - **Fehlerüberwachung:** Sentry
 
 ## Betrieb (hier nicht behandelt)

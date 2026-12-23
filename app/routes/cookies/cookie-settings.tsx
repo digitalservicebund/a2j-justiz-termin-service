@@ -11,6 +11,7 @@ import { KernFormCheck } from "~/components/shared/kern/KernFormCheck";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { consentHeaders, getConsent } from "~/lib/analytics/consent.server";
 import { stopPosthog } from "~/lib/analytics/posthog-browser";
+import { track } from "~/lib/analytics/track.server";
 import { COOKIE_SETTINGS_PATH, COOKIE_SETTINGS_SAVED_PARAM } from "~/lib/web/paths";
 
 import type { Route } from "./+types/cookie-settings";
@@ -38,6 +39,13 @@ export async function action({ request }: Route.ActionArgs) {
   }
 
   const headers = await consentHeaders(answer === "true");
+
+  // Only the banner says where to return to.
+  const source = formData.has("returnTo") ? "banner" : "settings";
+  // After a no, the id of the person's browser must not be used any more. This request can still
+  // carry the old yes and PostHog's cookie.
+  const useSharedId = answer === "false";
+  track("responded to cookie banner", { consent: answer, source }, { useSharedId });
 
   // The banner with JavaScript: React Router reloads the root loader after the answer, which hides
   // the banner, so the person stays where they are.

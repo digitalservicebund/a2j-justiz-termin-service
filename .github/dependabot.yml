@@ -12,6 +12,11 @@ updates:
       # @types/node follows the Node major, which is upgraded by hand together with .tool-versions and engines.node
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
+      # posthog-node 6 sends events to a new endpoint (/i/v1/analytics/events) with an Authorization header.
+      # Before upgrading by hand, check that the PostHog proxy forwards both, and update it if not:
+      # https://unpkg.com/posthog-node@6.13.3/MIGRATION.md ("Prepare your proxy")
+      - dependency-name: "posthog-node"
+        update-types: ["version-update:semver-major"]
     groups:
       react:
         patterns:

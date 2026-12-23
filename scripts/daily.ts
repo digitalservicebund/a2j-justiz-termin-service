@@ -10,7 +10,12 @@ import { runDailyTasks, type DailyTask } from "../app/jobs/daily.ts";
 import { deliveryFailuresTask } from "../app/jobs/delivery-failures.ts";
 import { emailBouncesTask } from "../app/jobs/email-bounces.ts";
 import { responseDeadlineTask } from "../app/jobs/response-deadline.ts";
+import { trackAudit } from "../app/lib/analytics/audit-events.server.ts";
+import { shutdownPosthog } from "../app/lib/analytics/track.server.ts";
 import { openErvVersandSender } from "../app/lib/infra/erv-versand/erv-versand-connection.ts";
+import { onAudit } from "../app/lib/infra/logging.ts";
+
+onAudit(trackAudit);
 
 // Add a task here. The bounces come first, so a guest whose invitation bounced gets no reminder.
 // The judge hears about failures last, so the bounces of this run are among them.
@@ -29,6 +34,8 @@ const ok = await runDailyTasks(DAILY_TASKS, {
   ervClient: async () => (await (ervSender ??= openErvVersandSender())).client,
 });
 
+// Sends the events that are still waiting, which the end of the process would discard.
+await shutdownPosthog();
 await ervSender?.then(({ close }) => close()).catch(() => {});
 await getDb().destroy();
 process.exitCode = ok ? 0 : 1;

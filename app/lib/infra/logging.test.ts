@@ -3,7 +3,7 @@ import { Writable } from "node:stream";
 
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { createLogger, log, logAudit, serializeError, withLogContext } from "./logging.ts";
+import { createLogger, log, logAudit, onAudit, serializeError, withLogContext } from "./logging.ts";
 
 // A logger that writes into an array, one parsed object per line.
 function capture(level = "info") {
@@ -161,5 +161,21 @@ describe("logAudit", () => {
       { actorId: "u1", appointmentId: "a1", audit: true, event: "appointment.confirmed" },
       "appointment.confirmed",
     );
+  });
+});
+
+describe("onAudit", () => {
+  afterEach(() => {
+    onAudit(() => {});
+  });
+
+  it("passes every audit event to the listener", () => {
+    const listener = vi.fn();
+    onAudit(listener);
+    logAudit("user.deleted", { actorId: "a1", userId: "u1" });
+    expect(listener).toHaveBeenCalledExactlyOnceWith("user.deleted", {
+      actorId: "a1",
+      userId: "u1",
+    });
   });
 });

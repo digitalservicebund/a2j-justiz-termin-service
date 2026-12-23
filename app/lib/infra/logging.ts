@@ -132,8 +132,17 @@ export const CLI_ACTOR = "cli";
 // attempt with an expired link or for an address that may not sign in.
 export const ANONYMOUS_ACTOR = "anonymous";
 
-type AuditFields = { actorId: string } & Record<string, string | number | boolean>;
+export type AuditFields = { actorId: string } & Record<string, string | number | boolean>;
+
+type AuditListener = (event: AuditEvent, fields: AuditFields) => void;
+
+let auditListener: AuditListener | undefined;
+
+export function onAudit(listener: AuditListener): void {
+  auditListener = listener;
+}
 
 export function logAudit(event: AuditEvent, fields: AuditFields): void {
   log.info({ ...fields, audit: true, event }, event);
+  auditListener?.(event, fields);
 }
