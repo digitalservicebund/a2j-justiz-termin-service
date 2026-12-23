@@ -798,6 +798,15 @@ The app writes one JSON object per line to stdout with [pino](https://getpino.io
 
 Use `log` and `logAudit` from `app/lib/infra/logging.ts`; oxlint rejects `console`.
 
+## Security headers
+
+`server.js` sends security headers on every response with [Helmet](https://helmetjs.github.io/), configured in [`app/lib/infra/security-headers.ts`](app/lib/infra/security-headers.ts). See [ADR 17](doc/adr/0017-send-security-headers-and-a-strict-content-security-policy.md) for what each one does and why.
+
+- **Content Security Policy:** scripts and `<style>` elements run only with the nonce of the response, everything else loads only from the app itself. React Router's scripts, the Temporal polyfill in `root.tsx` and react-select's styles get the nonce; new inline `<script>` or `<style>` elements need it too (`useNonce()` from `app/lib/web/csp-nonce.tsx`). Style attributes (`style={{…}}`) are blocked: use CSS classes. Code that calls `eval` or `new Function` is blocked.
+- **A new third party:** a script, API, font or image from another host is blocked until you add its origin to the matching directive in `security-headers.ts` (`connect-src` for requests, `img-src` for images, …), the way the PostHog host is added to `connect-src`. Add a test to `security-headers.test.ts`.
+- **Reports:** browsers report blocked content to `POST /verhandlungstermin-finder/csp-report`, which logs a `CSP violation` warning with the `directive`, what was `blocked` and the `route` of the page: `{app="…"} | json | msg="CSP violation"`. Reports from browser extensions are expected noise.
+- **Development:** `pnpm dev` sends no CSP, because Vite injects scripts without a nonce. `pnpm test:e2e` runs the production build with the CSP, and `e2e/security-headers.spec.ts` fails on any violation.
+
 ## Daily job
 
 `scripts/daily.ts` runs once a day, at 06:00 Berlin time, as the Kubernetes CronJob `jts-daily`

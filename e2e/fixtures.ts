@@ -17,6 +17,9 @@ import { AUTH_BASE_PATH, BASE_PATH } from "../app/lib/web/base-path.ts";
 export { BASE_PATH };
 // Where the app is served, to compare with absolute URLs, e.g. `${baseURL}/overview`.
 export const baseURL = `${requireEnv("BASE_URL")}${BASE_PATH}`;
+// Better Auth rejects a request with cookies whose Origin is not the app's. Browsers send it; give it
+// to calls of its API from `page.request`, which sends none of its own.
+export const sameOrigin = { Origin: requireEnv("BASE_URL") };
 // The start page, which the app reaches both with and without a trailing slash.
 export const startPageURL = new RegExp(`^${baseURL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/?$`);
 const mailpitURL = requireEnv("MAILPIT_URL");
@@ -119,8 +122,17 @@ export async function messages(request: APIRequestContext, email: string) {
     .messages.filter((message) => message.To.some((recipient) => recipient.Address === email));
 }
 
-export async function readMagicLink(request: APIRequestContext, email: string): Promise<string> {
-  await expect.poll(async () => (await messages(request, email)).length).toBeGreaterThan(0);
+// The link of the newest sign-in mail to the address. The app sends it in the background, after
+// the form has answered, so pass how many mails the address had before asking for the link:
+// otherwise a second sign-in can read the first, already used link.
+export async function readMagicLink(
+  request: APIRequestContext,
+  email: string,
+  mailsBefore = 0,
+): Promise<string> {
+  await expect
+    .poll(async () => (await messages(request, email)).length)
+    .toBeGreaterThan(mailsBefore);
   const [message] = await messages(request, email);
   const response = await request.get(`${mailpitURL}/api/v1/message/${message!.ID}`, {
     headers: { Origin: mailpitURL },
@@ -240,11 +252,13 @@ export async function readErvMessage(request: APIRequestContext, safeId: string)
 }
 
 export async function issueMagicLink(request: APIRequestContext, email: string): Promise<string> {
+  const mailsBefore = (await messages(request, email.toLowerCase())).length;
   const response = await request.post(`${AUTH_BASE_PATH}/sign-in/magic-link`, {
+    headers: sameOrigin,
     data: { email, callbackURL: `${BASE_PATH}/overview`, errorCallbackURL: `${BASE_PATH}/` },
   });
   expect(response.status()).toBe(200);
-  return readMagicLink(request, email.toLowerCase());
+  return readMagicLink(request, email.toLowerCase(), mailsBefore);
 }
 
 // Clicks "Speichern" on the page of a time slot and waits for the draft. A slot on a public holiday
@@ -284,13 +298,14 @@ export async function signIn(
   user: AuthUser,
   options: { uppercase?: boolean; landing?: string } = {},
 ) {
+  const mailsBefore = (await messages(page.request, user.email)).length;
   await page.goto(`${BASE_PATH}/`);
   await page
     .getByRole("textbox", { name: "E‑Mail-Adresse" })
     .fill(options.uppercase ? user.email.toUpperCase() : user.email);
   await page.getByRole("button", { name: "Anmelden", exact: true }).click();
   await expect(page.getByRole("status")).toContainText(LINK_REQUESTED);
-  const link = await readMagicLink(page.request, user.email);
+  const link = await readMagicLink(page.request, user.email, mailsBefore);
   await page.goto(link);
   await expect(page).toHaveURL(`${baseURL}${options.landing ?? "/overview"}`);
   await expect(page.getByRole("banner").getByText(user.email)).toBeVisible();
@@ -315,6 +330,17 @@ function testClientAddress() {
 export const test = base.extend<{ users: Users }, { db: Kysely<Database> }>({
   extraHTTPHeaders: async ({ extraHTTPHeaders }, use) => {
     await use({ ...extraHTTPHeaders, "X-Forwarded-For": testClientAddress() });
+  },
+  // Requests to the API without a browser send no Origin of their own, which Better Auth needs.
+  // Pages keep the Origin their browser sends, so a header that changes it (such as a stricter
+  // Referrer-Policy, which makes it `null`) fails the tests of the forms.
+  request: async ({ playwright, baseURL: base, extraHTTPHeaders }, use) => {
+    const request = await playwright.request.newContext({
+      baseURL: base,
+      extraHTTPHeaders: { ...extraHTTPHeaders, ...sameOrigin },
+    });
+    await use(request);
+    await request.dispose();
   },
   db: [
     // Playwright requires destructuring even for dependency-free fixtures.

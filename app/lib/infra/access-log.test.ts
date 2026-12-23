@@ -102,6 +102,16 @@ describe("accessLog", () => {
     expect(JSON.stringify(lines)).not.toContain("secret");
   });
 
+  it("names the CSP report endpoint, which server.js serves outside React Router", async () => {
+    const { base, lines } = await serve(answer(204));
+
+    await fetch(`${base}/csp-report?secret`, { method: "POST" });
+
+    await expect.poll(() => lines.length).toBe(1);
+    expect(lines[0]).toMatchObject({ route: `${BASE_PATH}/csp-report`, status: 204 });
+    expect(JSON.stringify(lines)).not.toContain("secret");
+  });
+
   it("leaves out successful health checks", async () => {
     const { base, lines } = await serve(answer(200));
 

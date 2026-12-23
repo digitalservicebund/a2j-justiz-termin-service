@@ -4,10 +4,13 @@ import express from "express";
 
 import { getDb } from "./app/database/database.ts";
 import { migrateToLatest } from "./app/database/migrate.ts";
+import { getPosthogConfig } from "./app/lib/analytics/config.ts";
 import { accessLog } from "./app/lib/infra/access-log.ts";
 import { limitRequestBody } from "./app/lib/infra/body-limit.ts";
+import { cspReportHandler } from "./app/lib/infra/csp-report.ts";
 import { log } from "./app/lib/infra/logging.ts";
 import { requestContext } from "./app/lib/infra/request-context.ts";
+import { securityHeaders } from "./app/lib/infra/security-headers.ts";
 import { BASE_PATH } from "./app/lib/web/base-path.ts";
 
 // Short-circuit the type-checking of the built output.
@@ -38,6 +41,14 @@ app.set("trust proxy", 1);
 app.use(requestContext);
 app.use(compression());
 app.disable("x-powered-by");
+// Security headers and the CSP on every response (ADR 17). Not the CSP in development: Vite's
+// development server injects scripts without a nonce.
+app.use(
+  securityHeaders({
+    posthogHost: getPosthogConfig()?.apiHost,
+    contentSecurityPolicy: !DEVELOPMENT,
+  }),
+);
 
 // We cannot serve a robots.txt at the host root, so keep search engines from indexing any response
 // (pages, assets, feeds) with a header instead. Crawlers can only honour it while they may fetch the page.
@@ -69,6 +80,7 @@ if (DEVELOPMENT) {
       server: { middlewareMode: true },
     }),
   );
+  app.use(cspReportHandler());
   app.use(viteDevServer.middlewares);
   // Vite reloads the app module when it changes; the background work keeps a single connection.
   (await viteDevServer.ssrLoadModule("./app/app.ts")).startBackgroundWork();
@@ -95,6 +107,7 @@ if (DEVELOPMENT) {
   );
   const build = await import(BUILD_PATH);
   app.use(accessLog(await build.routeManifest()));
+  app.use(cspReportHandler());
   app.use(BASE_PATH, express.static("build/client", { maxAge: "1h" }));
   build.startBackgroundWork();
   closeConnections = () => build.closeConnections();

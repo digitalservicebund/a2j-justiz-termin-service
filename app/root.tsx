@@ -1,3 +1,5 @@
+// First: before any module defines a Zod schema (see the module).
+import "~/lib/web/zod-jitless";
 import FiraSansMedium from "@kern-ux/native/dist/fonts/fira-sans/FiraSans-Medium.woff2?url";
 import FiraSansRegular from "@kern-ux/native/dist/fonts/fira-sans/FiraSans-Regular.woff2?url";
 import FiraSansSemiBold from "@kern-ux/native/dist/fonts/fira-sans/FiraSans-SemiBold.woff2?url";
@@ -27,6 +29,7 @@ import { getConsent } from "~/lib/analytics/consent.server";
 import { usePosthog } from "~/lib/analytics/use-analytics";
 import { requireEnv } from "~/lib/infra/env";
 import { BASE_PATH } from "~/lib/web/base-path";
+import { useNonce } from "~/lib/web/csp-nonce";
 import { PAGE_TITLE, pageMeta } from "~/lib/web/page-meta";
 
 import type { Route } from "./+types/root";
@@ -78,6 +81,8 @@ export const links: Route.LinksFunction = () => [
 ];
 
 export function Layout({ children }: Readonly<{ children: ReactNode }>) {
+  // The scripts below need the nonce of the CSP (ADR 17).
+  const nonce = useNonce();
   const error = useRouteError();
   const notFound = isRouteErrorResponse(error) && error.status === 404;
   return (
@@ -100,12 +105,12 @@ export function Layout({ children }: Readonly<{ children: ReactNode }>) {
             script, which waits for neither deferred scripts nor entry.client, and an import in a
             module would not do either, because the bundler moves a module's own code behind the
             chunks it imports. */}
-        <script src={temporalPolyfill} />
+        <script src={temporalPolyfill} nonce={nonce} />
       </head>
       <body>
         {children}
-        <ScrollRestoration />
-        <Scripts />
+        <ScrollRestoration nonce={nonce} />
+        <Scripts nonce={nonce} />
       </body>
     </html>
   );

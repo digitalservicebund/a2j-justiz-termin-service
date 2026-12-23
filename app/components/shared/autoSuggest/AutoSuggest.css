@@ -33,6 +33,26 @@
   height: 100%;
 }
 
+/* What react-select sets as the input's style attribute, which the CSP does not allow (ADR 17). */
+.auto-suggest input.auto-suggest__field {
+  grid-area: 1 / 2;
+  width: 100%;
+  min-width: 2px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: 0;
+  color: inherit;
+  font: inherit;
+  opacity: 1;
+}
+
+/* While a chosen option shows and nothing is typed. */
+.auto-suggest input.auto-suggest__field--hidden {
+  opacity: 0;
+}
+
 .auto-suggest__option {
   flex: 10;
 }

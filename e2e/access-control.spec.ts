@@ -1,4 +1,4 @@
-import { BASE_PATH, expect, signIn, test } from "./fixtures.ts";
+import { BASE_PATH, expect, sameOrigin, signIn, test } from "./fixtures.ts";
 
 const ADMIN = `${BASE_PATH}/admin`;
 // Every page of the administration that takes a form.
@@ -56,6 +56,7 @@ test("a judge cannot administer users or grant themselves admin rights", async (
     await db.selectFrom("user").select("id").where("id", "=", other.id).executeTakeFirst(),
   ).toBeDefined();
   const escalation = await page.request.post(`${BASE_PATH}/api/auth/update-user`, {
+    headers: sameOrigin,
     data: { name: "Escalated", roles: ["admin"] },
   });
   expect(escalation.status()).toBe(400);
@@ -63,6 +64,7 @@ test("a judge cannot administer users or grant themselves admin rights", async (
     await db.selectFrom("user").select("roles").where("id", "=", user.id).executeTakeFirst(),
   ).toEqual({ roles: ["richter"] });
   const profileUpdate = await page.request.post(`${BASE_PATH}/api/auth/update-user`, {
+    headers: sameOrigin,
     data: { name: "Updated profile" },
   });
   expect(profileUpdate.status()).toBe(200);

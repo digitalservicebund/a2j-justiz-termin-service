@@ -1,3 +1,4 @@
+import { CacheProvider } from "@emotion/react";
 import { useMemo, useState, type KeyboardEvent, type ReactNode } from "react";
 import Select, { components, type ClearIndicatorProps, type InputProps } from "react-select";
 
@@ -11,6 +12,7 @@ import { AutoSuggestFormatOptionLabel } from "./AutoSuggestFormatOptionLabel";
 import { customStyles } from "./customStyles";
 import type { AutoSuggestOption } from "./types";
 import { useLiveMessage } from "./useLiveMessage";
+import { useStyleCache } from "./useStyleCache";
 
 import "./AutoSuggest.css";
 
@@ -77,6 +79,13 @@ function CustomInput(props: InputProps<AutoSuggestOption, false>) {
       {...props}
       aria-describedby={describedBy}
       autoComplete="off"
+      // react-select would write its layout into a style attribute, which the CSP blocks in the
+      // server's HTML (ADR 17). AutoSuggest.css has the same rules.
+      style={undefined}
+      inputClassName={classNames(
+        "auto-suggest__field",
+        props.isHidden && "auto-suggest__field--hidden",
+      )}
     />
   );
 }
@@ -112,6 +121,7 @@ export function AutoSuggestInput({
   const [options, setOptions] = useState<AutoSuggestOption[]>([...initialOptions]);
   const { liveMessage, liveMessageKey, announceLiveMessage } = useLiveMessage();
   const messages = useMemo(() => ariaLiveMessages(label), [label]);
+  const styleCache = useStyleCache();
   const hasError = Boolean(error);
   const errorId = `${id}-error`;
   const hintId = `${id}-hint`;
@@ -129,57 +139,59 @@ export function AutoSuggestInput({
           {hint}
         </p>
       )}
-      <Select<AutoSuggestOption, false>
-        aria-describedby={
-          [hint && hintId, hasError && errorId].filter(Boolean).join(" ") || undefined
-        }
-        aria-invalid={hasError}
-        ariaLiveMessages={messages}
-        screenReaderStatus={screenReaderStatus}
-        className="auto-suggest__select"
-        classNames={{
-          control: () =>
-            classNames(
-              "kern-form-input__input auto-suggest__control",
-              hasError && "kern-form-input__input--error",
-            ),
-          placeholder: () => "auto-suggest__overlay",
-          singleValue: () => "auto-suggest__overlay",
-          input: () => "auto-suggest__input",
-        }}
-        components={selectComponents}
-        // The options are filtered on input already.
-        filterOption={() => true}
-        formatOptionLabel={AutoSuggestFormatOptionLabel}
-        inputId={id}
-        instanceId={id}
-        isClearable
-        isSearchable
-        menuShouldScrollIntoView
-        openMenuOnFocus={initialOptions.length > 0}
-        // The server has no document; the menu only opens in the browser.
-        menuPortalTarget={typeof document === "undefined" ? undefined : document.body}
-        name={name}
-        noOptionsMessage={({ inputValue }) =>
-          inputValue.trim().length >= minSuggestCharacters ? noSuggestionMessage : null
-        }
-        onChange={setValue}
-        onInputChange={(text, { action }) => {
-          if (action !== "input-change") return;
-          // Too short for suggestions: the initial ones, as long as they match.
-          if (text.trim().length < minSuggestCharacters) {
-            setOptions(filterOptions(initialOptions, text));
-            return;
+      <CacheProvider value={styleCache}>
+        <Select<AutoSuggestOption, false>
+          aria-describedby={
+            [hint && hintId, hasError && errorId].filter(Boolean).join(" ") || undefined
           }
-          const found = filterOptions(allOptions, text);
-          setOptions(found);
-          if (found.length === 0) announceLiveMessage(noSuggestionMessage);
-        }}
-        options={options}
-        placeholder={placeholder ?? ""}
-        styles={customStyles(hasError)}
-        value={value}
-      />
+          aria-invalid={hasError}
+          ariaLiveMessages={messages}
+          screenReaderStatus={screenReaderStatus}
+          className="auto-suggest__select"
+          classNames={{
+            control: () =>
+              classNames(
+                "kern-form-input__input auto-suggest__control",
+                hasError && "kern-form-input__input--error",
+              ),
+            placeholder: () => "auto-suggest__overlay",
+            singleValue: () => "auto-suggest__overlay",
+            input: () => "auto-suggest__input",
+          }}
+          components={selectComponents}
+          // The options are filtered on input already.
+          filterOption={() => true}
+          formatOptionLabel={AutoSuggestFormatOptionLabel}
+          inputId={id}
+          instanceId={id}
+          isClearable
+          isSearchable
+          menuShouldScrollIntoView
+          openMenuOnFocus={initialOptions.length > 0}
+          // The server has no document; the menu only opens in the browser.
+          menuPortalTarget={typeof document === "undefined" ? undefined : document.body}
+          name={name}
+          noOptionsMessage={({ inputValue }) =>
+            inputValue.trim().length >= minSuggestCharacters ? noSuggestionMessage : null
+          }
+          onChange={setValue}
+          onInputChange={(text, { action }) => {
+            if (action !== "input-change") return;
+            // Too short for suggestions: the initial ones, as long as they match.
+            if (text.trim().length < minSuggestCharacters) {
+              setOptions(filterOptions(initialOptions, text));
+              return;
+            }
+            const found = filterOptions(allOptions, text);
+            setOptions(found);
+            if (found.length === 0) announceLiveMessage(noSuggestionMessage);
+          }}
+          options={options}
+          placeholder={placeholder ?? ""}
+          styles={customStyles(hasError)}
+          value={value}
+        />
+      </CacheProvider>
       <div key={liveMessageKey} aria-live="polite" className="kern-sr-only">
         {liveMessage}
       </div>

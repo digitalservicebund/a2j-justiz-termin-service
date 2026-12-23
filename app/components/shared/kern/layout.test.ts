@@ -76,7 +76,7 @@ describe("breakpoints", () => {
   it("covers every min-width media query in the app's own CSS", () => {
     const known = new Set<number>(Object.values(breakpoints));
     const used = sheets.flatMap(([file, css]) =>
-      [...css.matchAll(/min-width:\s*(\d+)px/g)].map((match) => ({
+      [...css.matchAll(/\(min-width:\s*(\d+)px/g)].map((match) => ({
         file,
         width: Number(match[1]),
       })),
