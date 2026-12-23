@@ -33,7 +33,7 @@ describe("route rules", () => {
   });
 
   it.each(paths)("sends only what the rule of /%s keeps", (path) => {
-    const url = path.replaceAll(/:(\w+)/g, "value-of-$1").replace("*", "value-of-splat");
+    const url = path.replaceAll(/:(\w+)/g, "value-of-$1").replaceAll("*", "value-of-splat");
     const expected = path.replaceAll(/:(\w+)/g, (parameter, name: string) =>
       ROUTE_RULES[path]?.[name] === "keep" ? `value-of-${name}` : parameter,
     );
