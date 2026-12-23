@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { callAction, callLoader } from "~tests/route";
 
 import { consentCookieHeader } from "~/lib/analytics/consent.server";
+import { stopPosthog } from "~/lib/analytics/posthog-browser";
 
 import {
   action,
@@ -12,6 +13,8 @@ import {
   CONSENT_NOT_SAVED,
   loader,
 } from "./cookie-settings";
+
+vi.mock("~/lib/analytics/posthog-browser", () => ({ stopPosthog: vi.fn() }));
 
 const URL = "http://localhost:3000/cookie-einstellungen";
 
@@ -112,30 +115,105 @@ describe("cookie settings action", () => {
 
 describe("cookie settings client action", () => {
   type ClientArgs = Parameters<typeof clientAction>[0];
-  const send = (serverAction: () => Promise<unknown>) =>
-    callAction(clientAction, { serverAction } as ClientArgs);
+
+  beforeEach(() => {
+    vi.mocked(stopPosthog).mockClear();
+  });
 
   it("passes on what the server answers", async () => {
-    expect(await send(async () => ({ saved: true }))).toMatchObject({ data: { saved: true } });
+    const serverAction = vi.fn().mockResolvedValue({ saved: true });
+    const request = new Request(URL, {
+      method: "POST",
+      body: new URLSearchParams({ consent: "true" }),
+    });
+
+    const outcome = await callAction(clientAction, {
+      request,
+      serverAction,
+    } as unknown as ClientArgs);
+
+    expect(outcome).toMatchObject({ data: { saved: true } });
   });
 
   it("follows the redirect after saving", async () => {
-    const outcome = await send(async () => {
-      throw redirect("/cookie-einstellungen?gespeichert");
+    const serverAction = vi.fn().mockRejectedValue(redirect("/cookie-einstellungen?gespeichert"));
+    const request = new Request(URL, {
+      method: "POST",
+      body: new URLSearchParams({ consent: "true" }),
     });
+
+    const outcome = await callAction(clientAction, {
+      request,
+      serverAction,
+    } as unknown as ClientArgs);
 
     expect(outcome).toMatchObject({ status: 302, location: "/cookie-einstellungen?gespeichert" });
   });
 
   it("answers a failed request with a message instead of the error page", async () => {
-    const outcome = await send(async () => {
-      throw new TypeError("Failed to fetch");
+    const serverAction = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const request = new Request(URL, {
+      method: "POST",
+      body: new URLSearchParams({ consent: "true" }),
     });
+
+    const outcome = await callAction(clientAction, {
+      request,
+      serverAction,
+    } as unknown as ClientArgs);
 
     expect(outcome).toMatchObject({
       thrown: false,
       status: 503,
       data: { error: CONSENT_NOT_SAVED },
     });
+  });
+
+  it("stops PostHog at once when a no from the banner is saved", async () => {
+    const serverAction = vi.fn().mockResolvedValue({ saved: true });
+    const request = new Request(URL, {
+      method: "POST",
+      body: new URLSearchParams({ consent: "false" }),
+    });
+
+    await callAction(clientAction, { request, serverAction } as unknown as ClientArgs);
+
+    expect(stopPosthog).toHaveBeenCalledOnce();
+  });
+
+  it("stops PostHog at once when a no from the settings page is saved", async () => {
+    const serverAction = vi.fn().mockRejectedValue(redirect("/cookie-einstellungen?gespeichert"));
+    const request = new Request(URL, {
+      method: "POST",
+      body: new URLSearchParams({ consent: "false" }),
+    });
+
+    await callAction(clientAction, { request, serverAction } as unknown as ClientArgs);
+
+    expect(stopPosthog).toHaveBeenCalledOnce();
+  });
+
+  it("does not stop PostHog after a yes", async () => {
+    const serverAction = vi.fn().mockRejectedValue(redirect("/cookie-einstellungen?gespeichert"));
+    const request = new Request(URL, {
+      method: "POST",
+      body: new URLSearchParams({ consent: "true" }),
+    });
+
+    await callAction(clientAction, { request, serverAction } as unknown as ClientArgs);
+
+    expect(stopPosthog).not.toHaveBeenCalled();
+  });
+
+  it("does not stop PostHog when the no was not saved", async () => {
+    const serverAction = vi.fn().mockRejectedValue(new TypeError("Failed to fetch"));
+    const request = new Request(URL, {
+      method: "POST",
+      body: new URLSearchParams({ consent: "false" }),
+    });
+
+    await callAction(clientAction, { request, serverAction } as unknown as ClientArgs);
+
+    expect(stopPosthog).not.toHaveBeenCalled();
   });
 });

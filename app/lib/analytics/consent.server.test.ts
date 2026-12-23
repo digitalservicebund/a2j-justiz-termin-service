@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { BASE_PATH } from "../web/base-path.ts";
-import { consentCookieHeader, getConsent } from "./consent.server.ts";
+import { consentCookieHeader, consentHeaders, getConsent } from "./consent.server.ts";
 
 // The request a browser sends back with the cookie from the header.
 async function requestWith(consent: boolean): Promise<Request> {
@@ -49,5 +49,36 @@ describe("analytics consent", () => {
   ])("sets Secure only when the app is served over HTTPS (%s)", async (baseUrl, secure) => {
     vi.stubEnv("BASE_URL", baseUrl);
     expect((await consentCookieHeader(true)).includes("Secure")).toBe(secure);
+  });
+});
+
+describe("consent headers", () => {
+  beforeEach(() => {
+    vi.stubEnv("BASE_URL", "http://localhost:3000");
+    vi.stubEnv("POSTHOG_API_KEY", "phc_test");
+    vi.stubEnv("POSTHOG_API_HOST", "https://posthog.example.com");
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  it("deletes PostHog's cookie with a no", async () => {
+    const [answer, posthog, ...others] = (await consentHeaders(false)).getSetCookie();
+
+    expect(answer).toBe(await consentCookieHeader(false));
+    expect(posthog).toMatch(/^ph_jts=;.*Path=\/;.*Max-Age=0/);
+    expect(others).toEqual([]);
+  });
+
+  it("only stores the answer with a yes", async () => {
+    expect((await consentHeaders(true)).getSetCookie()).toEqual([await consentCookieHeader(true)]);
+  });
+
+  it("only stores the answer without PostHog", async () => {
+    vi.stubEnv("POSTHOG_API_KEY", undefined);
+    expect((await consentHeaders(false)).getSetCookie()).toEqual([
+      await consentCookieHeader(false),
+    ]);
   });
 });

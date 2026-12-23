@@ -9,7 +9,8 @@ import { KernButton } from "~/components/shared/kern/KernButton";
 import { KernFieldset } from "~/components/shared/kern/KernFieldset";
 import { KernFormCheck } from "~/components/shared/kern/KernFormCheck";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
-import { consentCookieHeader, getConsent } from "~/lib/analytics/consent.server";
+import { consentHeaders, getConsent } from "~/lib/analytics/consent.server";
+import { stopPosthog } from "~/lib/analytics/posthog-browser";
 import { COOKIE_SETTINGS_PATH, COOKIE_SETTINGS_SAVED_PARAM } from "~/lib/web/paths";
 
 import type { Route } from "./+types/cookie-settings";
@@ -36,7 +37,7 @@ export async function action({ request }: Route.ActionArgs) {
     return data({ error: CONSENT_MISSING }, { status: 400 });
   }
 
-  const headers = { "Set-Cookie": await consentCookieHeader(answer === "true") };
+  const headers = await consentHeaders(answer === "true");
 
   // The banner with JavaScript: React Router reloads the root loader after the answer, which hides
   // the banner, so the person stays where they are.
@@ -53,12 +54,24 @@ export async function action({ request }: Route.ActionArgs) {
 // person answered. Without this, React Router would replace the whole page with the error page, and
 // what the person had typed on the page below the banner would be lost. The error status also keeps
 // React Router from reloading the loaders, which would fail in the same way.
-export async function clientAction({ serverAction }: Route.ClientActionArgs) {
+// PostHog stops as soon as a no is saved. The root stops it as well, but only once its loader has run
+// again, and never if that fails.
+export async function clientAction({ request, serverAction }: Route.ClientActionArgs) {
+  const declined = (await request.clone().formData()).get("consent") === "false";
   try {
-    return await serverAction();
+    const result = await serverAction();
+    if (declined) {
+      stopPosthog();
+    }
+    return result;
   } catch (error) {
-    // A redirect after saving on the settings page.
-    if (error instanceof Response) throw error;
+    if (error instanceof Response) {
+      // Not a failure: the settings page redirects after saving, and React Router throws redirects.
+      if (declined) {
+        stopPosthog();
+      }
+      throw error;
+    }
     return data({ error: CONSENT_NOT_SAVED }, { status: 503 });
   }
 }
