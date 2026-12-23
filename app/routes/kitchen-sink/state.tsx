@@ -5,6 +5,9 @@ import { kitchenSinkStatePath } from "~/lib/web/paths";
 import { findKitchenSinkState } from "./entries";
 import { FixtureData } from "./FixtureData";
 
+// The pages are compared with Figma without the real banner, which has an entry of its own.
+export const handle = { hideCookieBanner: true };
+
 type Params = { params: { entryId?: string; stateId?: string } };
 
 export function loader({ params }: Params) {

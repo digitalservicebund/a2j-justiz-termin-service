@@ -1,3 +1,4 @@
+import { cookieBannerEntry } from "~/components/shared/CookieBanner.kitchen-sink";
 import { notFoundEntry } from "~/components/shared/NotFoundPage.kitchen-sink";
 import { adminEntry } from "~/routes/admin/admin.kitchen-sink";
 import { newDomainEntry } from "~/routes/admin/domain-new.kitchen-sink";
@@ -78,6 +79,7 @@ export const kitchenSinkEntries: readonly KitchenSinkEntry[] = [
   editUserEntry,
   newDomainEntry,
   cookieSettingsEntry,
+  cookieBannerEntry,
   notFoundEntry,
 ];
 
