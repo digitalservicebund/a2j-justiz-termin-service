@@ -55,8 +55,8 @@ describe("analytics consent", () => {
 describe("consent headers", () => {
   beforeEach(() => {
     vi.stubEnv("BASE_URL", "http://localhost:3000");
-    vi.stubEnv("POSTHOG_API_KEY", "phc_test");
-    vi.stubEnv("POSTHOG_API_HOST", "https://posthog.example.com");
+    vi.stubEnv("PUBLIC_POSTHOG_API_KEY", "phc_test");
+    vi.stubEnv("PUBLIC_POSTHOG_API_HOST", "https://posthog.example.com");
   });
 
   afterEach(() => {
@@ -76,7 +76,7 @@ describe("consent headers", () => {
   });
 
   it("only stores the answer without PostHog", async () => {
-    vi.stubEnv("POSTHOG_API_KEY", undefined);
+    vi.stubEnv("PUBLIC_POSTHOG_API_KEY", undefined);
     expect((await consentHeaders(false)).getSetCookie()).toEqual([
       await consentCookieHeader(false),
     ]);

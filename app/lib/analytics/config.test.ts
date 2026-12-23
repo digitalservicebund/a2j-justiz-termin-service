@@ -4,8 +4,8 @@ import { getPosthogConfig } from "./config.ts";
 
 describe("getPosthogConfig", () => {
   beforeEach(() => {
-    vi.stubEnv("POSTHOG_API_KEY", "phc_test");
-    vi.stubEnv("POSTHOG_API_HOST", "https://posthog.example.com");
+    vi.stubEnv("PUBLIC_POSTHOG_API_KEY", "phc_test");
+    vi.stubEnv("PUBLIC_POSTHOG_API_HOST", "https://posthog.example.com");
   });
 
   afterEach(() => {
@@ -20,27 +20,27 @@ describe("getPosthogConfig", () => {
   });
 
   it("is off without a key", () => {
-    vi.stubEnv("POSTHOG_API_KEY", undefined);
+    vi.stubEnv("PUBLIC_POSTHOG_API_KEY", undefined);
     expect(getPosthogConfig()).toBeNull();
   });
 
   it("is off with an empty key", () => {
-    vi.stubEnv("POSTHOG_API_KEY", "");
+    vi.stubEnv("PUBLIC_POSTHOG_API_KEY", "");
     expect(getPosthogConfig()).toBeNull();
   });
 
   it("is off with a personal API key instead of a project key", () => {
-    vi.stubEnv("POSTHOG_API_KEY", "phx_secret");
+    vi.stubEnv("PUBLIC_POSTHOG_API_KEY", "phx_secret");
     expect(getPosthogConfig()).toBeNull();
   });
 
   it("is off without a host", () => {
-    vi.stubEnv("POSTHOG_API_HOST", undefined);
+    vi.stubEnv("PUBLIC_POSTHOG_API_HOST", undefined);
     expect(getPosthogConfig()).toBeNull();
   });
 
   it("is off with an empty host", () => {
-    vi.stubEnv("POSTHOG_API_HOST", "");
+    vi.stubEnv("PUBLIC_POSTHOG_API_HOST", "");
     expect(getPosthogConfig()).toBeNull();
   });
 });

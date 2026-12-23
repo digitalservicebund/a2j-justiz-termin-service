@@ -469,7 +469,7 @@ flowchart TB
     P1L[("Lokaler Speicher des Browsers:<br>• Dieselben IDs<br>• Erste URL der Sitzung und Seite davor,<br>ungekürzt, also ggf. mit Token<br>(verlässt den Browser nur gekürzt)<br>• Zustimmung (__ph_opt_in_out_jts)<br><br>Speicher des Browser-Tabs:<br>• ID des Tabs")]:::data
     P1B["Beim Widerruf gelöscht. Es bleiben nur<br>dessen Zeitpunkt und, bis der Tab<br>geschlossen wird, die ID des Tabs.<br>Läuft die Zustimmung nach einem Jahr ab:<br>beim nächsten Besuch gelöscht.<br>Ohne weiteren Besuch läuft das Cookie<br>spätestens nach einem Jahr ab,<br>der lokale Speicher nicht"]:::deletion
     P2["Seitenaufruf, Verlassen der Seite,<br>Klick, Änderung oder Absenden<br>eines Formulars"]
-    P2S["An PostHog, direkt oder über einen Proxy<br>(Adresse in POSTHOG_API_HOST):<br>• Ereignis und Zeitpunkt<br>• URL und Seite davor, ohne Tokens,<br>IDs und Query (/anfrage/:token)<br>• Art und Position des angeklickten<br>Elements<br>• Browser, Gerätetyp, User-Agent,<br>Sprache, Zeitzone, Bildschirmgröße<br>• IDs aus dem Cookie<br>• Kennzeichnung app: jts<br>• IP-Adresse (durch die Verbindung)"]:::sent
+    P2S["An PostHog, direkt oder über einen Proxy<br>(Adresse in PUBLIC_POSTHOG_API_HOST):<br>• Ereignis und Zeitpunkt<br>• URL und Seite davor, ohne Tokens,<br>IDs und Query (/anfrage/:token)<br>• Art und Position des angeklickten<br>Elements<br>• Browser, Gerätetyp, User-Agent,<br>Sprache, Zeitzone, Bildschirmgröße<br>• IDs aus dem Cookie<br>• Kennzeichnung app: jts<br>• IP-Adresse (durch die Verbindung)"]:::sent
     P2N["Nie gesendet:<br>Texte der Seite, Eingaben, Attribute<br>der Elemente, Namen, E-Mail-Adressen,<br>Aktenzeichen, SAFE-IDs, Tokens.<br>Keine Aufzeichnung der Sitzung"]:::sent
     P2B["Aufbewahrung in PostHog hinterlegt<br>(siehe Betrieb)"]:::deletion
 
@@ -480,7 +480,7 @@ flowchart TB
     P2 -.- P2N
 ```
 
-- **Empfänger:** PostHog. Die Umgebungsvariable `POSTHOG_API_HOST` legt fest, ob der Browser PostHog
+- **Empfänger:** PostHog. Die Umgebungsvariable `PUBLIC_POSTHOG_API_HOST` legt fest, ob der Browser PostHog
   direkt oder über einen Proxy anspricht. Eigene Namen für Cookie und Zustimmung und die Kennzeichnung
   `app: jts` trennen die Daten von denen anderer Anwendungen.
 - **Widerruf:** Mit JavaScript stoppt die Erfassung sofort, auch in anderen offenen Tabs, und Cookie

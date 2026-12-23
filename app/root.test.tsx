@@ -156,8 +156,8 @@ describe("root loader for analytics", () => {
   });
 
   it("passes the PostHog configuration to the browser", async () => {
-    vi.stubEnv("POSTHOG_API_KEY", "phc_test");
-    vi.stubEnv("POSTHOG_API_HOST", "https://posthog.example.com");
+    vi.stubEnv("PUBLIC_POSTHOG_API_KEY", "phc_test");
+    vi.stubEnv("PUBLIC_POSTHOG_API_HOST", "https://posthog.example.com");
 
     expect(await load()).toMatchObject({
       posthogConfig: { apiKey: "phc_test", apiHost: "https://posthog.example.com" },
