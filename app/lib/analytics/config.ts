@@ -1,3 +1,9 @@
+// JTS's own label and names. They avoid mixing up events, user ids and opt-in states if another
+// application uses the same PostHog project.
+export const ANALYTICS_APP = "jts";
+export const POSTHOG_COOKIE = `ph_${ANALYTICS_APP}`; // the SDK puts "ph_" before persistence_name
+export const POSTHOG_OPT_IN_KEY = `__ph_opt_in_out_${ANALYTICS_APP}`;
+
 // What PostHog needs to start. The project API key (phc_…) is public by design: it can only send
 // events. Never put a personal API key (phx_…) here.
 export type PosthogConfig = {

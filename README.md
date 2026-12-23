@@ -494,7 +494,8 @@ POSTHOG_API_HOST=https://posthog.invalid
 
 The `.invalid` domain is reserved by
 [RFC 6761](https://www.rfc-editor.org/rfc/rfc6761#section-6.4) and never resolves, so nothing
-leaves your machine. Unit tests and E2E run without PostHog.
+leaves your machine. E2E runs without PostHog. One unit test, `posthog-browser.test.ts`, runs the
+real SDK against a stubbed `fetch` and fails if a token or page text would be sent.
 
 ### Bounced e-mails
 

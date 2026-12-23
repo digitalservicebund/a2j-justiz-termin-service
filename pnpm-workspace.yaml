@@ -1,4 +1,6 @@
 allowBuilds:
+  # A dependency of posthog-js. Its script only prints a message.
+  core-js: false
   esbuild: true
 
 minimumReleaseAgeExclude:
