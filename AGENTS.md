@@ -111,6 +111,15 @@ Log with `log` and `logAudit` from `app/lib/infra/logging.ts`, never with `conso
 - Record what a user, administrator or the system did with `logAudit(event, { actorId, … })`. Add new event names to the `AuditEvent` type.
 - In tests that check logging, mock the module with `loggingMock()` from `~tests/logging` and assert on `log.*` and `logAudit`.
 
+## Database migrations
+
+The pods of the previous release keep serving while a new pod migrates, so every migration must work with the previous release. See "Migrations" in the README.
+
+- Add, don't break: new tables, nullable columns or columns with a default are fine. Never drop, rename, tighten (`not null`, a stricter constraint) or retype a column or table that the previous release still reads or writes.
+- Split such a change into expand and contract steps in separate pull requests and releases. Mark the contract step with `// contract: <since which release nothing uses it>` on the line of the change or the line above.
+- `app/database/backward-compatible-migrations.test.ts` enforces this for new migrations. Don't silence it with a `contract:` comment unless the previous release really no longer uses what you remove.
+- Keep migrations short: they run with a 5-second `lock_timeout` and a 10-second `statement_timeout`. Backfill large tables in batches, not in one statement.
+
 ## Personal data
 
 `doc/datenfluss.md` describes which personal data the app collects, where it goes and when it is deleted. It is written in German on purpose; keep it in German.
