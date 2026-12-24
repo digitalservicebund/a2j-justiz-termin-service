@@ -2,11 +2,14 @@ import { promises as fs } from "node:fs";
 import * as path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
-import { sql, type Kysely } from "kysely";
+import { Kysely, PostgresDialect, sql } from "kysely";
 import { FileMigrationProvider, Migrator } from "kysely/migration";
+import { Pool } from "pg";
 
 import { log } from "../lib/infra/logging.ts";
-import { getDb } from "./database.ts";
+import { getMigrationDBConfig } from "./config.ts";
+import { dbPoolConfig } from "./pool.ts";
+import type { Database } from "./types.ts";
 
 const MIGRATION_FOLDER = fileURLToPath(new URL("./migrations", import.meta.url));
 
@@ -17,11 +20,31 @@ export const MIGRATION_LOCK_TIMEOUT = "5s";
 
 // The previous release keeps serving while a new pod migrates, so every migration must work with
 // that release (expand/contract, see "Migrations" in the README).
+// A connection as the owner jts, which may change the schema. The app itself connects as the
+// runtime user jts_app (getDb). The caller destroys it.
+export function createOwnerDb(): Kysely<Database> {
+  return new Kysely<Database>({
+    dialect: new PostgresDialect({
+      pool: new Pool({ ...getMigrationDBConfig(), ...dbPoolConfig, max: 1 }),
+    }),
+  });
+}
+
+// Without a db, it connects as the owner and disconnects again afterwards.
 export async function migrateToLatest(
-  // The defaults migrate the app's own database from its own folder.
-  db: Kysely<any> = getDb(),
+  db?: Kysely<any>,
   migrationFolder: string = MIGRATION_FOLDER,
 ): Promise<void> {
+  if (!db) {
+    const ownerDb = createOwnerDb();
+    try {
+      await migrateToLatest(ownerDb, migrationFolder);
+    } finally {
+      await ownerDb.destroy();
+    }
+    return;
+  }
+
   // One connection, so the lock timeout applies to every statement of the migrations. It is reset
   // before the connection goes back to the pool.
   const { error, results } = await db.connection().execute(async (connection) => {
@@ -50,6 +73,14 @@ export async function migrateToLatest(
   }
 }
 
+// For the server and the admin scripts. Deployments that migrate in a separate job before the
+// rollout set MIGRATE_ON_STARTUP=false: their app containers have no owner credentials.
+export async function migrateOnStartup(): Promise<void> {
+  if (process.env.MIGRATE_ON_STARTUP !== "false") {
+    await migrateToLatest();
+  }
+}
+
 const isExecutedDirectly =
   process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 
@@ -59,7 +90,5 @@ if (isExecutedDirectly) {
   } catch (error) {
     log.error({ err: error }, "failed to migrate database to latest version");
     process.exitCode = 1;
-  } finally {
-    await getDb().destroy();
   }
 }
