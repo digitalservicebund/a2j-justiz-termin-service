@@ -255,7 +255,7 @@ test("the working days in the settings decide the proposed Rückmeldedatum", asy
 
 test("the migration to Arbeitstage moves 5 to 3 and 0 to 1 and keeps the other numbers", async ({
   users,
-  db,
+  ownerDb,
 }) => {
   const judges = await Promise.all(
     [0, 1, 3, 5, 10].map(async (days) => ({
@@ -269,7 +269,8 @@ test("the migration to Arbeitstage moves 5 to 3 and 0 to 1 and keeps the other n
   class Rollback {
     constructor(readonly rows: Array<{ user_id: string; response_working_days: number }>) {}
   }
-  const moved = await db
+  // As the owner: the transaction changes a constraint.
+  const moved = await ownerDb
     .transaction()
     .execute(async (trx) => {
       await trx.schema

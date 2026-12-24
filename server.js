@@ -2,8 +2,7 @@ import { createTerminus } from "@godaddy/terminus";
 import compression from "compression";
 import express from "express";
 
-import { getDb } from "./app/database/database.ts";
-import { migrateToLatest } from "./app/database/migrate.ts";
+import { migrateOnStartup } from "./app/database/migrate.ts";
 import { getPosthogConfig } from "./app/lib/analytics/config.ts";
 import { accessLog } from "./app/lib/infra/access-log.ts";
 import { limitRequestBody } from "./app/lib/infra/body-limit.ts";
@@ -29,9 +28,8 @@ process.on("unhandledRejection", (reason) => {
   process.exit(1);
 });
 
-await migrateToLatest();
-// The app code is bundled with its own pool; release the one used for migrating.
-await getDb().destroy();
+// As the owner jts on its own connection, unless a job migrates before the rollout.
+await migrateOnStartup();
 
 const app = express();
 // Trust one hop (the Traefik ingress), which terminates TLS and forwards

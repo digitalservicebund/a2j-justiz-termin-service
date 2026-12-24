@@ -25,6 +25,7 @@ async function expectRefused(trx: Transaction<Database>, change: () => Promise<u
 
 test("migration 0029 keeps every user and their court, makes the administrators judges and gives the judges without a court Testgericht", async ({
   db,
+  ownerDb,
 }) => {
   const ids = {
     party: id(),
@@ -40,7 +41,8 @@ test("migration 0029 keeps every user and their court, makes the administrators 
   };
 
   await expect(
-    db.transaction().execute(async (trx) => {
+    // As the owner: the steps of a migration change the schema.
+    ownerDb.transaction().execute(async (trx) => {
       // The database has the migration already: take it back to the tables from before. The locks
       // are taken at once and in one order, so the tests that run at the same time wait instead of
       // running into a deadlock with it.

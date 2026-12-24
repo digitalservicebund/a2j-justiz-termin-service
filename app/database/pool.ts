@@ -3,7 +3,7 @@ import { Pool, types } from "pg";
 import { log } from "../lib/infra/logging.ts";
 import { getDBConfig } from "./config.ts";
 
-const dbPoolConfig = {
+export const dbPoolConfig = {
   max: 10,
   connectionTimeoutMillis: 2000,
   idleTimeoutMillis: 30000,

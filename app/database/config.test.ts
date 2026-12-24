@@ -4,7 +4,7 @@ import path from "node:path";
 
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { getDBConfig } from "./config.ts";
+import { getDBConfig, getMigrationDBConfig } from "./config.ts";
 
 describe("getDBConfig", () => {
   beforeEach(() => {
@@ -27,6 +27,20 @@ describe("getDBConfig", () => {
       port: 5433,
       user: "env-user",
       password: "env-password",
+      database: "jts-db",
+      ssl: false,
+    });
+  });
+
+  it("reads the migration credentials from their own variables", () => {
+    vi.stubEnv("DATABASE_MIGRATION_USER", "env-owner");
+    vi.stubEnv("DATABASE_MIGRATION_PASSWORD", "env-owner-password");
+
+    expect(getMigrationDBConfig()).toEqual({
+      host: "localhost",
+      port: 5433,
+      user: "env-owner",
+      password: "env-owner-password",
       database: "jts-db",
       ssl: false,
     });
@@ -59,11 +73,31 @@ describe("getDBConfig", () => {
       rmSync(secretsDir, { recursive: true });
     });
 
-    it("prefers the mounted credentials over the environment", () => {
+    it("falls back to the owner jts while the runtime user is not mounted", () => {
       expect(getDBConfig()).toMatchObject({
         user: "jts",
         password: "file-password",
       });
+    });
+
+    it("connects as the runtime user jts_app once it is mounted", () => {
+      writeFileSync(path.join(secretsDir, "database", "jts_app_user"), "jts_app\n");
+      writeFileSync(path.join(secretsDir, "database", "jts_app_password"), "app-password\n");
+
+      expect(getDBConfig()).toMatchObject({ user: "jts_app", password: "app-password" });
+    });
+
+    it("migrates as the owner jts even when the runtime user is mounted", () => {
+      writeFileSync(path.join(secretsDir, "database", "jts_app_user"), "jts_app\n");
+      writeFileSync(path.join(secretsDir, "database", "jts_app_password"), "app-password\n");
+
+      expect(getMigrationDBConfig()).toMatchObject({ user: "jts", password: "file-password" });
+    });
+
+    it("throws when the owner is not mounted for migrating", () => {
+      rmSync(path.join(secretsDir, "database", "jts_user"));
+
+      expect(() => getMigrationDBConfig()).toThrow("jts_user");
     });
 
     it("throws when a secret file is missing", () => {

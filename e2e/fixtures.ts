@@ -9,6 +9,7 @@ import { insertAllowedDomain } from "../app/adapters/users/allowed-domains.serve
 import { insertUser, magicLinkEmail } from "../app/adapters/users/users.server.ts";
 import type { AuthUser, NewUserSchema } from "../app/core/domain/user.ts";
 import { getDb } from "../app/database/database.ts";
+import { createOwnerDb } from "../app/database/migrate.ts";
 import type { Database } from "../app/database/types.ts";
 import { requireEnv } from "../app/lib/infra/env.ts";
 import { SYSTEM_ACTOR } from "../app/lib/infra/logging.ts";
@@ -327,7 +328,10 @@ function testClientAddress() {
   return `198.${18 + (host >> 16)}.${(host >> 8) & 255}.${host & 255}`;
 }
 
-export const test = base.extend<{ users: Users }, { db: Kysely<Database> }>({
+export const test = base.extend<
+  { users: Users },
+  { db: Kysely<Database>; ownerDb: Kysely<Database> }
+>({
   extraHTTPHeaders: async ({ extraHTTPHeaders }, use) => {
     await use({ ...extraHTTPHeaders, "X-Forwarded-For": testClientAddress() });
   },
@@ -347,6 +351,17 @@ export const test = base.extend<{ users: Users }, { db: Kysely<Database> }>({
     // oxlint-disable-next-line no-empty-pattern
     async ({}, use) => {
       const db = getDb();
+      await use(db);
+      await db.destroy();
+    },
+    { scope: "worker" },
+  ],
+  // As the owner jts, for specs that run a migration's steps themselves. The app and the other
+  // fixtures connect as the runtime user jts_app, which may not change the schema.
+  ownerDb: [
+    // oxlint-disable-next-line no-empty-pattern
+    async ({}, use) => {
+      const db = createOwnerDb();
       await use(db);
       await db.destroy();
     },

@@ -335,31 +335,35 @@ the prefix.
 
 [`.env.defaults`](.env.defaults) holds the local connection settings and matches `docker-compose.yml`. `pnpm dev`, `pnpm start` and `pnpm db:migrate` load it, plus an optional, git-ignored `.env.local` for overrides. A git-ignored `.env` is loaded last; `scripts/worktree-setup.sh` writes it (see "Parallel work with git worktrees").
 
-| Variable                             | Purpose                                                                                     |
-| ------------------------------------ | ------------------------------------------------------------------------------------------- |
-| `DATABASE_HOST`, `DATABASE_PORT`     | Server address                                                                              |
-| `DATABASE_NAME`                      | Database name                                                                               |
-| `DATABASE_USER`, `DATABASE_PASSWORD` | Credentials, injected locally (see below for deployed)                                      |
-| `DATABASE_SSL_MODE`                  | `verify-full` enables TLS, anything else disables it                                        |
-| `SMTP_HOST`, `SMTP_PORT`             | Mail server address                                                                         |
-| `SMTP_USER`, `SMTP_PASSWORD`         | Mail credentials, injected locally (see below for deployed)                                 |
-| `SMTP_REQUIRE_TLS`                   | `false` skips the STARTTLS requirement (local mock)                                         |
-| `IMAP_HOST`, `IMAP_PORT`             | Mailbox of `SMTP_USER` that the daily job reads the bounces from                            |
-| `IMAP_TLS`                           | `false` connects without TLS (local mock)                                                   |
-| `RABBITMQ_URI`                       | Broker URI with protocol, host, port and vhost (see below for deployed)                     |
-| `RABBITMQ_USER`, `RABBITMQ_PASSWORD` | Broker credentials, injected locally (see below for deployed)                               |
-| `SECRETS_FILE_PATH`                  | If set, credentials are read from files instead of env                                      |
-| `BASE_URL`                           | Canonical public origin without a trailing slash (local default: `http://localhost:3000`)   |
-| `BETTER_AUTH_SECRET`                 | Public local-only dummy by default; deployed signing secret mounted from the secret manager |
-| `LOG_LEVEL`                          | `debug`, `info` (default), `warn`, `error`, `fatal` or `silent`                             |
-| `PUBLIC_POSTHOG_API_KEY`             | PostHog project key (`phc_…`). Without it or the host, PostHog is off (ADR 15)              |
-| `PUBLIC_POSTHOG_API_HOST`            | Address PostHog events are sent to                                                          |
+| Variable                                                 | Purpose                                                                                     |
+| -------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `DATABASE_HOST`, `DATABASE_PORT`                         | Server address                                                                              |
+| `DATABASE_NAME`                                          | Database name                                                                               |
+| `DATABASE_USER`, `DATABASE_PASSWORD`                     | Runtime user `jts_app`, injected locally (see below for deployed)                           |
+| `DATABASE_MIGRATION_USER`, `DATABASE_MIGRATION_PASSWORD` | Owner `jts`, which runs the migrations, injected locally                                    |
+| `MIGRATE_ON_STARTUP`                                     | `false` when a job migrates before the rollout: the server and the admin scripts skip it    |
+| `DATABASE_SSL_MODE`                                      | `verify-full` enables TLS, anything else disables it                                        |
+| `SMTP_HOST`, `SMTP_PORT`                                 | Mail server address                                                                         |
+| `SMTP_USER`, `SMTP_PASSWORD`                             | Mail credentials, injected locally (see below for deployed)                                 |
+| `SMTP_REQUIRE_TLS`                                       | `false` skips the STARTTLS requirement (local mock)                                         |
+| `IMAP_HOST`, `IMAP_PORT`                                 | Mailbox of `SMTP_USER` that the daily job reads the bounces from                            |
+| `IMAP_TLS`                                               | `false` connects without TLS (local mock)                                                   |
+| `RABBITMQ_URI`                                           | Broker URI with protocol, host, port and vhost (see below for deployed)                     |
+| `RABBITMQ_USER`, `RABBITMQ_PASSWORD`                     | Broker credentials, injected locally (see below for deployed)                               |
+| `SECRETS_FILE_PATH`                                      | If set, credentials are read from files instead of env                                      |
+| `BASE_URL`                                               | Canonical public origin without a trailing slash (local default: `http://localhost:3000`)   |
+| `BETTER_AUTH_SECRET`                                     | Public local-only dummy by default; deployed signing secret mounted from the secret manager |
+| `LOG_LEVEL`                                              | `debug`, `info` (default), `warn`, `error`, `fatal` or `silent`                             |
+| `PUBLIC_POSTHOG_API_KEY`                                 | PostHog project key (`phc_…`). Without it or the host, PostHog is off (ADR 15)              |
+| `PUBLIC_POSTHOG_API_HOST`                                | Address PostHog events are sent to                                                          |
 
-In deployed environments the credentials are mounted from the secrets manager as `$SECRETS_FILE_PATH/database/jts_user` and `jts_password`, and the host, port and name come from the ConfigMap generated by the infra repo's Terraform. The SMTP credentials are mounted the same way as `$SECRETS_FILE_PATH/smtp/SMTP_USER` and `SMTP_PASSWORD`, while `SMTP_HOST`, `SMTP_PORT`, `IMAP_HOST` and `IMAP_PORT` come from the `smtp-config` ConfigMap in the staging and production overlays. Only the daily job reads IMAP, with the SMTP credentials. RabbitMQ credentials are mounted as `$SECRETS_FILE_PATH/rabbitmq/RABBITMQ_USER` and `RABBITMQ_PASSWORD`, together with `RABBITMQ_URI`, from the Secret `basisdienst-erv-versand-amqp-credentials`, which the Basisdienst: ERV Versand team creates in the staging and production namespaces and rotates every 30 days. The app reads the files on every connect, so a reconnect picks up new credentials.
+In deployed environments the credentials are mounted from the secrets manager as `$SECRETS_FILE_PATH/database/jts_app_user` and `jts_app_password` for the app, and `jts_user` and `jts_password` for the migrations. While `jts_app_user` is not mounted, the app connects as `jts`. The host, port and name come from the ConfigMap generated by the infra repo's Terraform. The SMTP credentials are mounted the same way as `$SECRETS_FILE_PATH/smtp/SMTP_USER` and `SMTP_PASSWORD`, while `SMTP_HOST`, `SMTP_PORT`, `IMAP_HOST` and `IMAP_PORT` come from the `smtp-config` ConfigMap in the staging and production overlays. Only the daily job reads IMAP, with the SMTP credentials. RabbitMQ credentials are mounted as `$SECRETS_FILE_PATH/rabbitmq/RABBITMQ_USER` and `RABBITMQ_PASSWORD`, together with `RABBITMQ_URI`, from the Secret `basisdienst-erv-versand-amqp-credentials`, which the Basisdienst: ERV Versand team creates in the staging and production namespaces and rotates every 30 days. The app reads the files on every connect, so a reconnect picks up new credentials.
 
 ### Migrations
 
-Migrations are Kysely migration files in `app/database/migrations`. They run automatically on startup (`pnpm dev`, `pnpm start` and the container), or manually with `pnpm db:migrate`. If the database is unreachable, the app does not start.
+Migrations are Kysely migration files in `app/database/migrations`. They run automatically on startup (`pnpm dev`, `pnpm start` and the container, unless `MIGRATE_ON_STARTUP=false`), or manually with `pnpm db:migrate`. If the database is unreachable, the app does not start.
+
+**Database users.** The migrations run as the owner `jts`, which may change the schema. The app connects as `jts_app`, which may only read and write data: migration [`0031`](app/database/migrations/0031-runtime-user.ts) grants it `select`, `insert`, `update` and `delete` on every table and sequence, by default also on those of later migrations, and keeps it away from the migrator's tables. On STACKIT, the infra repo's Terraform creates both users. Locally and in CI, `0031` creates `jts_app` with the password from `.env.defaults`. A migration that needs `jts_app` to reach a new kind of object, such as a function or a new schema, grants it there.
 
 **Every migration must work with the previous release.** A new pod migrates at startup while the pods of the previous release keep serving, and a rollback of the code does not roll back the schema. So a release may add tables, columns with a default or nullable columns, and constraints the old code already satisfies, but must not drop, rename or tighten anything the previous release still uses. Split such a change into steps that each ship in their own release (expand/contract). To rename a column, for example:
 
@@ -612,7 +616,7 @@ pnpm domain:add --domain example.com --court F-TEST
 
 `--court` is a code of GDS.Gerichte or `F-TEST` for Testgericht (see "Courts"). In the deployed
 container, run `node scripts/add-domain.ts --domain example.com --court F-TEST`. The command runs
-migrations and fails if the domain is already allowed or the court cannot be picked.
+migrations (unless `MIGRATE_ON_STARTUP=false`) and fails if the domain is already allowed or the court cannot be picked.
 
 ### Provision the first administrator
 
@@ -622,7 +626,7 @@ There are no default accounts. After starting the local database:
 pnpm user:create-admin --email admin@example.com --name "Administrator"
 ```
 
-The command runs migrations and creates an administrator, who manages people and domains. With
+The command runs migrations (unless `MIGRATE_ON_STARTUP=false`) and creates an administrator, who manages people and domains. With
 `--court`, a code of GDS.Gerichte or `F-TEST` for Testgericht, the administrator is also a judge at
 that court and can make Terminanfragen. It fails if the address already exists or the court cannot
 be picked. `--name` and `--court` are optional.
@@ -957,7 +961,8 @@ The container runs migrations on startup, so it needs the `DATABASE_*` variables
 docker run -p 3000:3000 \
   -e DATABASE_HOST=host.docker.internal -e DATABASE_PORT=5433 \
   -e DATABASE_NAME=a2j-justiz-termin-service \
-  -e DATABASE_USER=jts -e DATABASE_PASSWORD=jts \
+  -e DATABASE_USER=jts_app -e DATABASE_PASSWORD=jts_app \
+  -e DATABASE_MIGRATION_USER=jts -e DATABASE_MIGRATION_PASSWORD=jts \
   a2j-justiz-termin-service
 ```
 
