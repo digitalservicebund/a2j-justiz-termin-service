@@ -361,6 +361,16 @@ In deployed environments the credentials are mounted from the secrets manager as
 
 Migrations are Kysely migration files in `app/database/migrations`. They run automatically on startup (`pnpm dev`, `pnpm start` and the container), or manually with `pnpm db:migrate`. If the database is unreachable, the app does not start.
 
+**Every migration must work with the previous release.** A new pod migrates at startup while the pods of the previous release keep serving, and a rollback of the code does not roll back the schema. So a release may add tables, columns with a default or nullable columns, and constraints the old code already satisfies, but must not drop, rename or tighten anything the previous release still uses. Split such a change into steps that each ship in their own release (expand/contract). To rename a column, for example:
+
+1. **Expand:** add the new column, and write both columns while still reading the old one.
+2. **Migrate:** backfill the new column, then read it.
+3. **Contract:** in a later release, once no deployed code uses the old column, drop it.
+
+[`backward-compatible-migrations.test.ts`](app/database/backward-compatible-migrations.test.ts) fails when the `up` of a new migration drops, renames or tightens a column or table, or changes its type. A contract step is marked on the line of the change or the line above with `// contract:` and the release since which nothing uses the column. Migrations up to `0030` are older than the rule.
+
+Migrations run in one transaction on one connection with `lock_timeout` set to 5 seconds ([`migrate.ts`](app/database/migrate.ts)). A migration that would wait longer for a lock fails, and the pod restarts and tries again, instead of making every request to that table wait behind it. Keep migrations short: the pool's `statement_timeout` of 10 seconds applies to each statement too.
+
 The initial schema is split deliberately:
 
 - [`0001-auth.ts`](app/database/migrations/0001-auth.ts) uses Kysely's migration
