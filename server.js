@@ -2,7 +2,6 @@ import { createTerminus } from "@godaddy/terminus";
 import compression from "compression";
 import express from "express";
 
-import { migrateOnStartup } from "./app/database/migrate.ts";
 import { getPosthogConfig } from "./app/lib/analytics/config.ts";
 import { accessLog } from "./app/lib/infra/access-log.ts";
 import { limitRequestBody } from "./app/lib/infra/body-limit.ts";
@@ -28,8 +27,8 @@ process.on("unhandledRejection", (reason) => {
   process.exit(1);
 });
 
-// As the owner jts on its own connection, unless a job migrates before the rollout.
-await migrateOnStartup();
+// The server does not migrate: it connects as jts_app, which may not change the schema. Deployed,
+// a job migrates before the rollout; locally `pnpm dev` and the E2E run migrate first.
 
 const app = express();
 // Trust one hop (the Traefik ingress), which terminates TLS and forwards

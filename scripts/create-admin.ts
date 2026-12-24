@@ -3,7 +3,6 @@ import { parseArgs } from "node:util";
 import { insertUser } from "../app/adapters/users/users.server.ts";
 import { NewUserSchema, rolesFrom } from "../app/core/domain/user.ts";
 import { getDb } from "../app/database/database.ts";
-import { migrateOnStartup } from "../app/database/migrate.ts";
 import { CLI_ACTOR, log } from "../app/lib/infra/logging.ts";
 
 try {
@@ -24,7 +23,6 @@ try {
     name: values.name ?? "",
     roles: rolesFrom({ admin: true, courtCode }),
   });
-  await migrateOnStartup();
   const user = await insertUser(getDb(), CLI_ACTOR, { ...input, courtCode });
   log.info({ userId: user.id }, "administrator created; request a magic link on the login page");
 } catch (error) {

@@ -18,7 +18,7 @@ import { loggingMock } from "~tests/logging";
 
 vi.mock("../lib/infra/logging.ts", () => loggingMock());
 
-const { MIGRATION_LOCK_TIMEOUT, migrateOnStartup, migrateToLatest } = await import("./migrate.ts");
+const { MIGRATION_LOCK_TIMEOUT, migrateToLatest } = await import("./migrate.ts");
 
 // Answers every query with no rows and records its SQL with the connection it ran on.
 class RecordingDriver implements Driver {
@@ -109,28 +109,5 @@ describe("migrateToLatest", () => {
     const sqls = driver.queries.map((query) => query.sql);
     expect(sqls).toContain("rollback");
     expect(sqls.at(-1)).toBe("reset lock_timeout");
-  });
-});
-
-describe("migrateOnStartup", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
-  it("migrates as the owner by default", async () => {
-    // No database configured, so connecting as the owner is what fails.
-    vi.stubEnv("MIGRATE_ON_STARTUP", "");
-    vi.stubEnv("SECRETS_FILE_PATH", "");
-    vi.stubEnv("DATABASE_HOST", "");
-
-    await expect(migrateOnStartup()).rejects.toThrow('"DATABASE_HOST"');
-  });
-
-  it("does not connect when a job migrates before the rollout", async () => {
-    vi.stubEnv("MIGRATE_ON_STARTUP", "false");
-    vi.stubEnv("SECRETS_FILE_PATH", "");
-    vi.stubEnv("DATABASE_HOST", "");
-
-    await expect(migrateOnStartup()).resolves.toBeUndefined();
   });
 });

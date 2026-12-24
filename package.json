@@ -4,7 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "react-router build",
-    "dev": "NODE_ENV=development node --env-file=.env.defaults --env-file-if-exists=.env.local --env-file-if-exists=.env --conditions development server.js",
+    "dev": "pnpm db:migrate && NODE_ENV=development node --env-file=.env.defaults --env-file-if-exists=.env.local --env-file-if-exists=.env --conditions development server.js",
     "start": "node --env-file-if-exists=.env.defaults server.js",
     "db:migrate": "node --env-file=.env.defaults --env-file-if-exists=.env.local --env-file-if-exists=.env app/database/migrate.ts",
     "user:create-admin": "node --env-file=.env.defaults --env-file-if-exists=.env.local --env-file-if-exists=.env scripts/create-admin.ts",
