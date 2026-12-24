@@ -66,6 +66,8 @@ describe("getDBConfig", () => {
       mkdirSync(path.join(secretsDir, "database"));
       writeFileSync(path.join(secretsDir, "database", "jts_user"), "jts\n");
       writeFileSync(path.join(secretsDir, "database", "jts_password"), "file-password\n");
+      writeFileSync(path.join(secretsDir, "database", "jts_app_user"), "jts_app\n");
+      writeFileSync(path.join(secretsDir, "database", "jts_app_password"), "app-password\n");
       vi.stubEnv("SECRETS_FILE_PATH", secretsDir);
     });
 
@@ -73,24 +75,17 @@ describe("getDBConfig", () => {
       rmSync(secretsDir, { recursive: true });
     });
 
-    it("falls back to the owner jts while the runtime user is not mounted", () => {
-      expect(getDBConfig()).toMatchObject({
-        user: "jts",
-        password: "file-password",
-      });
-    });
-
-    it("connects as the runtime user jts_app once it is mounted", () => {
-      writeFileSync(path.join(secretsDir, "database", "jts_app_user"), "jts_app\n");
-      writeFileSync(path.join(secretsDir, "database", "jts_app_password"), "app-password\n");
-
+    it("connects as the runtime user jts_app", () => {
       expect(getDBConfig()).toMatchObject({ user: "jts_app", password: "app-password" });
     });
 
-    it("migrates as the owner jts even when the runtime user is mounted", () => {
-      writeFileSync(path.join(secretsDir, "database", "jts_app_user"), "jts_app\n");
-      writeFileSync(path.join(secretsDir, "database", "jts_app_password"), "app-password\n");
+    it("does not fall back to the owner jts when the runtime user is not mounted", () => {
+      rmSync(path.join(secretsDir, "database", "jts_app_user"));
 
+      expect(() => getDBConfig()).toThrow("jts_app_user");
+    });
+
+    it("migrates as the owner jts", () => {
       expect(getMigrationDBConfig()).toMatchObject({ user: "jts", password: "file-password" });
     });
 
@@ -101,9 +96,9 @@ describe("getDBConfig", () => {
     });
 
     it("throws when a secret file is missing", () => {
-      rmSync(path.join(secretsDir, "database", "jts_password"));
+      rmSync(path.join(secretsDir, "database", "jts_app_password"));
 
-      expect(() => getDBConfig()).toThrow("jts_password");
+      expect(() => getDBConfig()).toThrow("jts_app_password");
     });
   });
 });

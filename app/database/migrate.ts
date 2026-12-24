@@ -73,14 +73,6 @@ export async function migrateToLatest(
   }
 }
 
-// For the server and the admin scripts. Deployments that migrate in a separate job before the
-// rollout set MIGRATE_ON_STARTUP=false: their app containers have no owner credentials.
-export async function migrateOnStartup(): Promise<void> {
-  if (process.env.MIGRATE_ON_STARTUP !== "false") {
-    await migrateToLatest();
-  }
-}
-
 const isExecutedDirectly =
   process.argv[1] !== undefined && import.meta.url === pathToFileURL(process.argv[1]).href;
 

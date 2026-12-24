@@ -74,5 +74,7 @@ trap 'exit 130' INT
 trap 'exit 143' TERM
 
 compose up --detach --wait
+# As the owner jts, from the variables above; the server connects as jts_app and does not migrate.
+node app/database/migrate.ts
 pnpm build
 pnpm exec playwright test "$@"
