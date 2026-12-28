@@ -6,6 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { getDBConfig, getMigrationDBConfig } from "./config.ts";
 
+function passwordOf(config: ReturnType<typeof getDBConfig>): unknown {
+  return typeof config.password === "function" ? config.password() : config.password;
+}
+
 describe("getDBConfig", () => {
   beforeEach(() => {
     vi.stubEnv("DATABASE_HOST", "localhost");
@@ -22,14 +26,17 @@ describe("getDBConfig", () => {
   });
 
   it("reads the connection details and credentials from the environment", () => {
-    expect(getDBConfig()).toEqual({
+    const config = getDBConfig();
+
+    expect(config).toEqual({
       host: "localhost",
       port: 5433,
       user: "env-user",
-      password: "env-password",
+      password: expect.any(Function),
       database: "jts-db",
       ssl: false,
     });
+    expect(passwordOf(config)).toBe("env-password");
   });
 
   it("reads the migration credentials from their own variables", () => {
@@ -76,7 +83,24 @@ describe("getDBConfig", () => {
     });
 
     it("connects as the runtime user jts_app", () => {
-      expect(getDBConfig()).toMatchObject({ user: "jts_app", password: "app-password" });
+      const config = getDBConfig();
+
+      expect(config.user).toBe("jts_app");
+      expect(passwordOf(config)).toBe("app-password");
+    });
+
+    it("reads the password again for each new connection, so a rotated password needs no restart", () => {
+      const config = getDBConfig();
+      writeFileSync(path.join(secretsDir, "database", "jts_app_password"), "rotated-password\n");
+
+      expect(passwordOf(config)).toBe("rotated-password");
+    });
+
+    it("throws for a new connection when the password file disappears later", () => {
+      const config = getDBConfig();
+      rmSync(path.join(secretsDir, "database", "jts_app_password"));
+
+      expect(() => passwordOf(config)).toThrow("jts_app_password");
     });
 
     it("does not fall back to the owner jts when the runtime user is not mounted", () => {

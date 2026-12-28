@@ -14,12 +14,19 @@ function connection(): Omit<DBConfig, "user" | "password"> {
   };
 }
 
+// pg calls `password` for each new connection, so the pool picks up a rotated password without a
+// restart. Open connections stay logged in; Postgres does not end them when the password changes.
+function runtimePassword(): string {
+  return requireSecret("database", "jts_app_password", "DATABASE_PASSWORD");
+}
+
 // The runtime user jts_app, which may only read and write data (see "Database users" in the README).
 export function getDBConfig(): DBConfig {
+  runtimePassword(); // fail when creating the pool, not at the first query
   return {
     ...connection(),
     user: requireSecret("database", "jts_app_user", "DATABASE_USER"),
-    password: requireSecret("database", "jts_app_password", "DATABASE_PASSWORD"),
+    password: runtimePassword,
   };
 }
 
