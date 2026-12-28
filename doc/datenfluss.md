@@ -576,7 +576,7 @@ flowchart TB
     L5D[("CSP-Log (höchstens 100 pro Minute):<br>• Direktive (z. B. script-src)<br>• Blockierte Quelle: Origin und Pfad<br>einer fremden Seite (ohne Query),<br>sonst self, inline oder eval<br>• Routen-Muster der Seite (ohne Token)<br>Nicht: URL der Seite, Referrer, Code-Ausschnitt")]:::data
     L4["stdout → Loki"]
     L4D[("Nie im Log:<br>E-Mail-Adressen, Namen, SAFE-IDs,<br>Tokens, Links, Cookies, IP-Adressen")]:::data
-    LDB["Aufbewahrung: ?? Tage"]:::deletion
+    LDB["Aufbewahrung in Loki: 30 Tage,<br>danach gelöscht"]:::deletion
 
     L1 -.- L1D --> L4
     L2 -.- L2D --> L4
@@ -587,13 +587,29 @@ flowchart TB
 ```
 
 Die App schreibt die Logs als JSON nach stdout und verschickt sie nicht selbst (siehe Abschnitt
-„Logging“ im README). Bekannte Felder wie `email`, `token` oder `safeId` schwärzt
+„Logging“ im README). Die Plattform von DigitalService sammelt sie in Loki und bewahrt sie 30 Tage
+auf (Production Readiness Checklist der Plattform, „Log retention“). Das gilt auch für das Audit-Log. Bekannte Felder wie `email`, `token` oder `safeId` schwärzt
 `app/lib/infra/logging.ts` zusätzlich.
 
 Browser melden Verletzungen der Content Security Policy an `/verhandlungstermin-finder/csp-report`
 (siehe ADR 17). Die Meldung enthält die URL der Seite mit einem möglichen Token, den Referrer und
 einen Ausschnitt des blockierten Codes. Die App liest daraus nur die oben genannten Felder,
 protokolliert sie und verwirft die Meldung; gespeichert wird sie nicht.
+
+## Backups der Datenbank
+
+STACKIT sichert die Datenbank von Production und Staging jeden Tag um 03:00 UTC und zeichnet jede
+Änderung laufend auf. Jede Sicherung wird 32 Tage aufbewahrt. So lässt sich die Datenbank auf jede
+Minute der letzten 32 Tage zurücksetzen. Backups werden nur genutzt, um die Datenbank nach einem
+Schaden wiederherzustellen (Runbook im Infra-Repository, „Restore from a backup“).
+
+Was in der App gelöscht wird, bleibt deshalb bis zu 32 Tage in den Backups. Mit der geplanten
+automatischen Löschung 30 Tage nach der letzten Bearbeitung (siehe die TODOs oben) sind die Daten
+spätestens 62 Tage nach der letzten Bearbeitung auch aus den Backups verschwunden.
+
+Eine Wiederherstellung setzt die Datenbank auf einen früheren Zeitpunkt zurück. Was danach gelöscht
+wurde, ist dann wieder da. Das Runbook beschreibt, wie diese Löschungen anhand des Audit-Logs
+wiederholt werden.
 
 ## Offene Themen
 
@@ -608,8 +624,6 @@ Dokumentation erfolgt, sobald diese Themen implementiert sind.
 Diese Themen hängen davon ab, wo und wie die App betrieben wird. Sie stehen nicht im Code und werden
 deshalb hier nicht beschrieben.
 
-- **Backups der Datenbank:** Löschfristen sowie Aufbewahrungszeiten.
-- **Speicherdauer der Logs:** im Diagramm entsprechend als „?? Tage“ beschrieben.
 - **Logs vor der App:** Ingress, Load Balancer oder Webserver vor der App könnten weitere Daten wie z. B. IP-Adressen oder
   vollständige URLs mit Tokens loggen.
 - **Externe Dienste:** Mailserver, RabbitMQ und Basisdienst ERV Versand.
