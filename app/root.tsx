@@ -31,7 +31,7 @@ import { analyticsMiddleware } from "~/lib/analytics/request-context.server";
 import { usePosthog } from "~/lib/analytics/use-analytics";
 import { requireEnv } from "~/lib/infra/env";
 import { getSentryConfig } from "~/lib/infra/sentry";
-import { SENTRY_META_NAME } from "~/lib/infra/sentry.client";
+import { SENTRY_META_NAME } from "~/lib/infra/sentry-events";
 import { BASE_PATH } from "~/lib/web/base-path";
 import { useNonce } from "~/lib/web/csp-nonce";
 import { PAGE_TITLE, pageMeta } from "~/lib/web/page-meta";

@@ -1,7 +1,8 @@
 import * as Sentry from "@sentry/react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { readSentryConfig, SENTRY_META_NAME, startSentryInBrowser } from "./sentry.client.ts";
+import { SENTRY_META_NAME } from "./sentry-events.ts";
+import { readSentryConfig, startSentryInBrowser } from "./sentry.client.ts";
 
 vi.mock("@sentry/react-router", () => ({ init: vi.fn(), sentryOnError: vi.fn() }));
 
@@ -53,5 +54,23 @@ describe("startSentryInBrowser", () => {
         dataCollection: expect.objectContaining({ userInfo: false, cookies: false }),
       }),
     );
+  });
+});
+
+describe("*.client modules", () => {
+  // React Router empties *.client modules in the server build, so a value imported from one is
+  // undefined while the server renders. That hid the Sentry meta tag's name once.
+  it("are only imported by the client entry and tests", async () => {
+    const { readdir, readFile } = await import("node:fs/promises");
+    const files = (await readdir("app", { recursive: true })).filter(
+      (file) => /\.tsx?$/.test(file) && !/\.test\.tsx?$/.test(file) && file !== "entry.client.tsx",
+    );
+    const importers: string[] = [];
+    for (const file of files) {
+      const source = await readFile(`app/${file}`, "utf8");
+      if (/from "[^"]*\.client(\.tsx?)?"/.test(source)) importers.push(file);
+    }
+
+    expect(importers).toEqual([]);
   });
 });
