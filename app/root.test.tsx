@@ -8,7 +8,7 @@ import { consentCookieHeader } from "~/lib/analytics/consent.server";
 import { analyticsMiddleware } from "~/lib/analytics/request-context.server";
 import { PAGE_TITLE } from "~/lib/web/page-meta";
 
-import App, { ErrorBoundary, Layout, loader, middleware } from "./root";
+import App, { ErrorBoundary, Layout, links, loader, middleware } from "./root";
 
 vi.mock("~/adapters/session/session", () => ({ getSessionUser: vi.fn() }));
 vi.mock("~/lib/infra/env", () => ({ requireEnv: () => "http://localhost:3000" }));
@@ -103,6 +103,14 @@ describe("root layout head", () => {
       "light dark",
     );
     expect(document.querySelector('meta[name="text-scale"]')).toHaveAttribute("content", "scale");
+  });
+});
+
+describe("root links", () => {
+  it("fetches the web app manifest with credentials, so basic auth does not block it", () => {
+    expect(links()).toContainEqual(
+      expect.objectContaining({ rel: "manifest", crossOrigin: "use-credentials" }),
+    );
   });
 });
 

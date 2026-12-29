@@ -62,7 +62,9 @@ export const links: Route.LinksFunction = () => [
   { rel: "icon", href: `${BASE_PATH}/favicon.ico`, sizes: "48x48" },
   { rel: "icon", href: `${BASE_PATH}/favicon.svg`, type: "image/svg+xml" },
   { rel: "apple-touch-icon", href: `${BASE_PATH}/apple-touch-icon.png` },
-  { rel: "manifest", href: `${BASE_PATH}/site.webmanifest` },
+  // Browsers fetch the manifest without credentials unless asked to, so behind basic auth it
+  // would get a 401. With "use-credentials" the browser sends the basic-auth login along.
+  { rel: "manifest", href: `${BASE_PATH}/site.webmanifest`, crossOrigin: "use-credentials" },
   {
     rel: "preload",
     href: FiraSansRegular,
