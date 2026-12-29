@@ -1,4 +1,5 @@
 import type { Config } from "@react-router/dev/config";
+import { sentryOnBuildEnd } from "@sentry/react-router/vite";
 
 import { BASE_PATH } from "./app/lib/web/base-path.ts";
 
@@ -11,4 +12,8 @@ export default {
   // (Path=BASE_PATH), so client-side visits of the front page showed signed-in users as signed out.
   // server.js redirects the bare BASE_PATH to BASE_PATH/.
   basename: `${BASE_PATH}/`,
+  // Uploads the source maps to Sentry, where the build has the token (vite.config.ts, ADR 18).
+  buildEnd: async (args) => {
+    if (process.env.SENTRY_AUTH_TOKEN) await sentryOnBuildEnd(args);
+  },
 } satisfies Config;

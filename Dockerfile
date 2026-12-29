@@ -20,7 +20,10 @@ COPY public ./public
 # The daily job, built into build/server/daily.js next to the server (see vite.config.ts).
 COPY scripts/daily.ts ./scripts/daily.ts
 COPY tsconfig.json vite.config.ts react-router.config.ts ./
-RUN pnpm build
+# The build uploads its source maps to Sentry under this release, when CI passes the token as a
+# secret (ADR 18). Without the token it builds the same, without source maps.
+ARG COMMIT_SHA=unknown
+RUN --mount=type=secret,id=SENTRY_AUTH_TOKEN,env=SENTRY_AUTH_TOKEN COMMIT_SHA=$COMMIT_SHA pnpm build
 
 # Download and install production dependencies only
 FROM alpine-upgraded AS app-dependencies

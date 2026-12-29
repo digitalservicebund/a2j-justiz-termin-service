@@ -4,7 +4,7 @@ Date: 2026-11-27
 
 ## Status
 
-Proposed
+Superseded by [18. Structured logging and error tracking with Sentry](0018-structured-logging-and-error-tracking-with-sentry.md)
 
 ## Context
 

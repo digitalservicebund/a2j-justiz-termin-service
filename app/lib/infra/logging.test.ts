@@ -4,6 +4,9 @@ import { Writable } from "node:stream";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createLogger, log, logAudit, onAudit, serializeError, withLogContext } from "./logging.ts";
+import { reportLogLine } from "./sentry.ts";
+
+vi.mock("./sentry.ts", () => ({ reportLogLine: vi.fn() }));
 
 // A logger that writes into an array, one parsed object per line.
 function capture(level = "info") {
@@ -95,6 +98,30 @@ describe("createLogger", () => {
         cause: { type: "Error", message: "connection refused", code: "ECONNREFUSED" },
       },
     });
+  });
+});
+
+describe("error reports", () => {
+  afterEach(() => vi.mocked(reportLogLine).mockClear());
+
+  it("hands lines at error level and above to Sentry, with the request id of the context", () => {
+    const { logger } = capture();
+    const error = new Error("database down");
+
+    withLogContext({ requestId: "r1" }, () => logger.error({ err: error }, "save failed"));
+    logger.fatal({ err: error }, "crash");
+
+    expect(reportLogLine).toHaveBeenNthCalledWith(1, 50, [{ err: error }, "save failed"], "r1");
+    expect(reportLogLine).toHaveBeenNthCalledWith(2, 60, [{ err: error }, "crash"], undefined);
+  });
+
+  it("keeps warnings and lower levels to the log", () => {
+    const { logger } = capture("debug");
+
+    logger.warn("slow");
+    logger.info("saved");
+
+    expect(reportLogLine).not.toHaveBeenCalled();
   });
 });
 

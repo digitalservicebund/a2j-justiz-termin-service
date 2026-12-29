@@ -106,6 +106,7 @@ Log with `log` and `logAudit` from `app/lib/infra/logging.ts`, never with `conso
 
 - Keep the message constant and put ids into fields: `log.error({ err: error, appointmentId }, "ERV invitation not sent")`, not `` `… ${appointmentId}` ``.
 - Pass errors as `err`. Only that key gets the error serializer.
+- Every line at `error` or `fatal` also becomes a Sentry event (ADR 18). Log expected failures at `warn`, and don't call Sentry yourself.
 - Never log a request's path or URL: it can hold a token. The access log names the route pattern instead.
 - Log ids only. Never log e-mail addresses, names, SAFE-IDs, tokens, links, cookies or IP addresses, not even at `debug`.
 - Record what a user, administrator or the system did with `logAudit(event, { actorId, … })`. Add new event names to the `AuditEvent` type.

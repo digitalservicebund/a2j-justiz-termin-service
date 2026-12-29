@@ -1,7 +1,8 @@
 import { fileURLToPath } from "node:url";
 
 import { reactRouter } from "@react-router/dev/vite";
-import { defineConfig, type Plugin } from "vite";
+import { sentryReactRouter, type SentryReactRouterBuildOptions } from "@sentry/react-router/vite";
+import { defineConfig, type ConfigEnv, type Plugin } from "vite";
 import devtoolsJson from "vite-plugin-devtools-json";
 
 import { BASE_PATH } from "./app/lib/web/base-path.ts";
@@ -36,7 +37,25 @@ export const temporalPolyfillScript = {
   replacement: fileURLToPath(new URL("node_modules/temporal-polyfill/global.js", import.meta.url)),
 };
 
-export default defineConfig({
+// Uploads the source maps of the client and the server to Sentry, then deletes them from the build
+// (ADR 18). Only in CI, where SENTRY_AUTH_TOKEN is set as a build secret; every other build skips it.
+const sentryBuildOptions: SentryReactRouterBuildOptions | undefined = process.env.SENTRY_AUTH_TOKEN
+  ? {
+      org: "digitalservice",
+      project: "a2j-jts",
+      authToken: process.env.SENTRY_AUTH_TOKEN,
+      release: { name: process.env.COMMIT_SHA },
+      telemetry: false,
+      // Instruments server dependencies for tracing, which we don't use.
+      buildTimeInstrumentation: false,
+    }
+  : undefined;
+
+async function sentryPlugins(env: ConfigEnv): Promise<Plugin[]> {
+  return sentryBuildOptions ? sentryReactRouter(sentryBuildOptions, env) : [];
+}
+
+export default defineConfig(async (env) => ({
   base: `${BASE_PATH}/`,
   environments: {
     ssr: {
@@ -45,7 +64,7 @@ export default defineConfig({
       },
     },
   },
-  plugins: [reactRouter(), devtoolsJson(), dailyJobEntry()],
+  plugins: [reactRouter(), devtoolsJson(), dailyJobEntry(), ...(await sentryPlugins(env))],
   resolve: {
     tsconfigPaths: true,
     alias: [temporalPolyfillScript],
@@ -53,4 +72,4 @@ export default defineConfig({
   // Otherwise the dev server bundles the polyfill's "?url" import as a module without a default
   // export, the page fails to hydrate and stays without JavaScript.
   optimizeDeps: { exclude: ["temporal-polyfill-script?url"] },
-});
+}));

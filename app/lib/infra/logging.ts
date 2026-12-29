@@ -2,6 +2,9 @@ import { AsyncLocalStorage } from "node:async_hooks";
 
 import { pino, type DestinationStream, type Logger, type LoggerOptions } from "pino";
 
+import { scrubEmails, SENSITIVE_KEYS } from "./redact.ts";
+import { reportLogLine } from "./sentry.ts";
+
 // Structured logging: one JSON object per line on stdout, which the platform's Loki collects.
 // Messages are constant; identifiers go into fields (`log.info({ appointmentId }, "…")`).
 // Logs hold opaque ids only: no e-mail addresses, names, SAFE-IDs, tokens, links or IP addresses.
@@ -21,35 +24,19 @@ export function withLogContext<T>(context: LogContext, run: () => T): T {
   return contextStorage.run(context, run);
 }
 
-// Keys whose values are personal data or secrets, wherever a caller passes them by mistake.
-const SENSITIVE_KEYS = [
-  "email",
-  "safeId",
-  "token",
-  "password",
-  "authorization",
-  "cookie",
-  "url",
-  "surveyUrl",
-];
-
-// Error messages of mail servers and databases can quote the address they rejected.
-// Its domain must end in letters, so package paths in stacks (pino@10.4.0/lib/x.js) stay.
-const EMAIL = /[\w.+-]+@[a-z\d-]+(?:\.[a-z\d-]+)*\.[a-z]{2,}(?![\w-])/gi;
-const scrub = (text: string) => text.replaceAll(EMAIL, "[email]");
-
 const MAX_CAUSE_DEPTH = 5;
+const ERROR_LEVEL = pino.levels.values.error;
 
 // Only the parts of an error that say what went wrong. Other own properties are left out: mail and
 // database errors carry recipients, envelopes and row details there.
 export function serializeError(value: unknown, depth = 0): unknown {
-  if (!(value instanceof Error)) return scrub(String(value));
+  if (!(value instanceof Error)) return scrubEmails(String(value));
   const { code } = value as { code?: unknown };
   return {
     type: value.name,
-    message: scrub(value.message),
+    message: scrubEmails(value.message),
     ...(typeof code === "string" || typeof code === "number" ? { code } : {}),
-    ...(value.stack ? { stack: scrub(value.stack) } : {}),
+    ...(value.stack ? { stack: scrubEmails(value.stack) } : {}),
     ...(value.cause !== undefined && depth < MAX_CAUSE_DEPTH
       ? { cause: serializeError(value.cause, depth + 1) }
       : {}),
@@ -69,6 +56,13 @@ function loggerOptions(level: string): LoggerOptions {
       return context ? { requestId: context.requestId } : {};
     },
     serializers: { err: serializeError },
+    // Every line at error level or above goes to Sentry too, if it is configured (ADR 18).
+    hooks: {
+      logMethod(args, method, level) {
+        if (level >= ERROR_LEVEL) reportLogLine(level, args, contextStorage.getStore()?.requestId);
+        method.apply(this, args);
+      },
+    },
     redact: {
       paths: SENSITIVE_KEYS.flatMap((key) => [key, `*.${key}`]),
       censor: "[redacted]",

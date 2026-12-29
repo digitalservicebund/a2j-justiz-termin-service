@@ -106,6 +106,39 @@ describe("root layout head", () => {
   });
 });
 
+describe("root layout Sentry", () => {
+  const sentryConfig = {
+    dsn: "https://key@o1.ingest.example.com/42",
+    environment: "staging",
+    release: "abc",
+  };
+
+  function renderRootLayout(config: typeof sentryConfig | null) {
+    const Stub = createRoutesStub([
+      {
+        id: "root",
+        path: "/",
+        loader: () => ({ sentryConfig: config }),
+        Component: () => <Layout>content</Layout>,
+      },
+    ]);
+    render(<Stub />);
+  }
+
+  it("hands the Sentry configuration to entry.client in a meta tag", async () => {
+    renderRootLayout(sentryConfig);
+    await screen.findByText("content");
+    const content = document.querySelector('meta[name="jts-sentry"]')?.getAttribute("content");
+    expect(JSON.parse(content!)).toEqual(sentryConfig);
+  });
+
+  it("writes no meta tag when Sentry is off", async () => {
+    renderRootLayout(null);
+    await screen.findByText("content");
+    expect(document.querySelector('meta[name="jts-sentry"]')).toBeNull();
+  });
+});
+
 describe("root links", () => {
   it("fetches the web app manifest with credentials, so basic auth does not block it", () => {
     expect(links()).toContainEqual(
@@ -164,6 +197,19 @@ describe("root loader for analytics", () => {
     const cookie = (await consentCookieHeader(consent)).split(";")[0];
 
     expect(await load(cookie)).toMatchObject({ analyticsConsent: consent });
+  });
+
+  it("turns Sentry off in the browser when it is not configured", async () => {
+    expect(await load()).toMatchObject({ sentryConfig: null });
+  });
+
+  it("passes the Sentry configuration to the browser", async () => {
+    vi.stubEnv("PUBLIC_SENTRY_DSN", "https://key@o1.ingest.example.com/42");
+    vi.stubEnv("DEPLOYMENT_ENVIRONMENT", "staging");
+
+    expect(await load()).toMatchObject({
+      sentryConfig: { dsn: "https://key@o1.ingest.example.com/42", environment: "staging" },
+    });
   });
 
   it("turns PostHog off in the browser when it is not configured", async () => {

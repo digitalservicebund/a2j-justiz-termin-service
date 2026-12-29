@@ -14,6 +14,7 @@ import {
   useLoaderData,
   useMatches,
   useRouteError,
+  useRouteLoaderData,
 } from "react-router";
 import temporalPolyfill from "temporal-polyfill-script?url";
 
@@ -29,6 +30,8 @@ import { getConsent } from "~/lib/analytics/consent.server";
 import { analyticsMiddleware } from "~/lib/analytics/request-context.server";
 import { usePosthog } from "~/lib/analytics/use-analytics";
 import { requireEnv } from "~/lib/infra/env";
+import { getSentryConfig } from "~/lib/infra/sentry";
+import { SENTRY_META_NAME } from "~/lib/infra/sentry.client";
 import { BASE_PATH } from "~/lib/web/base-path";
 import { useNonce } from "~/lib/web/csp-nonce";
 import { PAGE_TITLE, pageMeta } from "~/lib/web/page-meta";
@@ -43,7 +46,7 @@ export const middleware: Route.MiddlewareFunction[] = [analyticsMiddleware];
 // The user is loaded here so that the header shows it on every page while signed in. Its pilot
 // features too, so that any component can ask for them with usePilotFeature(). They are the same
 // for everyone. The answer to the cookie banner too, which is shown until the person answers, and
-// what PostHog needs to start in the browser, or null when it is off.
+// what PostHog needs to start in the browser, or null when it is off. The same for Sentry.
 export async function loader({ request }: Route.LoaderArgs) {
   const user = await getSessionUser(request);
   return {
@@ -52,6 +55,7 @@ export async function loader({ request }: Route.LoaderArgs) {
     pilotFeatures: enabledPilotFeatures(),
     analyticsConsent: await getConsent(request),
     posthogConfig: getPosthogConfig(),
+    sentryConfig: getSentryConfig(),
   };
 }
 
@@ -90,6 +94,7 @@ export function Layout({ children }: Readonly<{ children: ReactNode }>) {
   const nonce = useNonce();
   const error = useRouteError();
   const notFound = isRouteErrorResponse(error) && error.status === 404;
+  const sentryConfig = useRouteLoaderData<typeof loader>("root")?.sentryConfig;
   return (
     <html lang="de">
       <head>
@@ -101,6 +106,8 @@ export function Layout({ children }: Readonly<{ children: ReactNode }>) {
         {/* Text follows the text size set in the operating system, on phones too. KERN sizes text
             in rem, so it scales with it. */}
         <meta name="text-scale" content="scale" />
+        {/* Read by entry.client before the page hydrates (ADR 18). */}
+        {sentryConfig && <meta name={SENTRY_META_NAME} content={JSON.stringify(sentryConfig)} />}
         <Meta />
         <Links />
         <title>{notFound ? NOT_FOUND_TITLE : PAGE_TITLE}</title>

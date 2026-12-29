@@ -24,6 +24,8 @@ export function createNonce(): string {
 export type SecurityHeaderOptions = {
   // The address PostHog sends events to, when PostHog is configured (getPosthogConfig()).
   posthogHost?: string;
+  // The DSN of Sentry, when Sentry is configured (getSentryConfig()). Browsers send errors to its origin.
+  sentryDsn?: string;
   // Without the CSP: Vite's development server injects scripts without a nonce.
   contentSecurityPolicy?: boolean;
 };
@@ -33,9 +35,12 @@ export type SecurityHeaderOptions = {
 // (app/app.ts) and writes on every script it renders.
 export function securityHeaders({
   posthogHost,
+  sentryDsn,
   contentSecurityPolicy = true,
 }: SecurityHeaderOptions = {}) {
-  const posthogOrigin = posthogHost ? new URL(posthogHost).origin : undefined;
+  const connectOrigins = [posthogHost, sentryDsn].flatMap((url) =>
+    url ? [new URL(url).origin] : [],
+  );
   const headers = helmet({
     contentSecurityPolicy: contentSecurityPolicy && {
       useDefaults: false,
@@ -50,7 +55,7 @@ export function securityHeaders({
         // KERN draws its icons with data: URLs in its CSS.
         "img-src": ["'self'", "data:"],
         "font-src": ["'self'"],
-        "connect-src": posthogOrigin ? ["'self'", posthogOrigin] : ["'self'"],
+        "connect-src": ["'self'", ...connectOrigins],
         "form-action": ["'self'"],
         "frame-ancestors": ["'none'"],
         "object-src": ["'none'"],
