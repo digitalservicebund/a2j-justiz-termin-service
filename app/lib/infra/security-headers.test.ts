@@ -89,6 +89,18 @@ describe("securityHeaders", () => {
     ).toEqual(["'self'", "https://ph.example.com"]);
   });
 
+  it("lets the browser reach Sentry's ingest origin when Sentry is configured", async () => {
+    const response = await responseWith({
+      posthogHost: "https://ph.example.com/ingest",
+      sentryDsn: "https://key@o1.ingest.example.com/42",
+    });
+    expect(directives(response.headers.get("content-security-policy")).get("connect-src")).toEqual([
+      "'self'",
+      "https://ph.example.com",
+      "https://o1.ingest.example.com",
+    ]);
+  });
+
   it("leaves out the CSP and its report endpoint when asked to, for Vite in development", async () => {
     const { headers, nonce } = await responseWith({ contentSecurityPolicy: false });
     expect(headers.get("content-security-policy")).toBeNull();

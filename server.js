@@ -9,6 +9,7 @@ import { cspReportHandler } from "./app/lib/infra/csp-report.ts";
 import { log } from "./app/lib/infra/logging.ts";
 import { requestContext } from "./app/lib/infra/request-context.ts";
 import { securityHeaders } from "./app/lib/infra/security-headers.ts";
+import { flushSentry, getSentryConfig, startSentry } from "./app/lib/infra/sentry.ts";
 import { SHUTDOWN_DELAY_MS, shutdownOptions } from "./app/lib/infra/shutdown.ts";
 import { BASE_PATH } from "./app/lib/web/base-path.ts";
 
@@ -17,13 +18,19 @@ const BUILD_PATH = "./build/server/index.js";
 const DEVELOPMENT = process.env.NODE_ENV === "development";
 const PORT = Number.parseInt(process.env.PORT || "3000");
 
-// Log what nothing else caught, then exit: Kubernetes restarts the pod in a known state.
-process.on("uncaughtException", (error) => {
+// Errors go to Sentry from here on, if it is configured: every line logged as an error (ADR 18).
+startSentry();
+
+// Log what nothing else caught, then exit: Kubernetes restarts the pod in a known state. The log
+// line goes to Sentry, which needs a moment to send it.
+process.on("uncaughtException", async (error) => {
   log.fatal({ err: error }, "uncaught exception");
+  await flushSentry();
   process.exit(1);
 });
-process.on("unhandledRejection", (reason) => {
+process.on("unhandledRejection", async (reason) => {
   log.fatal({ err: reason }, "unhandled promise rejection");
+  await flushSentry();
   process.exit(1);
 });
 
@@ -44,6 +51,7 @@ app.disable("x-powered-by");
 app.use(
   securityHeaders({
     posthogHost: getPosthogConfig()?.apiHost,
+    sentryDsn: getSentryConfig()?.dsn,
     contentSecurityPolicy: !DEVELOPMENT,
   }),
 );
@@ -120,7 +128,10 @@ const server = app.listen(PORT, () => {
 createTerminus(
   server,
   shutdownOptions({
-    closeConnections: () => closeConnections(),
+    closeConnections: async () => {
+      await closeConnections();
+      await flushSentry();
+    },
     delayMs: DEVELOPMENT ? 0 : SHUTDOWN_DELAY_MS,
   }),
 );

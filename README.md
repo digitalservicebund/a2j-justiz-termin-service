@@ -825,12 +825,23 @@ The app writes one JSON object per line to stdout with [pino](https://getpino.io
 
 Use `log` and `logAudit` from `app/lib/infra/logging.ts`; oxlint rejects `console`.
 
+### Error tracking with Sentry
+
+Errors also go to the Sentry project [`a2j-jts`](https://digitalservice.sentry.io/projects/a2j-jts/), when `PUBLIC_SENTRY_DSN` is set (staging and production, in the infra repository). See [ADR 18](doc/adr/0018-structured-logging-and-error-tracking-with-sentry.md).
+
+- **Server and daily job:** every line logged at `error` or `fatal` becomes a Sentry event, with its `requestId` as a tag. Don't call Sentry yourself: log the error. Expected failures belong at `warn`, which stays in Loki only.
+- **Browser:** errors are reported from `app/entry.client.tsx`, for everyone.
+- **Daily job:** the Cron Monitor `jts-daily` warns when a run fails or none starts. Its schedule is in `scripts/daily.ts` and must match the CronJob.
+- **Personal data:** Sentry gets the same as the logs. `app/lib/infra/sentry-events.ts` scrubs URLs with the PostHog route rules and removes e-mail addresses before an event is sent.
+- **Source maps:** CI uploads them when it builds the image (`SENTRY_AUTH_TOKEN`, a GitHub Actions secret).
+- **Locally:** Sentry is off. To try it, set `PUBLIC_SENTRY_DSN` in `.env`.
+
 ## Security headers
 
 `server.js` sends security headers on every response with [Helmet](https://helmetjs.github.io/), configured in [`app/lib/infra/security-headers.ts`](app/lib/infra/security-headers.ts). See [ADR 17](doc/adr/0017-send-security-headers-and-a-strict-content-security-policy.md) for what each one does and why.
 
 - **Content Security Policy:** scripts and `<style>` elements run only with the nonce of the response, everything else loads only from the app itself. React Router's scripts, the Temporal polyfill in `root.tsx` and react-select's styles get the nonce; new inline `<script>` or `<style>` elements need it too (`useNonce()` from `app/lib/web/csp-nonce.tsx`). Style attributes (`style={{…}}`) are blocked: use CSS classes. Code that calls `eval` or `new Function` is blocked.
-- **A new third party:** a script, API, font or image from another host is blocked until you add its origin to the matching directive in `security-headers.ts` (`connect-src` for requests, `img-src` for images, …), the way the PostHog host is added to `connect-src`. Add a test to `security-headers.test.ts`.
+- **A new third party:** a script, API, font or image from another host is blocked until you add its origin to the matching directive in `security-headers.ts` (`connect-src` for requests, `img-src` for images, …), the way the PostHog host and Sentry's ingest origin are added to `connect-src`. Add a test to `security-headers.test.ts`.
 - **Reports:** browsers report blocked content to `POST /verhandlungstermin-finder/csp-report`, which logs a `CSP violation` warning with the `directive`, what was `blocked` and the `route` of the page: `{app="…"} | json | msg="CSP violation"`. Reports from browser extensions are expected noise.
 - **Development:** `pnpm dev` sends no CSP, because Vite injects scripts without a nonce. `pnpm test:e2e` runs the production build with the CSP, and `e2e/security-headers.spec.ts` fails on any violation.
 

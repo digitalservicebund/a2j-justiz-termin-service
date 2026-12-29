@@ -160,6 +160,9 @@ jobs:
           build-args: |
             COMMIT_SHA=${{ github.sha }}
             APK_UPGRADE_DATE=${{ steps.apk-upgrade-date.outputs.date }}
+          # Uploads the source maps to Sentry (ADR 18). Not set for pull requests from forks.
+          secrets: |
+            SENTRY_AUTH_TOKEN=${{ secrets.SENTRY_AUTH_TOKEN }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
