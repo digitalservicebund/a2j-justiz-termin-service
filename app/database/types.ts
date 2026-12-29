@@ -205,6 +205,8 @@ type UserTable = DefaultTimestamps & {
   court_code: string | null;
   // The secret in the URL of the user's calendar feed. The database generates it.
   calendar_token: Generated<string>;
+  // Better Auth's two-factor plugin: true once the user confirmed a TOTP code (migration 0032).
+  twoFactorEnabled: Generated<boolean | null>;
 };
 
 export type Database = {
@@ -216,6 +218,20 @@ export type Database = {
     expiresAt: Date;
     ipAddress: string | null;
     userAgent: string | null;
+    // When this session last proved the second factor of an administrator (ADR 19).
+    second_factor_verified_at: Date | null;
+  };
+  // The TOTP secret of an administrator, from Better Auth's two-factor plugin (migration 0032). The
+  // plugin encrypts the secret and the backup codes with BETTER_AUTH_SECRET; the app shows no backup
+  // codes. failedVerificationCount and lockedUntil count wrong codes in the administration.
+  twoFactor: {
+    id: string;
+    secret: string;
+    backupCodes: string;
+    userId: string;
+    verified: Generated<boolean | null>;
+    failedVerificationCount: Generated<number | null>;
+    lockedUntil: Date | null;
   };
   account: Timestamps & {
     id: string;

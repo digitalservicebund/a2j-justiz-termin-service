@@ -14,6 +14,7 @@ import type { Database } from "../app/database/types.ts";
 import { requireEnv } from "../app/lib/infra/env.ts";
 import { SYSTEM_ACTOR } from "../app/lib/infra/logging.ts";
 import { AUTH_BASE_PATH, BASE_PATH } from "../app/lib/web/base-path.ts";
+import { totp } from "./totp.ts";
 
 export { BASE_PATH };
 // Where the app is served, to compare with absolute URLs, e.g. `${baseURL}/overview`.
@@ -292,12 +293,43 @@ export async function pickCourt(page: Page, search: string, court: string, label
 // The answer to every valid address on the start page, whether a link went out or not.
 export const LINK_REQUESTED = "Wenn Ihre E‑Mail-Adresse freigeschaltet ist, erhalten Sie in Kürze";
 
+// The TOTP secrets of the administrators that set up their second factor, by address, as their
+// authenticator app would keep them.
+const secondFactorSecrets = new Map<string, string>();
+
+export function secondFactorSecret(email: string): string | undefined {
+  return secondFactorSecrets.get(email);
+}
+
+// Opens the administration and proves the second factor (ADR 19): sets it up with the secret the
+// setup page shows if the administrator has none yet, else enters a code. Ends on the
+// administration.
+export async function passSecondFactor(page: Page, user: AuthUser) {
+  await page.goto(`${BASE_PATH}/admin`);
+  const setup = page.getByRole("heading", {
+    level: 1,
+    name: "Richten Sie einen zweiten Faktor ein",
+  });
+  const code = page.getByRole("heading", { level: 1, name: "Bestätigen Sie Ihre Anmeldung" });
+  await expect(setup.or(code)).toBeVisible();
+  if (await setup.isVisible()) {
+    const secret = (await page.locator(".second-factor__secret").textContent()) ?? "";
+    secondFactorSecrets.set(user.email, secret.replace(/\s/g, ""));
+  }
+  const secret = secondFactorSecrets.get(user.email);
+  expect(secret, "the secret of the administrator's second factor is known").toBeTruthy();
+  await page.getByRole("textbox", { name: "Code" }).fill(totp(secret!));
+  await page.getByRole("button", { name: /^(Einrichten|Bestätigen)$/ }).click();
+  await expect(page).toHaveURL(`${baseURL}/admin`);
+}
+
 // Signs the user in and lands on the overview, or with `landing` on another page, such as the setup
-// (Einrichtung) of a judge who has not finished it.
+// (Einrichtung) of a judge who has not finished it. An administrator also proves the second factor
+// on the way, unless the test passes `secondFactor: false`.
 export async function signIn(
   page: Page,
   user: AuthUser,
-  options: { uppercase?: boolean; landing?: string } = {},
+  options: { uppercase?: boolean; landing?: string; secondFactor?: boolean } = {},
 ) {
   const mailsBefore = (await messages(page.request, user.email)).length;
   await page.goto(`${BASE_PATH}/`);
@@ -308,6 +340,10 @@ export async function signIn(
   await expect(page.getByRole("status")).toContainText(LINK_REQUESTED);
   const link = await readMagicLink(page.request, user.email, mailsBefore);
   await page.goto(link);
+  if (user.roles.includes("admin") && options.secondFactor !== false) {
+    await passSecondFactor(page, user);
+    await page.goto(`${BASE_PATH}${options.landing ?? "/overview"}`);
+  }
   await expect(page).toHaveURL(`${baseURL}${options.landing ?? "/overview"}`);
   await expect(page.getByRole("banner").getByText(user.email)).toBeVisible();
   return link;

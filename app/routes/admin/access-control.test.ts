@@ -26,6 +26,10 @@ vi.mock("~/adapters/users/allowed-domains.server", () => ({
   AllowedDomainError: class AllowedDomainError extends Error {},
   DuplicateDomainError: class DuplicateDomainError extends Error {},
 }));
+vi.mock("~/adapters/session/second-factor-store.server", () => ({
+  hasSecondFactor: vi.fn(),
+  resetSecondFactor: vi.fn(),
+}));
 vi.mock("~/database/database", () => ({ getDb: () => ({}) }));
 
 const user = (roles: Array<"admin" | "richter">) => ({

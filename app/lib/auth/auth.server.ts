@@ -1,5 +1,5 @@
 import { betterAuth } from "better-auth";
-import { magicLink } from "better-auth/plugins";
+import { magicLink, twoFactor } from "better-auth/plugins";
 
 import { signupCourtOf } from "../../adapters/users/allowed-domains.server.ts";
 import {
@@ -27,6 +27,19 @@ export const MAGIC_LINK_CLICKS_PER_IP = { window: 60, max: 20 };
 // The error a clicked link brings to the start page when the clicks per IP address ran out.
 export const RATE_LIMITED_ERROR = "RATE_LIMITED";
 
+// The second factor of administrators (ADR 19): TOTP from Better Auth's two-factor plugin. Users
+// sign in with a magic link and have no password, so the plugin asks for none. The administration
+// calls the plugin on the server (second-factor.server.ts); its HTTP endpoints are switched off
+// below, because a session from a magic link alone could otherwise remove the factor through them.
+function createTwoFactorPlugin() {
+  return twoFactor({ allowPasswordless: true, issuer: "Justiz Termin Service" });
+}
+
+// The paths of the plugin's endpoints, relative to Better Auth's base path.
+function twoFactorPaths(): string[] {
+  return Object.values(createTwoFactorPlugin().endpoints).map((endpoint) => endpoint.path);
+}
+
 function createAuth() {
   return betterAuth({
     appName: "Justiz Termin Service",
@@ -38,6 +51,7 @@ function createAuth() {
       defaultCookieAttributes: { path: BASE_PATH },
     },
     secret: getAuthSecret(),
+    disabledPaths: twoFactorPaths(),
     database: { db: getDb(), type: "postgres" },
     user: {
       additionalFields: {
@@ -67,7 +81,10 @@ function createAuth() {
       // Sign-in and sign-out for the audit trail. Every session is created by a verified magic link.
       session: {
         create: {
-          async after(session) {
+          async after(session, context) {
+            // The two-factor plugin replaces the session when an administrator confirms their
+            // first code. That is no sign-in.
+            if (context?.path?.startsWith("/two-factor/")) return;
             logAudit("auth.signed-in", { actorId: session.userId });
           },
         },
@@ -114,6 +131,7 @@ function createAuth() {
       },
     },
     plugins: [
+      createTwoFactorPlugin(),
       magicLink({
         expiresIn: 300,
         storeToken: "hashed",

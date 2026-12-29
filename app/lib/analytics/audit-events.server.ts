@@ -12,6 +12,10 @@ const SENT_FIELDS: Record<AuditEvent, readonly string[]> = {
   "auth.sign-in-failed": ["reason"], // see SIGN_IN_ERRORS
   "auth.signed-out": [],
   "auth.access-denied": ["requiredRole"],
+  "auth.second-factor-enrolled": [],
+  "auth.second-factor-verified": [],
+  "auth.second-factor-failed": ["reason"], // "invalid" or "locked"
+  "auth.second-factor-reset": ["reason"], // "admin", "role-removed" or "cli"
   "appointment.created": [],
   "appointment.published": [],
   "appointment.confirmed": [],

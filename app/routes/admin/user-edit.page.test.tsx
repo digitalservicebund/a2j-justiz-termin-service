@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { hasSecondFactor, resetSecondFactor } from "~/adapters/session/second-factor-store.server";
 import { requireAdmin } from "~/adapters/session/session";
 import { findUser, updateUser } from "~/adapters/users/users.server";
 
@@ -13,6 +14,10 @@ vi.mock("~/adapters/users/users.server", () => ({
   findUser: vi.fn(),
   updateUser: vi.fn(),
   UserManagementError: class UserManagementError extends Error {},
+}));
+vi.mock("~/adapters/session/second-factor-store.server", () => ({
+  hasSecondFactor: vi.fn(),
+  resetSecondFactor: vi.fn(),
 }));
 vi.mock("~/database/database", () => ({ getDb: () => ({}) }));
 
@@ -125,5 +130,41 @@ describe("the page that edits a person", () => {
     ).toBeVisible();
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(updateUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("the second factor on the page of another administrator", () => {
+  const otherAdmin = { ...judge, id: "u2", roles: ["admin" as const], courtCode: null };
+
+  it("resets a factor that is set up", async () => {
+    vi.mocked(findUser).mockResolvedValue(otherAdmin);
+    vi.mocked(hasSecondFactor).mockResolvedValue(true);
+    renderAt("u2");
+    const user = userEvent.setup();
+
+    await heading();
+    const section = screen.getByRole("region", { name: "Zweiter Faktor" });
+    expect(within(section).getByText(/^Eingerichtet\./)).toBeVisible();
+    vi.mocked(hasSecondFactor).mockResolvedValue(false);
+    await user.click(within(section).getByRole("button", { name: "Zweiten Faktor zurücksetzen" }));
+
+    expect(await within(section).findByText(/^Noch nicht eingerichtet\./)).toBeVisible();
+    expect(resetSecondFactor).toHaveBeenCalledWith({}, "admin-1", "u2", "admin");
+  });
+
+  it("offers no reset before the factor is set up", async () => {
+    vi.mocked(findUser).mockResolvedValue(otherAdmin);
+    vi.mocked(hasSecondFactor).mockResolvedValue(false);
+    renderAt("u2");
+
+    await heading();
+    const section = screen.getByRole("region", { name: "Zweiter Faktor" });
+    expect(within(section).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("does not show it for judges", async () => {
+    renderAt("u1");
+    await heading();
+    expect(screen.queryByRole("region", { name: "Zweiter Faktor" })).not.toBeInTheDocument();
   });
 });

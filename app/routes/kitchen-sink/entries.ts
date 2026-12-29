@@ -2,6 +2,10 @@ import { cookieBannerEntry } from "~/components/shared/CookieBanner.kitchen-sink
 import { notFoundEntry } from "~/components/shared/NotFoundPage.kitchen-sink";
 import { adminEntry } from "~/routes/admin/admin.kitchen-sink";
 import { newDomainEntry } from "~/routes/admin/domain-new.kitchen-sink";
+import {
+  secondFactorEntry,
+  secondFactorSetupEntry,
+} from "~/routes/admin/second-factor.kitchen-sink";
 import { editUserEntry } from "~/routes/admin/user-edit.kitchen-sink";
 import { newUserEntry } from "~/routes/admin/user-new.kitchen-sink";
 import { agendaEntry } from "~/routes/calendar/agenda.kitchen-sink";
@@ -78,6 +82,8 @@ export const kitchenSinkEntries: readonly KitchenSinkEntry[] = [
   newUserEntry,
   editUserEntry,
   newDomainEntry,
+  secondFactorSetupEntry,
+  secondFactorEntry,
   cookieSettingsEntry,
   cookieBannerEntry,
   notFoundEntry,

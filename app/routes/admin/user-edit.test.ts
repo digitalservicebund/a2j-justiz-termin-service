@@ -2,16 +2,21 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { callAction, callLoader } from "~tests/route";
 
+import { hasSecondFactor, resetSecondFactor } from "~/adapters/session/second-factor-store.server";
 import { requireAdmin } from "~/adapters/session/session";
 import { findUser, updateUser, UserManagementError } from "~/adapters/users/users.server";
 
-import { action, loader } from "./user-edit";
+import { action, loader, RESET_SECOND_FACTOR_FIELD } from "./user-edit";
 
 vi.mock("~/adapters/session/session", () => ({ requireAdmin: vi.fn() }));
 vi.mock("~/adapters/users/users.server", () => ({
   findUser: vi.fn(),
   updateUser: vi.fn(),
   UserManagementError: class UserManagementError extends Error {},
+}));
+vi.mock("~/adapters/session/second-factor-store.server", () => ({
+  hasSecondFactor: vi.fn(),
+  resetSecondFactor: vi.fn(),
 }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ name: "db" }) }));
 
@@ -178,5 +183,43 @@ describe("saving a person", () => {
       status: 400,
       data: { errors: { court: "Benutzer nicht gefunden." } },
     });
+  });
+});
+
+describe("the second factor of another administrator", () => {
+  const otherAdmin = { ...judge, id: "u2", roles: ["admin"], courtCode: null };
+
+  it("says whether another administrator has set it up", async () => {
+    vi.mocked(findUser).mockResolvedValue(otherAdmin as never);
+    vi.mocked(hasSecondFactor).mockResolvedValue(true);
+    expect((await load("u2")).data).toMatchObject({ secondFactor: { enrolled: true } });
+    expect(hasSecondFactor).toHaveBeenCalledWith({ name: "db" }, "u2");
+  });
+
+  it("shows nothing about it for judges and for the own account", async () => {
+    expect((await load("u1")).data).toMatchObject({ secondFactor: null });
+    vi.mocked(findUser).mockResolvedValue({ ...otherAdmin, id: "admin-1" } as never);
+    expect((await load("admin-1")).data).toMatchObject({ secondFactor: null });
+    expect(hasSecondFactor).not.toHaveBeenCalled();
+  });
+
+  it("resets it and comes back to the person, without saving the form", async () => {
+    vi.mocked(findUser).mockResolvedValue(otherAdmin as never);
+    const outcome = await submit("u2", { [RESET_SECOND_FACTOR_FIELD]: "ja" });
+    expect(resetSecondFactor).toHaveBeenCalledWith({ name: "db" }, "admin-1", "u2", "admin");
+    expect(outcome).toMatchObject({ status: 302, location: "/admin/users/u2" });
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it("refuses to reset the own factor or that of someone who is no administrator", async () => {
+    vi.mocked(findUser).mockResolvedValue({ ...otherAdmin, id: "admin-1" } as never);
+    expect(await submit("admin-1", { [RESET_SECOND_FACTOR_FIELD]: "ja" })).toMatchObject({
+      status: 400,
+    });
+    vi.mocked(findUser).mockResolvedValue(judge as never);
+    expect(await submit("u1", { [RESET_SECOND_FACTOR_FIELD]: "ja" })).toMatchObject({
+      status: 400,
+    });
+    expect(resetSecondFactor).not.toHaveBeenCalled();
   });
 });

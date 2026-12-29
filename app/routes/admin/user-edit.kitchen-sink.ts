@@ -13,11 +13,16 @@ const judgeValues = {
   admin: false,
 };
 
-const page = (values: typeof judgeValues, self = false) => ({
+const page = (
+  values: typeof judgeValues,
+  self = false,
+  secondFactor: { enrolled: boolean } | null = null,
+) => ({
   user: admin,
   values,
   self,
   groups: courtGroups,
+  secondFactor,
 });
 
 // Figma has no page to edit a person: it is laid out like the pages that add one.
@@ -38,12 +43,25 @@ export const editUserEntry = kitchenSinkEntry<typeof route>({
     "admin-und-richter": {
       title: "Admin, der auch Richter:in ist",
       status: noDesign,
-      loaderData: page({ ...judgeValues, name: "Admin D", courtCode: "F-TEST", admin: true }),
+      loaderData: page(
+        { ...judgeValues, name: "Admin D", courtCode: "F-TEST", admin: true },
+        false,
+        { enrolled: true },
+      ),
     },
     admin: {
-      title: "Admin ohne Gericht",
+      title: "Admin ohne Gericht, zweiter Faktor eingerichtet",
       status: noDesign,
-      loaderData: page({ ...judgeValues, name: "", courtCode: "", admin: true }),
+      loaderData: page({ ...judgeValues, name: "", courtCode: "", admin: true }, false, {
+        enrolled: true,
+      }),
+    },
+    "admin-ohne-zweiten-faktor": {
+      title: "Admin, zweiter Faktor noch nicht eingerichtet",
+      status: noDesign,
+      loaderData: page({ ...judgeValues, name: "", courtCode: "", admin: true }, false, {
+        enrolled: false,
+      }),
     },
     selbst: {
       title: "Das eigene Konto (Admin nicht abwählbar)",

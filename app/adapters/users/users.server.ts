@@ -8,6 +8,7 @@ import { NewUserSchema, rolesFrom, type UserRole } from "../../core/domain/user.
 import { getDb } from "../../database/database.ts";
 import type { Database } from "../../database/types.ts";
 import { logAudit } from "../../lib/infra/logging.ts";
+import { removeSecondFactor } from "../session/second-factor-store.server.ts";
 import { signupCourtOf } from "./allowed-domains.server.ts";
 import { moveDrafts } from "./richter.server.ts";
 
@@ -65,10 +66,10 @@ export async function updateUser(db: Kysely<Database>, actorId: string, changes:
     throw new UserManagementError("Eine Person braucht ein Gericht oder die Rolle Admin.");
   }
   checkCourt(roles, courtCode);
-  const court = await db.transaction().execute(async (trx) => {
+  const { court, factorRemoved } = await db.transaction().execute(async (trx) => {
     const before = await trx
       .selectFrom("user")
-      .select("court_code")
+      .select(["court_code", "roles"])
       .where("id", "=", id)
       .forUpdate()
       .executeTakeFirst();
@@ -79,12 +80,19 @@ export async function updateUser(db: Kysely<Database>, actorId: string, changes:
       .set({ name, roles, court_code: courtCode, updatedAt: new Date() })
       .where("id", "=", id)
       .execute();
+    // Someone who is no longer an administrator keeps no second factor (ADR 19). Made an
+    // administrator again, they set up a new one.
+    const factorRemoved =
+      before.roles.includes("admin") && !admin ? await removeSecondFactor(trx, id) : false;
     const previous = before.court_code;
-    if (courtCode === previous) return undefined;
+    if (courtCode === previous) return { court: undefined, factorRemoved };
     const movedDrafts = courtCode === null ? 0 : await moveDrafts(trx, id, courtCode);
-    return { previous, movedDrafts };
+    return { court: { previous, movedDrafts }, factorRemoved };
   });
   logAudit("user.updated", { actorId, userId: id, roles: roles.join(",") });
+  if (factorRemoved) {
+    logAudit("auth.second-factor-reset", { actorId, userId: id, reason: "role-removed" });
+  }
   if (court) {
     logAudit("user.court-changed", {
       actorId,

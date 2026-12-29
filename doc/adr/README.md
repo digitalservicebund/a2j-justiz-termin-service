@@ -18,3 +18,4 @@
 - [16. Rate-limit magic links per address and IP, with one answer for every address](0016-rate-limit-magic-links-per-address-and-ip.md)
 - [17. Send security headers and a strict Content Security Policy](0017-send-security-headers-and-a-strict-content-security-policy.md)
 - [18. Structured logging and error tracking with Sentry](0018-structured-logging-and-error-tracking-with-sentry.md)
+- [19. Administrators prove a second factor with TOTP](0019-administrators-prove-a-second-factor-with-totp.md)

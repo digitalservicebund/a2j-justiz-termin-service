@@ -5,7 +5,7 @@ import type { Page } from "@playwright/test";
 import type { Kysely } from "kysely";
 
 import type { AppointmentStatus, Database } from "../app/database/types.ts";
-import { BASE_PATH, expect, signIn, skipAbsences, test } from "./fixtures.ts";
+import { BASE_PATH, expect, passSecondFactor, signIn, skipAbsences, test } from "./fixtures.ts";
 
 // Every page runs through axe-core in the light and the dark colour scheme. The app follows the
 // system preference, so a colour that does not switch with it (a fixed palette token instead of a
@@ -410,8 +410,22 @@ for (const colorScheme of ["light", "dark"] as const) {
       const judge = await users.create({ roles: ["richter"] });
       await users.allowedDomain();
       const admin = await users.createAdmin();
-      await signIn(page, admin);
+      await signIn(page, admin, { secondFactor: false });
       await declineInCookieBanner(page);
+
+      // The second factor: its setup, with an error, and the code of a later session.
+      await page.goto(`${BASE_PATH}/admin`);
+      await expectAccessible(page, colorScheme, "the setup of the second factor");
+      await page.getByRole("button", { name: "Einrichten" }).click();
+      await expect(page.getByText("Geben Sie den 6-stelligen Code")).toBeVisible();
+      await expectAccessible(page, colorScheme, "the setup of the second factor with an error");
+      await passSecondFactor(page, admin);
+      await page.context().clearCookies();
+      await signIn(page, admin, { secondFactor: false });
+      await declineInCookieBanner(page);
+      await page.goto(`${BASE_PATH}/admin`);
+      await expectAccessible(page, colorScheme, "the code of the second factor");
+      await passSecondFactor(page, admin);
 
       await expectPagesAccessible(page, colorScheme, [
         ["/admin", "the administration"],

@@ -13,6 +13,7 @@
 !public/
 !scripts/add-domain.ts
 !scripts/create-admin.ts
+!scripts/reset-second-factor.ts
 # The daily job: built into build/server/daily.js with the server (see vite.config.ts).
 !scripts/daily.ts
 
