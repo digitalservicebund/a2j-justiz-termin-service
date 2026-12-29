@@ -7,6 +7,11 @@ import { scrubEmails } from "./redact.ts";
 // those of our logs: no e-mail addresses, names, tokens, cookies, request bodies or IP addresses.
 // URLs carry tokens, so they are scrubbed with the route rules that PostHog uses as well.
 
+// The name of the meta tag in which root.tsx hands the configuration to entry.client. It lives
+// here, not in sentry.client.ts: React Router empties *.client modules in the server build, where
+// root.tsx renders the tag, so an import from there is undefined on the server.
+export const SENTRY_META_NAME = "jts-sentry";
+
 // What the browser needs to start Sentry. The DSN is public by design: it can only send events.
 export type SentryConfig = {
   dsn: string;
