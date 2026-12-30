@@ -14,6 +14,14 @@ import type { Database } from "~/database/types";
 import { loader } from "./database";
 
 vi.mock("~/database/database", () => ({ getDb: vi.fn() }));
+// Each test runs the check itself; throttle.test.ts covers the throttling.
+const throttled = vi.hoisted(() => [] as unknown[]);
+vi.mock("./throttle", () => ({
+  throttle: (check: unknown) => {
+    throttled.push(check);
+    return check;
+  },
+}));
 
 function dbWithResult(plugin: KyselyPlugin) {
   return new Kysely<Database>({
@@ -28,6 +36,10 @@ function dbWithResult(plugin: KyselyPlugin) {
 }
 
 describe("GET /health/database", () => {
+  it("runs the check at most once a second", () => {
+    expect(throttled).toContain(loader);
+  });
+
   beforeEach(() => {
     vi.restoreAllMocks();
   });
