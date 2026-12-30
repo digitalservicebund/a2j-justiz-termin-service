@@ -11,7 +11,7 @@ export const admin: AuthUser = {
   id: "kitchen-sink-admin",
   name: "Admin A",
   email: "admin.a@example.com",
-  // Like every administrator after migration 0029, also a judge.
+  // An administrator who is also a judge.
   roles: ["admin", "richter"],
 };
 

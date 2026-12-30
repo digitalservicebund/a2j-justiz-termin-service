@@ -1,4 +1,6 @@
-# Justiz Termin Service (JTS)
+# Verhandlungstermin-Finder
+
+Formerly Justiz Termin Service (JTS). The repository, the infrastructure and many identifiers keep that name and its abbreviation JTS.
 
 - **Richter** (judge): signs in, creates a Terminanfrage with time slots and a list of
   participants, shares the survey links, and confirms the final slot.
@@ -9,6 +11,8 @@
 
 Login uses a single-use magic link sent by email through Better Auth. Only users
 already provisioned in the database and addresses on an allowed domain can sign in.
+Administrators also enter a code from an authenticator app once per session before the
+administration opens (see "Second factor for administrators").
 
 ## Tech Stack
 
@@ -182,6 +186,9 @@ Tests in [`e2e/`](e2e/) cover:
   user creation/editing/deletion, granting admin rights and taking a judge's court away with a
   confirmation, session revocation, self-removal prevention, and invalidation of deleted users'
   outstanding links.
+- The second factor of administrators: setup, a code in each new session, wrong codes and the
+  lock, reset by another administrator, by taking the role admin away and by the CLI, and the
+  plugin's endpoints closed over HTTP ([`e2e/second-factor.spec.ts`](e2e/second-factor.spec.ts)).
 - Migration 0029 and the database rule that ties a court to the role `richter`.
 
 Tests use unique addresses, seed their own users, and clean up database rows
@@ -594,7 +601,8 @@ The infra repo's ExternalSecret syncs that property to Kubernetes Secret
 not a Kubernetes environment variable. Configure this secret and `BASE_URL`
 before deploying. All replicas must use the same secret; after rotation, restart
 the application pods so their cached auth configuration picks it up. Rotating
-the signing secret invalidates existing session cookies.
+the signing secret invalidates existing session cookies and every administrator's second factor:
+reset each with `pnpm user:reset-2fa` (see "Second factor for administrators").
 The SMTP credential is also used as the email's sender address, so configure a
 valid sender address for the real mail server.
 
@@ -663,6 +671,28 @@ judges answer 403 to anyone without the role `richter`. Roles are read from the 
 request, so a change applies at the person's next request.
 All loaders and actions enforce access server-side. The former role-picker
 login and development-secret cookie are no longer accepted.
+
+### Second factor for administrators
+
+The administration asks for a second factor, a TOTP code from an authenticator app, once per
+session ([ADR 19](doc/adr/0019-administrators-prove-a-second-factor-with-totp.md)). Judges sign in
+with the magic link alone, and so do administrators on the pages of judges.
+
+- At their first visit to `/admin`, an administrator sets up the factor at
+  `/admin/zwei-faktor/einrichten`: they scan the QR code (or type the secret) and confirm it with a
+  code from the app. Afterwards each new session asks for a code at `/admin/zwei-faktor`. A proved
+  factor lasts as long as the session.
+- After 5 wrong codes in a row the factor is locked for 15 minutes.
+- An administrator who lost their app asks another administrator, who resets the factor on the
+  person's edit page (`/admin/users/:id`, "Zweiten Faktor zurücksetzen"). Nobody resets their own.
+  Without another administrator, an operator runs
+  `pnpm user:reset-2fa --email admin@example.com` (in the deployed container:
+  `node scripts/reset-second-factor.ts --email …`). Taking the role admin away removes the factor
+  too. The person sets up a new one at their next visit to the administration.
+- Better Auth's two-factor plugin stores the factor, encrypted with `BETTER_AUTH_SECRET`. Its HTTP
+  endpoints are switched off; the app calls it on the server only.
+- **Rotating `BETTER_AUTH_SECRET` breaks every factor.** Reset every administrator's factor with
+  `user:reset-2fa` afterwards.
 
 ## Calendar Subscription
 

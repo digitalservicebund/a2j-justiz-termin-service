@@ -4,7 +4,7 @@ Date: 2026-11-02
 
 ## Status
 
-Accepted
+Accepted. The project has since been renamed to Verhandlungstermin-Finder, the name its users know. The repository, the infrastructure and many identifiers keep the old name Justiz Termin Service and its abbreviation JTS, which this record uses.
 
 ## Context
 

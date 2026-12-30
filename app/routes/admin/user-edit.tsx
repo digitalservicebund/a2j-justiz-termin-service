@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef } from "react";
 import { data, Form, redirect, useActionData, useLoaderData, useNavigation } from "react-router";
 
+import { hasSecondFactor, resetSecondFactor } from "~/adapters/session/second-factor-store.server";
 import { requireAdmin } from "~/adapters/session/session";
 import { findUser, updateUser, UserManagementError } from "~/adapters/users/users.server";
 import { AppShell } from "~/components/shared/AppShell";
@@ -10,11 +11,12 @@ import { KernButton } from "~/components/shared/kern/KernButton";
 import { KernHeading } from "~/components/shared/kern/KernHeading";
 import { KernLabel } from "~/components/shared/kern/KernLabel";
 import { KernLinkButton } from "~/components/shared/kern/KernLinkButton";
+import { stackClassName } from "~/components/shared/kern/layout";
 import { courtGroups } from "~/core/domain/court/court";
 import { getDb } from "~/database/database";
 import { COURT_FIELD } from "~/lib/web/court-form";
 import { supportsInvokerCommands } from "~/lib/web/invoker-commands";
-import { ADMIN_PATH } from "~/lib/web/paths";
+import { ADMIN_PATH, editUserPath } from "~/lib/web/paths";
 
 import { ADMIN_FIELD, UserFields, userFormHeadings, type UserFormValues } from "./user-form";
 import { parseEditForm } from "./user-form.server";
@@ -29,6 +31,9 @@ const editBreadcrumbs = [
 
 // Sent by the dialog that confirms taking the role of a judge away.
 export const CONFIRMED_FIELD = "rolle-entfernen";
+
+// Sent by the button that resets the second factor of another administrator (ADR 19).
+export const RESET_SECOND_FACTOR_FIELD = "zweiten-faktor-zuruecksetzen";
 
 type Params = { userId?: string };
 
@@ -49,13 +54,28 @@ export async function loader({ request, params }: { request: Request; params: Pa
     courtCode: person.courtCode ?? "",
     admin: person.roles.includes("admin"),
   };
-  return { user, values, self: person.id === user.id, groups: courtGroups };
+  const self = person.id === user.id;
+  // Whether another administrator has set up their second factor; null for anyone else.
+  const secondFactor =
+    person.roles.includes("admin") && !self
+      ? { enrolled: await hasSecondFactor(getDb(), person.id) }
+      : null;
+  return { user, values, self, groups: courtGroups, secondFactor };
 }
 
 export async function action({ request, params }: { request: Request; params: Params }) {
   const actor = await requireAdmin(request);
   const person = await personOf(params);
   const form = await request.formData();
+  // An administrator who lost their authenticator app sets up a new one at their next visit to the
+  // administration. Nobody resets their own.
+  if (form.get(RESET_SECOND_FACTOR_FIELD) === "ja") {
+    if (person.id === actor.id || !person.roles.includes("admin")) {
+      throw new Response("Bad Request", { status: 400 });
+    }
+    await resetSecondFactor(getDb(), actor.id, person.id, "admin");
+    return redirect(editUserPath(person.id));
+  }
   const parsed = parseEditForm(form, { email: person.email, self: person.id === actor.id });
   const { values } = parsed;
   if (parsed.errors) return data({ values, errors: parsed.errors }, { status: 400 });
@@ -81,7 +101,7 @@ export async function action({ request, params }: { request: Request; params: Pa
 }
 
 export default function EditUser() {
-  const { user, values: stored, self, groups } = useLoaderData<typeof loader>();
+  const { user, values: stored, self, groups, secondFactor } = useLoaderData<typeof loader>();
   const result = useActionData<typeof action>();
   const pending = useNavigation().state !== "idle";
   const values = result?.values ?? stored;
@@ -108,6 +128,7 @@ export default function EditUser() {
             </KernButton>
           </FormActions>
         </FormStack>
+        {secondFactor && <SecondFactorSection enrolled={secondFactor.enrolled} pending={pending} />}
         {result && "confirmRemoveJudge" in result && (
           <RemoveJudgeDialog
             key={result.confirmRemoveJudge}
@@ -117,6 +138,43 @@ export default function EditUser() {
         )}
       </FlowPage>
     </AppShell>
+  );
+}
+
+// The second factor of another administrator: whether it is set up, and the button that resets it
+// when they lost their authenticator app.
+function SecondFactorSection({
+  enrolled,
+  pending,
+}: Readonly<{ enrolled: boolean; pending: boolean }>) {
+  const headingId = useId();
+  return (
+    <section aria-labelledby={headingId} className="kern-pt-xl">
+      <h2 id={headingId} className="kern-title">
+        Zweiter Faktor
+      </h2>
+      {enrolled ? (
+        <Form
+          method="post"
+          className={`kern-pt-sm ${stackClassName({ gap: "md", align: "start" })}`}
+        >
+          <p className="kern-body kern-m-none">
+            Eingerichtet. Hat die Person keinen Zugriff mehr auf ihre Authenticator-App, setzen Sie
+            den zweiten Faktor zurück. Sie richtet ihn beim nächsten Öffnen der Administration neu
+            ein.
+          </p>
+          <input type="hidden" name={RESET_SECOND_FACTOR_FIELD} value="ja" />
+          <KernButton type="submit" style="secondary" disabled={pending}>
+            Zweiten Faktor zurücksetzen
+          </KernButton>
+        </Form>
+      ) : (
+        <p className="kern-body kern-pt-sm">
+          Noch nicht eingerichtet. Die Person richtet ihn beim nächsten Öffnen der Administration
+          ein.
+        </p>
+      )}
+    </section>
   );
 }
 

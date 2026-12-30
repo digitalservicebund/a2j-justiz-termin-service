@@ -143,6 +143,10 @@ export type NewUserKind = "richter" | "admin";
 export const newUserPath = (kind: NewUserKind) => `${ADMIN_USERS_PATH}/${NEW_ITEM}/${kind}`;
 export const editUserPath = (id: string) => `${ADMIN_USERS_PATH}/${segment(id)}`;
 export const NEW_DOMAIN_PATH = `${ADMIN_DOMAINS_PATH}/${NEW_ITEM}`;
+// The second factor that the administration asks for once per session (ADR 19): the page that asks
+// for a code, and the page that sets up the authenticator app.
+export const SECOND_FACTOR_PATH = `${ADMIN_PATH}/zwei-faktor`;
+export const SECOND_FACTOR_SETUP_PATH = `${SECOND_FACTOR_PATH}/einrichten`;
 
 // Where a person agrees to or declines the analysis of their usage, and changes that later. The
 // parameter is set after saving, so the page can say so.

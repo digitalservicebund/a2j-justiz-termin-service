@@ -54,6 +54,8 @@ export const ROUTE_RULES: Record<string, RouteRule> = {
   "admin/users/neu/:kind": { kind: "keep" }, // "richter" or "admin"
   "admin/users/:userId": { userId: "remove" },
   "admin/domains/neu": {},
+  "admin/zwei-faktor": {},
+  "admin/zwei-faktor/einrichten": {},
   "admin/users/*": { "*": "remove" },
   "admin/users": {},
   "admin/domains/*": { "*": "remove" },

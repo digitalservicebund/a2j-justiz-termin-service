@@ -50,6 +50,8 @@ export default [
   route("admin/users/neu/:kind", "routes/admin/user-new.tsx"),
   route("admin/users/:userId", "routes/admin/user-edit.tsx"),
   route("admin/domains/neu", "routes/admin/domain-new.tsx"),
+  route("admin/zwei-faktor", "routes/admin/second-factor.tsx"),
+  route("admin/zwei-faktor/einrichten", "routes/admin/second-factor-setup.tsx"),
   // The former lists, edit pages and the page that added any user lead to the administration.
   route("admin/users/*", "routes/admin/to-admin.ts", { id: "admin-users-redirect" }),
   route("admin/users", "routes/admin/to-admin.ts", { id: "admin-users-list-redirect" }),

@@ -1,0 +1,23 @@
+/* The setup of the second factor: the steps, the QR code and the secret to type. */
+
+.second-factor__steps {
+  margin: 0;
+}
+
+.second-factor__steps > li + li {
+  margin-block-start: var(--kern-metric-space-default);
+}
+
+/* The QR code on its own line, on white, so apps scan it on the grey band too. */
+.second-factor__qr {
+  display: block;
+  margin-block: var(--kern-metric-space-small);
+  background: #fff;
+}
+
+/* The secret wraps between its groups of four, never inside one. */
+.second-factor__secret {
+  font-family: monospace;
+  word-spacing: 0.25em;
+  overflow-wrap: normal;
+}

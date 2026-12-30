@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { fakeDb } from "~tests/fake-db";
 
 import type { Database } from "../../database/types.ts";
+import { logAudit } from "../../lib/infra/logging.ts";
 import { deleteUser, insertUser, updateUser, UserManagementError } from "./users.server.ts";
 
 vi.mock("../../database/database.ts", () => ({ getDb: vi.fn() }));
@@ -35,6 +36,42 @@ describe("updateUser", () => {
     await expect(
       updateUser(db, "admin-1", { ...judge, courtCode: "Q0000" }),
     ).rejects.toBeInstanceOf(UserManagementError);
+  });
+});
+
+// A database in which the person had the given roles before the change.
+const before = (roles: string[]) =>
+  fakeDb((query) => {
+    if (query.sql.startsWith('select "court_code", "roles"')) {
+      return { rows: [{ court_code: null, roles }] };
+    }
+    if (query.sql.startsWith('delete from "twoFactor"')) return { rows: [{ id: "f1" }] };
+    return {};
+  });
+
+describe("updateUser and the second factor", () => {
+  const admin = { id: "u1", name: "Admin A", admin: true, courtCode: null };
+
+  it("removes the factor in the same transaction when the role admin is taken away", async () => {
+    const { db: database, queries } = before(["admin", "richter"]);
+    await updateUser(database, "admin-1", { ...admin, admin: false, courtCode: "B2402" });
+    const sql = queries.map((query) => query.sql);
+    const removed = sql.findIndex((statement) => statement.startsWith('delete from "twoFactor"'));
+    expect(removed).toBeGreaterThan(sql.indexOf("begin"));
+    expect(removed).toBeLessThan(sql.indexOf("commit"));
+    expect(logAudit).toHaveBeenCalledWith("auth.second-factor-reset", {
+      actorId: "admin-1",
+      userId: "u1",
+      reason: "role-removed",
+    });
+  });
+
+  it("keeps the factor of a person who stays an administrator", async () => {
+    vi.mocked(logAudit).mockClear();
+    const { db: database, queries } = before(["admin"]);
+    await updateUser(database, "admin-1", { ...admin, name: "Admin B" });
+    expect(queries.some((query) => query.sql.includes('"twoFactor"'))).toBe(false);
+    expect(logAudit).not.toHaveBeenCalledWith("auth.second-factor-reset", expect.anything());
   });
 });
 

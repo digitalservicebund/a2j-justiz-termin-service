@@ -9,7 +9,8 @@ wann sie gelöscht werden.
 ## Nutzergruppen
 
 - **Administrator:in:** gehört zum Betrieb der App, nicht zum Gericht. Meldet sich per Magic Link
-  an, verwaltet Nutzende und erlaubte Domains. Ist nur dann auch Richter:in, wenn sie diese Rolle
+  an und bestätigt für die Administration zusätzlich einen Code aus einer Authenticator-App
+  (zweiter Faktor), verwaltet Nutzende und erlaubte Domains. Ist nur dann auch Richter:in, wenn sie diese Rolle
   zusätzlich hat; dann hat sie auch ein Gericht.
 - **Richter:in:** meldet sich per Magic Link an, erstellt Terminanfragen, lädt Verfahrensbeteiligte
   ein und wählt den Termin.
@@ -122,6 +123,10 @@ flowchart TB
     classDef sent fill:#e3eefc,stroke:#3a6ea5,color:#000
 
     A0(["Administrator:in ist angemeldet<br>(siehe Login)"])
+    A1["Zweiter Faktor (ADR 19):<br>beim ersten Öffnen der Administration<br>einrichten (/admin/zwei-faktor/einrichten),<br>danach einmal je Session einen Code<br>eingeben (/admin/zwei-faktor)"]
+    A1D[("Tabelle twoFactor:<br>• TOTP-Schlüssel (verschlüsselt)<br>• Backup-Codes (verschlüsselt,<br>werden nie angezeigt)<br>• Anzahl falscher Codes, gesperrt bis<br>Tabelle user: zweiter Faktor aktiv (ja/nein)<br>Tabelle session: Zeitpunkt des<br>bestätigten Codes")]:::data
+    A1S["In die Authenticator-App der Person<br>(QR-Code, außerhalb der App):<br>• TOTP-Schlüssel<br>• E-Mail-Adresse als Kontoname<br>• Name des Dienstes"]:::sent
+    A1DB["Gelöscht, wenn ein:e andere:r<br>Administrator:in oder der Betrieb (CLI)<br>ihn zurücksetzt, wenn die Rolle admin<br>entfällt, und mit dem Konto<br>Zeitpunkt in der Session: mit der Session"]:::deletion
 
     A6["Seiten Person hinzufügen<br>(/admin/users/neu/richter, /admin/users/neu/admin):<br>Administrator:in legt Richter:innen<br>oder Administrator:innen an"]
     A6D[("• Name (optional)<br>• E-Mail-Adresse<br>• Rollen (admin, richter oder beide)<br>• Gericht (genau dann, wenn die Person<br>Richter:in ist; bei Administrator:innen<br>optional)")]:::data
@@ -132,16 +137,19 @@ flowchart TB
     A8["Seite Administration<br>(/admin):<br>Administrator:in löscht Personen<br>und Domains"]
     A8DB["Löscht auch Sessions, Magic Links,<br>Einstellungen und alle Terminanfragen<br>mit Verfahrensbeteiligten, Antworten<br>und Einladungen"]:::deletion
     A9["Seite Person bearbeiten<br>(/admin/users/:id):<br>Administrator:in ändert Name,<br>Rolle admin und Gericht"]
-    A9D[("• Name (optional)<br>• Rollen<br>• Gericht")]:::data
+    A9D[("• Name (optional)<br>• Rollen<br>• Gericht<br>• Zweiter Faktor anderer<br>Administrator:innen: zurücksetzen")]:::data
     A9DB["Ohne Gericht ist die Person keine<br>Richter:in mehr: Gericht gelöscht,<br>Einstellungen und Terminanfragen<br>bleiben bis zur Löschung des Kontos"]:::deletion
 
-    A0 --> A6
+    A0 --> A1
+    A1 -.- A1D -.- A1DB
+    A1 -.- A1S
+    A1 --> A6
     A6 -.- A6D -.- A6DB
-    A0 --> A7
+    A1 --> A7
     A7 -.- A7D -.- A7DB
-    A0 --> A8
+    A1 --> A8
     A8 -.- A8DB
-    A0 --> A9
+    A1 --> A9
     A9 -.- A9D -.- A9DB
 ```
 

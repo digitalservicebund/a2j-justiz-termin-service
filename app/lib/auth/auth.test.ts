@@ -1,6 +1,6 @@
 // @vitest-environment node
 import { betterAuth } from "better-auth";
-import { magicLink } from "better-auth/plugins";
+import { magicLink, twoFactor } from "better-auth/plugins";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { allLogged } from "~tests/logging";
 
@@ -23,6 +23,14 @@ const { canSignIn, findUserIdByEmail, signupCourtOf, sendMail, close, takeMagicL
 vi.mock("better-auth", () => ({ betterAuth: vi.fn((options) => ({ options })) }));
 vi.mock("better-auth/plugins", () => ({
   magicLink: vi.fn(() => ({ id: "magic-link" })),
+  twoFactor: vi.fn(() => ({
+    id: "two-factor",
+    endpoints: {
+      enableTwoFactor: { path: "/two-factor/enable" },
+      disableTwoFactor: { path: "/two-factor/disable" },
+      verifyTOTP: { path: "/two-factor/verify-totp" },
+    },
+  })),
 }));
 vi.mock("../../database/database.ts", () => ({ getDb: () => ({ name: "db" }) }));
 vi.mock("../../adapters/users/users.server.ts", () => ({ canSignIn, findUserIdByEmail }));
@@ -43,6 +51,7 @@ vi.mock("../infra/logging.ts", async () => (await import("~tests/logging")).logg
 getAuth();
 const options = vi.mocked(betterAuth).mock.calls[0]![0]!;
 const plugin = vi.mocked(magicLink).mock.calls[0]![0];
+const twoFactorOptions = vi.mocked(twoFactor).mock.calls[0]![0];
 const environmentReads = vi.mocked(requireEnv).mock.calls.map(([name]) => name);
 
 // sendMagicLink returns before the mail is sent; this waits for it.
@@ -191,6 +200,25 @@ describe("magic-link configuration", () => {
   });
 });
 
+describe("second factor", () => {
+  it("uses TOTP without a password, as users have none", () => {
+    expect(twoFactorOptions).toMatchObject({ allowPasswordless: true });
+    expect(options.plugins?.map((p) => p.id)).toContain("two-factor");
+  });
+
+  it("names the service in the authenticator app the way users know it", () => {
+    expect(twoFactorOptions).toMatchObject({ issuer: "Verhandlungstermin-Finder" });
+  });
+
+  it("switches off every HTTP endpoint of the plugin, so a magic link alone cannot change it", () => {
+    expect(options.disabledPaths).toEqual([
+      "/two-factor/enable",
+      "/two-factor/disable",
+      "/two-factor/verify-totp",
+    ]);
+  });
+});
+
 describe("self sign-up", () => {
   const before = options.databaseHooks!.user!.create!.before!;
   const after = options.databaseHooks!.user!.create!.after!;
@@ -244,6 +272,11 @@ describe("sign-in and sign-out", () => {
     await created(session, null);
     expect(logAudit).toHaveBeenCalledWith("auth.signed-in", { actorId: "u1" });
     expect(allLogged(log, logAudit)).not.toContain("secret-token");
+  });
+
+  it("does not take the session the two-factor plugin replaces for a sign-in", async () => {
+    await created(session, { path: "/two-factor/verify-totp" } as never);
+    expect(logAudit).not.toHaveBeenCalled();
   });
 
   it("records a sign-out when the sign-out endpoint deletes the session", async () => {
