@@ -278,3 +278,9 @@ describe("createGuestCalendar", () => {
     }
   });
 });
+
+describe("wrapCalendar", () => {
+  it("names the service in the calendar's PRODID the way users know it", () => {
+    expect(wrapCalendar([])).toContain("PRODID:-//Verhandlungstermin-Finder//Terminanfrage//DE");
+  });
+});

@@ -43,7 +43,7 @@ function twoFactorPaths(): string[] {
 
 function createAuth() {
   return betterAuth({
-    appName: "Justiz Termin Service",
+    appName: PRODUCT_NAME,
     baseURL: requireEnv("BASE_URL"),
     basePath: AUTH_BASE_PATH,
     advanced: {
