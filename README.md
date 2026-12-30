@@ -1,4 +1,6 @@
-# Justiz Termin Service (JTS)
+# Verhandlungstermin-Finder
+
+Formerly Justiz Termin Service (JTS). The repository, the infrastructure and many identifiers keep that name and its abbreviation JTS.
 
 - **Richter** (judge): signs in, creates a Terminanfrage with time slots and a list of
   participants, shares the survey links, and confirms the final slot.
