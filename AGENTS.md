@@ -26,6 +26,10 @@ pnpm test                             # unit tests (Vitest)
 - Check the real result of each command: its exit code and its summary line. Do not pipe the output through `grep`, `head` or `tail`, because that can hide a failed command, for example "Command not found".
 - The package scripts are `lint:check` and `lint:fix`. There is no `pnpm lint`.
 
+## Shell scripts
+
+Run any command with a loop, `set --` or a variable that holds several words in bash: `bash <<'EOF' … EOF` or `bash -c '…'`. The default shell on our machines is zsh, which keeps an unquoted `$var` as one word, so `for x in "a b" "c d"; do set -- $x; …` sets `$1` to the whole string and `$2` stays empty.
+
 ## End-to-end tests
 
 CI also runs `pnpm test:e2e`. It needs Docker and starts its own isolated Compose project, so it does not touch the development database. Run it when you change routes or user-facing behaviour, and pass spec files to run only those:
@@ -120,6 +124,15 @@ The pods of the previous release keep serving while a new pod migrates, so every
 - Split such a change into expand and contract steps in separate pull requests and releases. Mark the contract step with `// contract: <since which release nothing uses it>` on the line of the change or the line above.
 - `app/database/backward-compatible-migrations.test.ts` enforces this for new migrations. Don't silence it with a `contract:` comment unless the previous release really no longer uses what you remove.
 - Keep migrations short: they run with a 5-second `lock_timeout` and a 10-second `statement_timeout`. Backfill large tables in batches, not in one statement.
+
+## Public repository
+
+This repository is open source: everything in it and around it on GitHub is public, including code, comments, docs, commit messages, branch names, and the titles, descriptions, comments and images of issues and pull requests. The infra repository and the team's other tools are private, and so is what you read through their connectors.
+
+- Write public text in your own words, as a description of this repository's code and behaviour.
+- Material from private places stays there. Link to it instead: a link only opens for people who can sign in. This covers internal discussions, decisions, plans, and the content of tickets and documents.
+- Keep internal details out: names and ids of internal systems and accounts, internal hostnames, how secrets are stored, and incident or security details. Refer to the infra repository by name, for example "configured in the infra repository".
+- Screenshots of a Figma design are fine in the pull request that builds it, because the page becomes public with the merge (see "Screenshots in pull requests"). Designs that are not built in that pull request stay in Figma.
 
 ## Personal data
 
