@@ -5,6 +5,14 @@ import { createSmtpTransport } from "~/lib/infra/smtp";
 import { loader } from "./smtp";
 
 vi.mock("~/lib/infra/smtp", () => ({ createSmtpTransport: vi.fn() }));
+// Each test runs the check itself; throttle.test.ts covers the throttling.
+const throttled = vi.hoisted(() => [] as unknown[]);
+vi.mock("./throttle", () => ({
+  throttle: (check: unknown) => {
+    throttled.push(check);
+    return check;
+  },
+}));
 
 function transportWith(verify: () => Promise<true>) {
   const transport = { verify: vi.fn(verify), close: vi.fn() };
@@ -15,6 +23,10 @@ function transportWith(verify: () => Promise<true>) {
 }
 
 describe("GET /health/smtp", () => {
+  it("runs the check at most once a second", () => {
+    expect(throttled).toContain(loader);
+  });
+
   beforeEach(() => {
     vi.restoreAllMocks();
   });

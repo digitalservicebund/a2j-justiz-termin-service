@@ -422,6 +422,8 @@ curl localhost:3000/verhandlungstermin-finder/health/database
 
 `GET /verhandlungstermin-finder/health/rabbitmq` opens a connection to the RabbitMQ broker, which includes the login, and closes it again. It returns `{"status":"ok"}` or `503` with `{"status":"error"}`, and logs the details. Locally it checks the broker below.
 
+These three checks run at most once a second per pod, so flooding them cannot flood the database, the mail server or the broker. A request within a second after a check finished gets that check's result (status and body) without a new check, and requests that come while a check runs wait for it (`app/routes/health/throttle.ts`). The database check's `databaseTime` can therefore be up to a second old. The liveness probe `/health` is not throttled: it checks nothing.
+
 ### Local SMTP mock
 
 `docker compose up -d` also starts [Mailpit](https://mailpit.axllent.org/), a catch-all SMTP server that keeps every mail it receives inside the container and never relays anything. `.env.defaults` points the app at it (`localhost:2525`, any credentials, no STARTTLS), so nothing you send locally leaves your machine.

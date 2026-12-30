@@ -3,6 +3,8 @@ import { log } from "~/lib/infra/logging";
 import { connectRabbitMq } from "~/lib/infra/rabbitmq";
 import { requireSecret } from "~/lib/infra/secrets";
 
+import { throttle } from "./throttle";
+
 type Connection = Awaited<ReturnType<typeof connectRabbitMq>>;
 
 // RabbitMQ answers a check of a queue that does not exist with this AMQP reply code.
@@ -32,8 +34,8 @@ async function logReplyQueue(connection: Connection): Promise<void> {
 }
 
 // Connects and authenticates against the RabbitMQ broker, logs whether the ERV reply queue exists,
-// then closes the connection. Separate from /health, which backs the readiness probe.
-export async function loader(): Promise<Response> {
+// then closes the connection. Separate from /health, which backs the liveness probe.
+async function checkRabbitMq(): Promise<Response> {
   try {
     const connection = await connectRabbitMq();
     try {
@@ -47,3 +49,6 @@ export async function loader(): Promise<Response> {
     return Response.json({ status: "error" }, { status: 503 });
   }
 }
+
+// Runs at most once a second; requests in between get the last result (see throttle.ts).
+export const loader = throttle(checkRabbitMq);

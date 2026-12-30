@@ -7,6 +7,14 @@ import { loader } from "./rabbitmq";
 
 vi.mock("~/lib/infra/rabbitmq", () => ({ connectRabbitMq: vi.fn() }));
 vi.mock("~/lib/infra/logging", async () => (await import("~tests/logging")).loggingMock());
+// Each test runs the check itself; throttle.test.ts covers the throttling.
+const throttled = vi.hoisted(() => [] as unknown[]);
+vi.mock("./throttle", () => ({
+  throttle: (check: unknown) => {
+    throttled.push(check);
+    return check;
+  },
+}));
 
 // A connection whose channel answers the check of the reply queue with `checkQueue`.
 function connectWith(checkQueue: () => Promise<{ messageCount: number; consumerCount: number }>) {
@@ -26,6 +34,10 @@ const notFound = () =>
   Object.assign(new Error("Channel closed by server: 404 (NOT-FOUND)"), { code: 404 });
 
 describe("GET /health/rabbitmq", () => {
+  it("runs the check at most once a second", () => {
+    expect(throttled).toContain(loader);
+  });
+
   beforeEach(() => {
     vi.stubEnv("SECRETS_FILE_PATH", "");
     vi.stubEnv("RABBITMQ_USER", "jts");
