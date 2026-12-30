@@ -25,7 +25,8 @@ a client can get another one's reply, and its own request times out although it 
 This client does not wait. The caller chooses the correlation ID and stores it before publishing
 (the ERV invitation is recorded as pending). Every reply goes to `onReply`, at whichever instance it
 arrives, which settles the stored invitation with the same correlation ID. A reply is acknowledged
-once it was handled; if handling fails, it is offered once more, then dropped.
+once it was handled; if handling fails, it is offered once more, then dropped. A reply that
+cannot be read at all is logged as an error and dropped right away, so it cannot stop the server.
 
 ## Usage
 
@@ -59,7 +60,7 @@ contents, only ids (see `app/lib/erv/send-erv-invitation.ts` and `app/lib/erv/er
   AsyncAPI.
 - Replies are consumed from the queue `replies.<userId>`, which the Basisdienst provides.
 - A reply is `failed` when its type is one of the failure types or its content type is
-  `application/problem+json`, and `unreadable` when its type is unknown or its payload is no JSON.
+  `application/problem+json`, and `unreadable` when its type is unknown or its payload is no JSON object.
   Always handle unknown problem types, for forward compatibility.
 - If the broker cancels the consumer or the connection drops, the connection is reopened, first
   after one second, then waiting twice as long each time, at most a minute.

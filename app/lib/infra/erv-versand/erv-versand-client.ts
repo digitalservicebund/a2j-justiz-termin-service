@@ -32,23 +32,38 @@ export async function createErvVersandClient(
               onCancel?.();
               return;
             }
-            const reply = readReply(message);
-            log.info(
-              {
-                correlationId: reply.correlationId,
-                messageType: reply.messageType,
-                outcome: reply.outcome.kind,
-                problemType:
-                  reply.outcome.kind === "failed" ? reply.outcome.problem.type : undefined,
-              },
-              "ERV Versand reply received",
-            );
+            // This callback runs inside amqplib: an exception thrown here would end the process, and
+            // the unacknowledged reply would come back after the restart. So a reply that cannot be
+            // read is logged and dropped instead.
+            let reply: ErvVersandReply;
+            try {
+              reply = readReply(message);
+              log.info(
+                {
+                  correlationId: reply.correlationId,
+                  messageType: reply.messageType,
+                  outcome: reply.outcome.kind,
+                  problemType:
+                    reply.outcome.kind === "failed" ? reply.outcome.problem.type : undefined,
+                },
+                "ERV Versand reply received",
+              );
+            } catch (error) {
+              log.error(
+                { err: error, correlationId: message.properties?.correlationId },
+                "ERV Versand reply could not be read",
+              );
+              channel.nack(message, false, false);
+              return;
+            }
             // Acknowledged once handled. A reply that could not be handled is offered once more, then
             // dropped, so a reply that always fails cannot block the queue.
-            onReply(reply).then(
-              () => channel.ack(message),
-              () => channel.nack(message, false, !message.fields.redelivered),
-            );
+            Promise.resolve()
+              .then(() => onReply(reply))
+              .then(
+                () => channel.ack(message),
+                () => channel.nack(message, false, !message.fields.redelivered),
+              );
           },
           { noAck: false },
         )
@@ -173,7 +188,7 @@ export type ErvVersandClientOptions = {
 
 /**
  * A reply of the Basisdienst. Domain failures come as `failed` with an RFC 9457 problem. A reply
- * of an unknown type or with a payload that is no JSON is `unreadable`.
+ * of an unknown type or with a payload that is no JSON object is `unreadable`.
  */
 export type ErvVersandReply = {
   correlationId: string | undefined;
@@ -276,6 +291,10 @@ function readReply(message: AmqpMessage): ErvVersandReply {
     payload = JSON.parse(message.content.toString("utf8"));
   } catch {
     return reply({ kind: "unreadable", reason: "Reply payload is not valid JSON." });
+  }
+  // Valid JSON such as `null`, a number or a list is no reply or problem either.
+  if (typeof payload !== "object" || payload === null || Array.isArray(payload)) {
+    return reply({ kind: "unreadable", reason: "Reply payload is not a JSON object." });
   }
 
   if (messageType === MESSAGE_TYPES.egvpMessageSent) {
