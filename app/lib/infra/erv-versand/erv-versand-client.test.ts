@@ -368,6 +368,60 @@ describe("createErvVersandClient", () => {
     expect(channel.ack).toHaveBeenCalledTimes(3);
   });
 
+  it("hands over a reply whose JSON is no object as unreadable", async () => {
+    const { channel, deliver, onReply } = await setUp();
+
+    deliver(
+      { correlationId: "c1", type: "future.v1", contentType: "application/problem+json" },
+      "null",
+    );
+    deliver({ correlationId: "c2", type: MESSAGE_TYPES.sendEgvpMessageFailed }, "[]");
+    deliver({ correlationId: "c3", type: MESSAGE_TYPES.egvpMessageSent }, "42");
+    await settle();
+
+    expect(onReply.mock.calls.map(([reply]) => [reply.correlationId, reply.outcome])).toEqual([
+      ["c1", { kind: "unreadable", reason: "Reply payload is not a JSON object." }],
+      ["c2", { kind: "unreadable", reason: "Reply payload is not a JSON object." }],
+      ["c3", { kind: "unreadable", reason: "Reply payload is not a JSON object." }],
+    ]);
+    expect(channel.ack).toHaveBeenCalledTimes(3);
+  });
+
+  it("drops a reply it cannot read without throwing, and logs it as an error", async () => {
+    const { channel, onReply } = await setUp();
+    // A message without properties makes reading it throw.
+    const message = {
+      content: Buffer.from("{}"),
+      fields: { redelivered: false },
+      properties: null as unknown as AmqpMessage["properties"],
+    };
+    const handler = channel.consume.mock.lastCall![1];
+
+    expect(() => handler(message)).not.toThrow();
+    await settle();
+
+    expect(onReply).not.toHaveBeenCalled();
+    expect(channel.ack).not.toHaveBeenCalled();
+    expect(channel.nack).toHaveBeenCalledWith(message, false, false);
+    expect(log.error).toHaveBeenCalledWith(
+      { err: expect.any(TypeError), correlationId: undefined },
+      "ERV Versand reply could not be read",
+    );
+  });
+
+  it("treats an onReply that throws right away like one that fails", async () => {
+    const { channel, deliver } = await setUp(
+      vi.fn<(reply: ErvVersandReply) => Promise<void>>(() => {
+        throw new Error("db");
+      }),
+    );
+
+    const message = deliver({ correlationId: "c1", type: MESSAGE_TYPES.egvpMessageSent }, {});
+    await settle();
+
+    expect(channel.nack).toHaveBeenCalledWith(message, false, true);
+  });
+
   it("offers a reply once more when onReply fails, then drops it", async () => {
     const { channel, deliver } = await setUp(vi.fn(async () => Promise.reject(new Error("db"))));
 
