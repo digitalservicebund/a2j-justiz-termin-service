@@ -32,7 +32,7 @@ export default function SecondFactor() {
           </KernHeading>
           <KernBody className="kern-m-none">
             Die Administration ist zusätzlich geschützt. Geben Sie den Code ein, den Ihre
-            Authenticator-App für den Justiz Termin Service anzeigt.
+            Authenticator-App für den Verhandlungstermin-Finder anzeigt.
           </KernBody>
           <SecondFactorCodeForm error={result?.error} submitLabel="Bestätigen" />
           <KernBody className="kern-m-none" muted>

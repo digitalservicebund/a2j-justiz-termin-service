@@ -14,6 +14,7 @@ import { runInBackground } from "../infra/background-tasks.ts";
 import { requireEnv } from "../infra/env.ts";
 import { ANONYMOUS_ACTOR, logAudit } from "../infra/logging.ts";
 import { AUTH_BASE_PATH, BASE_PATH } from "../web/base-path.ts";
+import { PRODUCT_NAME } from "../web/page-meta.ts";
 import { getAuthSecret } from "./auth-secret.ts";
 
 // Paths of Better Auth, relative to its base path.
@@ -32,7 +33,7 @@ export const RATE_LIMITED_ERROR = "RATE_LIMITED";
 // calls the plugin on the server (second-factor.server.ts); its HTTP endpoints are switched off
 // below, because a session from a magic link alone could otherwise remove the factor through them.
 function createTwoFactorPlugin() {
-  return twoFactor({ allowPasswordless: true, issuer: "Justiz Termin Service" });
+  return twoFactor({ allowPasswordless: true, issuer: PRODUCT_NAME });
 }
 
 // The paths of the plugin's endpoints, relative to Better Auth's base path.

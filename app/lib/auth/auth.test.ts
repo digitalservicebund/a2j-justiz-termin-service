@@ -206,6 +206,10 @@ describe("second factor", () => {
     expect(options.plugins?.map((p) => p.id)).toContain("two-factor");
   });
 
+  it("names the service in the authenticator app the way users know it", () => {
+    expect(twoFactorOptions).toMatchObject({ issuer: "Verhandlungstermin-Finder" });
+  });
+
   it("switches off every HTTP endpoint of the plugin, so a magic link alone cannot change it", () => {
     expect(options.disabledPaths).toEqual([
       "/two-factor/enable",

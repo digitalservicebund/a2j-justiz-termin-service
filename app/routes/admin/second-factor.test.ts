@@ -26,7 +26,7 @@ vi.mock("~/database/database", () => ({ getDb: () => ({ name: "db" }) }));
 
 const admin = { id: "admin-1", name: "Admin A", email: "admin.a@example.com", roles: ["admin"] };
 const uri =
-  "otpauth://totp/Justiz%20Termin%20Service:admin.a%40example.com?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&issuer=Justiz%20Termin%20Service";
+  "otpauth://totp/Verhandlungstermin-Finder:admin.a%40example.com?secret=ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&issuer=Verhandlungstermin-Finder";
 
 const codePage = "http://localhost/admin/zwei-faktor";
 const setupPage = "http://localhost/admin/zwei-faktor/einrichten";
