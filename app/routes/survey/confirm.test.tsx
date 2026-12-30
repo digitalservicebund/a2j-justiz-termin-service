@@ -460,7 +460,13 @@ describe("survey confirm page", () => {
     expect(
       within(alert).getByText("Über diesen Link können keine weiteren Antworten abgegeben werden."),
     ).toBeVisible();
-    expect(within(alert).getByText(/Ihre Antwort wurde nicht gespeichert/)).toBeVisible();
+    expect(
+      within(alert).getByText(
+        "Ihre Antwort wurde nicht gespeichert. Bitte wenden Sie sich an das Gericht.",
+      ),
+    ).toBeVisible();
+    // How many guests the link takes is not the guest's concern.
+    expect(alert).not.toHaveTextContent(/\d/);
   });
 
   it("shows no message before the guest sends the answer", async () => {

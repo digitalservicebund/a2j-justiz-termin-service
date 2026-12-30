@@ -12,7 +12,6 @@ import { ResponseDeadlineItem } from "~/components/shared/ResponseDeadlineItem";
 import { ReviewPage } from "~/components/shared/ReviewPage";
 import { courtName } from "~/core/domain/court/court";
 import { judgeEmailFor, type FinishedReason } from "~/core/domain/notification-settings";
-import { MAX_UNIVERSAL_GUESTS } from "~/core/domain/survey";
 import { dayToWire } from "~/core/domain/time/wire";
 import { getDb } from "~/database/database";
 import { requireSurvey } from "~/lib/auth/survey-guard.server";
@@ -130,7 +129,7 @@ export default function SurveyConfirm() {
             <KernAlert
               type="error"
               title="Über diesen Link können keine weiteren Antworten abgegeben werden."
-              message={`Für diese Terminanfrage haben bereits ${MAX_UNIVERSAL_GUESTS} Personen über diesen Link geantwortet. Ihre Antwort wurde nicht gespeichert. Bitte wenden Sie sich an das Gericht.`}
+              message="Ihre Antwort wurde nicht gespeichert. Bitte wenden Sie sich an das Gericht."
             />
           )
         }
