@@ -1,4 +1,5 @@
 import { render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { callAction, callLoader } from "~tests/route";
@@ -13,6 +14,7 @@ import { getJudgeNotificationSettings } from "~/adapters/users/richter.server";
 import { windowKey, type ResponseOverview } from "~/core/domain/availability";
 import { sendAnswerReceivedEmail } from "~/lib/email/send-answer-received-email";
 import { sendSurveyFinishedEmail } from "~/lib/email/send-survey-finished-email";
+import { log } from "~/lib/infra/logging";
 
 import SurveyConfirm, { action, loader } from "./confirm";
 
@@ -25,6 +27,7 @@ vi.mock("~/adapters/users/richter.server", () => ({ getJudgeNotificationSettings
 vi.mock("~/lib/email/send-answer-received-email", () => ({ sendAnswerReceivedEmail: vi.fn() }));
 vi.mock("~/lib/email/send-survey-finished-email", () => ({ sendSurveyFinishedEmail: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
+vi.mock("~/lib/infra/logging", async () => (await import("~tests/logging")).loggingMock());
 
 const params = { token: "t1" };
 const url = "http://localhost:3000/anfrage/t1/zusammenfassung";
@@ -210,6 +213,20 @@ describe("survey confirm route", () => {
       },
     );
     expect(response.location).toBe("/anfrage/t1/abwesenheiten?teilnehmer=p9");
+  });
+
+  it("refuses the answer when the universal link is full, and tells nobody", async () => {
+    vi.mocked(saveAnswer).mockResolvedValue({ saved: false, reason: "full" });
+
+    const response = await callAction(action, { request: postRequest(finish), params });
+
+    expect(response).toMatchObject({ status: 409, data: { full: true } });
+    expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
+    expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
+    expect(log.warn).toHaveBeenCalledWith(
+      { appointmentId: "a1" },
+      "Universal link full, answer refused",
+    );
   });
 
   it("tells the judge about the answer after it is stored, under the entered name", async () => {
@@ -431,6 +448,26 @@ describe("survey confirm page", () => {
     expect(screen.queryByRole("heading", { name: "Ihre Daten" })).toBeNull();
     expect(screen.queryByText("Guest D")).toBeNull();
     expect(screen.queryByRole("button", { name: "Bearbeiten Ihre Daten" })).toBeNull();
+  });
+
+  it("says that the universal link is full when the answer was refused", async () => {
+    vi.mocked(saveAnswer).mockResolvedValue({ saved: false, reason: "full" });
+    renderConfirm();
+
+    await userEvent.click(await screen.findByRole("button", { name: "Terminanfrage abschließen" }));
+
+    const alert = await screen.findByRole("alert");
+    expect(
+      within(alert).getByText("Über diesen Link können keine weiteren Antworten abgegeben werden."),
+    ).toBeVisible();
+    expect(within(alert).getByText(/Ihre Antwort wurde nicht gespeichert/)).toBeVisible();
+  });
+
+  it("shows no message before the guest sends the answer", async () => {
+    renderConfirm();
+
+    await screen.findByRole("heading", { level: 1 });
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("shows every window as unavailable when none fits", async () => {

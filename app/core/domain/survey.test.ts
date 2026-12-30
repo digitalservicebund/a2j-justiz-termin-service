@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { stateAfterAnswer, type SurveyState } from "./survey.ts";
+import { MAX_UNIVERSAL_GUESTS, stateAfterAnswer, type SurveyState } from "./survey.ts";
 
 // Times on one day, as UTC hours and minutes: at("11:30").
 const at = (time: string) => Temporal.Instant.from(`2026-09-17T${time}:00Z`);
@@ -20,6 +20,8 @@ const state = (overrides: Partial<SurveyState> = {}): SurveyState => ({
   invited: 2,
   waitingFor: 1,
   finishedNotified: false,
+  // An answer through a personal link.
+  universalGuests: null,
   ...overrides,
 });
 
@@ -50,6 +52,33 @@ describe("stateAfterAnswer", () => {
       ok: false,
       reason: "closed",
     });
+  });
+
+  it("takes guests through the universal link up to the limit", () => {
+    const answer = [window("s1", "11:00", "15:00")];
+
+    expect(stateAfterAnswer(state({ universalGuests: 0 }), answer).ok).toBe(true);
+    expect(stateAfterAnswer(state({ universalGuests: MAX_UNIVERSAL_GUESTS - 1 }), answer).ok).toBe(
+      true,
+    );
+    expect(stateAfterAnswer(state({ universalGuests: MAX_UNIVERSAL_GUESTS }), answer)).toEqual({
+      ok: false,
+      reason: "full",
+    });
+  });
+
+  it("does not limit answers through personal links", () => {
+    expect(
+      stateAfterAnswer(state({ universalGuests: null }), [window("s1", "11:00", "15:00")]).ok,
+    ).toBe(true);
+  });
+
+  it("rejects a closed Terminanfrage before a full universal link", () => {
+    expect(
+      stateAfterAnswer(state({ open: false, universalGuests: MAX_UNIVERSAL_GUESTS }), [
+        window("s1", "11:00", "15:00"),
+      ]),
+    ).toEqual({ ok: false, reason: "closed" });
   });
 
   it("rejects a window outside the proposed slots", () => {

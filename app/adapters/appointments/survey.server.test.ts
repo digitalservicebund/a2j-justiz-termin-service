@@ -33,15 +33,26 @@ type Situation = {
   notifiedAt?: Date | null;
   // How many rows the update of finished_notified_at changes: none when another answer was first.
   marked?: bigint;
+  // How many guests answered through the universal link so far.
+  universalGuests?: number;
 };
 
 // The database as saveAnswer finds it, for a personal link that has not answered yet.
-function database({ invited, waitingFor, notifiedAt = null, marked = 1n }: Situation) {
+function database({
+  invited,
+  waitingFor,
+  notifiedAt = null,
+  marked = 1n,
+  universalGuests = 0,
+}: Situation) {
   return fakeDb(({ sql }: SentQuery) => {
     if (sql.startsWith('select "id", "finished_notified_at" from "appointment"')) {
       return { rows: [{ id: "a1", finished_notified_at: notifiedAt }] };
     }
     if (sql.startsWith('select "id" from "participant" where')) return { rows: [{ id: "p1" }] };
+    if (sql.includes('as "universal_guests"')) {
+      return { rows: [{ universal_guests: String(universalGuests) }] };
+    }
     if (sql.includes("count(*)")) {
       return { rows: [{ invited: String(invited), waiting_for: String(waitingFor) }] };
     }
@@ -129,6 +140,36 @@ describe("saveAnswer", () => {
       saved: true,
       finished: null,
     });
+  });
+
+  it("refuses a new guest through the universal link once it is full, and saves nothing", async () => {
+    const { db, queries } = database({ invited: 0, waitingFor: 0, universalGuests: 20 });
+
+    expect(await saveAnswer(db, { ...available, participantId: undefined })).toEqual({
+      saved: false,
+      reason: "full",
+    });
+    expect(queries.some(({ sql }) => sql.startsWith("insert"))).toBe(false);
+  });
+
+  it("counts the guests of the universal link under the lock on the appointment", async () => {
+    const { db, queries } = database({ invited: 0, waitingFor: 0, universalGuests: 19 });
+
+    expect(await saveAnswer(db, { ...available, participantId: undefined })).toMatchObject({
+      saved: true,
+    });
+    const sqls = queries.map(({ sql }) => sql);
+    const lock = sqls.findIndex((sql) => sql.startsWith('select "id", "finished_notified_at"'));
+    const count = sqls.findIndex((sql) => sql.includes('as "universal_guests"'));
+    expect(sqls[lock]).toContain("for update");
+    expect(count).toBeGreaterThan(lock);
+  });
+
+  it("does not count guests of the universal link for a personal link", async () => {
+    const { db, queries } = database({ invited: 2, waitingFor: 1, universalGuests: 20 });
+
+    expect(await saveAnswer(db, available)).toMatchObject({ saved: true });
+    expect(queries.some(({ sql }) => sql.includes('as "universal_guests"'))).toBe(false);
   });
 
   it("offers every proposed window, whatever the others answered", async () => {

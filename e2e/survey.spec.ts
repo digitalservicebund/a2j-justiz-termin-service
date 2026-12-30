@@ -545,6 +545,41 @@ test("answering a survey that closed in the meantime stores nothing", async ({
   ).toEqual([]);
 });
 
+test("the universal link takes at most 20 guests", async ({ page, users, db }) => {
+  const judge = await users.create({ roles: ["richter"] });
+  const { id, token } = await seedSurvey(db, judge.id);
+  await db
+    .insertInto("participant")
+    .values(
+      Array.from({ length: 20 }, (_, index) => ({
+        appointment_id: id,
+        name: `Guest ${index + 1}`,
+        type: "universal" as const,
+      })),
+    )
+    .execute();
+
+  await page.goto(`${BASE_PATH}/anfrage/${token}`);
+  await page.getByRole("textbox", { name: "Ihr Name" }).fill("Guest C");
+  await page.getByRole("checkbox", { name: FIRST }).check();
+  await page.getByRole("button", { name: "Weiter" }).click();
+  await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
+
+  await expect(
+    page
+      .getByRole("alert")
+      .getByText("Über diesen Link können keine weiteren Antworten abgegeben werden."),
+  ).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`/anfrage/${token}/zusammenfassung`));
+  const guests = await db
+    .selectFrom("participant")
+    .select("name")
+    .where("appointment_id", "=", id)
+    .execute();
+  expect(guests).toHaveLength(20);
+  expect(guests.map(({ name }) => name)).not.toContain("Guest C");
+});
+
 test("a smaller availability window is stored and narrows the slot in the judge's calendar", async ({
   page,
   browser,

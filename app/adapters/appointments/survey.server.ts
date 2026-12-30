@@ -7,7 +7,11 @@ import {
   type SlotWindow,
 } from "../../core/domain/availability.ts";
 import type { FinishedReason } from "../../core/domain/notification-settings.ts";
-import { stateAfterAnswer, type SurveyState } from "../../core/domain/survey.ts";
+import {
+  stateAfterAnswer,
+  type AnswerRejection,
+  type SurveyState,
+} from "../../core/domain/survey.ts";
 import { dayFromSql, instantToSql } from "../../core/domain/time/sql.ts";
 import { rowToRange } from "../../core/domain/time/time-range.ts";
 import type { Database } from "../../database/types.ts";
@@ -101,7 +105,7 @@ export type SaveResult =
   // finished: why this answer finished the Terminanfrage, if it did. Only one answer per
   // Terminanfrage gets it, so the judge is told at most once.
   | { saved: true; participantId: string; finished: FinishedReason | null }
-  | { saved: false; reason: "closed" | "answered" | "unavailable" };
+  | { saved: false; reason: AnswerRejection };
 
 // What the rules in stateAfterAnswer() need. Call it in the transaction that saves the answer: it
 // locks the appointment row, so no other answer can change what is left meanwhile.
@@ -112,6 +116,7 @@ async function readSurveyState(trx: Executor, answer: Answer): Promise<SurveySta
     invited: 0,
     waitingFor: 0,
     finishedNotified: false,
+    universalGuests: null,
   };
   const open = await trx
     .selectFrom("appointment")
@@ -146,9 +151,22 @@ async function readSurveyState(trx: Executor, answer: Answer): Promise<SurveySta
     invited,
     waitingFor,
     finishedNotified: open.finished_notified_at !== null,
+    universalGuests: answer.participantId ? null : await countUniversalGuests(trx, answer),
     minDurationMinutes,
     slots: slots.map(({ id, start, end }) => ({ id, start, end })),
   };
+}
+
+// How many guests answered the appointment through its universal link. Read under the lock on the
+// appointment row, so two answers cannot both take the last place.
+async function countUniversalGuests(trx: Executor, answer: Answer): Promise<number> {
+  const row = await trx
+    .selectFrom("participant")
+    .select((eb) => eb.fn.countAll<string>().as("universal_guests"))
+    .where("appointment_id", "=", answer.appointmentId)
+    .where("type", "=", "universal")
+    .executeTakeFirstOrThrow();
+  return Number(row.universal_guests);
 }
 
 // The invited guests of the appointment, and how many of them other than the one answering have not

@@ -23,9 +23,18 @@ export type SurveyState = {
   waitingFor: number;
   // Whether the judge was already told that the Terminanfrage is finished.
   finishedNotified: boolean;
+  // How many guests answered through the universal link so far. Null for an answer through a
+  // personal link, which the limit below does not cover.
+  universalGuests: number | null;
 };
 
-export type AnswerRejection = "closed" | "answered" | "unavailable";
+// At most this many guests answer one Terminanfrage through its universal link. The link is
+// anonymous and can be passed on, so without a limit anyone holding it could add any number of
+// answers, and each one can send the judge an e-mail.
+export const MAX_UNIVERSAL_GUESTS = 20;
+
+// "full": the universal link reached MAX_UNIVERSAL_GUESTS.
+export type AnswerRejection = "closed" | "answered" | "full" | "unavailable";
 
 export type AcceptedAnswer = {
   // One per proposed slot: whether the guest is available in it.
@@ -53,6 +62,9 @@ export function stateAfterAnswer(
 ): { ok: true; answer: AcceptedAnswer } | { ok: false; reason: AnswerRejection } {
   if (!state.open) return { ok: false, reason: "closed" };
   if (state.alreadyAnswered) return { ok: false, reason: "answered" };
+  if (state.universalGuests !== null && state.universalGuests >= MAX_UNIVERSAL_GUESTS) {
+    return { ok: false, reason: "full" };
+  }
 
   const offered = remainingWindows(state.slots, [], state.minDurationMinutes);
   const checked = checkAvailability(availability, offered, state.minDurationMinutes);

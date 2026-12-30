@@ -1,8 +1,9 @@
-import { redirect, useLoaderData } from "react-router";
+import { data, redirect, useActionData, useLoaderData } from "react-router";
 
 import { issueResponseOverview, saveAnswer } from "~/adapters/appointments/survey.server";
 import { getJudgeNotificationSettings } from "~/adapters/users/richter.server";
 import { AppShell } from "~/components/shared/AppShell";
+import { KernAlert } from "~/components/shared/kern/KernAlert";
 import {
   KernDescriptionList,
   KernDescriptionListItem,
@@ -11,11 +12,13 @@ import { ResponseDeadlineItem } from "~/components/shared/ResponseDeadlineItem";
 import { ReviewPage } from "~/components/shared/ReviewPage";
 import { courtName } from "~/core/domain/court/court";
 import { judgeEmailFor, type FinishedReason } from "~/core/domain/notification-settings";
+import { MAX_UNIVERSAL_GUESTS } from "~/core/domain/survey";
 import { dayToWire } from "~/core/domain/time/wire";
 import { getDb } from "~/database/database";
 import { requireSurvey } from "~/lib/auth/survey-guard.server";
 import { sendAnswerReceivedEmail } from "~/lib/email/send-answer-received-email";
 import { sendSurveyFinishedEmail } from "~/lib/email/send-survey-finished-email";
+import { log } from "~/lib/infra/logging";
 import { surveyAbsencesPath, surveyPath } from "~/lib/web/paths";
 import { badRequest } from "~/lib/web/responses";
 
@@ -101,6 +104,11 @@ export async function action({ request, params }: { request: Request } & Params)
     participantId: survey.participant?.id,
     availability: result.availability,
   });
+  // The universal link took its last guest: the guest is told, and the answer is not saved.
+  if (!saved.saved && saved.reason === "full") {
+    log.warn({ appointmentId: survey.appointmentId }, "Universal link full, answer refused");
+    return data({ full: true }, { status: 409 });
+  }
   // Another answer ruled a window out in the meantime, or the survey closed: the form shows
   // what is left, or the page is gone.
   if (!saved.saved) return redirect(back);
@@ -112,10 +120,20 @@ export async function action({ request, params }: { request: Request } & Params)
 export default function SurveyConfirm() {
   const { values, needsName, aktenzeichen, court, responseDeadline, name, answers } =
     useLoaderData<typeof loader>();
+  const full = useActionData<typeof action>()?.full === true;
   return (
     <AppShell breadcrumbs={surveyBreadcrumbs}>
       <ReviewPage
         wide
+        notice={
+          full && (
+            <KernAlert
+              type="error"
+              title="Über diesen Link können keine weiteren Antworten abgegeben werden."
+              message={`Für diese Terminanfrage haben bereits ${MAX_UNIVERSAL_GUESTS} Personen über diesen Link geantwortet. Ihre Antwort wurde nicht gespeichert. Bitte wenden Sie sich an das Gericht.`}
+            />
+          )
+        }
         sections={[
           {
             id: "verhandlungsdaten",

@@ -60,6 +60,7 @@ export function ReviewPage({
   sections,
   submit,
   wide = false,
+  notice,
   children,
 }: Readonly<{
   sections: ReviewSectionProps[];
@@ -67,6 +68,8 @@ export function ReviewPage({
   // the breadcrumb.
   wide?: boolean;
   submit: { label: string; intent: string };
+  // A message under the heading, such as why the action refused the form.
+  notice?: ReactNode;
   // Hidden inputs the action needs.
   children?: ReactNode;
 }>) {
@@ -84,6 +87,7 @@ export function ReviewPage({
         <KernHeading size="large" level={1}>
           Bitte überprüfen Sie Ihre Angaben
         </KernHeading>
+        {notice}
 
         {/* The sections are plain <details>; opening them all at once needs JavaScript. */}
         {hydrated && (
