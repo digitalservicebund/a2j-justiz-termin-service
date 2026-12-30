@@ -1021,3 +1021,14 @@ On macOS, start the Podman machine first if it isn't running:
 ```bash
 podman machine start
 ```
+
+## Deployment
+
+Every push to `main` deploys, and so does the pipeline's daily run at 06:45 Berlin time in winter (07:45 in summer), which rebuilds `main` so base image fixes arrive without a merge. [`pipeline.yml`](.github/workflows/pipeline.yml) is the source of truth; its jobs, in order:
+
+1. `checks`, the E2E shards and `build-image` run in parallel. A failure in any of them stops the deploy.
+2. `publish-image` pushes and signs the image, while `vulnerability-scan` checks it; `create-sbom` follows the push.
+3. Once both have passed, `deploy-staging` writes the image tag into the infra repository and waits for ArgoCD to sync. The migration job runs before the new pods start (see [Migrations](#migrations)).
+4. `deploy-production` does the same for production once staging has synced. The GitHub environment `production` accepts only `main`.
+
+Pull requests run step 1 only. Rolling back a release and the other operational tasks are described in the runbook in the infra repository.
