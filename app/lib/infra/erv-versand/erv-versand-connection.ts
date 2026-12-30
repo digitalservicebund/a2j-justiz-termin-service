@@ -15,16 +15,23 @@ type State = {
   connection?: Connection;
   retry?: ReturnType<typeof setTimeout>;
   attempts: number;
+  // Attempts to connect that failed in a row, since the last one that succeeded.
+  failures: number;
 };
 
 const FIRST_RETRY_MS = 1000;
 const MAX_RETRY_MS = 60_000;
 
+// The broker drops connections now and then, for example when it restarts or fails over, and the
+// next attempt reconnects. Only from this many failed attempts in a row is the broker treated as
+// down and logged as an error, which also reaches Sentry (ADR 18).
+export const FAILURES_BEFORE_ERROR = 3;
+
 // One connection to the Basisdienst: ERV Versand per process, for sending and for the replies. It
 // lives on globalThis, so the development server's module reloads do not open a second one.
 const STATE_KEY = Symbol.for("jts.ervVersand");
 const globalState = globalThis as typeof globalThis & { [STATE_KEY]?: State };
-const state = (): State => (globalState[STATE_KEY] ??= { attempts: 0 });
+const state = (): State => (globalState[STATE_KEY] ??= { attempts: 0, failures: 0 });
 
 // Connects to the Basisdienst and consumes its replies with `onReply`, now and after every lost
 // connection. Called once when the server starts. If the broker cannot be reached, it tries again
@@ -56,7 +63,9 @@ function connected(): Promise<ErvVersandClient> {
   const current = state();
   current.client ??= connect(current).catch((error: unknown) => {
     current.client = undefined;
-    log.error({ err: error }, "could not connect to the ERV Versand");
+    current.failures += 1;
+    const level = current.failures >= FAILURES_BEFORE_ERROR ? "error" : "warn";
+    log[level]({ err: error, failures: current.failures }, "could not connect to the ERV Versand");
     scheduleReconnect(current);
     throw error;
   });
@@ -69,8 +78,10 @@ async function connect(current: State): Promise<ErvVersandClient> {
 
   const connection = await connectRabbitMq();
   current.connection = connection;
+  // A lost connection is reopened (see "close" below), so it is a warning. Failing to reopen it is
+  // an error, in connected().
   connection.on("error", (error: unknown) =>
-    log.error({ err: error, ...closeDetails(error) }, "ERV Versand connection failed"),
+    log.warn({ err: error, ...closeDetails(error) }, "ERV Versand connection failed"),
   );
   // amqplib passes the error a connection closed with, if it did not close normally.
   connection.on("close", (error?: unknown) => {
@@ -107,6 +118,7 @@ async function connect(current: State): Promise<ErvVersandClient> {
       },
     });
     current.attempts = 0;
+    current.failures = 0;
     const { product, version } = connection.connection.serverProperties;
     log.info({ vhost: rabbitMqVhost(), product, version }, "ERV Versand connected");
     return client;

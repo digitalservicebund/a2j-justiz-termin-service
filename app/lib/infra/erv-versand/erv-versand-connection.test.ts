@@ -36,6 +36,10 @@ const client = (): ErvVersandClient => ({
   close: vi.fn(),
 });
 
+// The log of the given number of failed attempts to connect in a row.
+const failed = (failures: number) =>
+  [{ err: expect.any(Error), failures }, "could not connect to the ERV Versand"] as const;
+
 const onReply = vi.fn(async () => {});
 let connections: FakeConnection[];
 
@@ -122,7 +126,7 @@ describe("startErvVersand", () => {
     connections[0]!.emit("error", forced);
     connections[0]!.emit("close", forced);
 
-    expect(log.error).toHaveBeenCalledWith(
+    expect(log.warn).toHaveBeenCalledWith(
       {
         err: forced,
         closeCode: 320,
@@ -197,10 +201,6 @@ describe("startErvVersand", () => {
     startErvVersand(onReply);
     await vi.advanceTimersByTimeAsync(0);
     expect(connectRabbitMq).toHaveBeenCalledTimes(1);
-    expect(log.error).toHaveBeenCalledWith(
-      { err: expect.any(Error) },
-      "could not connect to the ERV Versand",
-    );
 
     await vi.advanceTimersByTimeAsync(1000);
     expect(connectRabbitMq).toHaveBeenCalledTimes(2);
@@ -208,6 +208,59 @@ describe("startErvVersand", () => {
     expect(connectRabbitMq).toHaveBeenCalledTimes(2);
     await vi.advanceTimersByTimeAsync(1);
     expect(connectRabbitMq).toHaveBeenCalledTimes(3);
+  });
+
+  it("warns about a dropped connection that comes back, without an error", async () => {
+    startErvVersand(onReply);
+    await ervVersandClient();
+    // What amqplib emits when the broker ends the TCP connection without closing it first.
+    const dropped = new Error("Unexpected close");
+
+    connections[0]!.emit("error", dropped);
+    connections[0]!.emit("close", dropped);
+    await vi.advanceTimersByTimeAsync(1000);
+    await ervVersandClient();
+
+    expect(log.warn).toHaveBeenCalledWith(
+      { err: dropped, closeReason: "Unexpected close" },
+      "ERV Versand connection failed",
+    );
+    expect(log.error).not.toHaveBeenCalled();
+  });
+
+  it("logs failed attempts as warnings, and as errors from the third in a row", async () => {
+    vi.mocked(connectRabbitMq).mockRejectedValue(new Error("ECONNREFUSED"));
+
+    startErvVersand(onReply);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(log.warn).toHaveBeenCalledWith(...failed(1));
+    expect(log.warn).toHaveBeenCalledWith(...failed(2));
+    expect(log.error).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(log.error).toHaveBeenCalledWith(...failed(3));
+  });
+
+  it("counts failed attempts again from zero once a connection succeeded", async () => {
+    vi.mocked(connectRabbitMq).mockRejectedValueOnce(new Error("ECONNREFUSED"));
+    vi.mocked(connectRabbitMq).mockRejectedValueOnce(new Error("ECONNREFUSED"));
+
+    startErvVersand(onReply);
+    await vi.advanceTimersByTimeAsync(0);
+    await vi.advanceTimersByTimeAsync(1000);
+    await vi.advanceTimersByTimeAsync(2000);
+    await ervVersandClient();
+
+    vi.mocked(connectRabbitMq).mockRejectedValueOnce(new Error("ECONNREFUSED"));
+    connections[0]!.emit("close");
+    await vi.advanceTimersByTimeAsync(1000);
+
+    expect(log.warn).toHaveBeenCalledWith(
+      { err: expect.any(Error), failures: 1 },
+      "could not connect to the ERV Versand",
+    );
+    expect(log.error).not.toHaveBeenCalled();
   });
 
   it("closes the connection when the consumer cannot start", async () => {

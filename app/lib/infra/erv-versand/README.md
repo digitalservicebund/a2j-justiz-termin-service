@@ -78,16 +78,17 @@ contents, only ids (see `app/lib/erv/send-erv-invitation.ts` and `app/lib/erv/er
 
 The log names ids only. Follow one request by its `correlationId`:
 
-| Log line                                      | Meaning                                                                                      |
-| --------------------------------------------- | -------------------------------------------------------------------------------------------- |
-| `ERV Versand connected`                       | Connection is up: `vhost`, broker `product` and `version`.                                   |
-| `ERV invitation handing over`                 | Ties the `correlationId` to the `appointmentId` and `participantId`.                         |
-| `ERV Versand request publishing`              | Published: `messageType`, `exchange`, `routingKey` (empty), size in `bytes`.                 |
-| `ERV Versand request returned as unroutable`  | (error) No queue is bound for it: `replyCode`, `replyText`, `exchange`, `routingKey`.        |
-| `ERV Versand request confirmed by the broker` | The broker acked it after `confirmMs`.                                                       |
-| `ERV Versand reply received`                  | A reply arrived: `messageType`, `outcome`, and `problemType` for a failure reply.            |
-| `ERV Versand channel failed` / `… closed`     | The channel ended; `closeCode` and `closeReason` tell why (for example `404` missing queue). |
-| `ERV Versand connection failed` / `… closed`  | The connection ended, with `closeCode` and `closeReason` if it was not a normal close.       |
+| Log line                                      | Meaning                                                                                                                                              |
+| --------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ERV Versand connected`                       | Connection is up: `vhost`, broker `product` and `version`.                                                                                           |
+| `ERV invitation handing over`                 | Ties the `correlationId` to the `appointmentId` and `participantId`.                                                                                 |
+| `ERV Versand request publishing`              | Published: `messageType`, `exchange`, `routingKey` (empty), size in `bytes`.                                                                         |
+| `ERV Versand request returned as unroutable`  | (error) No queue is bound for it: `replyCode`, `replyText`, `exchange`, `routingKey`.                                                                |
+| `ERV Versand request confirmed by the broker` | The broker acked it after `confirmMs`.                                                                                                               |
+| `ERV Versand reply received`                  | A reply arrived: `messageType`, `outcome`, and `problemType` for a failure reply.                                                                    |
+| `ERV Versand channel failed` / `… closed`     | The channel ended; `closeCode` and `closeReason` tell why (for example `404` missing queue).                                                         |
+| `ERV Versand connection failed` / `… closed`  | (warn) The connection ended, with `closeCode` and `closeReason` if it was not a normal close. The app reconnects.                                    |
+| `could not connect to the ERV Versand`        | An attempt to (re)connect failed, with the number of `failures` in a row. A warning at first, an error (and a Sentry event) from the third in a row. |
 
 What the outcome of a request means:
 
