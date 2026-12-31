@@ -13,6 +13,7 @@ import { getJudgeNotificationSettings } from "~/adapters/users/richter.server";
 import { windowKey, type ResponseOverview } from "~/core/domain/availability";
 import { sendAnswerReceivedEmail } from "~/lib/email/send-answer-received-email";
 import { sendSurveyFinishedEmail } from "~/lib/email/send-survey-finished-email";
+import { log } from "~/lib/infra/logging";
 
 import SurveyConfirm, { action, loader } from "./confirm";
 
@@ -25,6 +26,7 @@ vi.mock("~/adapters/users/richter.server", () => ({ getJudgeNotificationSettings
 vi.mock("~/lib/email/send-answer-received-email", () => ({ sendAnswerReceivedEmail: vi.fn() }));
 vi.mock("~/lib/email/send-survey-finished-email", () => ({ sendSurveyFinishedEmail: vi.fn() }));
 vi.mock("~/database/database", () => ({ getDb: () => ({ db: true }) }));
+vi.mock("~/lib/infra/logging", async () => (await import("~tests/logging")).loggingMock());
 
 const params = { token: "t1" };
 const url = "http://localhost:3000/anfrage/t1/zusammenfassung";
@@ -50,6 +52,7 @@ const universal: Survey = {
   // A Monday.
   responseDeadline: Temporal.PlainDate.from("2026-11-30"),
   answered: false,
+  universalLinkFull: false,
   minDurationMinutes: null,
   slots: [w1, w2, w3],
   proposedSlots: [],
@@ -167,6 +170,13 @@ describe("survey confirm route", () => {
     expect(saveAnswer).not.toHaveBeenCalled();
   });
 
+  it("sends the guest to the form page, which says so, when the universal link is full", async () => {
+    vi.mocked(findSurvey).mockResolvedValue({ ...universal, universalLinkFull: true });
+
+    const thrown = await callLoader(loader, { request: new Request(url + query), params });
+    expect(thrown).toMatchObject({ thrown: true, location: "/anfrage/t1" });
+  });
+
   it("sends an invalid answer back to the form", async () => {
     for (const search of [
       "",
@@ -210,6 +220,20 @@ describe("survey confirm route", () => {
       },
     );
     expect(response.location).toBe("/anfrage/t1/abwesenheiten?teilnehmer=p9");
+  });
+
+  it("sends the guest to the form page when the universal link filled up meanwhile, and tells nobody", async () => {
+    vi.mocked(saveAnswer).mockResolvedValue({ saved: false, reason: "full" });
+
+    const response = await callAction(action, { request: postRequest(finish), params });
+
+    expect(response.location).toBe("/anfrage/t1");
+    expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
+    expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
+    expect(log.warn).toHaveBeenCalledWith(
+      { appointmentId: "a1" },
+      "Universal link full, answer refused",
+    );
   });
 
   it("tells the judge about the answer after it is stored, under the entered name", async () => {

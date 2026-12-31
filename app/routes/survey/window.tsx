@@ -47,7 +47,10 @@ async function loadOffer(request: Request, { params }: Params) {
 
   const search = new URL(request.url).searchParams;
   const values = readValues(search);
-  if (survey.answered && survey.participant) throw redirect(surveyPath(token));
+  // A personal link answers once, and a full universal link takes no more answers.
+  if ((survey.answered && survey.participant) || survey.universalLinkFull) {
+    throw redirect(surveyPath(token));
+  }
   const offer = survey.slots.find(({ id }) => id === search.get("angebot"));
   if (!offer) throw redirect(draftPath(token, values));
 

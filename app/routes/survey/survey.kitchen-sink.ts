@@ -44,6 +44,7 @@ const contradictionText =
 const empty: SurveyValues = { name: "", available: [], none: false };
 
 const personal = {
+  full: false,
   aktenzeichen: "574 C 2/99",
   court: "Court X",
   responseDeadline,
@@ -126,6 +127,11 @@ export const surveyEntry = kitchenSinkEntry<typeof route>({
         values: { ...filledValues("Guest C"), none: true },
         errors: { slots: messages.contradiction },
       },
+    },
+    "link-voll": {
+      title: "Allgemeiner Link voll",
+      status: { kind: "needs-design" },
+      loaderData: { ...universal, full: true, days: [] },
     },
     "link-name-zu-lang": {
       title: "Allgemeiner Link, Name zu lang",

@@ -57,12 +57,15 @@ export async function loader({ request, params }: { request: Request } & Params)
     throw redirect(surveyResultPath(token, survey.participant.id));
   }
 
+  // A full universal link shows a message instead of the form, so nobody fills it in for nothing.
+  const full = survey.universalLinkFull;
   return {
+    full,
     aktenzeichen: survey.aktenzeichen,
     court: courtName(survey.courtCode) ?? null,
     responseDeadline: dayToWire(survey.responseDeadline),
     needsName: !survey.participant,
-    days: groupWindows(survey.slots),
+    days: full ? [] : groupWindows(survey.slots),
     // Cancelling throws the draft away: the survey starts afresh.
     cancelHref: surveyPath(token),
     // Going back from the review brings the earlier answer along.
@@ -72,8 +75,9 @@ export async function loader({ request, params }: { request: Request } & Params)
 
 export async function action({ request, params }: { request: Request } & Params) {
   const { token, survey } = await requireSurvey(params);
-  // Nothing can be answered without a window; the form page says so.
-  if (survey.slots.length === 0) return redirect(surveyPath(token));
+  // Nothing can be answered without a window, or through a full universal link; the form page
+  // says so.
+  if (survey.slots.length === 0 || survey.universalLinkFull) return redirect(surveyPath(token));
   const form = await request.formData();
   const values = readValues(form);
 
@@ -98,6 +102,7 @@ export async function action({ request, params }: { request: Request } & Params)
 
 export default function Survey() {
   const {
+    full,
     aktenzeichen,
     court,
     responseDeadline,
@@ -132,81 +137,90 @@ export default function Survey() {
           </KernGridCol>
 
           <KernGridCol lg={7}>
-            <FormStack method="post" noValidate key={location.key}>
-              {/* Pressing Enter in a field submits the first button, which has to be "Weiter". */}
-              <button type="submit" name="intent" value="next" hidden tabIndex={-1} />
-              <KernHeading size="large" level={1}>
-                Geben Sie Ihre Verfügbarkeiten an
-              </KernHeading>
+            {full ? (
+              <KernStack gap="md">
+                <KernHeading size="large" level={1}>
+                  Über diesen Link sind keine weiteren Antworten möglich
+                </KernHeading>
+                <KernBody className="kern-m-none">Bitte wenden Sie sich an das Gericht.</KernBody>
+              </KernStack>
+            ) : (
+              <FormStack method="post" noValidate key={location.key}>
+                {/* Pressing Enter in a field submits the first button, which has to be "Weiter". */}
+                <button type="submit" name="intent" value="next" hidden tabIndex={-1} />
+                <KernHeading size="large" level={1}>
+                  Geben Sie Ihre Verfügbarkeiten an
+                </KernHeading>
 
-              {needsName && (
-                <FieldColumn size="small">
-                  <KernFormInput
-                    id="name"
-                    label="Ihr Name"
-                    wrapperClassName="kern-w-full"
-                    error={errors.name}
-                    name="name"
-                    autoComplete="name"
-                    maxLength={MAX_NAME_LENGTH}
-                    defaultValue={values.name}
+                {needsName && (
+                  <FieldColumn size="small">
+                    <KernFormInput
+                      id="name"
+                      label="Ihr Name"
+                      wrapperClassName="kern-w-full"
+                      error={errors.name}
+                      name="name"
+                      autoComplete="name"
+                      maxLength={MAX_NAME_LENGTH}
+                      defaultValue={values.name}
+                    />
+                  </FieldColumn>
+                )}
+
+                <KernFieldset
+                  id="zeitfenster"
+                  legend="Verfügbarkeiten"
+                  hideLegend
+                  className={classNames("survey__fieldset", resetClassName)}
+                  bodyClassName={classNames("survey__days", stackClassName())}
+                  error={errors.slots}
+                >
+                  {days.map(({ key, label, weekday, windows }) => (
+                    <KernGrid align="start" gapY="md" key={key}>
+                      <KernGridCol md={5}>
+                        <KernHeading className="kern-m-none" size="medium" level={2}>
+                          {label}
+                        </KernHeading>
+                        <p className="kern-preline kern-preline--small kern-m-none">{weekday}</p>
+                      </KernGridCol>
+                      <KernGridCol md={7}>
+                        <KernStack gap="md">
+                          {windows.map(({ id, time }) => (
+                            <Offer
+                              key={id}
+                              id={id}
+                              day={label}
+                              time={time}
+                              view={views.get(id) ?? { state: "none", windows: [] }}
+                              invalid={Boolean(errors.slots)}
+                            />
+                          ))}
+                        </KernStack>
+                      </KernGridCol>
+                    </KernGrid>
+                  ))}
+
+                  <KernFormCheck
+                    id="keines"
+                    type="checkbox"
+                    label="Kein Zeitfenster passt"
+                    name="keines"
+                    value="1"
+                    defaultChecked={values.none}
+                    invalid={Boolean(errors.slots)}
                   />
-                </FieldColumn>
-              )}
+                </KernFieldset>
 
-              <KernFieldset
-                id="zeitfenster"
-                legend="Verfügbarkeiten"
-                hideLegend
-                className={classNames("survey__fieldset", resetClassName)}
-                bodyClassName={classNames("survey__days", stackClassName())}
-                error={errors.slots}
-              >
-                {days.map(({ key, label, weekday, windows }) => (
-                  <KernGrid align="start" gapY="md" key={key}>
-                    <KernGridCol md={5}>
-                      <KernHeading className="kern-m-none" size="medium" level={2}>
-                        {label}
-                      </KernHeading>
-                      <p className="kern-preline kern-preline--small kern-m-none">{weekday}</p>
-                    </KernGridCol>
-                    <KernGridCol md={7}>
-                      <KernStack gap="md">
-                        {windows.map(({ id, time }) => (
-                          <Offer
-                            key={id}
-                            id={id}
-                            day={label}
-                            time={time}
-                            view={views.get(id) ?? { state: "none", windows: [] }}
-                            invalid={Boolean(errors.slots)}
-                          />
-                        ))}
-                      </KernStack>
-                    </KernGridCol>
-                  </KernGrid>
-                ))}
-
-                <KernFormCheck
-                  id="keines"
-                  type="checkbox"
-                  label="Kein Zeitfenster passt"
-                  name="keines"
-                  value="1"
-                  defaultChecked={values.none}
-                  invalid={Boolean(errors.slots)}
-                />
-              </KernFieldset>
-
-              <FormActions>
-                <KernLinkButton style="secondary" to={cancelHref}>
-                  <KernLabel>Abbrechen</KernLabel>
-                </KernLinkButton>
-                <KernButton type="submit" name="intent" value="next" disabled={pending}>
-                  Weiter
-                </KernButton>
-              </FormActions>
-            </FormStack>
+                <FormActions>
+                  <KernLinkButton style="secondary" to={cancelHref}>
+                    <KernLabel>Abbrechen</KernLabel>
+                  </KernLinkButton>
+                  <KernButton type="submit" name="intent" value="next" disabled={pending}>
+                    Weiter
+                  </KernButton>
+                </FormActions>
+              </FormStack>
+            )}
           </KernGridCol>
         </KernGrid>
       </FlowPage>

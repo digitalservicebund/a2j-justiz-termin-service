@@ -39,6 +39,7 @@ const survey: Survey = {
   responseDeadline: Temporal.PlainDate.from("2026-11-30"),
   minDurationMinutes: null,
   answered: false,
+  universalLinkFull: false,
   slots: [],
   proposedSlots: [
     {

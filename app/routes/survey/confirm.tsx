@@ -16,6 +16,7 @@ import { getDb } from "~/database/database";
 import { requireSurvey } from "~/lib/auth/survey-guard.server";
 import { sendAnswerReceivedEmail } from "~/lib/email/send-answer-received-email";
 import { sendSurveyFinishedEmail } from "~/lib/email/send-survey-finished-email";
+import { log } from "~/lib/infra/logging";
 import { surveyAbsencesPath, surveyPath } from "~/lib/web/paths";
 import { badRequest } from "~/lib/web/responses";
 
@@ -32,8 +33,9 @@ type Params = { params: { token?: string } };
 
 export async function loader({ request, params }: { request: Request } & Params) {
   const { token, survey } = await requireSurvey(params);
-  // Nothing can be answered without a window; the form page says so.
-  if (survey.slots.length === 0) throw redirect(surveyPath(token));
+  // Nothing can be answered without a window, or through a full universal link; the form page
+  // says so.
+  if (survey.slots.length === 0 || survey.universalLinkFull) throw redirect(surveyPath(token));
   const values = readValues(new URL(request.url).searchParams);
   const needsName = !survey.participant;
 
@@ -101,6 +103,11 @@ export async function action({ request, params }: { request: Request } & Params)
     participantId: survey.participant?.id,
     availability: result.availability,
   });
+  // Another guest took the last place of the universal link meanwhile: the form page says so.
+  if (!saved.saved && saved.reason === "full") {
+    log.warn({ appointmentId: survey.appointmentId }, "Universal link full, answer refused");
+    return redirect(surveyPath(token));
+  }
   // Another answer ruled a window out in the meantime, or the survey closed: the form shows
   // what is left, or the page is gone.
   if (!saved.saved) return redirect(back);
