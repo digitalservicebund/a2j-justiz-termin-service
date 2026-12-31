@@ -46,6 +46,7 @@ const survey: Survey = {
   responseDeadline: Temporal.PlainDate.from("2026-11-30"),
   minDurationMinutes: 60,
   answered: false,
+  universalLinkFull: false,
   slots: [offer],
   proposedSlots: [],
 };
@@ -134,6 +135,16 @@ describe("survey window route", () => {
       participant: { id: "p1", name: "Guest D" },
       answered: true,
     });
+
+    const thrown = await callLoader(loader, {
+      request: new Request(url(`angebot=${offerKey}`)),
+      params,
+    });
+    expect(thrown).toMatchObject({ thrown: true, location: "/anfrage/t1" });
+  });
+
+  it("sends the guest to the survey, which says so, when the universal link is full", async () => {
+    vi.mocked(findSurvey).mockResolvedValue({ ...survey, universalLinkFull: true });
 
     const thrown = await callLoader(loader, {
       request: new Request(url(`angebot=${offerKey}`)),

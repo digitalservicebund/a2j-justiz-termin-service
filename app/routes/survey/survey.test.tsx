@@ -34,6 +34,7 @@ const universal: Survey = {
   // A Monday.
   responseDeadline: Temporal.PlainDate.from("2026-11-30"),
   answered: false,
+  universalLinkFull: false,
   minDurationMinutes: null,
   slots: [w1, w2, w3],
   proposedSlots: [],
@@ -140,6 +141,31 @@ describe("survey route", () => {
     expect(response.location).toBe("/anfrage/t1");
   });
 
+  it("offers no windows when the universal link is full", async () => {
+    vi.mocked(findSurvey).mockResolvedValue({ ...universal, universalLinkFull: true });
+
+    expect(await loader({ request: new Request(url), params })).toMatchObject({
+      full: true,
+      aktenzeichen: "574 C 65412/26",
+      days: [],
+    });
+  });
+
+  it("takes no answer when the universal link is full", async () => {
+    vi.mocked(findSurvey).mockResolvedValue({ ...universal, universalLinkFull: true });
+
+    const response = await callAction(action, {
+      request: postRequest([
+        ["intent", "next"],
+        ["name", "Guest C"],
+        ["verfuegbar", k1],
+      ]),
+      params,
+    });
+
+    expect(response.location).toBe("/anfrage/t1");
+  });
+
   it("continues to the review when no window fits", async () => {
     const response = await callAction(action, {
       request: postRequest([
@@ -219,6 +245,23 @@ describe("survey page", () => {
     expect(screen.getAllByRole("checkbox", { name: /^Verfügbar/ })).toHaveLength(3);
     expect(screen.getByRole("checkbox", { name: "Kein Zeitfenster passt" })).not.toBeChecked();
     expect(screen.getByRole("button", { name: "Weiter" })).toBeVisible();
+  });
+
+  it("says that the universal link is full instead of showing the form", async () => {
+    vi.mocked(findSurvey).mockResolvedValue({ ...universal, universalLinkFull: true });
+    renderSurvey();
+
+    expect(
+      await screen.findByRole("heading", {
+        level: 1,
+        name: "Über diesen Link sind keine weiteren Antworten möglich",
+      }),
+    ).toBeVisible();
+    expect(screen.getByText("Bitte wenden Sie sich an das Gericht.")).toBeVisible();
+    expect(screen.getByText("574 C 65412/26")).toBeVisible();
+    expect(screen.queryByRole("textbox")).toBeNull();
+    expect(screen.queryByRole("checkbox")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Weiter" })).toBeNull();
   });
 
   it("tells the guest by when to answer", async () => {

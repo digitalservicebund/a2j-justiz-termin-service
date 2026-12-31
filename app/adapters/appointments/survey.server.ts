@@ -8,6 +8,7 @@ import {
 } from "../../core/domain/availability.ts";
 import type { FinishedReason } from "../../core/domain/notification-settings.ts";
 import {
+  MAX_UNIVERSAL_GUESTS,
   stateAfterAnswer,
   type AnswerRejection,
   type SurveyState,
@@ -37,6 +38,9 @@ export type Survey = {
   participant?: { id: string; name: string };
   // A personal link can answer once; the universal link starts a new participant every time.
   answered: boolean;
+  // Whether the universal link took MAX_UNIVERSAL_GUESTS guests, so it takes no more answers.
+  // Always false for a personal link.
+  universalLinkFull: boolean;
   // The proposed slots, which every guest is offered whatever the others answered.
   slots: SurveySlot[];
   // Every slot the judge proposed, as plain slots for the pages that list them.
@@ -78,6 +82,10 @@ export async function findSurvey(db: Executor, token: string): Promise<Survey | 
       )
     : false;
 
+  const universalLinkFull = personal
+    ? false
+    : (await countUniversalGuests(db, appointment.id)) >= MAX_UNIVERSAL_GUESTS;
+
   const availability = await readAvailability(db, appointment.id);
   return {
     appointmentId: appointment.id,
@@ -87,6 +95,7 @@ export async function findSurvey(db: Executor, token: string): Promise<Survey | 
     minDurationMinutes: appointment.min_duration_minutes,
     participant: personal ? { id: personal.id, name: personal.name } : undefined,
     answered,
+    universalLinkFull,
     slots: availability.slots.map(({ id, start, end }) => toSurveySlot({ slotId: id, start, end })),
     proposedSlots: availability.slots.map(({ id, start, end }) => ({ id, start, end })),
   };
@@ -151,19 +160,21 @@ async function readSurveyState(trx: Executor, answer: Answer): Promise<SurveySta
     invited,
     waitingFor,
     finishedNotified: open.finished_notified_at !== null,
-    universalGuests: answer.participantId ? null : await countUniversalGuests(trx, answer),
+    universalGuests: answer.participantId
+      ? null
+      : await countUniversalGuests(trx, answer.appointmentId),
     minDurationMinutes,
     slots: slots.map(({ id, start, end }) => ({ id, start, end })),
   };
 }
 
-// How many guests answered the appointment through its universal link. Read under the lock on the
-// appointment row, so two answers cannot both take the last place.
-async function countUniversalGuests(trx: Executor, answer: Answer): Promise<number> {
-  const row = await trx
+// How many guests answered the appointment through its universal link. saveAnswer() reads it under
+// the lock on the appointment row, so two answers cannot both take the last place.
+async function countUniversalGuests(db: Executor, appointmentId: string): Promise<number> {
+  const row = await db
     .selectFrom("participant")
     .select((eb) => eb.fn.countAll<string>().as("universal_guests"))
-    .where("appointment_id", "=", answer.appointmentId)
+    .where("appointment_id", "=", appointmentId)
     .where("type", "=", "universal")
     .executeTakeFirstOrThrow();
   return Number(row.universal_guests);

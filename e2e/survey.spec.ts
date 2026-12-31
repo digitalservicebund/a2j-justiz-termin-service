@@ -545,32 +545,54 @@ test("answering a survey that closed in the meantime stores nothing", async ({
   ).toEqual([]);
 });
 
-test("the universal link takes at most 20 guests", async ({ page, users, db }) => {
-  const judge = await users.create({ roles: ["richter"] });
-  const { id, token } = await seedSurvey(db, judge.id);
+// Guests who answered through the universal link before.
+async function seedUniversalGuests(db: Kysely<Database>, appointmentId: string, count: number) {
   await db
     .insertInto("participant")
     .values(
-      Array.from({ length: 20 }, (_, index) => ({
-        appointment_id: id,
+      Array.from({ length: count }, (_, index) => ({
+        appointment_id: appointmentId,
         name: `Guest ${index + 1}`,
         type: "universal" as const,
       })),
     )
     .execute();
+}
+
+const FULL = "Über diesen Link sind keine weiteren Antworten möglich";
+
+test("a universal link with 20 guests shows no form", async ({ page, users, db }) => {
+  const judge = await users.create({ roles: ["richter"] });
+  const { id, token } = await seedSurvey(db, judge.id);
+  await seedUniversalGuests(db, id, 20);
+
+  await page.goto(`${BASE_PATH}/anfrage/${token}`);
+
+  await expect(page.getByRole("heading", { level: 1, name: FULL })).toBeVisible();
+  await expect(page.getByText("574 C 65412/26")).toBeVisible();
+  await expect(page.getByRole("textbox")).toHaveCount(0);
+  await expect(page.getByRole("checkbox")).toHaveCount(0);
+});
+
+test("an answer through a universal link that filled up meanwhile is not saved", async ({
+  page,
+  users,
+  db,
+}) => {
+  const judge = await users.create({ roles: ["richter"] });
+  const { id, token } = await seedSurvey(db, judge.id);
+  await seedUniversalGuests(db, id, 19);
 
   await page.goto(`${BASE_PATH}/anfrage/${token}`);
   await page.getByRole("textbox", { name: "Ihr Name" }).fill("Guest C");
   await page.getByRole("checkbox", { name: FIRST }).check();
   await page.getByRole("button", { name: "Weiter" }).click();
+  await expect(page).toHaveURL(new RegExp(`/anfrage/${token}/zusammenfassung`));
+
+  await seedUniversalGuests(db, id, 1);
   await page.getByRole("button", { name: "Terminanfrage abschließen" }).click();
 
-  await expect(
-    page
-      .getByRole("alert")
-      .getByText("Über diesen Link können keine weiteren Antworten abgegeben werden."),
-  ).toBeVisible();
-  await expect(page).toHaveURL(new RegExp(`/anfrage/${token}/zusammenfassung`));
+  await expect(page.getByRole("heading", { level: 1, name: FULL })).toBeVisible();
   const guests = await db
     .selectFrom("participant")
     .select("name")

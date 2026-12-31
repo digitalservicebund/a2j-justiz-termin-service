@@ -4,7 +4,7 @@ import { fakeDb, type SentQuery } from "~tests/fake-db";
 
 import { toAnsweredSlot } from "../../core/domain/availability.ts";
 import { readAvailability } from "./availability.server.ts";
-import { saveAnswer, type Answer } from "./survey.server.ts";
+import { findSurvey, saveAnswer, type Answer } from "./survey.server.ts";
 
 vi.mock("./availability.server.ts", () => ({ readAvailability: vi.fn() }));
 vi.mock("./appointments.server.ts", () => ({ nextCalendarSequence: vi.fn() }));
@@ -218,5 +218,57 @@ describe("saveAnswer", () => {
       reason: "unavailable",
     });
     expect(marks(queries)).toEqual([]);
+  });
+});
+
+// An open appointment, reached through its universal link or the personal link of guest p1.
+function surveyDatabase({ personal = false, universalGuests = 0 } = {}) {
+  return fakeDb(({ sql }: SentQuery) => {
+    if (sql.includes('from "participant" where "token"')) {
+      return { rows: personal ? [{ id: "p1", name: "Guest D", appointment_id: "a1" }] : [] };
+    }
+    if (sql.includes('from "appointment"')) {
+      return {
+        rows: [
+          {
+            id: "a1",
+            aktenzeichen: "574 C 2/99",
+            court_code: null,
+            response_deadline: null,
+            min_duration_minutes: null,
+          },
+        ],
+      };
+    }
+    if (sql.includes('as "universal_guests"')) {
+      return { rows: [{ universal_guests: String(universalGuests) }] };
+    }
+    return { rows: [] };
+  });
+}
+
+describe("findSurvey", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    vi.mocked(readAvailability).mockResolvedValue({
+      minDurationMinutes: null,
+      slots: [toAnsweredSlot(slot, [])],
+    });
+  });
+
+  it("says the universal link is full once it took 20 guests", async () => {
+    expect(await findSurvey(surveyDatabase({ universalGuests: 19 }).db, "t1")).toMatchObject({
+      universalLinkFull: false,
+    });
+    expect(await findSurvey(surveyDatabase({ universalGuests: 20 }).db, "t1")).toMatchObject({
+      universalLinkFull: true,
+    });
+  });
+
+  it("never calls a personal link full, and does not count for it", async () => {
+    const { db, queries } = surveyDatabase({ personal: true, universalGuests: 20 });
+
+    expect(await findSurvey(db, "t1")).toMatchObject({ universalLinkFull: false });
+    expect(queries.some(({ sql }) => sql.includes('as "universal_guests"'))).toBe(false);
   });
 });

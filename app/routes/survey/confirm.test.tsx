@@ -1,5 +1,4 @@
 import { render, screen, within } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
 import { createRoutesStub } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { callAction, callLoader } from "~tests/route";
@@ -53,6 +52,7 @@ const universal: Survey = {
   // A Monday.
   responseDeadline: Temporal.PlainDate.from("2026-11-30"),
   answered: false,
+  universalLinkFull: false,
   minDurationMinutes: null,
   slots: [w1, w2, w3],
   proposedSlots: [],
@@ -170,6 +170,13 @@ describe("survey confirm route", () => {
     expect(saveAnswer).not.toHaveBeenCalled();
   });
 
+  it("sends the guest to the form page, which says so, when the universal link is full", async () => {
+    vi.mocked(findSurvey).mockResolvedValue({ ...universal, universalLinkFull: true });
+
+    const thrown = await callLoader(loader, { request: new Request(url + query), params });
+    expect(thrown).toMatchObject({ thrown: true, location: "/anfrage/t1" });
+  });
+
   it("sends an invalid answer back to the form", async () => {
     for (const search of [
       "",
@@ -215,12 +222,12 @@ describe("survey confirm route", () => {
     expect(response.location).toBe("/anfrage/t1/abwesenheiten?teilnehmer=p9");
   });
 
-  it("refuses the answer when the universal link is full, and tells nobody", async () => {
+  it("sends the guest to the form page when the universal link filled up meanwhile, and tells nobody", async () => {
     vi.mocked(saveAnswer).mockResolvedValue({ saved: false, reason: "full" });
 
     const response = await callAction(action, { request: postRequest(finish), params });
 
-    expect(response).toMatchObject({ status: 409, data: { full: true } });
+    expect(response.location).toBe("/anfrage/t1");
     expect(sendAnswerReceivedEmail).not.toHaveBeenCalled();
     expect(sendSurveyFinishedEmail).not.toHaveBeenCalled();
     expect(log.warn).toHaveBeenCalledWith(
@@ -448,32 +455,6 @@ describe("survey confirm page", () => {
     expect(screen.queryByRole("heading", { name: "Ihre Daten" })).toBeNull();
     expect(screen.queryByText("Guest D")).toBeNull();
     expect(screen.queryByRole("button", { name: "Bearbeiten Ihre Daten" })).toBeNull();
-  });
-
-  it("says that the universal link is full when the answer was refused", async () => {
-    vi.mocked(saveAnswer).mockResolvedValue({ saved: false, reason: "full" });
-    renderConfirm();
-
-    await userEvent.click(await screen.findByRole("button", { name: "Terminanfrage abschließen" }));
-
-    const alert = await screen.findByRole("alert");
-    expect(
-      within(alert).getByText("Über diesen Link können keine weiteren Antworten abgegeben werden."),
-    ).toBeVisible();
-    expect(
-      within(alert).getByText(
-        "Ihre Antwort wurde nicht gespeichert. Bitte wenden Sie sich an das Gericht.",
-      ),
-    ).toBeVisible();
-    // How many guests the link takes is not the guest's concern.
-    expect(alert).not.toHaveTextContent(/\d/);
-  });
-
-  it("shows no message before the guest sends the answer", async () => {
-    renderConfirm();
-
-    await screen.findByRole("heading", { level: 1 });
-    expect(screen.queryByRole("alert")).toBeNull();
   });
 
   it("shows every window as unavailable when none fits", async () => {

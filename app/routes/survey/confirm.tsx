@@ -1,9 +1,8 @@
-import { data, redirect, useActionData, useLoaderData } from "react-router";
+import { redirect, useLoaderData } from "react-router";
 
 import { issueResponseOverview, saveAnswer } from "~/adapters/appointments/survey.server";
 import { getJudgeNotificationSettings } from "~/adapters/users/richter.server";
 import { AppShell } from "~/components/shared/AppShell";
-import { KernAlert } from "~/components/shared/kern/KernAlert";
 import {
   KernDescriptionList,
   KernDescriptionListItem,
@@ -34,8 +33,9 @@ type Params = { params: { token?: string } };
 
 export async function loader({ request, params }: { request: Request } & Params) {
   const { token, survey } = await requireSurvey(params);
-  // Nothing can be answered without a window; the form page says so.
-  if (survey.slots.length === 0) throw redirect(surveyPath(token));
+  // Nothing can be answered without a window, or through a full universal link; the form page
+  // says so.
+  if (survey.slots.length === 0 || survey.universalLinkFull) throw redirect(surveyPath(token));
   const values = readValues(new URL(request.url).searchParams);
   const needsName = !survey.participant;
 
@@ -103,10 +103,10 @@ export async function action({ request, params }: { request: Request } & Params)
     participantId: survey.participant?.id,
     availability: result.availability,
   });
-  // The universal link took its last guest: the guest is told, and the answer is not saved.
+  // Another guest took the last place of the universal link meanwhile: the form page says so.
   if (!saved.saved && saved.reason === "full") {
     log.warn({ appointmentId: survey.appointmentId }, "Universal link full, answer refused");
-    return data({ full: true }, { status: 409 });
+    return redirect(surveyPath(token));
   }
   // Another answer ruled a window out in the meantime, or the survey closed: the form shows
   // what is left, or the page is gone.
@@ -119,20 +119,10 @@ export async function action({ request, params }: { request: Request } & Params)
 export default function SurveyConfirm() {
   const { values, needsName, aktenzeichen, court, responseDeadline, name, answers } =
     useLoaderData<typeof loader>();
-  const full = useActionData<typeof action>()?.full === true;
   return (
     <AppShell breadcrumbs={surveyBreadcrumbs}>
       <ReviewPage
         wide
-        notice={
-          full && (
-            <KernAlert
-              type="error"
-              title="Über diesen Link können keine weiteren Antworten abgegeben werden."
-              message="Ihre Antwort wurde nicht gespeichert. Bitte wenden Sie sich an das Gericht."
-            />
-          )
-        }
         sections={[
           {
             id: "verhandlungsdaten",

@@ -45,12 +45,6 @@ export const surveyConfirmEntry = kitchenSinkEntry<typeof route>({
       },
       loaderData: { ...review, needsName: true },
     },
-    "link-voll": {
-      title: "Allgemeiner Link voll",
-      status: { kind: "needs-design" },
-      loaderData: { ...review, needsName: true },
-      actionData: { full: true },
-    },
     "kein-zeitfenster-passt": {
       title: "Kein Zeitfenster passt",
       status: { kind: "needs-design" },
