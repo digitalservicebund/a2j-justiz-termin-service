@@ -349,8 +349,8 @@ importers:
         specifier: 7.1.2
         version: 7.1.2
       unpdf:
-        specifier: 3.1.0
-        version: 3.1.0
+        specifier: 3.1.1
+        version: 3.1.1
       vite:
         specifier: 8.4.6
         version: 8.4.6(@types/node@26.6.12)(jiti@2.7.0)(yaml@2.9.1)
@@ -3331,8 +3331,8 @@ packages:
     resolution: {integrity: sha512-Cy+7EIpopVQ7ZCVZ8dFo1fmTk1lHMNxY62SeEhxsVEmISZEryEGgKSLzz6z6pquJXXopamfpi2AzsDCJ7KmAOA==}
     engines: {node: '>=20.17.0'}
 
-  unpdf@3.1.0:
-    resolution: {integrity: sha512-QR8UEfSvfKoj6dJ94p9Ao91ozcyGQlUHwYs3/ev0fYXW++WMBo7KFQYQ9VAvnDzbx+WHeaf/ZsacUaUqnWfhYg==}
+  unpdf@3.1.1:
+    resolution: {integrity: sha512-z2oX9nHQRqr2yF2URCVgwwxRGMGLGaCLbSJgKPYkfUhNpPIAR6zFf4GuUxbLQccKuccIE98I593zEOgn0ebLpA==}
     peerDependencies:
       '@napi-rs/canvas': ^0.1.69 || ^1.0.0
       pdfjs-dist: '*'
@@ -6156,7 +6156,7 @@ snapshots:
     dependencies:
       fflate: 0.8.4
 
-  unpdf@3.1.0: {}
+  unpdf@3.1.1: {}
 
   unpipe@1.0.0: {}
 
